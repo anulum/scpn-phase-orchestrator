@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README's project table names the published releases, SPO 1.5.0 and
   SCPN Control 0.24.0, and that SCPN Control 0.24.0 requires SPO
   `>=1.4.3,<1.5`.
+- The group map (`docs/group_map.md` and its SVG) names the same published
+  releases.
 
 ## [1.5.0] - 2026-11-24
 
