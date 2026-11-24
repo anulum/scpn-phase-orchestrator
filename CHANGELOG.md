@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Tests
+
+- Three Stuart-Landau parity tests were marked expected-to-fail with reasons
+  that no longer held: `PyStuartLandauStepper.run()` exists in the Rust
+  kernel, and the rk45 comparison agrees within its tolerance. All three
+  passed unnoticed (non-strict xfail), including against the published 1.5.0
+  kernel on Python 3.11, 3.12 and 3.13. The markers are removed, so a real
+  Python/Rust divergence now fails the parity test instead of hiding behind
+  them.
+
 ### Documentation
 
 - The README's project table names the published releases, SPO 1.5.0 and

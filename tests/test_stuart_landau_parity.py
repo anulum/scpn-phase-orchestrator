@@ -125,10 +125,6 @@ def test_rk4_parity(spo: ModuleType) -> None:
     np.testing.assert_allclose(py_state, rust_state, atol=1e-8)
 
 
-@pytest.mark.xfail(
-    reason="Python/Rust rk45 adaptive dt diverge on chaotic SL system",
-    strict=False,
-)
 def test_rk45_parity(spo: ModuleType) -> None:
     n = 8
     rng = np.random.default_rng(30)
@@ -229,10 +225,6 @@ def test_zero_epsilon_parity(spo: ModuleType) -> None:
     np.testing.assert_allclose(py_result, rust_result, atol=1e-10)
 
 
-@pytest.mark.xfail(
-    reason="PyStuartLandauStepper.run() not yet in Rust kernel",
-    strict=False,
-)
 def test_run_parity(spo: ModuleType) -> None:
     """PyStuartLandauStepper.run() matches N sequential Python steps."""
     n = 8
@@ -271,10 +263,6 @@ def test_run_parity(spo: ModuleType) -> None:
     np.testing.assert_allclose(py_state, rust_state, atol=1e-8)
 
 
-@pytest.mark.xfail(
-    reason="PyStuartLandauStepper.run() not yet in Rust kernel",
-    strict=False,
-)
 def test_run_with_drive_parity(spo: ModuleType) -> None:
     """run() parity with external drive (zeta, psi)."""
     n = 4
