@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- A group ecosystem map (`docs/ecosystem.md`) describes the purpose of SCPN
+  Systems Integration and Control, each project's release and status, the
+  platform contracts and their consumers across groups, the relations to the
+  other groups, the development plan with its gates and the claims the group
+  must prove, with four new diagrams in `docs/assets`.
 - The README's project table names the published releases, SPO 1.5.0 and
   SCPN Control 0.24.0, and that SCPN Control 0.24.0 requires SPO
   `>=1.4.3,<1.5`.

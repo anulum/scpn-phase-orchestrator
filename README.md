@@ -372,7 +372,7 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Rust kernel files | 132 |
 | Optional extras | 24 |
 | Python test files | 1130 |
-| Public documentation pages | 245 |
+| Public documentation pages | 246 |
 | GitHub Actions workflows | 20 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artifacts.
