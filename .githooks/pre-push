@@ -26,6 +26,15 @@ else
     VENV_PYTHON="python3"
 fi
 
+# Git writes the pushed refs on standard input once; keep them for every check.
+push_lines="$(cat)"
+
+# 0. Private-path guard over every commit of the pushed range and every pushed
+#    tip — fail closed. Coordination records, agent instruction files and
+#    docs/internal never leave this machine, even in a commit a later commit
+#    reverts.
+bash "$REPO_ROOT/tools/check_push_private_paths.sh" pre-push "$@" <<<"$push_lines"
+
 # Opt-in full local preflight (pre-directive behaviour).
 if [ "${SPO_PREPUSH_FULL:-0}" = "1" ]; then
     echo "pre-push: running full preflight (SPO_PREPUSH_FULL=1)..."
@@ -53,11 +62,11 @@ while read -r _local_ref local_oid _remote_ref remote_oid; do
     else
         ranges+=("$remote_oid..$local_oid")
     fi
-done
+done <<<"$push_lines"
 
 # Nothing on stdin (e.g. manual invocation) → scan @{upstream}..HEAD if set.
 if [ "${#ranges[@]}" -eq 0 ]; then
-    if upstream_range="$(git rev-parse --quiet --verify '@{upstream}' 2>/dev/null)"; then
+    if git rev-parse --quiet --verify '@{upstream}' >/dev/null 2>&1; then
         ranges+=("@{upstream}..HEAD")
     else
         ranges+=("HEAD")

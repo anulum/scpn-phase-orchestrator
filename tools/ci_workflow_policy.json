@@ -79,6 +79,7 @@
       "caller_needs": [],
       "jobs": [
         "security",
+        "private-paths",
         "cargo-audit",
         "cargo-deny",
         "rust-miri",
@@ -123,6 +124,7 @@
     "module-linkage",
     "hierarchy-transport-smoke",
     "security",
+    "private-paths",
     "rust-check",
     "hodge-native-coverage",
     "ffi-test",

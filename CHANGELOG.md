@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene
+
+- `tools/check_push_private_paths.sh` refuses a push that carries coordination
+  records, session logs, agent instruction and rules files, or files under
+  `.coordination/`, `04_ARCANE_SAPIENCE/`, `agentic-shared/`, `docs/internal/` or
+  an agent state directory.
+  Directory names match in any letter case and the last path segment counts,
+  so a symlink or submodule named like a private directory is refused too.
+  It reads every commit of the pushed range and every pushed tip, so a file
+  that one commit adds and a later commit deletes is still refused. Merge
+  commits are compared with each parent. Any git or input error refuses the
+  push.
+- The tracked pre-push hook runs the guard before its other checks. The
+  security-assurance CI category runs it as the `private-paths` job over the
+  pushed or pull-request range and the tree of the checked-out head; when
+  the previous tip cannot be read, as after a force-push, it reads the whole
+  history of the head.
+
 ### Fixed
 
 - **The quantum edge compiler now implements the Hamiltonian it claims.**
