@@ -51,12 +51,12 @@ server = [
 ]
 quantum = ["scpn-quantum-control>=0.1.0"]
 plasma = ["scpn-control>=0.1.0"]
-fusion = ["scpn-fusion-core>=3.9.0"]
+fusion = ["scpn-fusion>=4.1,<5.0"]
 scpn-all = [
     "spo-kernel>=0.5.11",
     "scpn-quantum-control>=0.1.0",
     "scpn-control>=0.1.0",
-    "scpn-fusion-core>=3.9.0",
+    "scpn-fusion>=4.1,<5.0",
 ]
 queuewaves = [
     "fastapi>=0.136.1,<1.0",
@@ -177,9 +177,6 @@ Issues = "https://github.com/anulum/scpn-phase-orchestrator/issues"
 Documentation = "https://anulum.github.io/scpn-phase-orchestrator/"
 Changelog = "https://github.com/anulum/scpn-phase-orchestrator/blob/main/CHANGELOG.md"
 Discussions = "https://github.com/anulum/scpn-phase-orchestrator/discussions"
-
-[tool.uv]
-exclude-dependencies = ["scpn-fusion-core"]
 
 [tool.uv.sources]
 spo-kernel = { path = "spo-kernel/crates/spo-ffi" }

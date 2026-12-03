@@ -425,9 +425,9 @@ pip install scpn-phase-orchestrator[quantum]   # scpn-quantum-control
 pip install scpn-phase-orchestrator[otel]      # opentelemetry-api + opentelemetry-sdk
 ```
 
-The `[fusion]` extra requires `scpn-fusion-core`, a separate product that is not
-on public PyPI, so `pip install scpn-phase-orchestrator[fusion]` will not resolve
-from a public index; see the *PyPI availability boundary* section of the
+The `[fusion]` extra installs `scpn-fusion`, the public PyPI distribution of the
+separate SCPN Fusion Core product. The adapter itself exchanges the wire format
+and does not import it; see the *PyPI availability boundary* section of the
 [Install Profiles](install_profiles.md) guide.
 
 All adapters work without their extras installed -- they degrade to dict-based

@@ -75,6 +75,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   written, and no non-finite angle reaches the OpenQASM text. A binding that is
   not a mapping, or that has a key which is not a non-empty string, is refused
   with `ValueError`.
+- The `fusion` and `scpn-all` extras required `scpn-fusion-core>=3.9.0`, a name
+  that no index serves, so `pip install scpn-phase-orchestrator[fusion]` could
+  not resolve. They now require `scpn-fusion>=4.1,<5.0`, the PyPI distribution of
+  the SCPN Fusion Core product. 4.1 is the floor because it is the first release
+  with the producer API (`scpn_fusion.integrations`) that writes the envelopes
+  SPO reads; 4.0.0 installs but lacks it.
+  `[tool.uv] exclude-dependencies` no longer excludes the old name, and `uv.lock`
+  adds `scpn-fusion` 4.1.0 and nothing else.
+- The install guide's PyPI availability table, the adapters and installation
+  guides and the extensibility note name `scpn-fusion`. The
+  table records that `spo-kernel` (0.5.11) and `scpn-fusion` (4.1.0) are on public
+  PyPI, checked on 2026-12-03, in place of the earlier statement that neither was.
+- The install-profile guard now checks the separate-product extras against that
+  dated record and refuses the retired `scpn-fusion-core` name in `pyproject.toml`,
+  in the uv configuration and in the availability table.
 
 ### Tests
 

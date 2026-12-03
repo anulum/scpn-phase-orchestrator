@@ -71,7 +71,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `rust` | `spo-kernel` | Optional Rust FFI acceleration; build from this repository |
 | `quantum` | `scpn-quantum-control` | Quantum simulation adapter |
 | `plasma` | `scpn-control` | Plasma/tokamak control adapter |
-| `fusion` | `scpn-fusion-core` | Fusion equilibrium adapter |
+| `fusion` | `scpn-fusion` | Fusion equilibrium adapter |
 | `queuewaves` | `fastapi`, `uvicorn`, `httpx`, `websockets` | QueueWaves cascade detector server |
 | `nengo` | *(none -- pure-numpy LIF engine)* | Nengo-style SNN integration |
 | `lava` | *(none -- external runtime managed outside SPO)* | Lava schedule handoff and optional operator-managed runtime integration |
@@ -80,7 +80,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `otel` | `opentelemetry-api`, `opentelemetry-sdk` | OpenTelemetry tracing adapter |
 | `plot` | `matplotlib` | Coherence plots and reporting |
 | `notebook` | `jupyter`, `nbconvert`, `matplotlib` | Notebook demos |
-| `scpn-all` | `spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion-core` | All SCPN ecosystem packages |
+| `scpn-all` | `spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion` | All SCPN ecosystem packages |
 
 Install multiple extras:
 

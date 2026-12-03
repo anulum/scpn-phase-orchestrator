@@ -13,9 +13,6 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
-[manifest]
-excludes = ["scpn-fusion-core"]
-
 [[package]]
 name = "absl-py"
 version = "2.5.1"
@@ -4915,6 +4912,26 @@ wheels = [
 ]
 
 [[package]]
+name = "scpn-fusion"
+version = "4.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "matplotlib" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
+    { name = "pydantic" },
+    { name = "requests" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3a/19/617888ab98ea0758f25e5eec70a563e9b1169e7c76cf5baa940ef43620a8/scpn_fusion-4.1.0.tar.gz", hash = "sha256:f3ddf6ab05c6e0b77b0a6eb31a60d25fdff55cef84273c56ff2d18bb37c89ce2", size = 17126376, upload-time = "2026-11-12T15:32:43.567Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/45/8b/78eae2d597a536cffe11518e76806766958f19956c294b3231ab940a38c8/scpn_fusion-4.1.0-py3-none-any.whl", hash = "sha256:2774927a386de26735af7da69c81edbc1264c9d9fcca9a34043c621be5979aaf", size = 16447351, upload-time = "2026-11-12T15:32:40.239Z" },
+]
+
+[[package]]
 name = "scpn-phase-orchestrator"
 version = "1.5.0"
 source = { editable = "." }
@@ -4982,6 +4999,9 @@ full = [
     { name = "ripser" },
     { name = "rtamt" },
 ]
+fusion = [
+    { name = "scpn-fusion" },
+]
 jax = [
     { name = "diffrax" },
     { name = "equinox" },
@@ -5048,6 +5068,7 @@ rust = [
 ]
 scpn-all = [
     { name = "scpn-control" },
+    { name = "scpn-fusion" },
     { name = "scpn-quantum-control" },
     { name = "spo-kernel" },
 ]
@@ -5137,8 +5158,8 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.11,<2.0" },
     { name = "scpn-control", marker = "extra == 'plasma'", specifier = ">=0.1.0" },
     { name = "scpn-control", marker = "extra == 'scpn-all'", specifier = ">=0.1.0" },
-    { name = "scpn-fusion-core", marker = "extra == 'fusion'", specifier = ">=3.9.0" },
-    { name = "scpn-fusion-core", marker = "extra == 'scpn-all'", specifier = ">=3.9.0" },
+    { name = "scpn-fusion", marker = "extra == 'fusion'", specifier = ">=4.1,<5.0" },
+    { name = "scpn-fusion", marker = "extra == 'scpn-all'", specifier = ">=4.1,<5.0" },
     { name = "scpn-quantum-control", marker = "extra == 'quantum'", specifier = ">=0.1.0" },
     { name = "scpn-quantum-control", marker = "extra == 'scpn-all'", specifier = ">=0.1.0" },
     { name = "scpn-studio-platform", marker = "python_full_version >= '3.12' and extra == 'studio'", specifier = ">=0.11,<0.12" },

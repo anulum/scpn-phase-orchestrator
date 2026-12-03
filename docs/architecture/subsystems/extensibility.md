@@ -43,6 +43,6 @@ safety tiers: research / clinical / production.
 ## Cross-repo
 
 Optional extras map packs to siblings: `quantum → scpn-quantum-control`,
-`plasma → scpn-control`, `fusion → scpn-fusion-core (≥3.9.0)`,
+`plasma → scpn-control`, `fusion → scpn-fusion (≥4.1, <5.0)`,
 `studio → scpn-studio`. Domainpacks are file-based; there is no programmatic
 catalogue loader yet.

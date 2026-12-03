@@ -25,16 +25,17 @@ behaviour before production or benchmark runs.
 
 ## PyPI availability boundary
 
-The base package and most extras install from public PyPI. The source checkout
-resolves `spo-kernel` from `spo-kernel/crates/spo-ffi` through maturin. If an
-index does not supply the required kernel release, use that source-backed path.
-Separate product extras retain their own distribution requirements:
+The base package and every extra install from public PyPI; each separate product
+below was checked there on 2026-12-03. The source checkout resolves `spo-kernel`
+from `spo-kernel/crates/spo-ffi` through maturin, which is also the path to use
+when an index does not supply the required kernel release. Three extras pull in
+separate products:
 
 | Extra | Requires | Availability |
 | --- | --- | --- |
-| `rust` | `spo-kernel>=0.5.11` | `uv sync --locked --extra rust` builds the in-repo Rust workspace into this project's `.venv`. An already prepared environment can use `make bridge PYTHON=.venv/bin/python`. |
-| `fusion` | `scpn-fusion-core` | Not on public PyPI. A separate product, obtained from its own distribution channel. |
-| `scpn-all` | the two above, plus `scpn-quantum-control` and `scpn-control` | Kernel installation does not establish the availability or namespace compatibility of the other products. |
+| `rust` | `spo-kernel>=0.5.11` | On public PyPI (0.5.11, checked 2026-12-03). In the source checkout, `uv sync --locked --extra rust` builds the in-repo Rust workspace into this project's `.venv`; an already prepared environment can use `make bridge PYTHON=.venv/bin/python`. |
+| `fusion` | `scpn-fusion>=4.1,<5.0` | On public PyPI (4.1.0, checked 2026-12-03). It is the distribution of the separate SCPN Fusion Core product; SPO's Fusion adapter exchanges its wire format and does not import it. 4.1 is the first release with the producer API (`scpn_fusion.integrations`) that writes the envelopes SPO reads; 4.0.0 installs but lacks it. |
+| `scpn-all` | the two above, plus `scpn-quantum-control` and `scpn-control` | Installing them together does not establish that the products' versions and namespaces are compatible with each other. |
 
 Every other extra (`server`, `quantum`, `plasma`, `nn`, `mpc`, `eeg`, `cardiac`,
 `queuewaves`, `studio`, `otel`, `opcua`, `mqtt`, `pqc`, `plot`, `julia`,
