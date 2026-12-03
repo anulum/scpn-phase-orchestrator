@@ -69,18 +69,47 @@ edge_import = bridge.import_scpn_upde_edge(quantum_edge_payload)
 ```
 
 `build_quantum_compiler_manifest()` emits dependency-free OpenQASM 3 review
-text for Qiskit and PennyLane handoff. It records Z-frequency terms,
-symmetrised XY coupling terms, co-simulation parity evidence from deterministic
-term reconstruction, and SHA-256 hashes for the QASM and manifest payloads. It
-also runs the emitted text through `check_openqasm3()` (a dependency-free
-structural conformance checker), embedding the result under the manifest's
-`openqasm_conformance` key and a `qasm_parse_ok` flag in the parity evidence.
-The checker distinguishes gates that `stdgates.inc` defines from the two-qubit
-Pauli-rotation extensions (`rxx`/`ryy`) that Qiskit and PennyLane provide as
-builtins, so the manifest reports its use of backend extensions honestly rather
-than overclaiming pure-standard conformance. The manifest keeps QPU execution
-and live actuation disabled until an operator runs external simulator parity and
-target handoff checks.
+text for Qiskit and PennyLane handoff: one first-order Trotter step of
+exp(-i H dt) for scpn-quantum-control's Hamiltonian
+H = -sum_{i<j} K_sym[i,j] (X_i X_j + Y_i Y_j) - sum_i omega_i Z_i, with
+K_sym = (K + K^T)/2 and qubit 0 as the least significant bit. Each field term
+becomes `rz(-2 omega dt)`, and each XX and YY coupling term becomes an
+`rz(-2 K_sym dt)` between CNOTs in the X basis (for YY, conjugated by `s`),
+so the program uses only gates that `stdgates.inc` defines. The manifest
+(schema version 2) records the convention, the terms, and SHA-256 hashes for
+the QASM and manifest payloads.
+
+Angles are written as their shortest exact literal (for example `-0.09375` or
+`-1.6000000000000003e-13`), so the text round-trips every angle bit for bit and
+never prints a negative zero.
+
+The manifest's `status` is an evidence level, decided on the emitted program,
+not on the term list that produced it. Every gate call must match the expected
+skeleton with each rotation angle equal to -2 x coefficient x dt, and registers
+of up to eight qubits are simulated and compared with the Trotter step built
+from K and omega directly (spectral-norm distance at most 1e-9 after aligning
+the global phase). The manifest also records the `requested_evolution` (Trotter
+order, steps and total time: the bridge's `trotter_order` by default, or the
+QUANTUM edge's `trotter` block on import) beside the `emitted_evolution`, which
+is always one first-order step of `dt`:
+
+- `co_simulation_parity_passed`: the checks pass, the operator was simulated,
+  and the emitted step is the requested evolution;
+- `structural_parity_passed`: as above, but the register is too large to
+  simulate, so only the skeleton and the angles were checked;
+- `single_step_inspection`: the checks pass for the one emitted step, but the
+  request asks for a higher order, more steps or a longer time; this is an
+  explicit downgrade, never parity of the requested evolution;
+- `co_simulation_parity_failed`: a check failed. The emitted text also runs through `check_openqasm3()`, whose result is
+embedded under `openqasm_conformance`. The manifest keeps QPU execution and live
+actuation disabled until an operator runs external simulator parity and target
+handoff checks.
+
+`orchestrator_to_quantum(state, binding=...)` needs an explicit binding of the
+quantum specification's orchestrator oscillator IDs to UPDE layer indices. The
+binding must cover exactly the IDs the specification uses, checked with the
+specification's own inverse mapping, so a missing ID is refused instead of
+becoming a zero phase.
 
 `import_scpn_upde_edge()` accepts the QUANTUM `knm.scpn-upde.v1` payload only
 when its `scope_envelope` is `computational-agreement`, its K/omega and edge

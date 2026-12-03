@@ -34,8 +34,38 @@ __all__ = ["QuantumControlBridge"]
 
 TWO_PI = 2.0 * np.pi
 FloatArray: TypeAlias = NDArray[np.float64]
+ComplexArray: TypeAlias = NDArray[np.complex128]
 SCPN_UPDE_EDGE_SCHEMA = "knm.scpn-upde.v1"
 SCPN_UPDE_SCOPE_ENVELOPE = "computational-agreement"
+#: Registers up to this size are checked by simulating the emitted program's unitary.
+OPERATOR_PARITY_MAX_QUBITS = 8
+#: Largest accepted spectral-norm distance between the emitted program and the
+#: reference step.
+OPERATOR_PARITY_TOLERANCE = 1e-9
+#: Largest accepted difference between an emitted angle and its Hamiltonian angle:
+#: angles are rendered as their shortest exact literal, so none is accepted.
+ANGLE_PARITY_TOLERANCE = 0.0
+#: The Hamiltonian convention the compiler implements, recorded in every manifest.
+HAMILTONIAN_CONVENTION = (
+    "H = -sum_{i<j} K_sym[i,j] (X_i X_j + Y_i Y_j) - sum_i omega_i Z_i, "
+    "K_sym = (K + K^T)/2; "
+    "one first-order Trotter step exp(-i H dt): fields, then XX and YY per pair; "
+    "rz(t) = exp(-i t Z / 2); qubit 0 is the least significant bit"
+)
+_GATE_LINE = re.compile(
+    r"^(?P<gate>[a-z]+)(?:\((?P<angle>-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)\))?"
+    r" q\[(?P<a>[0-9]+)\](?:, q\[(?P<b>[0-9]+)\])?;$"
+)
+_PAULI: dict[str, ComplexArray] = {
+    "X": np.array([[0, 1], [1, 0]], dtype=np.complex128),
+    "Y": np.array([[0, -1j], [1j, 0]], dtype=np.complex128),
+    "Z": np.array([[1, 0], [0, -1]], dtype=np.complex128),
+}
+_ONE_QUBIT_GATES: dict[str, ComplexArray] = {
+    "h": np.array([[1, 1], [1, -1]], dtype=np.complex128) / np.sqrt(2.0),
+    "s": np.array([[1, 0], [0, 1j]], dtype=np.complex128),
+    "sdg": np.array([[1, 0], [0, -1j]], dtype=np.complex128),
+}
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -359,9 +389,16 @@ class QuantumControlBridge:
             Import evidence containing the coupling state and compiler manifest.
         """
         edge = _require_mapping(edge_payload, name="edge_payload")
-        knm, omegas, dt = self._validate_scpn_upde_edge(edge)
+        knm, omegas, dt, requested = self._validate_scpn_upde_edge(edge)
         coupling = self.import_knm(knm)
-        manifest = self.build_quantum_compiler_manifest(knm, omegas, dt=dt)
+        manifest = self.build_quantum_compiler_manifest(
+            knm,
+            omegas,
+            dt=dt,
+            requested_order=_int_field(requested, "trotter_order"),
+            requested_steps=_int_field(requested, "steps"),
+            requested_time=_float_field(requested, "time"),
+        )
         record: dict[str, object] = {
             "schema": "spo.quantum-control.scpn-upde-import.v1",
             "status": "accepted_computational_agreement",
@@ -388,6 +425,9 @@ class QuantumControlBridge:
         omegas: FloatArray,
         *,
         dt: float,
+        requested_order: int | None = None,
+        requested_steps: int = 1,
+        requested_time: float | None = None,
     ) -> dict[str, object]:
         """Return a deterministic OpenQASM handoff with parity evidence.
 
@@ -403,18 +443,44 @@ class QuantumControlBridge:
             Natural frequencies in rad/s, shape ``(N,)``.
         dt : float
             Integration step size.
+        requested_order : int or None
+            The Trotter order the caller asks for, an integer >= 1. ``None``
+            takes the bridge's own order.
+        requested_steps : int
+            The number of Trotter steps the caller asks for, an integer >= 1.
+        requested_time : float or None
+            The evolution time the caller asks for, finite and positive.
+            ``None`` takes ``dt * requested_steps``.
 
         Returns
         -------
         dict[str, object]
             The deterministic OpenQASM handoff with parity evidence.
+
+        Raises
+        ------
+        ValueError
+            If an input is invalid, including a requested order or step count
+            that is not an integer >= 1 (booleans and floats are refused) or a
+            requested time that is not finite and positive.
         """
         knm_array, omega_array = self._validate_compiler_inputs(knm, omegas, dt=dt)
+        order = (
+            self._trotter_order
+            if requested_order is None
+            else _require_positive_integer(requested_order, name="requested_order")
+        )
+        steps = _require_positive_integer(requested_steps, name="requested_steps")
+        time = (
+            float(dt * steps)
+            if requested_time is None
+            else _require_positive_real(requested_time, name="requested_time")
+        )
         frequency_terms: list[dict[str, object]] = [
             {
                 "qubit": idx,
                 "omega": float(omega_array[idx]),
-                "angle": float(omega_array[idx] * dt),
+                "angle": float(-2.0 * omega_array[idx] * dt),
             }
             for idx in range(self._n)
         ]
@@ -429,14 +495,28 @@ class QuantumControlBridge:
         )
         conformance = check_openqasm3(openqasm)
         parity["qasm_parse_ok"] = conformance.conformant
+        parity.update(_operator_parity(openqasm, knm_array, omega_array, dt=dt))
+        requested: dict[str, object] = {
+            "trotter_order": order,
+            "steps": steps,
+            "time": time,
+        }
+        emitted: dict[str, object] = {"trotter_order": 1, "steps": 1, "time": float(dt)}
         manifest: dict[str, object] = {
             "manifest_kind": "quantum_compiler_manifest",
-            "schema_version": 1,
-            "status": (
-                "co_simulation_parity_passed"
-                if parity["max_abs_frequency_error"] == 0.0
+            "schema_version": 2,
+            "hamiltonian_convention": HAMILTONIAN_CONVENTION,
+            "emitted_trotter_order": 1,
+            "requested_evolution": requested,
+            "emitted_evolution": emitted,
+            "status": _compiler_status(
+                checks_passed=parity["max_abs_frequency_error"] == 0.0
                 and parity["max_abs_coupling_error"] == 0.0
-                else "co_simulation_parity_failed"
+                and conformance.conformant
+                and parity["operator_parity_passed"] is True,
+                requested=requested,
+                emitted=emitted,
+                simulated=parity["operator_simulated"] is True,
             ),
             "target_backends": ["qiskit_openqasm3", "pennylane_qasm"],
             "n_qubits": self._n,
@@ -455,8 +535,7 @@ class QuantumControlBridge:
                 "run Qiskit or PennyLane simulator parity before QPU handoff",
             ],
         }
-        canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
-        manifest["manifest_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
+        manifest["manifest_sha256"] = _digest_mapping(manifest)
         return manifest
 
     def audit_qpu_target_readiness(
@@ -549,8 +628,7 @@ class QuantumControlBridge:
                 "submit QPU job only from an approved external operator workflow",
             ],
         }
-        canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
-        record["readiness_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
+        record["readiness_sha256"] = _digest_mapping(record)
         return record
 
     def build_hamiltonian(self, knm: FloatArray, omegas: FloatArray) -> object:
@@ -632,30 +710,77 @@ class QuantumControlBridge:
     def orchestrator_to_quantum(
         self,
         state: UPDEState,
+        *,
+        binding: dict[str, int] | None = None,
     ) -> FloatArray:
-        """Convert orchestrator UPDEState to quantum phase array.
+        """Convert orchestrator UPDEState to quantum phases through an explicit binding.
+
+        The quantum binding specification names its orchestrator oscillator IDs,
+        and the UPDE state carries layers, not those IDs. ``binding`` therefore
+        maps every orchestrator oscillator ID of the specification to the index
+        of the layer whose mean phase it takes. The binding must cover exactly
+        the IDs the specification uses: the bridge checks this with the
+        specification's own inverse mapping, so an ID the quantum side would
+        otherwise fill with zero is refused here.
 
         Parameters
         ----------
         state : UPDEState
             The current UPDE state.
+        binding : dict[str, int] or None
+            Orchestrator oscillator ID to layer index. Required.
 
         Returns
         -------
         FloatArray
             The quantum phase array for the UPDE state.
+
+        Raises
+        ------
+        ValueError
+            If no binding is given, the binding is not a mapping, a key is not
+            a non-empty string, a layer index is out of range, or the binding
+            does not cover exactly the orchestrator oscillator IDs of the
+            quantum specification.
         """
         payload = self.export_artifact(state)
+        layers = payload["layers"]
+        if binding is None:
+            raise ValueError(
+                "orchestrator_to_quantum needs an explicit binding of the quantum "
+                "specification's orchestrator oscillator IDs to UPDE layers"
+            )
+        checked: dict[str, int] = {}
+        for oscillator_id, layer in _require_mapping(binding, name="binding").items():
+            _require_non_empty_text(oscillator_id, name="binding key")
+            if (
+                isinstance(layer, bool)
+                or not isinstance(layer, int)
+                or not 0 <= layer < len(layers)
+            ):
+                raise ValueError(
+                    f"binding of {oscillator_id!r} names no layer of the state"
+                )
+            checked[oscillator_id] = layer
         from scpn_quantum_control import (  # noqa: PLC0415
             orchestrator_to_quantum_phases,
+            quantum_to_orchestrator_phases,
         )
 
-        layer_phases = {
-            f"layer_{i}": ls["psi"] for i, ls in enumerate(payload["layers"])
+        phases = {
+            oscillator_id: float(layers[layer]["psi"])
+            for oscillator_id, layer in checked.items()
         }
-        return np.asarray(
-            orchestrator_to_quantum_phases(layer_phases), dtype=np.float64
-        )
+        theta = np.asarray(orchestrator_to_quantum_phases(phases), dtype=np.float64)
+        required = set(quantum_to_orchestrator_phases(theta.copy()))
+        missing = sorted(required - set(checked))
+        extra = sorted(set(checked) - required)
+        if missing or extra:
+            raise ValueError(
+                "binding does not cover the quantum specification's oscillator IDs: "
+                f"missing {missing}, not in the specification {extra}"
+            )
+        return theta
 
     def quantum_to_orchestrator(
         self,
@@ -697,9 +822,20 @@ class QuantumControlBridge:
         *,
         dt: float,
     ) -> tuple[FloatArray, FloatArray]:
-        """Validate and normalise the quantum-compiler inputs, else raise."""
+        """Validate and normalise the quantum-compiler inputs, else raise.
+
+        Every rotation angle is at most ``2 * dt`` times the largest magnitude
+        in ``omegas`` and ``knm``; that bound must be finite, so no angle
+        overflows to infinity.
+        """
         knm_array, omega_array = self._validate_knm_omegas(knm, omegas)
-        _require_positive_real(dt, name="dt")
+        step = _require_positive_real(dt, name="dt")
+        largest = max(
+            (abs(float(value)) for value in (*omega_array.ravel(), *knm_array.ravel())),
+            default=0.0,
+        )
+        if not np.isfinite(largest * (2.0 * step)):
+            raise ValueError("omegas, knm and dt must give finite rotation angles")
         return knm_array, omega_array
 
     def _validate_knm_omegas(
@@ -724,7 +860,7 @@ class QuantumControlBridge:
     def _validate_scpn_upde_edge(
         self,
         edge: dict[str, object],
-    ) -> tuple[FloatArray, FloatArray, float]:
+    ) -> tuple[FloatArray, FloatArray, float, dict[str, object]]:
         """Validate a QUANTUM ``knm.scpn-upde`` edge for import."""
         if edge.get("schema") != SCPN_UPDE_EDGE_SCHEMA:
             raise ValueError("edge schema must be knm.scpn-upde.v1")
@@ -753,9 +889,9 @@ class QuantumControlBridge:
 
         trotter = _require_mapping(edge.get("trotter"), name="trotter")
         dt = _require_positive_real(trotter.get("dt"), name="trotter.dt")
-        _require_positive_real(trotter.get("time"), name="trotter.time")
-        _require_integer_field(trotter, "steps")
-        _require_integer_field(trotter, "order")
+        time = _require_positive_real(trotter.get("time"), name="trotter.time")
+        steps = _require_integer_field(trotter, "steps")
+        order = _require_integer_field(trotter, "order")
 
         digests = _require_mapping(edge.get("digests"), name="digests")
         expected_knm_digest = _numeric_digest(knm.tolist(), name="K_nm")
@@ -772,7 +908,12 @@ class QuantumControlBridge:
             _edge_content_digest(edge)
         ):
             raise ValueError("edge_sha256 does not match payload")
-        return knm.copy(), omegas.copy(), dt
+        requested: dict[str, object] = {
+            "trotter_order": order,
+            "steps": steps,
+            "time": time,
+        }
+        return knm.copy(), omegas.copy(), dt, requested
 
     def _quantum_coupling_terms(
         self,
@@ -791,7 +932,7 @@ class QuantumControlBridge:
                 coupling = 0.5 * (forward + reverse)
                 if coupling == 0.0:
                     continue
-                angle = coupling * dt
+                angle = -2.0 * coupling * dt
                 terms.append(
                     {
                         "source": source,
@@ -819,14 +960,10 @@ class QuantumControlBridge:
         for term in frequency_terms:
             lines.append(f"rz({_qasm_float(term['angle'])}) q[{term['qubit']}];")
         for term in coupling_terms:
-            source = term["source"]
-            target = term["target"]
-            lines.append(
-                f"rxx({_qasm_float(term['xx_angle'])}) q[{source}], q[{target}];"
-            )
-            lines.append(
-                f"ryy({_qasm_float(term['yy_angle'])}) q[{source}], q[{target}];"
-            )
+            source = _int_field(term, "source")
+            target = _int_field(term, "target")
+            lines.extend(_xx_block(source, target, _qasm_float(term["xx_angle"])))
+            lines.extend(_yy_block(source, target, _qasm_float(term["yy_angle"])))
         return "\n".join(lines) + "\n"
 
     def _quantum_compiler_parity(
@@ -854,18 +991,221 @@ class QuantumControlBridge:
                 abs(_float_field(term, "symmetric_coupling") - expected),
             )
         return {
-            "engine": "deterministic_xy_term_reconstruction",
+            "engine": "emitted_program_operator_check",
+            "coefficient_engine": "deterministic_xy_term_reconstruction",
             "max_abs_frequency_error": frequency_error,
             "max_abs_coupling_error": coupling_error,
             "term_count": len(frequency_terms) + len(coupling_terms),
         }
 
 
+def _xx_block(source: int, target: int, angle: str) -> list[str]:
+    """Return exp(-i angle XX / 2) in stdgates: rz between CNOTs in the X basis."""
+    return [
+        f"h q[{source}];",
+        f"h q[{target}];",
+        f"cx q[{source}], q[{target}];",
+        f"rz({angle}) q[{target}];",
+        f"cx q[{source}], q[{target}];",
+        f"h q[{source}];",
+        f"h q[{target}];",
+    ]
+
+
+def _yy_block(source: int, target: int, angle: str) -> list[str]:
+    """Return exp(-i angle YY / 2) in stdgates: the XX block conjugated by S."""
+    return [
+        f"sdg q[{source}];",
+        f"sdg q[{target}];",
+        *_xx_block(source, target, angle),
+        f"s q[{source}];",
+        f"s q[{target}];",
+    ]
+
+
+def _embed(n: int, factors: dict[int, ComplexArray]) -> ComplexArray:
+    """Return the n-qubit operator of single-qubit factors (qubit 0 lowest)."""
+    out: ComplexArray = np.array([[1.0 + 0.0j]], dtype=np.complex128)
+    for qubit in reversed(range(n)):
+        factor = factors.get(qubit, np.eye(2, dtype=np.complex128))
+        out = np.asarray(np.kron(out, factor), dtype=np.complex128)
+    return out
+
+
+def _term_step(
+    n: int, coefficient: float, paulis: dict[int, str], dt: float
+) -> ComplexArray:
+    """Return exp(-i h dt) for h = coefficient * P, P a Pauli string (P * P = I)."""
+    pauli = _embed(n, {qubit: _PAULI[name] for qubit, name in paulis.items()})
+    angle = coefficient * dt
+    identity = np.eye(2**n, dtype=np.complex128)
+    step: ComplexArray = np.asarray(
+        np.cos(angle) * identity - 1j * np.sin(angle) * pauli, dtype=np.complex128
+    )
+    return step
+
+
+def _reference_step(knm: FloatArray, omegas: FloatArray, dt: float) -> ComplexArray:
+    """Return the first-order Trotter step of exp(-i H dt), from K and omega."""
+    n = omegas.size
+    unitary = np.eye(2**n, dtype=np.complex128)
+    for qubit in range(n):
+        unitary = _term_step(n, -float(omegas[qubit]), {qubit: "Z"}, dt) @ unitary
+    for source in range(n):
+        for target in range(source + 1, n):
+            coupling = 0.5 * (float(knm[source, target]) + float(knm[target, source]))
+            if coupling != 0.0:
+                unitary = (
+                    _term_step(n, -coupling, {source: "X", target: "X"}, dt) @ unitary
+                )
+                unitary = (
+                    _term_step(n, -coupling, {source: "Y", target: "Y"}, dt) @ unitary
+                )
+    return unitary
+
+
+def _expected_lines(
+    knm: FloatArray, omegas: FloatArray, dt: float
+) -> list[tuple[str, float | None, tuple[int, ...]]]:
+    """Return (gate, angle, qubits) of every expected gate call, from K and omega."""
+    n = omegas.size
+    expected: list[tuple[str, float | None, tuple[int, ...]]] = [
+        ("rz", -2.0 * float(omegas[qubit]) * dt, (qubit,)) for qubit in range(n)
+    ]
+    for source in range(n):
+        for target in range(source + 1, n):
+            coupling = 0.5 * (float(knm[source, target]) + float(knm[target, source]))
+            if coupling == 0.0:
+                continue
+            angle = -2.0 * coupling * dt
+            for line in (
+                *_xx_block(source, target, "0.0"),
+                *_yy_block(source, target, "0.0"),
+            ):
+                gate, _, qubits = _parse_gate_line(line)
+                expected.append((gate, angle if gate == "rz" else None, qubits))
+    return expected
+
+
+def _parse_gate_line(line: str) -> tuple[str, float | None, tuple[int, ...]]:
+    """Return (gate, angle, qubits) of one emitted gate call, else raise."""
+    match = _GATE_LINE.match(line)
+    if match is None:
+        raise ValueError(f"unexpected OpenQASM gate line: {line!r}")
+    qubits = (
+        (int(match["a"]),) if match["b"] is None else (int(match["a"]), int(match["b"]))
+    )
+    angle = None if match["angle"] is None else float(match["angle"])
+    return match["gate"], angle, qubits
+
+
+def _program_unitary(lines: list[str], n: int) -> ComplexArray:
+    """Return the unitary of the emitted gate calls, simulated gate by gate."""
+    unitary = np.eye(2**n, dtype=np.complex128)
+    projector_0 = np.array([[1, 0], [0, 0]], dtype=np.complex128)
+    projector_1 = np.array([[0, 0], [0, 1]], dtype=np.complex128)
+    for line in lines:
+        gate, angle, qubits = _parse_gate_line(line)
+        if gate == "cx":
+            control, target = qubits
+            step = _embed(n, {control: projector_0}) + _embed(
+                n, {control: projector_1, target: _PAULI["X"]}
+            )
+        elif gate == "rz":
+            theta = 0.0 if angle is None else angle
+            step = _embed(
+                n, {qubits[0]: np.diag([np.exp(-0.5j * theta), np.exp(0.5j * theta)])}
+            )
+        else:
+            step = _embed(n, {qubits[0]: _ONE_QUBIT_GATES[gate]})
+        unitary = step @ unitary
+    return unitary
+
+
+def _operator_parity(
+    openqasm: str, knm: FloatArray, omegas: FloatArray, *, dt: float
+) -> dict[str, object]:
+    """Check the emitted program against the Hamiltonian, not against its term list.
+
+    Every gate call must match the expected skeleton, with each rotation angle
+    equal to -2 * coefficient * dt. Registers of up to
+    ``OPERATOR_PARITY_MAX_QUBITS`` qubits are also simulated and compared with
+    the first-order Trotter step of exp(-i H dt) built from K and omega.
+    """
+    n = omegas.size
+    lines = openqasm.strip().splitlines()[3:]
+    expected = _expected_lines(knm, omegas, dt)
+    angle_error = 0.0
+    skeleton_ok = len(lines) == len(expected)
+    if skeleton_ok:
+        for line, (gate, angle, qubits) in zip(lines, expected, strict=True):
+            try:
+                emitted_gate, emitted_angle, emitted_qubits = _parse_gate_line(line)
+            except ValueError:
+                skeleton_ok = False
+                break
+            if (emitted_gate, emitted_qubits) != (gate, qubits) or (
+                emitted_angle is None
+            ) != (angle is None):
+                skeleton_ok = False
+                break
+            if emitted_angle is not None and angle is not None:
+                angle_error = max(angle_error, abs(emitted_angle - angle))
+    operator_error: float | None = None
+    if skeleton_ok and n <= OPERATOR_PARITY_MAX_QUBITS:
+        emitted = _program_unitary(lines, n)
+        reference = _reference_step(knm, omegas, dt)
+        phase = np.angle(np.trace(reference.conj().T @ emitted))
+        operator_error = float(
+            np.linalg.norm(emitted - np.exp(1j * phase) * reference, 2)
+        )
+    passed = (
+        skeleton_ok
+        and angle_error <= ANGLE_PARITY_TOLERANCE
+        and (operator_error is None or operator_error <= OPERATOR_PARITY_TOLERANCE)
+    )
+    return {
+        "gate_skeleton_matches": skeleton_ok,
+        "max_abs_angle_error": angle_error if skeleton_ok else None,
+        "operator_error": operator_error,
+        "operator_simulated": operator_error is not None,
+        "operator_parity_passed": passed,
+    }
+
+
 def _qasm_float(value: object) -> str:
-    """Return a value rendered as an OpenQASM float literal."""
+    """Return a value as the shortest OpenQASM float literal that round-trips."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError("QASM angle must be numeric")
-    return f"{float(value):.12f}"
+    number = float(value)
+    if not np.isfinite(number):
+        raise ValueError("QASM angle must be finite")
+    return repr(number + 0.0)
+
+
+def _compiler_status(
+    *,
+    checks_passed: bool,
+    requested: dict[str, object],
+    emitted: dict[str, object],
+    simulated: bool,
+) -> str:
+    """Return the evidence level of a compiler manifest.
+
+    ``co_simulation_parity_passed`` only when the emitted program is the requested
+    evolution and its operator was simulated; ``structural_parity_passed`` when it
+    is the requested evolution but too large to simulate; ``single_step_inspection``
+    when the checks pass for the one emitted first-order step but the requested
+    order, step count or total time differ from it (an explicit downgrade, never
+    parity of the requested evolution).
+    """
+    if not checks_passed:
+        return "co_simulation_parity_failed"
+    if requested != emitted:
+        return "single_step_inspection"
+    if not simulated:
+        return "structural_parity_passed"
+    return "co_simulation_parity_passed"
 
 
 def _int_field(mapping: dict[str, object], key: str) -> int:

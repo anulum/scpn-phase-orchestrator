@@ -2749,7 +2749,7 @@ def benchmark_quantum_target_readiness_gate() -> dict[str, float | int | str]:
         require_non_executing=True,
         require_deterministic_hash=True,
     )
-    bridge = QuantumControlBridge(n_oscillators=3, trotter_order=2)
+    bridge = QuantumControlBridge(n_oscillators=3, trotter_order=1)
     knm = np.array(
         [
             [0.0, 0.1, 0.0],

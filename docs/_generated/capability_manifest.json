@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1130
+    "test_files": 1131
   },
   "documentation": {
     "public_pages": [
@@ -2756,6 +2756,7 @@
       "tests/test_quality_scorer_finite.py",
       "tests/test_quantum_bridge.py",
       "tests/test_quantum_bridge_live.py",
+      "tests/test_quantum_compiler_operator.py",
       "tests/test_quantum_control_bridge.py",
       "tests/test_queuewaves_check_scrapes.py",
       "tests/test_queuewaves_domainpack.py",

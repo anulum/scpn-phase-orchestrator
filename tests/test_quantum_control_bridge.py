@@ -253,8 +253,21 @@ class TestQuantumControlBridge:
 
         assert manifest == repeated
         assert manifest["manifest_kind"] == "quantum_compiler_manifest"
-        assert manifest["schema_version"] == 1
-        assert manifest["status"] == "co_simulation_parity_passed"
+        assert manifest["schema_version"] == 2
+        # Order 2 is asked; one first-order step is emitted: an inspection only.
+        assert manifest["status"] == "single_step_inspection"
+        assert manifest["requested_evolution"] == {
+            "trotter_order": 2,
+            "steps": 1,
+            "time": 0.125,
+        }
+        assert manifest["emitted_evolution"] == {
+            "trotter_order": 1,
+            "steps": 1,
+            "time": 0.125,
+        }
+        assert manifest["emitted_trotter_order"] == 1
+        assert "H = -sum_{i<j} K_sym[i,j]" in str(manifest["hamiltonian_convention"])
         assert manifest["target_backends"] == ["qiskit_openqasm3", "pennylane_qasm"]
         assert manifest["n_qubits"] == 2
         assert manifest["trotter_order"] == 2
@@ -263,26 +276,33 @@ class TestQuantumControlBridge:
         assert len(manifest["qasm_sha256"]) == 64
         assert "OPENQASM 3.0;" in manifest["openqasm"]
         assert "qubit[2] q;" in manifest["openqasm"]
-        assert "rz(0.125000000000) q[0];" in manifest["openqasm"]
-        assert "rz(-0.062500000000) q[1];" in manifest["openqasm"]
-        assert "rxx(0.046875000000) q[0], q[1];" in manifest["openqasm"]
-        assert "ryy(0.046875000000) q[0], q[1];" in manifest["openqasm"]
-        assert manifest["co_simulation_parity"] == {
-            "engine": "deterministic_xy_term_reconstruction",
-            "max_abs_frequency_error": 0.0,
-            "max_abs_coupling_error": 0.0,
-            "term_count": 3,
-            "qasm_parse_ok": True,
-        }
+        assert "rz(-0.25) q[0];" in manifest["openqasm"]
+        assert "rz(0.125) q[1];" in manifest["openqasm"]
+        assert "rz(-0.09375) q[1];" in manifest["openqasm"]
+        assert "rxx" not in manifest["openqasm"]
+        assert "ryy" not in manifest["openqasm"]
+        parity = manifest["co_simulation_parity"]
+        assert isinstance(parity, dict)
+        assert parity["engine"] == "emitted_program_operator_check"
+        assert parity["coefficient_engine"] == "deterministic_xy_term_reconstruction"
+        assert parity["max_abs_frequency_error"] == 0.0
+        assert parity["max_abs_coupling_error"] == 0.0
+        assert parity["term_count"] == 3
+        assert parity["qasm_parse_ok"] is True
+        assert parity["gate_skeleton_matches"] is True
+        assert parity["max_abs_angle_error"] == 0.0
+        assert parity["operator_simulated"] is True
+        assert parity["operator_error"] <= 1e-9
+        assert parity["operator_parity_passed"] is True
         conformance = manifest["openqasm_conformance"]
         assert conformance["conformant"] is True
         assert conformance["qasm_version"] == "3.0"
         assert conformance["qubit_registers"] == [{"name": "q", "size": 2}]
-        assert conformance["stdgates_used"] == ["rz"]
-        assert conformance["extension_gates_used"] == ["rxx", "ryy"]
-        assert conformance["uses_non_stdgates_extensions"] is True
+        assert conformance["stdgates_used"] == ["cx", "h", "rz", "s", "sdg"]
+        assert conformance["extension_gates_used"] == []
+        assert conformance["uses_non_stdgates_extensions"] is False
         assert conformance["issues"] == []
-        assert conformance["gate_call_count"] == 4
+        assert conformance["gate_call_count"] == 2 + 7 + 11
         assert manifest["operator_commands"] == [
             "review quantum_compiler_manifest.json",
             "run Qiskit or PennyLane simulator parity before QPU handoff",
@@ -389,13 +409,14 @@ class TestQuantumControlBridge:
                 "forward_coupling": 0.3,
                 "reverse_coupling": 0.5,
                 "symmetric_coupling": 0.4,
-                "xx_angle": pytest.approx(0.1),
-                "yy_angle": pytest.approx(0.1),
+                "xx_angle": pytest.approx(-0.2),
+                "yy_angle": pytest.approx(-0.2),
             }
         ]
         assert "q[0], q[1]" not in manifest["openqasm"]
         assert "q[0], q[2]" not in manifest["openqasm"]
-        assert "rxx(0.100000000000) q[1], q[2];" in manifest["openqasm"]
+        assert "cx q[1], q[2];" in manifest["openqasm"]
+        assert "rz(-0.2) q[2];" in manifest["openqasm"]
 
     def test_compiler_term_validation_rejects_nonnumeric_qasm_angle(self) -> None:
         bridge = QuantumControlBridge(n_oscillators=1)
@@ -862,13 +883,13 @@ class TestOptionalQuantumControlBackend:
             layer_phases: dict[str, float],
         ) -> NDArray[np.float64]:
             calls["to_quantum"] = dict(layer_phases)
-            return np.array([layer_phases["layer_0"], layer_phases["layer_1"]])
+            return np.array([layer_phases["first"], layer_phases["second"]])
 
         def quantum_to_orchestrator_phases(
             theta: NDArray[np.float64],
         ) -> dict[str, float]:
             calls["to_orchestrator"] = theta.copy()
-            return {"layer_0": float(theta[0]), "layer_1": float(theta[1])}
+            return {"first": float(theta[0]), "second": float(theta[1])}
 
         attrs.orchestrator_to_quantum_phases = orchestrator_to_quantum_phases
         attrs.quantum_to_orchestrator_phases = quantum_to_orchestrator_phases
@@ -882,16 +903,18 @@ class TestOptionalQuantumControlBackend:
             }
         )
 
-        quantum_theta = bridge.orchestrator_to_quantum(state)
+        quantum_theta = bridge.orchestrator_to_quantum(
+            state, binding={"first": 0, "second": 1}
+        )
         roundtrip = bridge.quantum_to_orchestrator(quantum_theta)
 
         assert calls["to_quantum"] == {
-            "layer_0": pytest.approx(0.25),
-            "layer_1": pytest.approx(1.25),
+            "first": pytest.approx(0.25),
+            "second": pytest.approx(1.25),
         }
         np.testing.assert_allclose(calls["to_orchestrator"], quantum_theta)
         np.testing.assert_allclose(quantum_theta, [0.25, 1.25])
-        assert roundtrip == {"layer_0": 0.25, "layer_1": 1.25}
+        assert roundtrip == {"first": 0.25, "second": 1.25}
 
     def test_phase_converters_require_optional_quantum_backend(
         self, monkeypatch: pytest.MonkeyPatch
@@ -902,7 +925,7 @@ class TestOptionalQuantumControlBackend:
         state = bridge.import_artifact({"phases": [0.25, 1.25], "fidelity": 0.5})
 
         with pytest.raises(ImportError, match="orchestrator_to_quantum_phases"):
-            bridge.orchestrator_to_quantum(state)
+            bridge.orchestrator_to_quantum(state, binding={"first": 0})
 
         with pytest.raises(ImportError, match="quantum_to_orchestrator_phases"):
             bridge.quantum_to_orchestrator(np.array([0.25, 1.25]))

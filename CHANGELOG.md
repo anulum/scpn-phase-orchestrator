@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The quantum edge compiler now implements the Hamiltonian it claims.**
+  `QuantumControlBridge.build_quantum_compiler_manifest()` emitted
+  `rz(omega*dt)`, `rxx(K*dt)` and `ryy(K*dt)`. For scpn-quantum-control's
+  H = -sum_{i<j} K_sym (XX + YY) - sum omega Z and rz(t) = exp(-i t Z / 2),
+  one step of exp(-i H dt) needs `-2 x coefficient x dt`, so every emitted
+  operator was wrong by a factor of -2 in its angles. The quantum group's
+  replay showed it: an exchange amplitude of -0.0799 against +0.1593, and a
+  distance of 0.2096 for a pure field. The angles are corrected; imported with
+  Qiskit, the emitted programs now equal exp(-i H dt) for commuting terms to
+  1e-15 and differ from it only by the first-order Trotter error otherwise.
+- **The compiler's parity status is decided on the emitted operator.** It was
+  decided by comparing copied coefficients, so a wrong operator reported
+  `co_simulation_parity_passed`. The status now requires every gate call to
+  match the expected skeleton with the Hamiltonian's angles, and simulates
+  registers of up to eight qubits against the Trotter step built from K and
+  omega. The manifest is schema version 2 and records the convention.
+- **The status says which evolution it covers.** The compiler emits one
+  first-order step of `dt`, yet a bridge set to order 2, or an edge asking for
+  four steps, reported parity. The manifest now records the requested and the
+  emitted evolution. Parity of the requested evolution needs them to match;
+  otherwise the status is `single_step_inspection`. A register above eight
+  qubits, checked structurally but not simulated, is
+  `structural_parity_passed`.
+- **Angles round-trip exactly.** They were printed with 12 decimals, so a
+  4e-13 coupling became `-0.000000000000`. Each angle is now its shortest exact
+  literal, and a negative zero is written as `0.0`. The QPU target-readiness
+  benchmark now builds its manifest with a first-order bridge, the order the
+  compiler emits, so its ready path is a genuine match.
+- **The emitted OpenQASM uses only `stdgates.inc`.** `rxx` and `ryy` are not
+  defined there, so the pinned OpenQASM 3 importers refused the programs. Each
+  coupling term is now an `rz` between CNOTs in the X basis (conjugated by `s`
+  for YY).
+- **`orchestrator_to_quantum()` no longer returns zeros for any input.** It
+  passed layer keys (`layer_0`, ...) that scpn-quantum-control's
+  `orchestrator_to_quantum_phases()` does not read, which filled all 18 phases
+  with zero, whatever the state. It now requires an explicit `binding` of the
+  specification's orchestrator oscillator IDs to UPDE layers, covering exactly
+  the IDs the specification uses, and refuses any other binding.
+- **Malformed compiler requests are refused.** A requested order or step count
+  that was a boolean or a float was cast to an integer, so `True` or `1.9`
+  became 1 and kept `co_simulation_parity_passed` on a bridge set to order 2;
+  a zero, negative, NaN or infinite request entered the hashed manifest. The
+  requested order and step count must now be integers of at least 1 and the
+  requested time finite and positive. Both manifest digests refuse NaN and
+  infinity, an angle bound that overflows is refused before any program is
+  written, and no non-finite angle reaches the OpenQASM text. A binding that is
+  not a mapping, or that has a key which is not a non-empty string, is refused
+  with `ValueError`.
+
 ### Tests
 
 - Three Stuart-Landau parity tests were marked expected-to-fail with reasons

@@ -58,6 +58,30 @@ def _make_state() -> UPDEState:
     )
 
 
+def _install_fake_binding(
+    monkeypatch: pytest.MonkeyPatch, captured: dict[str, object]
+) -> None:
+    """Install a fake quantum module whose specification uses the IDs a, b and c."""
+
+    def fake_orchestrator_to_quantum_phases(
+        payload: Mapping[str, object],
+    ) -> np.ndarray:
+        """Record the bound phases and return two reduced phases."""
+        captured["payload"] = dict(payload)
+        return np.array([0.1, 0.2], dtype=np.float64)
+
+    def fake_quantum_to_orchestrator_phases(theta: object) -> dict[str, float]:
+        """Return the specification's IDs, as the real inverse mapping does."""
+        values = np.asarray(theta, dtype=np.float64)
+        return {"a": float(values[0]), "b": float(values[1]), "c": float(values[0])}
+
+    _install_fake_quantum_module(
+        monkeypatch,
+        orchestrator_to_quantum_phases=fake_orchestrator_to_quantum_phases,
+        quantum_to_orchestrator_phases=fake_quantum_to_orchestrator_phases,
+    )
+
+
 def _install_fake_quantum_module(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -244,7 +268,7 @@ class TestQuantumBridgeAdapterLocal:
         omegas = np.array([0.4, 0.5, 0.6], dtype=np.float64)
         manifest = bridge.build_quantum_compiler_manifest(knm, omegas, dt=0.2)
         assert manifest["manifest_kind"] == "quantum_compiler_manifest"
-        assert manifest["schema_version"] == 1
+        assert manifest["schema_version"] == 2
         assert manifest["n_qubits"] == 3
         assert manifest["status"] == "co_simulation_parity_passed"
         assert manifest["qpu_execution_permitted"] is False
@@ -273,22 +297,66 @@ class TestQuantumBridgeDependencyShim:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         captured: dict[str, object] = {}
-
-        def fake_orchestrator_to_quantum_phases(
-            payload: Mapping[str, object],
-        ) -> np.ndarray:
-            captured["payload"] = dict(payload)
-            return np.array([0.1, 0.2], dtype=np.float64)
-
-        _install_fake_quantum_module(
-            monkeypatch,
-            orchestrator_to_quantum_phases=fake_orchestrator_to_quantum_phases,
-        )
+        _install_fake_binding(monkeypatch, captured)
 
         bridge = QuantumControlBridge(n_oscillators=4)
-        phases = bridge.orchestrator_to_quantum(_make_state())
+        phases = bridge.orchestrator_to_quantum(
+            _make_state(), binding={"a": 0, "b": 1, "c": 0}
+        )
         np.testing.assert_allclose(phases, np.array([0.1, 0.2], dtype=np.float64))
-        assert captured["payload"] == {"layer_0": 0.5, "layer_1": 1.2}
+        assert captured["payload"] == {"a": 0.5, "b": 1.2, "c": 0.5}
+
+    def test_orchestrator_to_quantum_refuses_without_a_binding(self) -> None:
+        bridge = QuantumControlBridge(n_oscillators=4)
+        with pytest.raises(ValueError, match="needs an explicit binding"):
+            bridge.orchestrator_to_quantum(_make_state())
+
+    @pytest.mark.parametrize("binding", [["a"], ("a", 0), "a"])
+    def test_orchestrator_to_quantum_refuses_a_binding_that_is_no_mapping(
+        self, binding: Any
+    ) -> None:
+        bridge = QuantumControlBridge(n_oscillators=4)
+        with pytest.raises(ValueError, match="binding must be a mapping"):
+            bridge.orchestrator_to_quantum(_make_state(), binding=binding)
+
+    @pytest.mark.parametrize(
+        "binding", [{1: 0}, {"a": 0, 1: 0}, {"": 0}, {"  ": 0}, {"a\x01": 0}]
+    )
+    def test_orchestrator_to_quantum_refuses_a_key_that_is_no_identifier(
+        self, binding: Any
+    ) -> None:
+        bridge = QuantumControlBridge(n_oscillators=4)
+        with pytest.raises(ValueError, match="binding key must"):
+            bridge.orchestrator_to_quantum(_make_state(), binding=binding)
+
+    @pytest.mark.parametrize("layer", [2, -1, True])
+    def test_orchestrator_to_quantum_refuses_a_binding_to_no_layer(
+        self, layer: int
+    ) -> None:
+        bridge = QuantumControlBridge(n_oscillators=4)
+        with pytest.raises(ValueError, match="names no layer"):
+            bridge.orchestrator_to_quantum(_make_state(), binding={"a": layer})
+
+    @pytest.mark.parametrize(
+        ("binding", "message"),
+        [
+            ({"a": 0, "b": 1}, r"missing \['c'\], not in the specification \[\]"),
+            (
+                {"a": 0, "b": 1, "c": 0, "d": 1},
+                r"missing \[\], not in the specification \['d'\]",
+            ),
+        ],
+    )
+    def test_orchestrator_to_quantum_refuses_an_incomplete_or_foreign_binding(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        binding: dict[str, int],
+        message: str,
+    ) -> None:
+        _install_fake_binding(monkeypatch, {})
+        bridge = QuantumControlBridge(n_oscillators=4)
+        with pytest.raises(ValueError, match=message):
+            bridge.orchestrator_to_quantum(_make_state(), binding=binding)
 
     def test_orchestrator_to_quantum_contract_import_fails_if_contract_missing(
         self,
@@ -297,7 +365,7 @@ class TestQuantumBridgeDependencyShim:
         _install_fake_quantum_module(monkeypatch)
         bridge = QuantumControlBridge(n_oscillators=4)
         with pytest.raises(ImportError, match="orchestrator_to_quantum_phases"):
-            bridge.orchestrator_to_quantum(_make_state())
+            bridge.orchestrator_to_quantum(_make_state(), binding={"a": 0})
 
     def test_quantum_to_orchestrator_honours_contract_with_fake_dependency(
         self,
@@ -457,16 +525,44 @@ class TestQuantumBridgeLive:
     """Paths that dispatch into the scpn_quantum_control library."""
 
     def test_orchestrator_to_quantum_roundtrip(self) -> None:
+        from scpn_quantum_control import quantum_to_orchestrator_phases
+
         bridge = QuantumControlBridge(n_oscillators=4)
         state = _make_state()
+        identifiers = sorted(quantum_to_orchestrator_phases(np.zeros(18)))
+        binding = {
+            oscillator_id: index % 2 for index, oscillator_id in enumerate(identifiers)
+        }
 
-        q_phases = bridge.orchestrator_to_quantum(state)
-        bridge = QuantumControlBridge(n_oscillators=len(q_phases))
-        assert isinstance(q_phases, np.ndarray)
-        assert q_phases.ndim == 1
+        q_phases = bridge.orchestrator_to_quantum(state, binding=binding)
+        rotated = UPDEState(
+            layers=[
+                LayerState(R=layer.R, psi=layer.psi + 0.625) for layer in state.layers
+            ],
+            cross_layer_alignment=state.cross_layer_alignment,
+            stability_proxy=state.stability_proxy,
+            regime_id=state.regime_id,
+        )
+        turned = bridge.orchestrator_to_quantum(rotated, binding=binding)
+        assert q_phases.shape == (18,)
+        assert not np.allclose(q_phases, 0.0)
+        np.testing.assert_allclose(
+            np.angle(np.exp(1j * (turned - q_phases))), 0.625, atol=1e-12
+        )
 
-        result = bridge.quantum_to_orchestrator(q_phases)
-        assert isinstance(result, dict)
+        result = QuantumControlBridge(n_oscillators=18).quantum_to_orchestrator(
+            q_phases
+        )
+        assert set(result) == set(identifiers)
+
+    def test_orchestrator_to_quantum_refuses_an_incomplete_binding(self) -> None:
+        from scpn_quantum_control import quantum_to_orchestrator_phases
+
+        bridge = QuantumControlBridge(n_oscillators=4)
+        identifiers = sorted(quantum_to_orchestrator_phases(np.zeros(18)))
+        binding = dict.fromkeys(identifiers[1:], 0)
+        with pytest.raises(ValueError, match="missing"):
+            bridge.orchestrator_to_quantum(_make_state(), binding=binding)
 
     def test_build_hamiltonian_returns_object(self) -> None:
         bridge = QuantumControlBridge(n_oscillators=3)
