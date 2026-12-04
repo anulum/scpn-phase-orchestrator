@@ -134,8 +134,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tools/check_push_private_paths.sh` refuses a push that carries coordination
   records, session logs, agent instruction and rules files, or files under
-  `.coordination/`, `04_ARCANE_SAPIENCE/`, `agentic-shared/`, `docs/internal/` or
-  an agent state directory.
+  the private coordination, memory, shared-agent and internal-documentation
+  directories or an agent state directory.
   Directory names match in any letter case and the last path segment counts,
   so a symlink or submodule named like a private directory is refused too.
   It reads every commit of the pushed range and every pushed tip, so a file
