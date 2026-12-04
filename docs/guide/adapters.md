@@ -127,13 +127,43 @@ authoritative `spo.quantum-control.scpn-upde-import.v2` record. Its `status` is
 evolution), and its `import_sha256` binds `compiler_manifest_sha256`. Read it
 back with `read_scpn_upde_import_v2()`. It rebuilds the embedded manifest from its
 own inputs, binds the record to that rebuild, and requires exactly the v2 fields,
-so a record bound to another import's manifest, a rehashed edit, a fabricated
-manifest or any missing or extra field is refused. The record carries the
+so a record bound to another import's manifest, a manifest edited without its
+rebuild, or any missing or extra field is refused. That establishes consistency,
+not authenticity: the rebuild binds the forward and reverse couplings of every
+pair whose average yields a term, but the diagonal of K and any pair whose
+average yields no term are bound only by `import_sha256`, which any holder can
+recompute. Re-import the source edge to authenticate the whole K (below). The
+record carries the
 admitted coupling matrix as `coupling_knm`; the reader rebuilds the manifest from
 it and returns a `CouplingState` rehydrated from it, refusing a carried
 `coupling_state` that differs in any field, the amplitude coupling `knm_r`
 included. Store or send the record with
 `encode_scpn_upde_import_v2()`, whose canonical bytes leave the live object out.
+
+Two record bodies carry the one schema ID `spo.quantum-control.scpn-upde-import.v2`:
+the first body, without `coupling_knm`, and the matrix-bearing body. Neither
+reader accepts the other's records, so stored records are carried by the
+`spo.quantum-control.import-receipt-envelope.v1` envelope in
+`scpn_phase_orchestrator.adapters.quantum_import_receipt`. The envelope links the
+receipt's exact bytes by SHA-256 and length and names its reader profile
+(`scpn-upde-import-v2-pre-matrix`, read by `read_scpn_upde_import_v2_pre_matrix()`,
+or `scpn-upde-import-v2-matrix-bearing`), its issuer, its source edge (canonical
+digest plus the raw artifact's digest, length and provenance), its subject digests,
+its lineage and an optional predecessor. `receive_import_receipt()` checks the
+envelope and the receipt bytes before any re-derivation and refuses with a typed
+`ImportReceiptError` (`envelope-bytes`, `missing-custody`, `unsupported-profile`,
+`receipt-bytes`, `conflicting-shape-revision`, `semantic-mismatch`, each with a
+subreason). A reading establishes local consistency only; issuer authority is
+never established by SPO, a predecessor is an annotation, and both permissions
+stay false. `verify_import_receipt_against_source()` re-imports the source edge
+and compares the whole K. A receipt's portable form is its exact bytes: an
+ordinary JSON re-serialisation changes number tokens and no longer matches the
+envelope. A manifest's `co_simulation_parity.operator_error` is measured by the
+host and its last bits depend on the BLAS kernel, so every reader compares the
+rebuilt manifest field by field except that value, which must give the same
+parity verdict, and source re-import compares
+`compiler_manifest_content_sha256()` instead of a host-bound digest. The ceilings (4096-byte envelope, 65,536-byte receipt and source,
+nesting depth 16) are provisional and apply to these artifacts only.
 
 `receive_static_v2_request()` receives a `knm.scpn-upde.v2` static evolution
 request as exact bytes and returns its verified schedule. The bytes must be their

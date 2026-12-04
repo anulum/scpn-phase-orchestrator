@@ -13,9 +13,10 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
         # Preserve exact upstream bytes and their SHA-256: the FUSION evidence
-        # envelope, and the producer's canonical static evolution requests, whose
-        # canonical form has no trailing newline.
-        exclude: ^(tests/fixtures/producer_source/torax_runtime_review_envelope_v1\.json|tests/fixtures/quantum_static_v2/requests/[^/]+\.json)$
+        # envelope, the producer's canonical static evolution requests, and the
+        # canonical import receipts, their re-serialised copies and their
+        # envelopes, none of which has a trailing newline.
+        exclude: ^(tests/fixtures/producer_source/torax_runtime_review_envelope_v1\.json|tests/fixtures/quantum_static_v2/requests/[^/]+\.json|tests/fixtures/quantum_import_receipt/(matrix_bearing|node_rewritten|envelopes)/[^/]+\.json)$
       - id: check-yaml
         args: [--unsafe]
         exclude: ^deploy/helm/templates/

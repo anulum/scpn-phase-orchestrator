@@ -424,9 +424,9 @@ def receive_static_v2_request(payload: object) -> StaticV2Schedule:
     """
     if not isinstance(payload, (bytes, bytearray)):
         raise StaticV2RequestError("canonical-request-bytes")
-    data = bytes(payload)
-    if len(data) > _MAX_BYTES:
+    if len(payload) > _MAX_BYTES:
         raise StaticV2RequestError("request-byte-budget")
+    data = bytes(payload)
     try:
         decoded = json.loads(
             data.decode("ascii"),

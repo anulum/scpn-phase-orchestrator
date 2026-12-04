@@ -93,6 +93,10 @@ phase-state exports from entering downstream review paths.
 
 ::: scpn_phase_orchestrator.adapters.quantum_static_v2
 
+### Import Receipt Envelope
+
+::: scpn_phase_orchestrator.adapters.quantum_import_receipt
+
 ### OpenQASM 3 Conformance
 
 `check_openqasm3` statically validates the structural conformance of the

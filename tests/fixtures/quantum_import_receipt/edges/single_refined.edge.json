@@ -1,0 +1,53 @@
+{
+  "K_nm": [
+    [
+      0.0,
+      0.72,
+      -0.31
+    ],
+    [
+      0.72,
+      0.0,
+      0.53
+    ],
+    [
+      -0.31,
+      0.53,
+      0.0
+    ]
+  ],
+  "claim_boundary": "Paper-27 K_nm is provisional and non-canonical; this edge asserts computational agreement only.",
+  "compiler": {
+    "depth": 1,
+    "kind": "qiskit-pauli-evolution",
+    "num_qubits": 3,
+    "operation_counts": {
+      "PauliEvolution": 1
+    }
+  },
+  "consumer": "scpn-phase-orchestrator",
+  "digests": {
+    "K_nm_sha256": "47039d2e0011b8524f9cef3a2693658e8faf35d0e1c8378c1f7e2304980819bd",
+    "omega_sha256": "e0267e68386e842d08bb5ffb05d7f71c7ed03330796506339c0945a8e753fe8b"
+  },
+  "edge_sha256": "b7ef06822fb3a64dcf9c3e4b3ede5ff1006efdf887be2b296fed74fe3c6ebd86",
+  "n_oscillators": 3,
+  "omega": [
+    0.21,
+    -0.49,
+    0.83
+  ],
+  "permissions": {
+    "actuation_permitted": false,
+    "qpu_execution_permitted": false
+  },
+  "producer": "scpn-quantum-control",
+  "schema": "knm.scpn-upde.v1",
+  "scope_envelope": "computational-agreement",
+  "trotter": {
+    "dt": 0.155,
+    "order": 1,
+    "steps": 1,
+    "time": 0.155
+  }
+}

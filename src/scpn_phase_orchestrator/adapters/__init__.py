@@ -69,8 +69,18 @@ from scpn_phase_orchestrator.adapters.plasma_control_bridge import PlasmaControl
 from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
     QuantumControlBridge,
+    compiler_manifest_content_sha256,
     encode_scpn_upde_import_v2,
     read_scpn_upde_import_v2,
+    read_scpn_upde_import_v2_pre_matrix,
+)
+from scpn_phase_orchestrator.adapters.quantum_import_receipt import (
+    ImportReceiptError,
+    ImportReceiptReading,
+    SourceReimport,
+    build_import_receipt_envelope,
+    receive_import_receipt,
+    verify_import_receipt_against_source,
 )
 from scpn_phase_orchestrator.adapters.quantum_static_v2 import (
     StaticV2RequestError,
@@ -170,6 +180,14 @@ __all__ = [
     "QuantumControlBridge",
     "read_scpn_upde_import_v2",
     "encode_scpn_upde_import_v2",
+    "read_scpn_upde_import_v2_pre_matrix",
+    "compiler_manifest_content_sha256",
+    "ImportReceiptError",
+    "ImportReceiptReading",
+    "SourceReimport",
+    "build_import_receipt_envelope",
+    "receive_import_receipt",
+    "verify_import_receipt_against_source",
     "receive_static_v2_request",
     "render_static_v2_openqasm",
     "StaticV2RequestError",

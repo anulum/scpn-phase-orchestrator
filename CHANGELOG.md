@@ -9,6 +9,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Import receipts travel as exact bytes under the new
+  `spo.quantum-control.import-receipt-envelope.v1` envelope
+  (`scpn_phase_orchestrator.adapters.quantum_import_receipt`). Two incompatible
+  record bodies share the `spo.quantum-control.scpn-upde-import.v2` schema ID, so
+  each is a named reader profile with its registered issuer: the first body,
+  read by the new `read_scpn_upde_import_v2_pre_matrix()` exactly as its issuing
+  reader did, and the matrix-bearing body. `receive_import_receipt()` checks size
+  and nesting before parsing, then integer-only canonical envelope bytes, the
+  receipt's length and digest, the declared profile and issuer, the receipt's
+  bytes and exact fields, and finally the profile's reader and the envelope's
+  subject and source, refusing with a typed `ImportReceiptError` reason and
+  subreason. The reading is immutable, establishes local consistency only, never
+  establishes issuer authority, and carries a predecessor as an annotation.
+  `verify_import_receipt_against_source()` re-imports the source edge within its
+  own ceilings and compares the whole K, which catches a forged diagonal or an
+  uncoupled antisymmetric pair that the manifest rebuild cannot see.
+  `build_import_receipt_envelope()` writes the envelope.
+
+### Fixed
+
+- Import records and readiness audits could not be read on another CPU. A
+  compiler manifest's `manifest_sha256` covers
+  `co_simulation_parity.operator_error`, the norm of a difference of matrix
+  exponentials whose last bits depend on the BLAS kernel, so the readers'
+  manifest rebuild matched only on a host with the issuer's kernel. The rebuild
+  now compares every field exactly except that one measured value, which must
+  be finite, non-negative and give the same verdict against
+  `OPERATOR_PARITY_TOLERANCE` as this host's measurement; the stored bytes stay
+  bound by their own digest. A refusal names availability, value or verdict.
+  New `compiler_manifest_content_sha256()` digests the host-independent content.
+
 - New `receive_static_v2_request()` for the `knm.scpn-upde.v2` static evolution
   request. It takes the request as exact bytes and refuses, with a typed
   `StaticV2RequestError.reason`, bytes over the 16,384-byte profile budget,
@@ -50,7 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   out. The reader rebuilds the embedded manifest like the readiness audit, binds
   the record to that rebuild, and requires exactly the v2 fields with the
   accepted edge schema, scope, a SHA-256 `edge_sha256` and the manifest's
-  register size, so a rehashed or fabricated record is refused. The v1 record
+  register size, so a record bound to another manifest is refused. (Corrected:
+  this establishes consistency, not authenticity; the diagonal of K and pairs
+  whose average yields no term are bound only by `import_sha256`, and the whole
+  K is authenticated by re-importing the source edge.) The v1 record
   and its status stay as released.
 - The v2 record also carries the admitted coupling matrix as `coupling_knm`,
   inside `import_sha256`. The reader rebuilds the compiler manifest from that

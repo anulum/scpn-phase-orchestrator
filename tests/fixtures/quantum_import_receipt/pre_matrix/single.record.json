@@ -1,0 +1,132 @@
+{
+  "accepted_schema": "knm.scpn-upde.v1",
+  "actuation_permitted": false,
+  "compiler_manifest": {
+    "actuation_permitted": false,
+    "co_simulation_parity": {
+      "coefficient_engine": "deterministic_xy_term_reconstruction",
+      "engine": "emitted_program_operator_check",
+      "gate_skeleton_matches": true,
+      "max_abs_angle_error": 0.0,
+      "max_abs_coupling_error": 0.0,
+      "max_abs_frequency_error": 0.0,
+      "operator_error": 2.6994888927155454e-15,
+      "operator_parity_passed": true,
+      "operator_simulated": true,
+      "qasm_parse_ok": true,
+      "term_count": 6
+    },
+    "coupling_terms": [
+      {
+        "forward_coupling": 0.72,
+        "reverse_coupling": 0.72,
+        "source": 0,
+        "symmetric_coupling": 0.72,
+        "target": 1,
+        "xx_angle": -0.44639999999999996,
+        "yy_angle": -0.44639999999999996
+      },
+      {
+        "forward_coupling": -0.31,
+        "reverse_coupling": -0.31,
+        "source": 0,
+        "symmetric_coupling": -0.31,
+        "target": 2,
+        "xx_angle": 0.1922,
+        "yy_angle": 0.1922
+      },
+      {
+        "forward_coupling": 0.53,
+        "reverse_coupling": 0.53,
+        "source": 1,
+        "symmetric_coupling": 0.53,
+        "target": 2,
+        "xx_angle": -0.3286,
+        "yy_angle": -0.3286
+      }
+    ],
+    "dt": 0.31,
+    "emitted_evolution": {
+      "steps": 1,
+      "time": 0.31,
+      "trotter_order": 1
+    },
+    "emitted_trotter_order": 1,
+    "frequency_terms": [
+      {
+        "angle": -0.13019999999999998,
+        "omega": 0.21,
+        "qubit": 0
+      },
+      {
+        "angle": 0.3038,
+        "omega": -0.49,
+        "qubit": 1
+      },
+      {
+        "angle": -0.5146,
+        "omega": 0.83,
+        "qubit": 2
+      }
+    ],
+    "hamiltonian_convention": "H = -sum_{i<j} K_sym[i,j] (X_i X_j + Y_i Y_j) - sum_i omega_i Z_i, K_sym = (K + K^T)/2; one first-order Trotter step exp(-i H dt): fields, then XX and YY per pair; rz(t) = exp(-i t Z / 2); qubit 0 is the least significant bit",
+    "manifest_kind": "quantum_compiler_manifest",
+    "manifest_sha256": "f69a5c36c7fe6114f567943e2f0d64a4e7c186e7f1ffc335c8548f9ba201f909",
+    "n_qubits": 3,
+    "openqasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[3] q;\nrz(-0.13019999999999998) q[0];\nrz(0.3038) q[1];\nrz(-0.5146) q[2];\nh q[0];\nh q[1];\ncx q[0], q[1];\nrz(-0.44639999999999996) q[1];\ncx q[0], q[1];\nh q[0];\nh q[1];\nsdg q[0];\nsdg q[1];\nh q[0];\nh q[1];\ncx q[0], q[1];\nrz(-0.44639999999999996) q[1];\ncx q[0], q[1];\nh q[0];\nh q[1];\ns q[0];\ns q[1];\nh q[0];\nh q[2];\ncx q[0], q[2];\nrz(0.1922) q[2];\ncx q[0], q[2];\nh q[0];\nh q[2];\nsdg q[0];\nsdg q[2];\nh q[0];\nh q[2];\ncx q[0], q[2];\nrz(0.1922) q[2];\ncx q[0], q[2];\nh q[0];\nh q[2];\ns q[0];\ns q[2];\nh q[1];\nh q[2];\ncx q[1], q[2];\nrz(-0.3286) q[2];\ncx q[1], q[2];\nh q[1];\nh q[2];\nsdg q[1];\nsdg q[2];\nh q[1];\nh q[2];\ncx q[1], q[2];\nrz(-0.3286) q[2];\ncx q[1], q[2];\nh q[1];\nh q[2];\ns q[1];\ns q[2];\n",
+    "openqasm_conformance": {
+      "conformant": true,
+      "custom_gates_declared": [],
+      "extension_gates_used": [],
+      "gate_call_count": 57,
+      "includes": [
+        "stdgates.inc"
+      ],
+      "issue_count": 0,
+      "issues": [],
+      "qasm_version": "3.0",
+      "qubit_registers": [
+        {
+          "name": "q",
+          "size": 3
+        }
+      ],
+      "stdgates_used": [
+        "cx",
+        "h",
+        "rz",
+        "s",
+        "sdg"
+      ],
+      "unchecked_statement_count": 0,
+      "uses_non_stdgates_extensions": false
+    },
+    "operator_commands": [
+      "review quantum_compiler_manifest.json",
+      "run Qiskit or PennyLane simulator parity before QPU handoff"
+    ],
+    "qasm_sha256": "95016b21c3d3e628aef1b10acc1e1feac2a9d3669c50eb30fb0ca290a669d6df",
+    "qpu_execution_permitted": false,
+    "requested_evolution": {
+      "steps": 1,
+      "time": 0.31,
+      "trotter_order": 1
+    },
+    "schema_version": 2,
+    "status": "co_simulation_parity_passed",
+    "target_backends": [
+      "qiskit_openqasm3",
+      "pennylane_qasm"
+    ],
+    "trotter_order": 1
+  },
+  "compiler_manifest_sha256": "f69a5c36c7fe6114f567943e2f0d64a4e7c186e7f1ffc335c8548f9ba201f909",
+  "compiler_status": "co_simulation_parity_passed",
+  "edge_sha256": "ea0641c57d0afb9ccbd99f778121c3c8326d29d209eae1449f66256bd8e831a7",
+  "import_sha256": "c65b6e75ecc50e7fb16a1fb42ac93760213530602c6c0b52a04d047aba8ccebd",
+  "n_oscillators": 3,
+  "qpu_execution_permitted": false,
+  "schema": "spo.quantum-control.scpn-upde-import.v2",
+  "scope_envelope": "computational-agreement",
+  "status": "input_admitted"
+}

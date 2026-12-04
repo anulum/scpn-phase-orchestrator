@@ -412,3 +412,12 @@ def test_nesting_beyond_the_parser_depth_is_a_typed_refusal(data: bytes) -> None
     with pytest.raises(StaticV2RequestError) as caught:
         receive_static_v2_request(data)
     assert caught.value.reason == "canonical-request-bytes"
+
+
+def test_an_oversized_bytearray_is_refused_before_it_is_copied() -> None:
+    with pytest.raises(StaticV2RequestError) as caught:
+        receive_static_v2_request(bytearray(16385))
+    assert caught.value.reason == "request-byte-budget"
+    with pytest.raises(StaticV2RequestError) as inside:
+        receive_static_v2_request(bytearray(b" " * 16384))
+    assert inside.value.reason == "canonical-request-bytes"

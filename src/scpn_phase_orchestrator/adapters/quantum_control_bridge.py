@@ -35,6 +35,8 @@ __all__ = [
     "QuantumControlBridge",
     "encode_scpn_upde_import_v2",
     "read_scpn_upde_import_v2",
+    "read_scpn_upde_import_v2_pre_matrix",
+    "compiler_manifest_content_sha256",
 ]
 
 TWO_PI = 2.0 * np.pi
@@ -212,6 +214,96 @@ _IMPORT_V2_BODY_KEYS = frozenset(
 )
 
 
+#: The body of the first v2 record, written by SPO at commit 2259488a. It carries no
+#: ``coupling_knm`` and shares the ``import.v2`` schema ID with the matrix-bearing body.
+_IMPORT_V2_PRE_MATRIX_BODY_KEYS = _IMPORT_V2_BODY_KEYS - {"coupling_knm"}
+
+
+def read_scpn_upde_import_v2_pre_matrix(
+    record: dict[str, object],
+) -> dict[str, object]:
+    """Read a pre-matrix v2 import record exactly as its issuing reader did.
+
+    The first v2 record body (SPO commit 2259488a) carries no ``coupling_knm``
+    but uses the same ``spo.quantum-control.scpn-upde-import.v2`` schema ID as
+    the matrix-bearing body that :func:`read_scpn_upde_import_v2` reads. This
+    is that historical reader, kept so stored pre-matrix records stay readable.
+    Its checks are the original ones: exactly the pre-matrix fields, the v2
+    schema with ``status`` ``input_admitted``, both permissions false, the
+    accepted edge schema and scope, a SHA-256 ``edge_sha256``, the embedded
+    manifest rebuilt from its own inputs and bound by digest and status, an
+    ``n_oscillators`` equal to the manifest's register size, and an
+    ``import_sha256`` covering the body. The record cannot rehydrate a
+    coupling: no coupling is returned, and none is assumed.
+
+    Select this reader only through a verified profile, never by guessing from
+    a record's shape.
+
+    Parameters
+    ----------
+    record : dict[str, object]
+        A stored pre-matrix v2 import record.
+
+    Returns
+    -------
+    dict[str, object]
+        ``schema``, ``status``, ``compiler_status``, ``edge_sha256``,
+        ``compiler_manifest_sha256`` and ``import_sha256``.
+
+    Raises
+    ------
+    ValueError
+        If any check fails; the message names the failed check.
+    """
+    record = _require_mapping(record, name="import record")
+    keys = set(record) - {"coupling_state"}
+    expected = _IMPORT_V2_PRE_MATRIX_BODY_KEYS | {"compiler_manifest", "import_sha256"}
+    if keys != expected:
+        raise ValueError(
+            "import record fields differ from the pre-matrix v2 body: "
+            f"missing {sorted(expected - keys)}, unexpected {sorted(keys - expected)}"
+        )
+    if record["schema"] != SCPN_UPDE_IMPORT_V2_SCHEMA:
+        raise ValueError("import record is not the v2 schema")
+    if record["status"] != "input_admitted":
+        raise ValueError("import record status must be input_admitted")
+    if (
+        record["qpu_execution_permitted"] is not False
+        or record["actuation_permitted"] is not False
+    ):
+        raise ValueError("import record permissions must remain false")
+    if record["accepted_schema"] != SCPN_UPDE_EDGE_SCHEMA:
+        raise ValueError("import record accepted_schema is not the QUANTUM edge schema")
+    if record["scope_envelope"] != SCPN_UPDE_SCOPE_ENVELOPE:
+        raise ValueError("import record scope_envelope is not computational-agreement")
+    _require_sha256(record["edge_sha256"], name="edge_sha256")
+    manifest = _require_mapping(record["compiler_manifest"], name="compiler_manifest")
+    rederived = _rederive_compiler_manifest(manifest)
+    if record["compiler_manifest_sha256"] != rederived["manifest_sha256"]:
+        raise ValueError("import record is bound to a different compiler manifest")
+    if record["compiler_status"] != rederived["status"]:
+        raise ValueError("import record compiler_status differs from the manifest")
+    if (
+        _require_positive_integer(record["n_oscillators"], name="n_oscillators")
+        != rederived["n_qubits"]
+    ):
+        raise ValueError("import record n_oscillators differs from the manifest")
+    body = _import_v2_digest_body(record)
+    if _checked_digest(body, name="import record") != record["import_sha256"]:
+        raise ValueError("import record does not hash to its import_sha256")
+    return {
+        key: record[key]
+        for key in (
+            "schema",
+            "status",
+            "compiler_status",
+            "edge_sha256",
+            "compiler_manifest_sha256",
+            "import_sha256",
+        )
+    }
+
+
 def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
     """Verify a v2 import record and return what it establishes.
 
@@ -223,8 +315,15 @@ def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
     ``n_oscillators`` equal to the manifest's register size, both permissions
     false, the rebuilt manifest's digest and status, and an ``import_sha256``
     that covers all of that. A record bound to another import's manifest, a
-    rehashed edit, a fabricated manifest, or any missing or extra field is
+    manifest edited without its rebuild, or any missing or extra field is
     refused.
+
+    This establishes consistency, not authenticity. The rebuild binds the
+    forward and reverse couplings of every pair whose symmetric average yields
+    a term; the diagonal of K and any pair whose average yields no term are
+    bound only by ``import_sha256``, which any holder can recompute. To
+    authenticate the whole K, re-import the source edge with
+    ``quantum_import_receipt.verify_import_receipt_against_source``.
 
     Parameters
     ----------
@@ -374,17 +473,122 @@ def _same_coupling(value: object, expected: CouplingState) -> bool:
     return True
 
 
+def _manifest_content(manifest: dict[str, object]) -> dict[str, object]:
+    """Return a manifest without its digest and without its host-measured value.
+
+    ``co_simulation_parity.operator_error`` is the norm of a difference of
+    matrix exponentials; its last units in the last place depend on the BLAS
+    kernel of the host that measured it. Every other field is deterministic.
+    """
+    content = {
+        key: value for key, value in manifest.items() if key != "manifest_sha256"
+    }
+    parity = content.get("co_simulation_parity")
+    if isinstance(parity, dict):
+        content["co_simulation_parity"] = {
+            key: value for key, value in parity.items() if key != "operator_error"
+        }
+    return content
+
+
+def compiler_manifest_content_sha256(manifest: dict[str, object]) -> str:
+    """Return the digest of a compiler manifest's host-independent content.
+
+    The digest covers the canonical manifest without its ``manifest_sha256``
+    and without ``co_simulation_parity.operator_error``, the one value whose
+    last bits depend on the BLAS kernel of the measuring host. Two hosts that
+    build the same manifest agree on this digest even when their
+    ``manifest_sha256`` values differ.
+
+    Parameters
+    ----------
+    manifest : dict[str, object]
+        A compiler manifest.
+
+    Returns
+    -------
+    str
+        The SHA-256 hex digest of the manifest's deterministic content.
+
+    Raises
+    ------
+    ValueError
+        If the manifest holds a value canonical JSON cannot carry.
+    """
+    return _checked_digest(_manifest_content(manifest), name="compiler manifest")
+
+
+def _check_measurement(stored: dict[str, object], rebuilt: dict[str, object]) -> None:
+    """Require a stored operator error to be valid and to agree with this host.
+
+    Runs before the content comparison, so a stored flag that contradicts its
+    own fields is named as such. The stored value must be present and absent
+    exactly when this
+    host's measurement is. When present it must be a float, finite,
+    non-negative and not negative zero, with the same verdict against
+    ``OPERATOR_PARITY_TOLERANCE`` as this host's measurement. The stored
+    ``operator_parity_passed`` must equal the builder's formula over the stored
+    fields: the gate skeleton matches, the angle error is within
+    ``ANGLE_PARITY_TOLERANCE``, and the operator error is absent or within
+    ``OPERATOR_PARITY_TOLERANCE``.
+
+    Raises
+    ------
+    ValueError
+        With a message naming availability, value, verdict or flag.
+    """
+    stored_entry = stored.get("co_simulation_parity")
+    if not isinstance(stored_entry, dict):
+        raise ValueError("manifest does not re-derive from its own inputs and program")
+    stored_parity = cast(dict[str, object], stored_entry)
+    rebuilt_parity = cast(dict[str, object], rebuilt["co_simulation_parity"])
+    measured = rebuilt_parity.get("operator_error")
+    if ("operator_error" in stored_parity) != ("operator_error" in rebuilt_parity) or (
+        stored_parity.get("operator_error") is None
+    ) != (measured is None):
+        raise ValueError(
+            "manifest operator_error availability differs from this host's measurement"
+        )
+    value = stored_parity.get("operator_error")
+    if value is not None:
+        if not isinstance(value, float) or not np.isfinite(value) or np.signbit(value):
+            raise ValueError(
+                "manifest operator_error is not a finite non-negative float"
+            )
+        if (value <= OPERATOR_PARITY_TOLERANCE) != (
+            float(cast(float, measured)) <= OPERATOR_PARITY_TOLERANCE
+        ):
+            raise ValueError(
+                "manifest operator_error verdict differs from this host's measurement"
+            )
+    angle = stored_parity.get("max_abs_angle_error")
+    expected_passed = (
+        stored_parity.get("gate_skeleton_matches") is True
+        and isinstance(angle, float)
+        and angle <= ANGLE_PARITY_TOLERANCE
+        and (value is None or value <= OPERATOR_PARITY_TOLERANCE)
+    )
+    if stored_parity.get("operator_parity_passed") is not expected_passed:
+        raise ValueError(
+            "manifest operator_parity_passed contradicts its own parity fields"
+        )
+
+
 def _rederive_compiler_manifest(
     manifest: dict[str, object], *, knm: FloatArray | None = None
 ) -> dict[str, object]:
-    """Rebuild a compiler manifest from its own inputs and require identical bytes.
+    """Rebuild a compiler manifest from its own inputs and require its content.
 
-    The manifest's own digest is checked first. Then K (from each coupling
-    term's forward and reverse values), omega (from the frequency terms), the
-    step and the requested evolution are read from it, and a bridge of the
-    recorded size and Trotter order builds the manifest again, running the
-    program checks and the operator parity afresh. Only a manifest equal to its
-    rebuild is returned, so its status and permissions are the re-derived ones.
+    The manifest's own digest is checked first, so its stored bytes are bound.
+    Then K (from each coupling term's forward and reverse values), omega (from
+    the frequency terms), the step and the requested evolution are read from
+    it, and a bridge of the recorded size and Trotter order builds the manifest
+    again, running the program checks and the operator parity afresh. The
+    rebuild must equal the manifest in every field except
+    ``co_simulation_parity.operator_error``, whose last bits depend on the
+    host's BLAS kernel: that value must be finite, non-negative and give the
+    same verdict against ``OPERATOR_PARITY_TOLERANCE`` as this host's
+    measurement. The verified stored manifest is returned.
 
     Raises
     ------
@@ -448,9 +652,14 @@ def _rederive_compiler_manifest(
         raise ValueError(
             f"manifest does not re-derive from its own inputs: {exc}"
         ) from exc
-    if rebuilt["manifest_sha256"] != manifest["manifest_sha256"]:
+    _check_measurement(manifest, rebuilt)
+    # Compare canonical bytes, not Python values, so 1 and true or 0 and 0.0
+    # stay different, as they were when the whole digest was compared.
+    if compiler_manifest_content_sha256(rebuilt) != compiler_manifest_content_sha256(
+        manifest
+    ):
         raise ValueError("manifest does not re-derive from its own inputs and program")
-    return rebuilt
+    return manifest
 
 
 def _require_sha256(value: object, *, name: str) -> str:
