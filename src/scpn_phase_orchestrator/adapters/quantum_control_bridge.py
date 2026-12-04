@@ -30,13 +30,16 @@ from scpn_phase_orchestrator.adapters.openqasm_conformance import check_openqasm
 from scpn_phase_orchestrator.coupling.knm import CouplingState
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
-__all__ = ["QuantumControlBridge"]
+__all__ = ["QuantumControlBridge", "read_scpn_upde_import_v2"]
 
 TWO_PI = 2.0 * np.pi
 FloatArray: TypeAlias = NDArray[np.float64]
 ComplexArray: TypeAlias = NDArray[np.complex128]
 SCPN_UPDE_EDGE_SCHEMA = "knm.scpn-upde.v1"
 SCPN_UPDE_SCOPE_ENVELOPE = "computational-agreement"
+#: The authoritative import record: it states what was admitted and binds the
+#: compiler evidence; ``scpn-upde-import.v1`` stays as released.
+SCPN_UPDE_IMPORT_V2_SCHEMA = "spo.quantum-control.scpn-upde-import.v2"
 #: Registers up to this size are checked by simulating the emitted program's unitary.
 OPERATOR_PARITY_MAX_QUBITS = 8
 #: Largest accepted spectral-norm distance between the emitted program and the
@@ -156,6 +159,203 @@ def _edge_content_digest(payload: dict[str, object]) -> str:
     payload_copy = dict(payload)
     payload_copy.pop("edge_sha256", None)
     return _digest_mapping(payload_copy)
+
+
+def _import_v2_digest_body(record: dict[str, object]) -> dict[str, object]:
+    """Return the fields a v2 import digest covers.
+
+    Every field but the live objects and the digest itself, so ``status``,
+    ``compiler_status`` and ``compiler_manifest_sha256`` are all bound.
+    """
+    return {
+        key: value
+        for key, value in record.items()
+        if key not in {"coupling_state", "compiler_manifest", "import_sha256"}
+    }
+
+
+def _checked_digest(payload: dict[str, object], *, name: str) -> str:
+    """Return the digest of ``payload``, refusing values canonical JSON cannot hold."""
+    try:
+        return _digest_mapping(payload)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} is not canonical JSON: {exc}") from exc
+
+
+def _manifest_body_digest(manifest: dict[str, object]) -> str:
+    """Return the digest of a compiler manifest's body, without its own digest."""
+    return _checked_digest(
+        {key: value for key, value in manifest.items() if key != "manifest_sha256"},
+        name="compiler manifest",
+    )
+
+
+_IMPORT_V2_BODY_KEYS = frozenset(
+    {
+        "schema",
+        "status",
+        "compiler_status",
+        "accepted_schema",
+        "scope_envelope",
+        "edge_sha256",
+        "n_oscillators",
+        "compiler_manifest_sha256",
+        "qpu_execution_permitted",
+        "actuation_permitted",
+    }
+)
+
+
+def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
+    """Verify a v2 import record and return what it establishes.
+
+    A self-consistent set of hashes is not enough: the embedded compiler
+    manifest is rebuilt from its own inputs (as ``audit_qpu_target_readiness``
+    does) and the record must be bound to that rebuild. The record must carry
+    exactly the v2 fields, the v2 schema with ``status`` ``input_admitted``, the
+    accepted edge schema and scope, a SHA-256 ``edge_sha256``, an
+    ``n_oscillators`` equal to the manifest's register size, both permissions
+    false, the rebuilt manifest's digest and status, and an ``import_sha256``
+    that covers all of that. A record bound to another import's manifest, a
+    rehashed edit, a fabricated manifest, or any missing or extra field is
+    refused.
+
+    Parameters
+    ----------
+    record : dict[str, object]
+        A record from :meth:`QuantumControlBridge.import_scpn_upde_edge_v2`.
+
+    Returns
+    -------
+    dict[str, object]
+        ``schema``, ``status``, ``compiler_status``, ``edge_sha256``,
+        ``compiler_manifest_sha256`` and ``import_sha256``.
+
+    Raises
+    ------
+    ValueError
+        If any check fails; the message names the failed check.
+    """
+    record = _require_mapping(record, name="import record")
+    keys = set(record) - {"coupling_state"}
+    expected = _IMPORT_V2_BODY_KEYS | {"compiler_manifest", "import_sha256"}
+    if keys != expected:
+        raise ValueError(
+            "import record fields differ from v2: "
+            f"missing {sorted(expected - keys)}, unexpected {sorted(keys - expected)}"
+        )
+    if record["schema"] != SCPN_UPDE_IMPORT_V2_SCHEMA:
+        raise ValueError("import record is not the v2 schema")
+    if record["status"] != "input_admitted":
+        raise ValueError("import record status must be input_admitted")
+    if (
+        record["qpu_execution_permitted"] is not False
+        or record["actuation_permitted"] is not False
+    ):
+        raise ValueError("import record permissions must remain false")
+    if record["accepted_schema"] != SCPN_UPDE_EDGE_SCHEMA:
+        raise ValueError("import record accepted_schema is not the QUANTUM edge schema")
+    if record["scope_envelope"] != SCPN_UPDE_SCOPE_ENVELOPE:
+        raise ValueError("import record scope_envelope is not computational-agreement")
+    _require_sha256(record["edge_sha256"], name="edge_sha256")
+    manifest = _require_mapping(record["compiler_manifest"], name="compiler_manifest")
+    rederived = _rederive_compiler_manifest(manifest)
+    if record["compiler_manifest_sha256"] != rederived["manifest_sha256"]:
+        raise ValueError("import record is bound to a different compiler manifest")
+    if record["compiler_status"] != rederived["status"]:
+        raise ValueError("import record compiler_status differs from the manifest")
+    if (
+        _require_positive_integer(record["n_oscillators"], name="n_oscillators")
+        != rederived["n_qubits"]
+    ):
+        raise ValueError("import record n_oscillators differs from the manifest")
+    body = _import_v2_digest_body(record)
+    if _checked_digest(body, name="import record") != record["import_sha256"]:
+        raise ValueError("import record does not hash to its import_sha256")
+    return {
+        key: record[key]
+        for key in (
+            "schema",
+            "status",
+            "compiler_status",
+            "edge_sha256",
+            "compiler_manifest_sha256",
+            "import_sha256",
+        )
+    }
+
+
+def _rederive_compiler_manifest(manifest: dict[str, object]) -> dict[str, object]:
+    """Rebuild a compiler manifest from its own inputs and require identical bytes.
+
+    The manifest's own digest is checked first. Then K (from each coupling
+    term's forward and reverse values), omega (from the frequency terms), the
+    step and the requested evolution are read from it, and a bridge of the
+    recorded size and Trotter order builds the manifest again, running the
+    program checks and the operator parity afresh. Only a manifest equal to its
+    rebuild is returned, so its status and permissions are the re-derived ones.
+
+    Raises
+    ------
+    ValueError
+        If the manifest does not hash to its digest or does not re-derive.
+    """
+    if _manifest_body_digest(manifest) != manifest.get("manifest_sha256"):
+        raise ValueError("manifest does not hash to its manifest_sha256")
+    try:
+        n = _require_positive_integer(manifest["n_qubits"], name="n_qubits")
+        coupling_terms = manifest["coupling_terms"]
+        frequency_terms = manifest["frequency_terms"]
+        if not isinstance(coupling_terms, list) or not isinstance(
+            frequency_terms, list
+        ):
+            raise ValueError("manifest terms must be lists")
+        # Bound the register by the data it carries before allocating anything.
+        if len(frequency_terms) != n:
+            raise ValueError("manifest frequency_terms length differs from n_qubits")
+        if len(coupling_terms) > n * (n - 1) // 2:
+            raise ValueError("manifest coupling_terms exceed the pairs of n_qubits")
+        knm = np.zeros((n, n), dtype=np.float64)
+        for term in coupling_terms:
+            entry = _require_mapping(term, name="coupling term")
+            source = _int_field(entry, "source")
+            target = _int_field(entry, "target")
+            if not 0 <= source < target < n:
+                raise ValueError(
+                    "manifest coupling term indices are out of order or range"
+                )
+            knm[source, target] = _float_field(entry, "forward_coupling")
+            knm[target, source] = _float_field(entry, "reverse_coupling")
+        omegas = np.array(
+            [
+                _float_field(_require_mapping(term, name="frequency term"), "omega")
+                for term in frequency_terms
+            ],
+            dtype=np.float64,
+        )
+        requested = _require_mapping(
+            manifest["requested_evolution"], name="requested_evolution"
+        )
+        rebuilt = QuantumControlBridge(
+            n,
+            trotter_order=_require_positive_integer(
+                manifest["trotter_order"], name="trotter_order"
+            ),
+        ).build_quantum_compiler_manifest(
+            knm,
+            omegas,
+            dt=_float_field(manifest, "dt"),
+            requested_order=_int_field(requested, "trotter_order"),
+            requested_steps=_int_field(requested, "steps"),
+            requested_time=_float_field(requested, "time"),
+        )
+    except (KeyError, TypeError, IndexError, ValueError) as exc:
+        raise ValueError(
+            f"manifest does not re-derive from its own inputs: {exc}"
+        ) from exc
+    if rebuilt["manifest_sha256"] != manifest["manifest_sha256"]:
+        raise ValueError("manifest does not re-derive from its own inputs and program")
+    return rebuilt
 
 
 def _require_sha256(value: object, *, name: str) -> str:
@@ -419,6 +619,51 @@ class QuantumControlBridge:
         record["import_sha256"] = _digest_mapping(canonical_record)
         return record
 
+    def import_scpn_upde_edge_v2(
+        self, edge_payload: dict[str, object]
+    ) -> dict[str, object]:
+        """Import a QUANTUM ``knm.scpn-upde`` edge as an authoritative v2 record.
+
+        The input checks are those of :meth:`import_scpn_upde_edge`, whose v1
+        record stays as released. The v2 record states what was established:
+        ``status`` is ``input_admitted``, ``compiler_status`` repeats the nested
+        compiler manifest's status (``single_step_inspection`` when the emitted
+        program is not the requested evolution), and the import digest binds the
+        compiler manifest's digest, so the compiler evidence cannot be swapped.
+
+        Parameters
+        ----------
+        edge_payload : dict[str, object]
+            A payload emitted by
+            ``scpn_quantum_control.bridge.scpn_upde_edge``.
+
+        Returns
+        -------
+        dict[str, object]
+            The v2 import record; read it back with
+            :func:`read_scpn_upde_import_v2`.
+        """
+        admitted = self.import_scpn_upde_edge(edge_payload)
+        manifest = _require_mapping(
+            admitted["compiler_manifest"], name="compiler_manifest"
+        )
+        record: dict[str, object] = {
+            "schema": SCPN_UPDE_IMPORT_V2_SCHEMA,
+            "status": "input_admitted",
+            "compiler_status": manifest["status"],
+            "accepted_schema": SCPN_UPDE_EDGE_SCHEMA,
+            "scope_envelope": SCPN_UPDE_SCOPE_ENVELOPE,
+            "edge_sha256": admitted["edge_sha256"],
+            "n_oscillators": self._n,
+            "compiler_manifest_sha256": manifest["manifest_sha256"],
+            "coupling_state": admitted["coupling_state"],
+            "compiler_manifest": manifest,
+            "qpu_execution_permitted": False,
+            "actuation_permitted": False,
+        }
+        record["import_sha256"] = _digest_mapping(_import_v2_digest_body(record))
+        return record
+
     def build_quantum_compiler_manifest(
         self,
         knm: FloatArray,
@@ -597,20 +842,17 @@ class QuantumControlBridge:
             raise ValueError("manifest target_backends must be a list of strings")
         if target_backend not in target_backends:
             raise ValueError("target_backend is not declared by manifest")
+        rederived = _rederive_compiler_manifest(manifest_record)
 
         blocked_reasons: list[str] = []
-        if manifest_record.get("status") != "co_simulation_parity_passed":
+        if rederived["status"] != "co_simulation_parity_passed":
             blocked_reasons.append("co_simulation_parity_not_passed")
-        if manifest_record.get("qpu_execution_permitted") is not False:
-            blocked_reasons.append("qpu_execution_permission_must_remain_false")
-        if manifest_record.get("actuation_permitted") is not False:
-            blocked_reasons.append("actuation_permission_must_remain_false")
         if not credentials_configured:
             blocked_reasons.append("credentials_not_configured")
         if not operator_approved:
             blocked_reasons.append("operator_approval_missing")
 
-        manifest_sha = str(manifest_record.get("manifest_sha256", ""))
+        manifest_sha = str(rederived["manifest_sha256"])
         record: dict[str, object] = {
             "schema": "scpn_quantum_target_readiness_v1",
             "provider": provider,

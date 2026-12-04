@@ -116,7 +116,19 @@ when its `scope_envelope` is `computational-agreement`, its K/omega and edge
 SHA-256 digests recompute, and both QPU execution and actuation permissions are
 false. It imports the K_nm matrix into `CouplingState` and rebuilds SPO's own
 compiler manifest; it does not promote Paper-27 couplings into canonical
-physical evidence.
+physical evidence. Its v1 record keeps the status `accepted_computational_agreement`
+as released: that status says the input was admitted, not that the compiler
+reproduced the requested evolution.
+
+`import_scpn_upde_edge_v2()` runs the same input checks and returns the
+authoritative `spo.quantum-control.scpn-upde-import.v2` record. Its `status` is
+`input_admitted`, its `compiler_status` repeats the nested manifest's status
+(`single_step_inspection` when the emitted program is not the requested
+evolution), and its `import_sha256` binds `compiler_manifest_sha256`. Read it
+back with `read_scpn_upde_import_v2()`. It rebuilds the embedded manifest from its
+own inputs, binds the record to that rebuild, and requires exactly the v2 fields,
+so a record bound to another import's manifest, a rehashed edit, a fabricated
+manifest or any missing or extra field is refused.
 
 Use `audit_qpu_target_readiness()` to produce a non-executing target-readiness
 record for a reviewed manifest:
@@ -129,10 +141,16 @@ readiness = bridge.audit_qpu_target_readiness(
 )
 ```
 
-The readiness record validates the requested backend against the manifest,
-records missing credentials and operator approval as blockers, and keeps
-`qpu_execution_permitted=false` plus `actuation_permitted=false` even when all
-preconditions are present. It is release/operator evidence, not a QPU submitter.
+The readiness record validates the requested backend against the manifest, then
+authenticates the manifest before grading it: the manifest must hash to its
+`manifest_sha256`, and SPO rebuilds it from its own couplings, frequencies, step
+and requested evolution, rerunning the program checks and the operator parity; a
+manifest that differs from its rebuild is refused, so the record never vouches
+for edited evidence. It records a status other than
+`co_simulation_parity_passed`, missing credentials and missing operator approval
+as blockers, and keeps `qpu_execution_permitted=false` plus
+`actuation_permitted=false` even when all preconditions are present. It is
+release/operator evidence, not a QPU submitter.
 
 ### SCPNControlBridge
 

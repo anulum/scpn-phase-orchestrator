@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `audit_qpu_target_readiness()` trusted the manifest it was given: a manifest
+  edited to read `co_simulation_parity_passed`, with its digest left stale or
+  recomputed, produced `ready_not_executed`. It now refuses a manifest that does
+  not hash to its `manifest_sha256`, and rebuilds the manifest from its own
+  couplings, frequencies, step and requested evolution, rerunning the program
+  checks and the operator parity; a manifest unequal to its rebuild is refused.
+  A manifest whose permissions were switched on is refused rather than graded.
+- New `import_scpn_upde_edge_v2()` and `read_scpn_upde_import_v2()`: the v2
+  record states `input_admitted`, carries the nested `compiler_status`, and binds
+  `compiler_manifest_sha256` into `import_sha256`, which the v1 record leaves
+  out. The reader rebuilds the embedded manifest like the readiness audit, binds
+  the record to that rebuild, and requires exactly the v2 fields with the
+  accepted edge schema, scope, a SHA-256 `edge_sha256` and the manifest's
+  register size, so a rehashed or fabricated record is refused. The v1 record
+  and its status stay as released.
+- The rebuild checks the manifest's own data before allocating: the frequency
+  terms must number `n_qubits`, the coupling terms may not exceed the pairs, and
+  each pair must satisfy `0 <= source < target < n_qubits`. A value canonical
+  JSON cannot hold is refused as a `ValueError`.
+
 ### Repository hygiene
 
 - `tools/check_push_private_paths.sh` refuses a push that carries coordination

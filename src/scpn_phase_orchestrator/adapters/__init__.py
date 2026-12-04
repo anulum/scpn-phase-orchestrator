@@ -67,7 +67,10 @@ from scpn_phase_orchestrator.adapters.openqasm_conformance import (
 )
 from scpn_phase_orchestrator.adapters.plasma_control_bridge import PlasmaControlBridge
 from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-from scpn_phase_orchestrator.adapters.quantum_control_bridge import QuantumControlBridge
+from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
+    QuantumControlBridge,
+    read_scpn_upde_import_v2,
+)
 from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
 from scpn_phase_orchestrator.adapters.remanentia_bridge import (
     CoherenceMemorySnapshot,
@@ -157,6 +160,7 @@ __all__ = [
     "PmuMeasurement",
     "PrometheusAdapter",
     "QuantumControlBridge",
+    "read_scpn_upde_import_v2",
     "RedisStateStore",
     "RemanentiaBridge",
     "SCPNControlBridge",

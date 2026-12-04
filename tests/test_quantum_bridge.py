@@ -470,20 +470,16 @@ class TestCompilerManifestValidation:
         manifest["qpu_execution_permitted"] = True
         manifest["actuation_permitted"] = True
 
-        readiness = bridge.audit_qpu_target_readiness(
-            manifest,
-            target_backend="qiskit_openqasm3",
-            provider="ibm_quantum",
-            credentials_configured=True,
-            operator_approved=True,
-        )
-
-        assert readiness["status"] == "blocked"
-        blocked_reasons = _items(readiness["blocked_reasons"])
-        assert "qpu_execution_permission_must_remain_false" in blocked_reasons
-        assert "actuation_permission_must_remain_false" in blocked_reasons
-        assert readiness["qpu_execution_permitted"] is False
-        assert readiness["actuation_permitted"] is False
+        # A manifest edited after it was built is refused, not graded: the
+        # readiness audit re-derives it and never vouches for edited evidence.
+        with pytest.raises(ValueError, match="does not hash to its manifest_sha256"):
+            bridge.audit_qpu_target_readiness(
+                manifest,
+                target_backend="qiskit_openqasm3",
+                provider="ibm_quantum",
+                credentials_configured=True,
+                operator_approved=True,
+            )
 
     def test_qpu_target_readiness_record_is_deterministic(self) -> None:
         bridge = QuantumControlBridge(n_oscillators=2)

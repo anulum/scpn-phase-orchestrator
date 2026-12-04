@@ -50,6 +50,7 @@ assert _BRIDGE_SPEC.loader is not None
 _BRIDGE_MODULE = importlib.util.module_from_spec(_BRIDGE_SPEC)
 _BRIDGE_SPEC.loader.exec_module(_BRIDGE_MODULE)
 QuantumControlBridge = _BRIDGE_MODULE.QuantumControlBridge
+read_scpn_upde_import_v2 = _BRIDGE_MODULE.read_scpn_upde_import_v2
 
 TWO_PI = 2.0 * np.pi
 
@@ -516,6 +517,20 @@ class TestQuantumControlBridge:
         )
 
         manifest["status"] = "co_simulation_parity_failed"
+
+        with pytest.raises(ValueError, match="does not hash to its manifest_sha256"):
+            bridge.audit_qpu_target_readiness(
+                manifest,
+                target_backend="qiskit_openqasm3",
+                provider="local",
+            )
+        manifest = bridge.build_quantum_compiler_manifest(
+            np.array([[0.0, 0.4], [0.0, 0.0]]),
+            np.array([1.0, -0.5]),
+            dt=0.1,
+            requested_steps=4,
+        )
+        assert manifest["status"] == "single_step_inspection"
 
         blocked = bridge.audit_qpu_target_readiness(
             manifest,
@@ -1076,3 +1091,293 @@ def test_validate_scpn_upde_edge_rejects_permitted_qpu_execution() -> None:
     }
     with pytest.raises(ValueError, match="qpu_execution_permitted must be false"):
         bridge._validate_scpn_upde_edge(edge)
+
+
+class TestScpnUpdeImportV2AndReadinessRederivation:
+    """The v2 import record, and readiness re-derived from the manifest itself."""
+
+    def test_v1_record_stays_as_released(self) -> None:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge(
+            _scpn_upde_edge_payload()
+        )
+        assert record["schema"] == "spo.quantum-control.scpn-upde-import.v1"
+        assert record["status"] == "accepted_computational_agreement"
+        assert "compiler_status" not in record
+
+    def test_v2_record_states_what_was_established_and_reads_back(self) -> None:
+        bridge = QuantumControlBridge(n_oscillators=2)
+        record = bridge.import_scpn_upde_edge_v2(_scpn_upde_edge_payload())
+        manifest = record["compiler_manifest"]
+        assert isinstance(manifest, dict)
+        assert record["schema"] == "spo.quantum-control.scpn-upde-import.v2"
+        assert record["status"] == "input_admitted"
+        assert record["compiler_status"] == manifest["status"]
+        assert record["compiler_manifest_sha256"] == manifest["manifest_sha256"]
+        read = read_scpn_upde_import_v2(record)
+        assert read["compiler_status"] == "co_simulation_parity_passed"
+        assert read["import_sha256"] == record["import_sha256"]
+
+    def test_v2_record_bound_to_another_imports_manifest_is_refused(self) -> None:
+        bridge = QuantumControlBridge(n_oscillators=2)
+        record = bridge.import_scpn_upde_edge_v2(_scpn_upde_edge_payload())
+        other = bridge.build_quantum_compiler_manifest(
+            np.array([[0.0, 0.3], [0.3, 0.0]]), np.array([1.0, -0.5]), dt=0.1
+        )
+        crossed = dict(record, compiler_manifest=other)
+        with pytest.raises(ValueError, match="bound to a different compiler manifest"):
+            read_scpn_upde_import_v2(crossed)
+
+    @pytest.mark.parametrize(
+        ("field", "value", "match"),
+        [
+            ("schema", "spo.quantum-control.scpn-upde-import.v1", "not the v2 schema"),
+            ("status", "accepted_computational_agreement", "must be input_admitted"),
+            ("qpu_execution_permitted", True, "permissions must remain false"),
+            ("actuation_permitted", True, "permissions must remain false"),
+            (
+                "compiler_status",
+                "co_simulation_parity_passed_x",
+                "compiler_status differs",
+            ),
+            ("edge_sha256", "0" * 64, "does not hash to its import_sha256"),
+        ],
+    )
+    def test_v2_record_with_a_changed_field_is_refused(
+        self, field: str, value: object, match: str
+    ) -> None:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge_v2(
+            _scpn_upde_edge_payload()
+        )
+        with pytest.raises(ValueError, match=match):
+            read_scpn_upde_import_v2(dict(record, **{field: value}))
+
+    def test_v2_record_with_an_edited_manifest_is_refused(self) -> None:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge_v2(
+            _scpn_upde_edge_payload()
+        )
+        held = record["compiler_manifest"]
+        assert isinstance(held, dict)
+        manifest = dict(held)
+        manifest["status"] = "co_simulation_parity_failed"
+        with pytest.raises(ValueError, match="does not hash to its manifest_sha256"):
+            read_scpn_upde_import_v2(dict(record, compiler_manifest=manifest))
+
+    def test_readiness_refuses_a_rehashed_manifest_that_does_not_rederive(self) -> None:
+        bridge = QuantumControlBridge(n_oscillators=2)
+        manifest = bridge.build_quantum_compiler_manifest(
+            np.array([[0.0, 0.4], [0.4, 0.0]]),
+            np.array([1.0, -0.5]),
+            dt=0.1,
+            requested_steps=4,
+        )
+        assert manifest["status"] == "single_step_inspection"
+        forged = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+        forged["status"] = "co_simulation_parity_passed"
+        forged["manifest_sha256"] = _canonical_digest(forged)
+        with pytest.raises(
+            ValueError, match="does not re-derive from its own inputs and program"
+        ):
+            bridge.audit_qpu_target_readiness(
+                forged,
+                target_backend="qiskit_openqasm3",
+                provider="local",
+                credentials_configured=True,
+                operator_approved=True,
+            )
+
+    def test_readiness_refuses_a_manifest_missing_its_inputs(self) -> None:
+        bridge = QuantumControlBridge(n_oscillators=2)
+        manifest = bridge.build_quantum_compiler_manifest(
+            np.array([[0.0, 0.4], [0.4, 0.0]]), np.array([1.0, -0.5]), dt=0.1
+        )
+        broken = {
+            k: v
+            for k, v in manifest.items()
+            if k not in {"manifest_sha256", "frequency_terms"}
+        }
+        broken["manifest_sha256"] = _canonical_digest(broken)
+        with pytest.raises(ValueError, match="does not re-derive from its own inputs"):
+            bridge.audit_qpu_target_readiness(
+                broken, target_backend="qiskit_openqasm3", provider="local"
+            )
+        listless = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+        listless["coupling_terms"] = "none"
+        listless["manifest_sha256"] = _canonical_digest(listless)
+        with pytest.raises(ValueError, match="manifest terms must be lists"):
+            bridge.audit_qpu_target_readiness(
+                listless, target_backend="qiskit_openqasm3", provider="local"
+            )
+
+    def test_readiness_of_a_genuine_manifest_uses_the_rederived_evidence(self) -> None:
+        manifest = QuantumControlBridge(
+            n_oscillators=2
+        ).build_quantum_compiler_manifest(
+            np.array([[0.0, 0.4], [0.35, 0.0]]), np.array([1.0, -0.5]), dt=0.1
+        )
+        ready = QuantumControlBridge(n_oscillators=3).audit_qpu_target_readiness(
+            manifest,
+            target_backend="qiskit_openqasm3",
+            provider="local",
+            credentials_configured=True,
+            operator_approved=True,
+        )
+        assert ready["status"] == "ready_not_executed"
+        assert ready["manifest_sha256"] == manifest["manifest_sha256"]
+
+
+def _rehash_v2(record: dict[str, object]) -> dict[str, object]:
+    """Recompute a v2 record's import digest over its digest body, as a forger would."""
+    body = {
+        key: value
+        for key, value in record.items()
+        if key not in {"coupling_state", "compiler_manifest", "import_sha256"}
+    }
+    return dict(record, import_sha256=_canonical_digest(body))
+
+
+def _rehash_manifest(manifest: dict[str, object]) -> dict[str, object]:
+    body = {key: value for key, value in manifest.items() if key != "manifest_sha256"}
+    return dict(body, manifest_sha256=_canonical_digest(body))
+
+
+class TestScpnUpdeImportV2ForgeryRefusals:
+    """Self-consistent hashes confer no authority on a v2 record."""
+
+    def _record(self) -> dict[str, object]:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge_v2(
+            _scpn_upde_edge_payload()
+        )
+        assert isinstance(record, dict)
+        return record
+
+    def test_a_rehashed_parity_upgrade_is_refused(self) -> None:
+        payload = _scpn_upde_edge_payload()
+        trotter = payload["trotter"]
+        assert isinstance(trotter, dict)
+        record = self._record()
+        held = record["compiler_manifest"]
+        assert isinstance(held, dict)
+        forged = dict(held)
+        forged["status"] = "single_step_inspection"
+        forged = _rehash_manifest(forged)
+        upgraded = _rehash_v2(
+            dict(
+                record,
+                compiler_manifest=forged,
+                compiler_manifest_sha256=forged["manifest_sha256"],
+                compiler_status=forged["status"],
+            )
+        )
+        with pytest.raises(
+            ValueError, match="does not re-derive from its own inputs and program"
+        ):
+            read_scpn_upde_import_v2(upgraded)
+
+    def test_a_fabricated_manifest_with_a_spoofed_envelope_is_refused(self) -> None:
+        fake = _rehash_manifest(
+            {
+                "status": "co_simulation_parity_passed",
+                "qpu_execution_permitted": True,
+                "actuation_permitted": True,
+            }
+        )
+        record = _rehash_v2(
+            dict(
+                self._record(),
+                compiler_manifest=fake,
+                compiler_manifest_sha256=fake["manifest_sha256"],
+                compiler_status="co_simulation_parity_passed",
+            )
+        )
+        with pytest.raises(ValueError, match="does not re-derive from its own inputs"):
+            read_scpn_upde_import_v2(record)
+
+    @pytest.mark.parametrize(
+        ("field", "value", "match"),
+        [
+            ("accepted_schema", "evil.schema.v99", "accepted_schema is not"),
+            ("scope_envelope", "full-authority", "scope_envelope is not"),
+            ("edge_sha256", "not-even-a-sha256", "edge_sha256"),
+            ("n_oscillators", 3, "n_oscillators differs from the manifest"),
+        ],
+    )
+    def test_a_rehashed_envelope_change_is_refused(
+        self, field: str, value: object, match: str
+    ) -> None:
+        record = _rehash_v2(dict(self._record(), **{field: value}))
+        with pytest.raises(ValueError, match=match):
+            read_scpn_upde_import_v2(record)
+
+    def test_a_missing_or_extra_field_is_refused_as_a_value_error(self) -> None:
+        record = self._record()
+        missing = {key: value for key, value in record.items() if key != "edge_sha256"}
+        with pytest.raises(ValueError, match=r"missing \['edge_sha256'\]"):
+            read_scpn_upde_import_v2(missing)
+        with pytest.raises(ValueError, match=r"unexpected \['authority'\]"):
+            read_scpn_upde_import_v2(dict(record, authority="granted"))
+
+    def test_a_record_without_live_objects_still_reads(self) -> None:
+        record = self._record()
+        stored = {
+            key: value for key, value in record.items() if key != "coupling_state"
+        }
+        assert read_scpn_upde_import_v2(stored)["status"] == "input_admitted"
+
+    def test_a_non_canonical_value_is_refused_as_a_value_error(self) -> None:
+        record = self._record()
+        held = record["compiler_manifest"]
+        assert isinstance(held, dict)
+        with pytest.raises(ValueError, match="is not canonical JSON"):
+            read_scpn_upde_import_v2(
+                dict(record, compiler_manifest=dict(held, extra=object()))
+            )
+
+
+class TestReadinessRebuildIsBoundedByItsData:
+    def _audit(self, manifest: dict[str, object]) -> None:
+        QuantumControlBridge(n_oscillators=2).audit_qpu_target_readiness(
+            manifest, target_backend="qiskit_openqasm3", provider="local"
+        )
+
+    def _genuine(self) -> dict[str, object]:
+        manifest = QuantumControlBridge(
+            n_oscillators=2
+        ).build_quantum_compiler_manifest(
+            np.array([[0.0, 0.4], [0.4, 0.0]]), np.array([1.0, -0.5]), dt=0.1
+        )
+        assert isinstance(manifest, dict)
+        return manifest
+
+    def test_a_huge_register_with_no_data_is_refused_before_allocating(self) -> None:
+        forged = _rehash_manifest(
+            dict(
+                self._genuine(),
+                n_qubits=10_000_000,
+                frequency_terms=[],
+                coupling_terms=[],
+            )
+        )
+        with pytest.raises(
+            ValueError, match="frequency_terms length differs from n_qubits"
+        ):
+            self._audit(forged)
+
+    def test_more_coupling_terms_than_pairs_are_refused(self) -> None:
+        manifest = self._genuine()
+        terms = manifest["coupling_terms"]
+        assert isinstance(terms, list)
+        forged = _rehash_manifest(dict(manifest, coupling_terms=terms * 2))
+        with pytest.raises(ValueError, match="exceed the pairs of n_qubits"):
+            self._audit(forged)
+
+    @pytest.mark.parametrize(("source", "target"), [(1, 0), (-1, 1), (0, 2), (0, 0)])
+    def test_coupling_indices_out_of_order_or_range_are_refused(
+        self, source: int, target: int
+    ) -> None:
+        manifest = self._genuine()
+        terms = manifest["coupling_terms"]
+        assert isinstance(terms, list)
+        term = dict(terms[0], source=source, target=target)
+        forged = _rehash_manifest(dict(manifest, coupling_terms=[term]))
+        with pytest.raises(ValueError, match="indices are out of order or range"):
+            self._audit(forged)
