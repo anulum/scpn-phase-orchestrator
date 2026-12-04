@@ -15,6 +15,10 @@
     {
       "module": "scpn_phase_orchestrator.reactor_semantics.diagnostic_plan_review",
       "reason": "reviewed single strict diagnostic-plan decode, version dispatch, registry validation, review projection, and canonical sealing pipeline; declaration-depth validation is already separate and the remaining AST top-level call graph is one 41-symbol, 103-edge connected component"
+    },
+    {
+      "module": "scpn_phase_orchestrator.adapters.quantum_control_bridge",
+      "reason": "reviewed single Quantum Control bridge (import receipts, Hamiltonian edge compilation, emitted-program operator parity, phase projection with its layer binding); AST top-level call graph is one 57-symbol, 105-edge connected component; the agreed static/evolution split will bring it back under the split threshold"
     }
   ]
 }

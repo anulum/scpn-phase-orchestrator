@@ -25,16 +25,22 @@ jobs:
           cache: pip
       - run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
       - run: bandit -r src/ -c pyproject.toml
-      # No --ignore-vuln suppressions: both lockfiles audited clean with zero
-      # ignores on 2026-07-16. Any future suppression must carry an inline
-      # rationale plus a review-by date (SECURITY.md, Dependency Security).
+      # One temporary suppression (SECURITY.md, Dependency Security), review by
+      # 2027-01-15: tables (PyTables) 3.11.1, CVE-2026-134019 /
+      # GHSA-3r7g-mq96-7hhc, auto-unpickling of HDF5 attributes on read. No fixed
+      # release exists (3.11.1 is the newest on PyPI). tables reaches the locks only
+      # through neurolib -> pypet. This package never opens an HDF5 file itself; the
+      # neurolib dataset loader it calls reads neurolib's bundled HCP files with
+      # scipy and h5py, not PyTables, and pypet serves only neurolib's exploration
+      # tools, which this package does not call. Remove the flags as soon as a fixed
+      # tables release lands in the lockfiles.
       - run: >
           python -m pip install --require-hashes --no-deps -r requirements/audit-tools.txt
-          && pip-audit
+          && pip-audit --ignore-vuln CVE-2026-134019 --ignore-vuln GHSA-3r7g-mq96-7hhc
       - name: Audit every installed connectome profile dependency
         run: |
           pip-audit --require-hashes -r requirements/connectome-runtime-lock.txt
-          pip-audit --require-hashes -r requirements/connectome-hcp-lock.txt
+          pip-audit --require-hashes -r requirements/connectome-hcp-lock.txt --ignore-vuln CVE-2026-134019 --ignore-vuln GHSA-3r7g-mq96-7hhc
       - name: Audit the locked Python 3.11 fuzz runtime
         run: pip-audit --require-hashes -r requirements/runtime-lock-py311.txt
   private-paths:
