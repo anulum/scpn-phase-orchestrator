@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-04 — the private-path guard refuses session_logs directories
+
+- `tools/check_push_private_paths.sh` matched session logs only by their file
+  names, so `docs/session_logs/day.md` could be pushed. A `session_logs`
+  directory is now private like `.coordination` and `.handovers`: refused at
+  any depth and in any letter case, the last path segment included.
+
 ### Fixed — 2026-12-04 — the private-path guard no longer refuses ordinary rules pages
 
 - `tools/check_push_private_paths.sh` refused any `*_rules.md` or
