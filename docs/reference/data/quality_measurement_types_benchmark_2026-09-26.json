@@ -176,6 +176,6 @@
       "repeats": 5
     }
   ],
-  "extension_path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+  "extension_path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
   "method": "Five repeats of 100 timed calls after one warm-up, median microseconds; all-real quality0.8/amplitude1 fixtures at N10/100/1000. Native and public Python override mask/collapse outputs compared before timing. Public override object constructed with min_quality0.35 and collapse_threshold0.2, called with min_quality0.3/threshold0.1, selecting the real Python path. Score compares actual Rust-backed public API with direct Rust."
 }

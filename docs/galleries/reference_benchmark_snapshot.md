@@ -22,7 +22,7 @@ that the unrelated historical suites below were rerun.
 - `python_implementation`: `CPython`
 - `numpy_version`: `2.4.6`
 - `platform`: `Linux-6.17.0-29-generic-x86_64-with-glibc2.39`
-- `executable`: `/media/anulum/724AA8E84AA8AA75/aaa_God_of_the_Math_Collection/03_CODE/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python`
+- `executable`: `.venv/bin/python`
 - `benchmark_evidence_kind`: `local_regression_non_isolated`
 - `isolation_method`: `none`
 - `production_timing_claim`: `false`

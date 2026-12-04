@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1135
+    "test_files": 1136
   },
   "documentation": {
     "public_pages": [
@@ -2816,6 +2816,7 @@
       "tests/test_reference_api_visualization.py",
       "tests/test_reference_benchmark_snapshot_docs.py",
       "tests/test_reference_benchmark_suite.py",
+      "tests/test_reference_suite_portable_paths.py",
       "tests/test_regime_adaptive_ensemble_evidence.py",
       "tests/test_regime_events.py",
       "tests/test_regime_hysteresis.py",

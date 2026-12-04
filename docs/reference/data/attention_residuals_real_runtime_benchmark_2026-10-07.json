@@ -55,61 +55,61 @@
   ],
   "sources": [
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/coupling/attention_residuals.py",
+      "path": "src/scpn_phase_orchestrator/coupling/attention_residuals.py",
       "sha256": "6de01ee8106c2b3736478021db5770b2270881b17a024e1b9b1a6acb77788e15"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/coupling/_attnres_validation.py",
+      "path": "src/scpn_phase_orchestrator/coupling/_attnres_validation.py",
       "sha256": "4f3d609e91575b2379a2bd8d4bc4549ef9bcfb4beeca3de66ba37ed692602d71"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_go.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_go.py",
       "sha256": "b934f1c31366ca1dd7e061544c3a84b69d5a4aadb9e3c9c83a29f200d3d34fe4"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_julia.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_julia.py",
       "sha256": "50d5cd5daace088d2298acb6d5246394d42344fe9a8ca5230f2ff967af3eb787"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_mojo.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_mojo.py",
       "sha256": "8d8cb77d7865d674a4c4621ae1280b74748e610d109e4bd81b977667d5e02c92"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/spo-kernel/crates/spo-engine/src/attnres.rs",
+      "path": "spo-kernel/crates/spo-engine/src/attnres.rs",
       "sha256": "7d6ce3424c0f75ce1d0ad64ecec061bfb3e98bd025a91aa4ddb3ec645a72c528"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/go/attnres.go",
+      "path": "go/attnres.go",
       "sha256": "5e1ef5740c78c1c537b0d65c5614c8b8eb0f91d4f4331f6a7525ff8827bb1fc3"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/julia/attnres.jl",
+      "path": "julia/attnres.jl",
       "sha256": "202cc8860c033954e713f12b4ae338006542abbb1c666cd4a32fe20941dce4b6"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/mojo/attnres.mojo",
+      "path": "mojo/attnres.mojo",
       "sha256": "e669612f55d80e3184e77d0441224c0093b2c20ad5e22580c789e04cfec7195c"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/attnres_modulation_benchmark.py",
+      "path": "benchmarks/attnres_modulation_benchmark.py",
       "sha256": "5d85499bfb3906aec72fa453aae0d2953f5dac7c3e429ac4aaa0710a0f02da54"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/attnres_reference.py",
+      "path": "benchmarks/attnres_reference.py",
       "sha256": "b1592002d37d5f07de9111015a8679bf782948fdc9f7127fa37f41ce3fafa61b"
     }
   ],
   "artifacts": [
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+      "path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
       "sha256": "286b1496337dfb94e17c643076d87b8b9ef436d744ced18d106cf188a552ed1a"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/go/libattnres.so",
+      "path": "go/libattnres.so",
       "sha256": "5063877a883dd6bb518a2b9ba23580df8d1c9fc9ec562ad8d725c984d8cbb0c6"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/mojo/attnres_mojo",
+      "path": "mojo/attnres_mojo",
       "sha256": "9c4c5a0a1c4da2397a805c4f2b0ba459ebb1d0f94d47aa3c588ff99207feee32"
     }
   ],

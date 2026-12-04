@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-04 — published benchmark records no longer carry workstation paths
+
+- Seven runtime benchmark records under `docs/reference/data/`, the reference
+  suite snapshot `benchmarks/results/reference_suite.json` and its gallery page
+  recorded absolute paths of the workstation that produced them. Paths into the
+  repository are now repository-relative (the root is `.`), and paths into the
+  private evidence archive are written as `<evidence-archive>/<file>`. Every
+  number, digest, flag and other value is unchanged; only those path strings
+  were rewritten.
+- `benchmarks/reference_suite.py` now writes snapshots through
+  `write_reference_suite`, which records the interpreter relative to the
+  repository (or by name only when it is elsewhere) and rewrites any other
+  repository path, so a regenerated snapshot cannot publish one again. A test
+  refuses any published benchmark record or gallery page that names a per-user
+  or mounted-volume path.
+
 ### Fixed — 2026-12-04 — the private-path guard refuses session_logs directories
 
 - `tools/check_push_private_paths.sh` matched session logs only by their file

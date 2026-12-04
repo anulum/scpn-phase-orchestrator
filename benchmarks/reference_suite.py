@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import platform
+import re
 import sys
 import tempfile
 import time
@@ -187,6 +189,7 @@ from scpn_phase_orchestrator.upde.stuart_landau import StuartLandauEngine
 from tools.formal_model_checker_ci import build_domainpack_formal_packages
 
 ROOT = Path(__file__).resolve().parent
+REPOSITORY_ROOT = ROOT.parent
 RESULTS_PATH = ROOT / "results" / "reference_suite.json"
 BENCHMARK_COMMAND = "PYTHONPATH=.:src python benchmarks/reference_suite.py"
 REFERENCE_SUITE_VERSION = "reference_suite_v1"
@@ -589,6 +592,57 @@ class ReferenceSuiteResult(TypedDict):
     benchmarks: dict[str, BenchmarkRecord]
 
 
+def portable_executable(executable: str, *, root: Path = REPOSITORY_ROOT) -> str:
+    """Return the interpreter path as a public snapshot records it.
+
+    An interpreter inside the repository is recorded relative to the repository
+    root; any other interpreter by its file name only, so a snapshot never
+    publishes a workstation path.
+    """
+    path = Path(executable)
+    try:
+        return path.relative_to(root).as_posix()
+    except ValueError:
+        return path.name
+
+
+def portable_text(text: str, *, root: Path = REPOSITORY_ROOT) -> str:
+    """Rewrite absolute paths into the repository as repository-relative paths.
+
+    The repository root itself becomes ``.``; a sibling directory that merely
+    shares the root's name as a prefix is left unchanged.
+    """
+    prefix = str(root)
+    text = text.replace(prefix + os.sep, "")
+    return re.sub(re.escape(prefix) + r"(?![\w.-])", ".", text)
+
+
+def portable_record(value: object, *, root: Path = REPOSITORY_ROOT) -> object:
+    """Apply :func:`portable_text` to every string in a JSON-compatible record."""
+    if isinstance(value, str):
+        return portable_text(value, root=root)
+    if isinstance(value, dict):
+        return {key: portable_record(item, root=root) for key, item in value.items()}
+    if isinstance(value, list):
+        return [portable_record(item, root=root) for item in value]
+    return value
+
+
+def write_reference_suite(
+    results: Mapping[str, object],
+    path: Path = RESULTS_PATH,
+    *,
+    root: Path = REPOSITORY_ROOT,
+) -> Path:
+    """Write a reference-suite snapshot whose recorded paths are all portable."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(portable_record(dict(results), root=root), indent=2),
+        encoding="utf-8",
+    )
+    return path
+
+
 def build_benchmark_metadata(*, snapshot_date: str | None = None) -> dict[str, str]:
     return {
         "suite_version": REFERENCE_SUITE_VERSION,
@@ -599,7 +653,7 @@ def build_benchmark_metadata(*, snapshot_date: str | None = None) -> dict[str, s
         "python_implementation": platform.python_implementation(),
         "numpy_version": np.__version__,
         "platform": platform.platform(),
-        "executable": sys.executable,
+        "executable": portable_executable(sys.executable),
         "benchmark_evidence_kind": "local_regression_non_isolated",
         "isolation_method": "none",
         "production_timing_claim": "false",
@@ -7899,6 +7953,5 @@ def run_reference_suite(*, snapshot_date: str | None = None) -> ReferenceSuiteRe
 
 if __name__ == "__main__":
     results = run_reference_suite()
-    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    RESULTS_PATH.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(json.dumps(results, indent=2))
+    write_reference_suite(results)
+    print(json.dumps(portable_record(dict(results)), indent=2))

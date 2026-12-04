@@ -15,7 +15,7 @@
     "--calls",
     "20",
     "--output",
-    "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/agentic_group_workspace/SCPN-PHASE-ORCHESTRATOR/01a115cd-df13-7f82-a4ca-9fb99b9ed9ba/scratch/next-cycle-phase0-f55bc127/comparison-data-peer-b1-v8.json"
+    "<evidence-archive>/comparison-data-peer-b1-v8.json"
   ],
   "started_unix": 1791405399.6866276,
   "finished_unix": 1791405477.8004994,
@@ -47,73 +47,73 @@
   ],
   "sources": [
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/upde/basin_stability.py",
+      "path": "src/scpn_phase_orchestrator/upde/basin_stability.py",
       "sha256": "90cba93e482eb190a84ddf6806f3d442cdb153039ed783431b311e1338062a9b"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/upde/bifurcation.py",
+      "path": "src/scpn_phase_orchestrator/upde/bifurcation.py",
       "sha256": "4f5c0918a4057bbf020f8acf3db69e55f9bed2d3111e1fe958f98719cf5d6eaa"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/upde/_basin_stability_validation.py",
+      "path": "src/scpn_phase_orchestrator/upde/_basin_stability_validation.py",
       "sha256": "99672d2e146f67cffcdddfcda585176a548f2b1653dbe9d1401ad5c5d3e89e7d"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_go.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_go.py",
       "sha256": "653139eee482088aa8d5ad925189ce8cb64d7c5b9b30524eac34141af82814f9"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_julia.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_julia.py",
       "sha256": "78e22681cae3d56b924e0263fc72d9405b3a9b4759fc625d1a51a2cc56d071b5"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_mojo.py",
+      "path": "src/scpn_phase_orchestrator/experimental/accelerators/upde/_basin_stability_mojo.py",
       "sha256": "7379e0fc7a0bff39936d32556ea6632156b11959fc80f3886d0c10a427070d93"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/spo-kernel/crates/spo-engine/src/basin_stability.rs",
+      "path": "spo-kernel/crates/spo-engine/src/basin_stability.rs",
       "sha256": "ad400104e8855c74bcf1f337dbf3782d490e0bf247be67918411c3bc379faf0a"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/spo-kernel/crates/spo-engine/src/bifurcation.rs",
+      "path": "spo-kernel/crates/spo-engine/src/bifurcation.rs",
       "sha256": "5ee185dc556f6eb8181b753bf194e908a80fc9f7a9872280858ca0ddcd27282c"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/spo-kernel/crates/spo-ffi/src/stability_boundary.rs",
+      "path": "spo-kernel/crates/spo-ffi/src/stability_boundary.rs",
       "sha256": "fa91006b5487afbdf49fcebde400d20d84e026b68735f61ed5588547c28fc8d1"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/go/basin_stability.go",
+      "path": "go/basin_stability.go",
       "sha256": "6c07a1c9b7d87f010e86d78a143606917807d1d94c06b80a0c0ea30ef2b3ec4e"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/julia/basin_stability.jl",
+      "path": "julia/basin_stability.jl",
       "sha256": "b57d23ddb58af7797f177f84b1a21858bff8294de71c7868a68f883f5af041bc"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/mojo/basin_stability.mojo",
+      "path": "mojo/basin_stability.mojo",
       "sha256": "68cc22fc28c8f8e4d18d55c3e17efee67e4f4801cc30db3e9e04dd19ba997b76"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/basin_stability_benchmark.py",
+      "path": "benchmarks/basin_stability_benchmark.py",
       "sha256": "c98bd4436a60f727dd8528bfb27ee7987d364ddbc5bd869cd8fc6171f7a45e11"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/kuramoto_trial_reference.py",
+      "path": "benchmarks/kuramoto_trial_reference.py",
       "sha256": "85a37c1a56dc59f0159ebeb710ecdad497479384e76f10835359f3f6ff79f487"
     }
   ],
   "artifacts": [
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+      "path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
       "sha256": "fac73283e7a8b9bff9fd6aba78e8fd7c9de2f5a7d9bba46bca63eb8f30a5eb6b"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/go/libbasin_stability.so",
+      "path": "go/libbasin_stability.so",
       "sha256": "64a84ca67f106784e199283ad71a3284af49f9ebbe61cedb7693838ad60e00ff"
     },
     {
-      "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/mojo/basin_stability_mojo",
+      "path": "mojo/basin_stability_mojo",
       "sha256": "7fd48310aac72e9d4b71448267359ef1f0b8c74b9499706c9c1da0b2e2475bd1"
     }
   ],

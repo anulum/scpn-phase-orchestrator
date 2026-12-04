@@ -25,7 +25,7 @@
       "n": 10,
       "calls": 100,
       "repeats": 5,
-      "python": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+      "python": ".venv/bin/python",
       "python_version": "3.12.3",
       "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
       "host_load": [
@@ -37,7 +37,7 @@
       "trace_present": false,
       "public_backend": "native",
       "native_binary": {
-        "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+        "path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
         "bytes": 2528008,
         "sha256": "c2f735234ce251b2d6349780016bd9005873025824ef664f6d366c7514aee1e3"
       },
@@ -184,7 +184,7 @@
       "n": 100,
       "calls": 100,
       "repeats": 5,
-      "python": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+      "python": ".venv/bin/python",
       "python_version": "3.12.3",
       "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
       "host_load": [
@@ -196,7 +196,7 @@
       "trace_present": false,
       "public_backend": "native",
       "native_binary": {
-        "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+        "path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
         "bytes": 2528008,
         "sha256": "c2f735234ce251b2d6349780016bd9005873025824ef664f6d366c7514aee1e3"
       },
@@ -343,7 +343,7 @@
       "n": 1000,
       "calls": 100,
       "repeats": 5,
-      "python": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+      "python": ".venv/bin/python",
       "python_version": "3.12.3",
       "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
       "host_load": [
@@ -355,7 +355,7 @@
       "trace_present": false,
       "public_backend": "native",
       "native_binary": {
-        "path": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+        "path": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
         "bytes": 2528008,
         "sha256": "c2f735234ce251b2d6349780016bd9005873025824ef664f6d366c7514aee1e3"
       },

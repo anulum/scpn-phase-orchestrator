@@ -11,10 +11,10 @@
     "spo-kernel/crates/spo-engine/benches/coupling_projection_bench.rs": "147bbb9e838544d7e64b1fab03a87ea5169d121a340a773d76ee12d065bfc1f1"
   },
   "native_binary_provenance": {
-    "wheel": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/.coordination/evidence/SCPN-PHASE-ORCHESTRATOR/geometry_projection_real_runtime_2026-10-01T232632Z/wheels-v1/spo_kernel-0.5.11-cp310-abi3-manylinux_2_35_x86_64.whl",
+    "wheel": "<evidence-archive>/wheels-v1/spo_kernel-0.5.11-cp310-abi3-manylinux_2_35_x86_64.whl",
     "wheel_sha256": "b7b400688a5ebeb515837b89441e7c8cb7e7d5ceea87422280cf94188828ddcc",
     "member": "spo_kernel/spo_kernel.abi3.so",
-    "binary": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+    "binary": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
     "binary_sha256": "289918bbea5659ff44616996d416b35b4cba1f5643f470c8f8e2a97c551bb7d4",
     "member_matches_installed": true,
     "source_sha256": {
@@ -65,7 +65,7 @@
           11
         ],
         "isolated": false,
-        "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+        "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
         "public_python": {
           "samples_us": [
             473.10430090874434,
@@ -117,7 +117,7 @@
           11
         ],
         "isolated": false,
-        "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+        "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
         "public_python": {
           "samples_us": [
             7192.214400856756,
@@ -169,7 +169,7 @@
           11
         ],
         "isolated": false,
-        "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+        "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
         "public_python": {
           "samples_us": [
             130820.97630103817,
@@ -513,9 +513,9 @@
         "pgid": 2999628,
         "argv": [
           "env",
-          "COVERAGE_FILE=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/.coordination/evidence/SCPN-PHASE-ORCHESTRATOR/geometry_projection_real_runtime_2026-10-01T232632Z/.coverage-cli-native-v3",
-          "PYTHONPATH=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src:/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
-          "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+          "COVERAGE_FILE=<evidence-archive>/.coverage-cli-native-v3",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
           "-m",
           "coverage",
           "run",
@@ -532,7 +532,7 @@
           "--repeats",
           "3"
         ],
-        "cwd": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+        "cwd": ".",
         "bound_seconds": 180.0,
         "recorded_utc": "2026-10-01T23:54:25.535723+00:00"
       },
@@ -553,8 +553,8 @@
         "pgid": 2999651,
         "argv": [
           "env",
-          "COVERAGE_FILE=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/.coordination/evidence/SCPN-PHASE-ORCHESTRATOR/geometry_projection_real_runtime_2026-10-01T232632Z/.coverage-cli-absent-v3",
-          "PYTHONPATH=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src:/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+          "COVERAGE_FILE=<evidence-archive>/.coverage-cli-absent-v3",
+          "PYTHONPATH=src:.",
           "/usr/bin/python3",
           "-m",
           "coverage",
@@ -572,7 +572,7 @@
           "--repeats",
           "3"
         ],
-        "cwd": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+        "cwd": ".",
         "bound_seconds": 180.0,
         "recorded_utc": "2026-10-01T23:54:25.718381+00:00"
       },
@@ -609,7 +609,7 @@
           "0.2",
           "--noplot"
         ],
-        "cwd": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/spo-kernel",
+        "cwd": "spo-kernel",
         "bound_seconds": 600.0,
         "recorded_utc": "2026-10-01T23:53:20.036298+00:00"
       },
@@ -630,8 +630,8 @@
         "pgid": 3041214,
         "argv": [
           "env",
-          "PYTHONPATH=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src:/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
-          "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+          "PYTHONPATH=src:.",
+          ".venv/bin/python",
           "-m",
           "benchmarks.geometry_projection_benchmark",
           "--sizes",
@@ -643,7 +643,7 @@
           "--repeats",
           "3"
         ],
-        "cwd": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+        "cwd": ".",
         "bound_seconds": 180.0,
         "recorded_utc": "2026-10-01T23:58:43.860119+00:00"
       },
@@ -664,7 +664,7 @@
         "pgid": 3041215,
         "argv": [
           "env",
-          "PYTHONPATH=/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/src:/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+          "PYTHONPATH=src:.",
           "/usr/bin/python3",
           "-m",
           "benchmarks.geometry_projection_benchmark",
@@ -677,7 +677,7 @@
           "--repeats",
           "3"
         ],
-        "cwd": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR",
+        "cwd": ".",
         "bound_seconds": 180.0,
         "recorded_utc": "2026-10-01T23:58:43.864829+00:00"
       },

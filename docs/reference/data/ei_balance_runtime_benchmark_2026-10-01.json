@@ -23,10 +23,10 @@
     "production_performance_claim": false,
     "speedup_claim": false,
     "actual_native": true,
-    "native_binary": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
+    "native_binary": ".venv/lib/python3.12/site-packages/spo_kernel/spo_kernel.abi3.so",
     "native_binary_sha256": "3d22d9b5329d625e16d24d6cdd733529d97949b9345e790313c7624c509ba64e",
     "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
-    "python_executable": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
+    "python_executable": ".venv/bin/python",
     "numpy": "2.5.3",
     "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
     "cpu_affinity": [
@@ -195,8 +195,8 @@
       }
     ],
     "command": [
-      "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/bin/python",
-      "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/ei_balance_benchmark.py"
+      ".venv/bin/python",
+      "benchmarks/ei_balance_benchmark.py"
     ]
   },
   "kernel_absent": {
@@ -377,7 +377,7 @@
     ],
     "command": [
       "/usr/bin/python3",
-      "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/benchmarks/ei_balance_benchmark.py"
+      "benchmarks/ei_balance_benchmark.py"
     ]
   },
   "rust_criterion": {

@@ -51,7 +51,7 @@
           ],
           "isolated": false,
           "native_build_calls_observed": 1,
-          "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+          "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
           "generic": {
             "samples_us": [
               267.00275018811226,
@@ -138,7 +138,7 @@
           ],
           "isolated": false,
           "native_build_calls_observed": 1,
-          "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+          "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
           "generic": {
             "samples_us": [
               1336.70567010995,
@@ -214,7 +214,7 @@
           ],
           "isolated": false,
           "native_build_calls_observed": 1,
-          "native_installation": "/media/anulum/GOTM/aaa_God_of_the_Math_Collection/03_CODE/SCPN-SYSTEMS-INTEGRATION-AND-CONTROL/repositories/SCPN-PHASE-ORCHESTRATOR/.venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
+          "native_installation": ".venv/lib/python3.12/site-packages/spo_kernel/__init__.py",
           "generic": {
             "samples_us": [
               3933.45144984778,
