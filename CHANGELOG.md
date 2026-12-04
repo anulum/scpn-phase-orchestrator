@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+### Security — 2026-12-04 — patched dependencies and a dated PyTables suppression
+
+- `studio-web` overrides ws to `>=8.23.0 <9.0.0` (GHSA-37g9-w4hg-h9qr,
+  unbounded automatic pong responses); the lock resolves 8.23.1.
+- semver moves to 3.1.3 in `uv.lock` and the Julia lock (GHSA-3qgw-g8j9-rcg4).
+- github/codeql-action v4.39.5 and sigstore/cosign-installer v4.1.4, pinned by
+  full SHA.
+- filelock moves to 4.3.2 in every hash-pinned lock and `uv.lock`
+  (GHSA-386w-3w6q-9c53, fixed in 4.2.12; GHSA-jcf5-mpj4-xfg8,
+  GHSA-c7vg-7rqj-fjhq, GHSA-cx2x-xp53-fq3w, GHSA-57mc-wxv7-332q,
+  GHSA-f65c-c2qh-wf3m and GHSA-qg3h-xpfc-449f, fixed in 4.3.0).
+- PyTables 3.11.1 (CVE-2026-134019, GHSA-3r7g-mq96-7hhc) has no fixed release.
+  It reaches the locks only through neurolib -> pypet, and this package never
+  opens an HDF5 file. The two audits whose locks contain it ignore both IDs, with
+  the package, reason and a 2027-01-15 review-by date in the workflow; a test
+  fails once that date has passed.
+- The quantum control bridge (1,781 lines, one connected top-level reference
+  graph) is entered in the reviewed large-module allowlist until the agreed
+  static/evolution split.
+
+### Documentation — 2026-12-04 — the README logo block names PROTOSCIENCE
+
+- The README ends with the PROTOSCIENCE logo above the ANULUM and Fortis Studio
+  logos, each at a fixed height, and the ANULUM logo is the three-letter mark.
+
+### Fixed — 2026-12-04 — the pushed-range guard runs under Bash 3.2 and reads CRLF input
+
+- `tools/check_push_private_paths.sh` no longer needs Bash 4, so it runs under
+  the macOS `/bin/bash` 3.2: commits are deduplicated in a list when
+  associative arrays are missing, and paths are lowered with `tr` under
+  `LC_ALL=C`.
+- A pre-push line that ends in CRLF, as Git for Windows can pass it, is read
+  instead of being refused as malformed; a fifth field still makes the line
+  malformed. Three tests cover CRLF input.
+
 ### Added — 2026-12-04 — a required installed-wheel lane for the historical Fusion review exchange
 
 - A new CI job builds the SPO wheel and installs it twice from the hash-pinned
@@ -5124,7 +5161,8 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Module linkage guard (`tools/check_test_module_linkage.py`) requiring test files for all source modules
 - Rust kernel (`spo-kernel/`) with PyO3 bindings for UPDEEngine, RegimeManager, CoherenceMonitor
 
-[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.4.1...v1.4.2
