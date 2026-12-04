@@ -82,6 +82,16 @@ from scpn_phase_orchestrator.adapters.quantum_import_receipt import (
     receive_import_receipt,
     verify_import_receipt_against_source,
 )
+from scpn_phase_orchestrator.adapters.quantum_program_receipt import (
+    EvaluationBudget,
+    IssuedStaticProgramReceipt,
+    ProgramReceiptError,
+    StaticProgramReceiptReading,
+    classify_static_comparison,
+    issue_static_program_receipt,
+    receive_static_program_receipt,
+    static_program_error_bits,
+)
 from scpn_phase_orchestrator.adapters.quantum_static_v2 import (
     StaticV2RequestError,
     StaticV2Rotation,
@@ -193,6 +203,14 @@ __all__ = [
     "StaticV2RequestError",
     "StaticV2Rotation",
     "StaticV2Schedule",
+    "EvaluationBudget",
+    "IssuedStaticProgramReceipt",
+    "ProgramReceiptError",
+    "StaticProgramReceiptReading",
+    "classify_static_comparison",
+    "issue_static_program_receipt",
+    "receive_static_program_receipt",
+    "static_program_error_bits",
     "RedisStateStore",
     "RemanentiaBridge",
     "SCPNControlBridge",

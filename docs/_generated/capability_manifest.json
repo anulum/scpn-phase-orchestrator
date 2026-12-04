@@ -4,15 +4,15 @@
     "core_engine_modules": 365,
     "domainpacks": 36,
     "github_workflows": 20,
-    "integration_modules": 34,
+    "integration_modules": 35,
     "optional_extras": 24,
     "public_api_exports": 29,
     "public_documentation_pages": 246,
-    "python_package_modules": 768,
+    "python_package_modules": 769,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1134
+    "test_files": 1135
   },
   "documentation": {
     "public_pages": [
@@ -779,6 +779,7 @@
       "src/scpn_phase_orchestrator/adapters/prometheus.py",
       "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py",
       "src/scpn_phase_orchestrator/adapters/quantum_import_receipt.py",
+      "src/scpn_phase_orchestrator/adapters/quantum_program_receipt.py",
       "src/scpn_phase_orchestrator/adapters/quantum_static_v2.py",
       "src/scpn_phase_orchestrator/adapters/redis_store.py",
       "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py",
@@ -1205,6 +1206,7 @@
     "src/scpn_phase_orchestrator/adapters/prometheus.py",
     "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py",
     "src/scpn_phase_orchestrator/adapters/quantum_import_receipt.py",
+    "src/scpn_phase_orchestrator/adapters/quantum_program_receipt.py",
     "src/scpn_phase_orchestrator/adapters/quantum_static_v2.py",
     "src/scpn_phase_orchestrator/adapters/redis_store.py",
     "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py",
@@ -2763,6 +2765,7 @@
       "tests/test_quantum_compiler_operator.py",
       "tests/test_quantum_control_bridge.py",
       "tests/test_quantum_import_receipt.py",
+      "tests/test_quantum_program_receipt.py",
       "tests/test_quantum_static_v2.py",
       "tests/test_queuewaves_check_scrapes.py",
       "tests/test_queuewaves_domainpack.py",

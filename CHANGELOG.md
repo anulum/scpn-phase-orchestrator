@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Static program receipts: `issue_static_program_receipt()` and
+  `receive_static_program_receipt()`
+  (`scpn_phase_orchestrator.adapters.quantum_program_receipt`) bind a verified
+  `knm.scpn-upde.v2` request to the exact OpenQASM 3 bytes its renderer emits,
+  under the new `spo.quantum-control.static-program-receipt.v1` schema and the
+  `static-v2-phase-sensitive-v1` profile. A host-independent `semantic_sha256`
+  and a custody-bound `receipt_sha256` are kept apart from a detached
+  measurement of the issuer's host-measured error. The receiver replays the
+  program bytes from the source, admits the renderer by its source digest and
+  decides the phase-sensitive comparison from its own evaluation against exact
+  binary64 constants; an in-band or over-budget replay asserts no verdict.
+  Refusals are typed `ProgramReceiptError` reasons.
 - Import receipts travel as exact bytes under the new
   `spo.quantum-control.import-receipt-envelope.v1` envelope
   (`scpn_phase_orchestrator.adapters.quantum_import_receipt`). Two incompatible

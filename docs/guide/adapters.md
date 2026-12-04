@@ -181,6 +181,33 @@ data. `render_static_v2_openqasm()` takes the request bytes, verifies them again
 and writes the program in stdgates only, so a program is never rendered from an
 edited preview.
 
+`issue_static_program_receipt()` issues three artifacts for a static request:
+the `spo.quantum-control.static-program-receipt.v1` receipt (profile
+`static-v2-phase-sensitive-v1`), the exact program bytes and a detached
+measurement. The receipt binds the request's identity and the digest and length
+of its exact bytes, the schedule, the program's digest, length, width, wire
+order and literal policy, the renderer's version and source digest, the
+comparison and four fixed authority constants, and carries no floats. The
+comparison is `‖U_program − U_target‖₂` with no phase alignment, where
+`U_target` is the declared product of `exp(-i θ P / 2)` over every step, judged
+against exact binary64 constants by comparing bit patterns: within the
+threshold at most `1e-10`, and an experimental band from `9e-11` to `1.1e-10`
+in which the issuer does not issue. `semantic_sha256` is equal on every host;
+`receipt_sha256` adds the raw source custody; the measurement, which names the
+receipt's `semantic_sha256` and carries the issuer's host-measured error, is
+outside both. `receive_static_program_receipt()` checks bounds, canonical
+bytes, shape, the authority constants and the digests before reading anything
+else, then the custody of the program and source, the source itself, the
+renderer (a qualified source digest that is not withdrawn), a complete replay
+of the program bytes, the policy, an optional measurement and finally its own
+evaluation, refusing with a typed `ProgramReceiptError`. A replay in the band
+reads `boundary-unsettled`, and a replay over its `EvaluationBudget`, checked
+before any matrix work, reads `evaluation-exhausted`; neither asserts a
+verdict. `static_program_error_bits()` is the evaluator alone, for
+qualification with edited programs; `classify_static_comparison()` applies the
+constants. A reading grants no issuer authority, current use, QPU execution or
+actuation.
+
 Use `audit_qpu_target_readiness()` to produce a non-executing target-readiness
 record for a reviewed manifest:
 
