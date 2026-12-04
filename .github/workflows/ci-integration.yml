@@ -906,3 +906,32 @@ jobs:
           name: connectome-installed-source-coverage
           path: .connectome-coverage
           include-hidden-files: true
+
+  fusion-installed-exchange:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.15"
+          cache: pip
+      - name: Build the SPO wheel
+        run: |
+          pip install --require-hashes --no-deps -r requirements/build-tools.txt
+          pip wheel --no-deps --no-build-isolation --wheel-dir exchange-wheels .
+      - name: Install the wheel with the Fusion producer and as the receiver alone
+        run: |
+          for profile in .exchange-producer .exchange-receiver; do
+            python -m venv "$profile"
+            "$profile/bin/python" -m pip install --require-hashes --no-deps -r requirements/fusion-exchange-lock.txt
+            "$profile/bin/python" -m pip install --no-index --no-deps exchange-wheels/scpn_phase_orchestrator-*.whl
+          done
+          .exchange-receiver/bin/python -m pip uninstall --yes scpn-fusion
+      - name: Receive the historical TORAX review envelope with installed packages only
+        working-directory: ${{ runner.temp }}
+        run: |
+          tool="$GITHUB_WORKSPACE/tools/fusion_installed_exchange.py"
+          fixture="$GITHUB_WORKSPACE/tests/fixtures/fusion_torax_review/torax_runtime_review_envelope_v1.json"
+          "$GITHUB_WORKSPACE/.exchange-producer/bin/python" -I "$tool" --fixture "$fixture" --producer required
+          "$GITHUB_WORKSPACE/.exchange-receiver/bin/python" -I "$tool" --fixture "$fixture" --producer absent

@@ -48,7 +48,8 @@
         "hodge-native-coverage",
         "ffi-test",
         "ethical-cost-runtime",
-        "connectome-runtime"
+        "connectome-runtime",
+        "fusion-installed-exchange"
       ]
     },
     {
@@ -130,6 +131,7 @@
     "ffi-test",
     "ethical-cost-runtime",
     "connectome-runtime",
+    "fusion-installed-exchange",
     "cargo-audit",
     "cargo-deny",
     "rust-miri",

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-04 — a required installed-wheel lane for the historical Fusion review exchange
+
+- A new CI job builds the SPO wheel and installs it twice from the hash-pinned
+  `requirements/fusion-exchange-lock.txt`: once with the `fusion` extra's
+  producer (`scpn-fusion` 4.1.0) and once as the receiver alone. In each,
+  `tools/fusion_installed_exchange.py` runs with an isolated interpreter
+  against the installed packages only and receives the pinned historical
+  TORAX review envelope (`tests/fixtures/fusion_torax_review/`, SHA-256
+  `3470e906…`), which declares reactor registry release 1.0.0. The bytes are
+  verified before they are read; the declared historical release is resolved
+  explicitly; the handoff must have 12 observables and 12 semantic records,
+  review-only authority, no actionable output, an unknown regime, no phase
+  relations and the pinned handoff digest; and the default ingress, default
+  encoding, a wrong source digest, a crossed registry pair and the current
+  registry on decode must each refuse with their exact message. The producer
+  lane must re-emit the exact envelope bytes; the receiver lane replays the
+  archived bytes. Nothing is skipped.
+- The same receiver procedure runs in the ordinary test suite without the
+  producer. The checkout-based end-to-end test, which skipped without an
+  adjacent Fusion checkout and failed on the default registry with one, is
+  removed.
+
 ### Fixed — 2026-12-04 — published benchmark records no longer carry workstation paths
 
 - Seven runtime benchmark records under `docs/reference/data/`, the reference
