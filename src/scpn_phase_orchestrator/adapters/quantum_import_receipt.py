@@ -818,6 +818,8 @@ def build_import_receipt_envelope(
     receipt = bytes(receipt)
     if not isinstance(source_artifact, (bytes, bytearray)):
         raise ImportReceiptError("envelope-bytes", "shape")
+    if len(source_artifact) > SOURCE_MAX_BYTES:
+        raise ImportReceiptError("envelope-bytes", "shape")
     source = bytes(source_artifact)
     _, record = _read_receipt(receipt, selected)
     manifest = cast(dict[str, object], record["compiler_manifest"])

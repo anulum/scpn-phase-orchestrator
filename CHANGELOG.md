@@ -56,6 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OPERATOR_PARITY_TOLERANCE` as this host's measurement; the stored bytes stay
   bound by their own digest. A refusal names availability, value or verdict.
   New `compiler_manifest_content_sha256()` digests the host-independent content.
+  `build_import_receipt_envelope()` checks the source artifact's length
+  before copying it.
 
 - New `receive_static_v2_request()` for the `knm.scpn-upde.v2` static evolution
   request. It takes the request as exact bytes and refuses, with a typed

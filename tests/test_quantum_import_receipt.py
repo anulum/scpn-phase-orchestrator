@@ -1351,3 +1351,44 @@ def test_the_content_digest_of_a_manifest_without_a_parity_mapping() -> None:
     assert compiler_manifest_content_sha256(plain) == compiler_manifest_content_sha256(
         other
     )
+
+
+def test_the_content_digest_binds_every_parity_flag() -> None:
+    from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
+        compiler_manifest_content_sha256,
+    )
+
+    record: dict[str, object] = json.loads(_receipt("matrix_bearing", "single"))
+    manifest = record["compiler_manifest"]
+    assert isinstance(manifest, dict)
+    base = compiler_manifest_content_sha256(manifest)
+    for field in ("operator_parity_passed", "operator_simulated", "qasm_parse_ok"):
+        flipped = copy.deepcopy(manifest)
+        parity = flipped["co_simulation_parity"]
+        assert isinstance(parity, dict)
+        parity[field] = not parity[field]
+        assert compiler_manifest_content_sha256(flipped) != base, field
+
+
+def test_the_builder_refuses_a_source_over_its_ceiling() -> None:
+    with pytest.raises(ImportReceiptError) as caught:
+        build_import_receipt_envelope(
+            _receipt("matrix_bearing", "single"),
+            profile=q.MATRIX_BEARING_PROFILE,
+            source_artifact=b" " * 65537,
+            provenance="fixture",
+            source_commit="e" * 40,
+        )
+    assert (caught.value.reason, caught.value.subreason) == ("envelope-bytes", "shape")
+
+
+def test_the_builder_checks_the_source_ceiling_before_reading_the_receipt() -> None:
+    with pytest.raises(ImportReceiptError) as caught:
+        build_import_receipt_envelope(
+            b"[]",
+            profile=q.MATRIX_BEARING_PROFILE,
+            source_artifact=b" " * 65537,
+            provenance="fixture",
+            source_commit="e" * 40,
+        )
+    assert (caught.value.reason, caught.value.subreason) == ("envelope-bytes", "shape")
