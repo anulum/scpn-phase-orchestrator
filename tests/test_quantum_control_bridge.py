@@ -14,6 +14,7 @@ import json
 import re
 import sys
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 from types import ModuleType
@@ -51,6 +52,7 @@ _BRIDGE_MODULE = importlib.util.module_from_spec(_BRIDGE_SPEC)
 _BRIDGE_SPEC.loader.exec_module(_BRIDGE_MODULE)
 QuantumControlBridge = _BRIDGE_MODULE.QuantumControlBridge
 read_scpn_upde_import_v2 = _BRIDGE_MODULE.read_scpn_upde_import_v2
+encode_scpn_upde_import_v2 = _BRIDGE_MODULE.encode_scpn_upde_import_v2
 
 TWO_PI = 2.0 * np.pi
 
@@ -1124,8 +1126,11 @@ class TestScpnUpdeImportV2AndReadinessRederivation:
             np.array([[0.0, 0.3], [0.3, 0.0]]), np.array([1.0, -0.5]), dt=0.1
         )
         crossed = dict(record, compiler_manifest=other)
-        with pytest.raises(ValueError, match="bound to a different compiler manifest"):
+        with pytest.raises(ValueError, match="does not re-derive from its own inputs"):
             read_scpn_upde_import_v2(crossed)
+        rebound = dict(record, compiler_manifest_sha256="0" * 64)
+        with pytest.raises(ValueError, match="bound to a different compiler manifest"):
+            read_scpn_upde_import_v2(rebound)
 
     @pytest.mark.parametrize(
         ("field", "value", "match"),
@@ -1298,7 +1303,7 @@ class TestScpnUpdeImportV2ForgeryRefusals:
             ("accepted_schema", "evil.schema.v99", "accepted_schema is not"),
             ("scope_envelope", "full-authority", "scope_envelope is not"),
             ("edge_sha256", "not-even-a-sha256", "edge_sha256"),
-            ("n_oscillators", 3, "n_oscillators differs from the manifest"),
+            ("n_oscillators", 3, "coupling_knm must have n_oscillators rows"),
         ],
     )
     def test_a_rehashed_envelope_change_is_refused(
@@ -1381,3 +1386,133 @@ class TestReadinessRebuildIsBoundedByItsData:
         forged = _rehash_manifest(dict(manifest, coupling_terms=[term]))
         with pytest.raises(ValueError, match="indices are out of order or range"):
             self._audit(forged)
+
+
+class TestScpnUpdeImportV2CouplingCustody:
+    """The admitted K travels as data; a live coupling object is never trusted."""
+
+    def _record(self) -> dict[str, object]:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge_v2(
+            _scpn_upde_edge_payload()
+        )
+        assert isinstance(record, dict)
+        return record
+
+    def test_the_reader_rehydrates_the_coupling_from_the_admitted_k(self) -> None:
+        record = self._record()
+        read = read_scpn_upde_import_v2(record)
+        coupling = read["coupling_state"]
+        assert isinstance(coupling, CouplingState)
+        np.testing.assert_array_equal(
+            coupling.knm, np.array(_scpn_upde_edge_payload()["K_nm"])
+        )
+        assert coupling.active_template == "quantum_import"
+
+    def test_portable_bytes_carry_no_live_object_and_read_back(self) -> None:
+        record = self._record()
+        wire = encode_scpn_upde_import_v2(record)
+        assert b"coupling_state" not in wire
+        decoded = json.loads(wire)
+        read = read_scpn_upde_import_v2(decoded)
+        assert read["import_sha256"] == record["import_sha256"]
+        held = record["coupling_state"]
+        assert isinstance(held, CouplingState)
+        rehydrated = read["coupling_state"]
+        assert isinstance(rehydrated, CouplingState)
+        np.testing.assert_array_equal(rehydrated.knm, held.knm)
+
+    def test_a_swapped_coupling_object_is_refused(self) -> None:
+        record = self._record()
+        swapped = CouplingState(
+            knm=np.array([[0.0, 9.0], [9.0, 0.0]]),
+            alpha=np.zeros((2, 2)),
+            active_template="quantum_import",
+        )
+        with pytest.raises(
+            ValueError, match="coupling_state differs from its admitted K"
+        ):
+            read_scpn_upde_import_v2(dict(record, coupling_state=swapped))
+        with pytest.raises(
+            ValueError, match="coupling_state differs from its admitted K"
+        ):
+            read_scpn_upde_import_v2(dict(record, coupling_state="not a state"))
+
+    @pytest.mark.parametrize(
+        "alter",
+        [
+            lambda state: replace(state, knm_r=np.ones((2, 2))),
+            lambda state: replace(state, alpha=np.full((2, 2), 0.5)),
+            lambda state: replace(state, active_template="other"),
+            lambda state: replace(state, knm=state.knm.astype(np.float32)),
+        ],
+        ids=["amplitude-coupling", "alpha", "template", "dtype"],
+    )
+    def test_a_carried_state_differing_in_any_field_is_refused(
+        self, alter: Callable[[CouplingState], CouplingState]
+    ) -> None:
+        record = self._record()
+        carried = record["coupling_state"]
+        assert isinstance(carried, CouplingState)
+        altered = alter(carried)
+        for reader in (read_scpn_upde_import_v2, encode_scpn_upde_import_v2):
+            with pytest.raises(
+                ValueError, match="coupling_state differs from its admitted K"
+            ):
+                reader(dict(record, coupling_state=altered))
+
+    def test_a_coupling_state_subclass_is_refused(self) -> None:
+        @dataclass(frozen=True)
+        class Annotated(CouplingState):
+            note: str = ""
+
+        record = self._record()
+        carried = record["coupling_state"]
+        assert isinstance(carried, CouplingState)
+        twin = Annotated(
+            knm=carried.knm.copy(),
+            alpha=carried.alpha.copy(),
+            active_template=carried.active_template,
+            note="extra state",
+        )
+        with pytest.raises(
+            ValueError, match="coupling_state differs from its admitted K"
+        ):
+            read_scpn_upde_import_v2(dict(record, coupling_state=twin))
+
+    def test_an_identical_carried_state_is_accepted(self) -> None:
+        record = self._record()
+        carried = record["coupling_state"]
+        assert isinstance(carried, CouplingState)
+        twin = CouplingState(
+            knm=carried.knm.copy(),
+            alpha=carried.alpha.copy(),
+            active_template=carried.active_template,
+        )
+        read = read_scpn_upde_import_v2(dict(record, coupling_state=twin))
+        assert read["import_sha256"] == record["import_sha256"]
+
+    def test_an_edited_admitted_k_does_not_rederive(self) -> None:
+        record = _rehash_v2(dict(self._record(), coupling_knm=[[0.0, 0.3], [0.3, 0.0]]))
+        with pytest.raises(
+            ValueError, match="does not re-derive from its own inputs and program"
+        ):
+            read_scpn_upde_import_v2(record)
+
+    @pytest.mark.parametrize(
+        ("knm", "match"),
+        [
+            ("none", "must have n_oscillators rows"),
+            ([[0.0, 0.25]], "must have n_oscillators rows"),
+            ([[0.0, 0.25], [0.25]], "must be square"),
+            ([[0.0, 0.25], [0.25, 0]], "entries must be floats"),
+            ([[0.0, 0.25], [0.25, float("nan")]], "must be finite"),
+        ],
+    )
+    def test_a_malformed_admitted_k_is_refused(self, knm: object, match: str) -> None:
+        record = dict(self._record(), coupling_knm=knm)
+        with pytest.raises(ValueError, match=match):
+            read_scpn_upde_import_v2(record)
+
+    def test_the_encoder_refuses_an_unverified_record(self) -> None:
+        with pytest.raises(ValueError, match="does not hash to its import_sha256"):
+            encode_scpn_upde_import_v2(dict(self._record(), edge_sha256="1" * 64))

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import fields
 from hashlib import sha256
 from numbers import Integral, Real
 from typing import Any, TypeAlias, cast
@@ -30,7 +31,11 @@ from scpn_phase_orchestrator.adapters.openqasm_conformance import check_openqasm
 from scpn_phase_orchestrator.coupling.knm import CouplingState
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
-__all__ = ["QuantumControlBridge", "read_scpn_upde_import_v2"]
+__all__ = [
+    "QuantumControlBridge",
+    "encode_scpn_upde_import_v2",
+    "read_scpn_upde_import_v2",
+]
 
 TWO_PI = 2.0 * np.pi
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -200,6 +205,7 @@ _IMPORT_V2_BODY_KEYS = frozenset(
         "edge_sha256",
         "n_oscillators",
         "compiler_manifest_sha256",
+        "coupling_knm",
         "qpu_execution_permitted",
         "actuation_permitted",
     }
@@ -229,7 +235,10 @@ def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
     -------
     dict[str, object]
         ``schema``, ``status``, ``compiler_status``, ``edge_sha256``,
-        ``compiler_manifest_sha256`` and ``import_sha256``.
+        ``compiler_manifest_sha256`` and ``import_sha256``, and
+        ``coupling_state``: a new ``CouplingState`` rehydrated from the
+        admitted ``coupling_knm`` (zero ``alpha``, template ``quantum_import``,
+        no amplitude coupling).
 
     Raises
     ------
@@ -258,21 +267,29 @@ def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
     if record["scope_envelope"] != SCPN_UPDE_SCOPE_ENVELOPE:
         raise ValueError("import record scope_envelope is not computational-agreement")
     _require_sha256(record["edge_sha256"], name="edge_sha256")
+    n_oscillators = _require_positive_integer(
+        record["n_oscillators"], name="n_oscillators"
+    )
+    knm = _admitted_knm(record["coupling_knm"], n_oscillators)
     manifest = _require_mapping(record["compiler_manifest"], name="compiler_manifest")
-    rederived = _rederive_compiler_manifest(manifest)
+    rederived = _rederive_compiler_manifest(manifest, knm=knm)
     if record["compiler_manifest_sha256"] != rederived["manifest_sha256"]:
         raise ValueError("import record is bound to a different compiler manifest")
     if record["compiler_status"] != rederived["status"]:
         raise ValueError("import record compiler_status differs from the manifest")
-    if (
-        _require_positive_integer(record["n_oscillators"], name="n_oscillators")
-        != rederived["n_qubits"]
-    ):
-        raise ValueError("import record n_oscillators differs from the manifest")
     body = _import_v2_digest_body(record)
     if _checked_digest(body, name="import record") != record["import_sha256"]:
         raise ValueError("import record does not hash to its import_sha256")
-    return {
+    coupling = CouplingState(
+        knm=knm.copy(),
+        alpha=np.zeros((n_oscillators, n_oscillators), dtype=np.float64),
+        active_template="quantum_import",
+    )
+    if "coupling_state" in record and not _same_coupling(
+        record["coupling_state"], coupling
+    ):
+        raise ValueError("import record coupling_state differs from its admitted K")
+    established: dict[str, object] = {
         key: record[key]
         for key in (
             "schema",
@@ -283,9 +300,73 @@ def read_scpn_upde_import_v2(record: dict[str, object]) -> dict[str, object]:
             "import_sha256",
         )
     }
+    established["coupling_state"] = coupling
+    return established
 
 
-def _rederive_compiler_manifest(manifest: dict[str, object]) -> dict[str, object]:
+def encode_scpn_upde_import_v2(record: dict[str, object]) -> bytes:
+    """Return the portable bytes of a verified v2 import record.
+
+    The record is first read with :func:`read_scpn_upde_import_v2`; the bytes are
+    its canonical JSON without the live ``coupling_state``, which a reader
+    rehydrates from ``coupling_knm`` instead of trusting an object.
+
+    Raises
+    ------
+    ValueError
+        If the record does not verify.
+    """
+    read_scpn_upde_import_v2(record)
+    wire = {key: value for key, value in record.items() if key != "coupling_state"}
+    return _canonical_json(wire).encode("utf-8")
+
+
+def _admitted_knm(value: object, n: int) -> FloatArray:
+    """Return the record's admitted K as an ``n`` by ``n`` finite matrix, else raise."""
+    if not isinstance(value, list) or len(value) != n:
+        raise ValueError("import record coupling_knm must have n_oscillators rows")
+    rows: list[list[float]] = []
+    for row in value:
+        if not isinstance(row, list) or len(row) != n:
+            raise ValueError("import record coupling_knm must be square")
+        if not all(isinstance(item, float) for item in row):
+            raise ValueError("import record coupling_knm entries must be floats")
+        rows.append(row)
+    knm = np.array(rows, dtype=np.float64)
+    if not np.all(np.isfinite(knm)):
+        raise ValueError("import record coupling_knm must be finite")
+    return knm
+
+
+def _same_coupling(value: object, expected: CouplingState) -> bool:
+    """Return whether a carried coupling state is exactly the rehydrated one.
+
+    Every dataclass field is compared, so a field added to ``CouplingState``
+    later is covered too: arrays must agree in dtype, shape and values, and any
+    other field must be equal. A subclass, which may carry state of its own, is
+    refused.
+    """
+    if type(value) is not CouplingState:
+        return False
+    for item in fields(CouplingState):
+        carried = getattr(value, item.name)
+        wanted = getattr(expected, item.name)
+        if isinstance(carried, np.ndarray) or isinstance(wanted, np.ndarray):
+            if not (
+                isinstance(carried, np.ndarray)
+                and isinstance(wanted, np.ndarray)
+                and carried.dtype == wanted.dtype
+                and np.array_equal(carried, wanted)
+            ):
+                return False
+        elif carried != wanted:
+            return False
+    return True
+
+
+def _rederive_compiler_manifest(
+    manifest: dict[str, object], *, knm: FloatArray | None = None
+) -> dict[str, object]:
     """Rebuild a compiler manifest from its own inputs and require identical bytes.
 
     The manifest's own digest is checked first. Then K (from each coupling
@@ -315,7 +396,7 @@ def _rederive_compiler_manifest(manifest: dict[str, object]) -> dict[str, object
             raise ValueError("manifest frequency_terms length differs from n_qubits")
         if len(coupling_terms) > n * (n - 1) // 2:
             raise ValueError("manifest coupling_terms exceed the pairs of n_qubits")
-        knm = np.zeros((n, n), dtype=np.float64)
+        terms_knm = np.zeros((n, n), dtype=np.float64)
         for term in coupling_terms:
             entry = _require_mapping(term, name="coupling term")
             source = _int_field(entry, "source")
@@ -324,8 +405,12 @@ def _rederive_compiler_manifest(manifest: dict[str, object]) -> dict[str, object
                 raise ValueError(
                     "manifest coupling term indices are out of order or range"
                 )
-            knm[source, target] = _float_field(entry, "forward_coupling")
-            knm[target, source] = _float_field(entry, "reverse_coupling")
+            terms_knm[source, target] = _float_field(entry, "forward_coupling")
+            terms_knm[target, source] = _float_field(entry, "reverse_coupling")
+        if knm is None:
+            knm = terms_knm
+        elif knm.shape != (n, n):
+            raise ValueError("admitted K does not match n_qubits")
         omegas = np.array(
             [
                 _float_field(_require_mapping(term, name="frequency term"), "omega")
@@ -647,6 +732,9 @@ class QuantumControlBridge:
         manifest = _require_mapping(
             admitted["compiler_manifest"], name="compiler_manifest"
         )
+        coupling = admitted["coupling_state"]
+        if not isinstance(coupling, CouplingState):
+            raise TypeError("import_scpn_upde_edge returned no CouplingState")
         record: dict[str, object] = {
             "schema": SCPN_UPDE_IMPORT_V2_SCHEMA,
             "status": "input_admitted",
@@ -656,7 +744,8 @@ class QuantumControlBridge:
             "edge_sha256": admitted["edge_sha256"],
             "n_oscillators": self._n,
             "compiler_manifest_sha256": manifest["manifest_sha256"],
-            "coupling_state": admitted["coupling_state"],
+            "coupling_knm": coupling.knm.tolist(),
+            "coupling_state": coupling,
             "compiler_manifest": manifest,
             "qpu_execution_permitted": False,
             "actuation_permitted": False,

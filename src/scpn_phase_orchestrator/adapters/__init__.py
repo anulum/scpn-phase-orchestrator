@@ -69,6 +69,7 @@ from scpn_phase_orchestrator.adapters.plasma_control_bridge import PlasmaControl
 from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
     QuantumControlBridge,
+    encode_scpn_upde_import_v2,
     read_scpn_upde_import_v2,
 )
 from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
@@ -161,6 +162,7 @@ __all__ = [
     "PrometheusAdapter",
     "QuantumControlBridge",
     "read_scpn_upde_import_v2",
+    "encode_scpn_upde_import_v2",
     "RedisStateStore",
     "RemanentiaBridge",
     "SCPNControlBridge",

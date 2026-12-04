@@ -128,7 +128,12 @@ evolution), and its `import_sha256` binds `compiler_manifest_sha256`. Read it
 back with `read_scpn_upde_import_v2()`. It rebuilds the embedded manifest from its
 own inputs, binds the record to that rebuild, and requires exactly the v2 fields,
 so a record bound to another import's manifest, a rehashed edit, a fabricated
-manifest or any missing or extra field is refused.
+manifest or any missing or extra field is refused. The record carries the
+admitted coupling matrix as `coupling_knm`; the reader rebuilds the manifest from
+it and returns a `CouplingState` rehydrated from it, refusing a carried
+`coupling_state` that differs in any field, the amplitude coupling `knm_r`
+included. Store or send the record with
+`encode_scpn_upde_import_v2()`, whose canonical bytes leave the live object out.
 
 Use `audit_qpu_target_readiness()` to produce a non-executing target-readiness
 record for a reviewed manifest:

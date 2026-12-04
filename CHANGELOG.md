@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accepted edge schema, scope, a SHA-256 `edge_sha256` and the manifest's
   register size, so a rehashed or fabricated record is refused. The v1 record
   and its status stay as released.
+- The v2 record also carries the admitted coupling matrix as `coupling_knm`,
+  inside `import_sha256`. The reader rebuilds the compiler manifest from that
+  matrix, so the matrix is bound to the emitted program, and returns a
+  `CouplingState` rehydrated from it. A carried `coupling_state` is compared
+  field by field, including the amplitude coupling `knm_r` and array dtypes, and
+  a differing one or a subclass is refused. `encode_scpn_upde_import_v2()`,
+  exported from `scpn_phase_orchestrator.adapters`, writes the verified record's
+  portable canonical bytes without the live `coupling_state`.
 - The rebuild checks the manifest's own data before allocating: the frequency
   terms must number `n_qubits`, the coupling terms may not exceed the pairs, and
   each pair must satisfy `0 <= source < target < n_qubits`. A value canonical
