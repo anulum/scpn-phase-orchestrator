@@ -189,6 +189,7 @@ def test_brand_logos_override_the_software_licence_with_the_owner_terms() -> Non
         "docs/assets/anulum_logo.png",
         "docs/assets/anulum_logo_company.jpg",
         "docs/assets/fortis_studio_logo.jpg",
+        "docs/assets/protoscience_logo.png",
     }
     git = shutil.which("git")
     assert git is not None
@@ -197,7 +198,9 @@ def test_brand_logos_override_the_software_licence_with_the_owner_terms() -> Non
         check=True,
         stdout=subprocess.PIPE,
     ).stdout.decode("utf-8")
-    brand_name = re.compile(r"anulum[_-]logo|fortis_studio_logo", re.IGNORECASE)
+    brand_name = re.compile(
+        r"anulum[_-]logo|fortis_studio_logo|protoscience_logo", re.IGNORECASE
+    )
     assert {
         name
         for name in tracked.split("\0")

@@ -927,14 +927,18 @@ See [CITATION.cff](CITATION.cff).
 
 <p align="center">
   <a href="https://www.anulum.li">
-    <img src="docs/assets/anulum_logo_company.jpg" height="70" alt="ANULUM">
+    <img src="docs/assets/protoscience_logo.png" height="44" alt="PROTOSCIENCE">
+  </a>
+  <br><br>
+  <a href="https://www.anulum.li">
+    <img src="docs/assets/anulum_logo.png" height="70" alt="ANULUM">
   </a>
   &nbsp;&nbsp;&nbsp;&nbsp;
   <a href="https://www.anulum.li">
     <img src="docs/assets/fortis_studio_logo.jpg" height="70" alt="Fortis Studio">
   </a>
   <br>
-  <em>Developed by <a href="https://www.anulum.li">ANULUM</a> / Fortis Studio</em>
+  <em>Developed by <a href="https://www.anulum.li">ANULUM</a> / Fortis Studio under PROTOSCIENCE</em>
 </p>
 
 The [current chimera comparison](docs/reference/api/monitor_chimera.md#current-comparison)

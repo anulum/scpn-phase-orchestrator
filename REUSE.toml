@@ -57,6 +57,7 @@ path = [
     "docs/assets/anulum_logo.png",
     "docs/assets/anulum_logo_company.jpg",
     "docs/assets/fortis_studio_logo.jpg",
+    "docs/assets/protoscience_logo.png",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "Miroslav Šotek <protoscience@anulum.li>"
