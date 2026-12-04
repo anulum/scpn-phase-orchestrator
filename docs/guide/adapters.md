@@ -135,6 +135,22 @@ it and returns a `CouplingState` rehydrated from it, refusing a carried
 included. Store or send the record with
 `encode_scpn_upde_import_v2()`, whose canonical bytes leave the live object out.
 
+`receive_static_v2_request()` receives a `knm.scpn-upde.v2` static evolution
+request as exact bytes and returns its verified schedule. The bytes must be their
+own canonical JSON, with every scientific scalar written as the 16 hex digits of
+an IEEE 754 binary64 and every other number a canonical decimal integer, within the `xg21-static-cpu-witness-v1` profile (at most 8
+sites, 32 steps, 4064 logical rotations and 16,384 bytes). The receiver
+recomputes the effective Z, XX and YY terms from the raw couplings and
+frequencies, checks the raw, effective and request digests, and builds the
+first- or second-order unmerged schedule whose angles are compared bit for bit.
+A refusal is a `StaticV2RequestError` whose `reason` names the failed check. The
+schedule reports the exact rational drift `|steps * dt - T|` and the transport
+length and digest beside the request digest, and grants neither QPU execution
+nor actuation. The schedule is immutable, and its `to_dict()` returns detached
+data. `render_static_v2_openqasm()` takes the request bytes, verifies them again
+and writes the program in stdgates only, so a program is never rendered from an
+edited preview.
+
 Use `audit_qpu_target_readiness()` to produce a non-executing target-readiness
 record for a reviewed manifest:
 

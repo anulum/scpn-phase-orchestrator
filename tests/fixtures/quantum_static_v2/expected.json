@@ -1,0 +1,1664 @@
+{
+  "cases": {
+    "dense-8": {
+      "dt_bits": "3f80000000000000",
+      "logical_rotations": 4064,
+      "per_step": [
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            3
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            4
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            5
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            6
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            7
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            6,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            6,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            6,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            5,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            4,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            3,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            2,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            7
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            7
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            6
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            6
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            5
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            5
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            4
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            4
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            3
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            3
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf50000000000000",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            7
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            6
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            5
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            4
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            3
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf60000000000000",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "50716cf44aa680c8b28af5cb37741a59e5fc15b6edd5576d07c67db4d683769b",
+      "terms_verified_on_workbench": 64
+    },
+    "diagonal-and-signed-zero": {
+      "dt_bits": "3fcd70a3d70a3d71",
+      "logical_rotations": 3,
+      "per_step": [
+        {
+          "angle_bits": "bcb092c04a82e8cd",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bcc092c04a82e8cd",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bcb092c04a82e8cd",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3c00cb93d65f8379722ed91ca820f13406302833720d8165a80310f8dee3d8f7",
+      "terms_verified_on_workbench": 2
+    },
+    "drift": {
+      "dt_bits": "3fa6ac9dfd130463",
+      "logical_rotations": 119,
+      "per_step": [
+        {
+          "angle_bits": "bf830be0ded288ce",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "3f963886594af4f0",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfa2d1d50cee8114",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfa0535308222c1e",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfa0535308222c1e",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "3f8c1db9aa73bdc2",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3f8c1db9aa73bdc2",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf9808e4e86b32bb",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfa808e4e86b32bb",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bf9808e4e86b32bb",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3f8c1db9aa73bdc2",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "3f8c1db9aa73bdc2",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfa0535308222c1e",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bfa0535308222c1e",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfa2d1d50cee8114",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "3f963886594af4f0",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf830be0ded288ce",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "3",
+        "144115188075855872"
+      ],
+      "schedule_sha256": "92a9c556536381b077fd0d54c7004bc97e5d42696d982ab39a548af260876c14",
+      "terms_verified_on_workbench": 9
+    },
+    "empty": {
+      "dt_bits": "3f90000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "a3ac923182767d3a8c35878ee5b44b2f643d31cdcf9b07f094eeef68ec7826af",
+      "terms_verified_on_workbench": 0
+    },
+    "single-term": {
+      "dt_bits": "3fb0000000000000",
+      "logical_rotations": 2,
+      "per_step": [
+        {
+          "angle_bits": "3fb8000000000000",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "0fed44ce2f76b7a32fdf6ad74eed994f2406ead879004662382dd1f8f9b7262b",
+      "terms_verified_on_workbench": 1
+    },
+    "workbench-first": {
+      "dt_bits": "3fd3d70a3d70a3d7",
+      "logical_rotations": 9,
+      "per_step": [
+        {
+          "angle_bits": "bfc0aa64c2f837b4",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "3fd371758e219653",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfe0779a6b50b0f2",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfdc91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfdc91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "3fc89a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3fc89a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bfd507c84b5dcc64",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfd507c84b5dcc64",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "YY"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "0f614fe1604674da7ef289cf992af00df626df0cd0e0f330b34b7f887aef0fe6",
+      "terms_verified_on_workbench": 9
+    },
+    "workbench-second": {
+      "dt_bits": "3fb3d70a3d70a3d7",
+      "logical_rotations": 68,
+      "per_step": [
+        {
+          "angle_bits": "bf90aa64c2f837b4",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "3fa371758e219653",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfb0779a6b50b0f2",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bfac91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfac91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "3f989a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3f989a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bfa507c84b5dcc64",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfb507c84b5dcc64",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bfa507c84b5dcc64",
+          "indices": [
+            1,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3f989a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "3f989a027525460b",
+          "indices": [
+            0,
+            2
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfac91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        },
+        {
+          "angle_bits": "bfac91d14e3bcd35",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bfb0779a6b50b0f2",
+          "indices": [
+            2
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "3fa371758e219653",
+          "indices": [
+            1
+          ],
+          "pauli": "Z"
+        },
+        {
+          "angle_bits": "bf90aa64c2f837b4",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "9198e2be33fc97682efd1c5acdc86d4da6f687f38f6df1fa2f63a01f0f4f87ce",
+      "terms_verified_on_workbench": 9
+    },
+    "xy-threshold--1-0": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "xy-threshold--1-1": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 2,
+      "per_step": [
+        {
+          "angle_bits": "3cc203af9ee75616",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3cc203af9ee75616",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "c4c2c876783b858b2c861bc89ad1d9f5d3d8b8dfc11d84d10f58ed89be62610b",
+      "terms_verified_on_workbench": 2
+    },
+    "xy-threshold--1-2": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 2,
+      "per_step": [
+        {
+          "angle_bits": "3cc203af9ee75617",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "3cc203af9ee75617",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3cd25285b179378dee672404dc542a43de3c07d2e455ab389dd8ac23ef1b1117",
+      "terms_verified_on_workbench": 2
+    },
+    "xy-threshold-1-0": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "xy-threshold-1-1": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 2,
+      "per_step": [
+        {
+          "angle_bits": "bcc203af9ee75616",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bcc203af9ee75616",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "33f048ca46ac198e658774820ccf2160fde68a4503b276602beb05d7a6c34434",
+      "terms_verified_on_workbench": 2
+    },
+    "xy-threshold-1-2": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 2,
+      "per_step": [
+        {
+          "angle_bits": "bcc203af9ee75617",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "XX"
+        },
+        {
+          "angle_bits": "bcc203af9ee75617",
+          "indices": [
+            0,
+            1
+          ],
+          "pauli": "YY"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "096ef5203010740009aa2c9ff22cf2f24debc6ceab36489bec03813cfdd77ae9",
+      "terms_verified_on_workbench": 2
+    },
+    "z-threshold--1-0": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "z-threshold--1-1": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "z-threshold--1-2": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 1,
+      "per_step": [
+        {
+          "angle_bits": "3cc203af9ee75617",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "b971570582939fe81c7218bd9f838387f31d418c31d325347c0c9d115c45be3e",
+      "terms_verified_on_workbench": 1
+    },
+    "z-threshold-1-0": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "z-threshold-1-1": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 0,
+      "per_step": [],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "3befaff4c21f835ed8209a774efbf664ce4f0e218276069937870321f08757a0",
+      "terms_verified_on_workbench": 0
+    },
+    "z-threshold-1-2": {
+      "dt_bits": "3fd0000000000000",
+      "logical_rotations": 1,
+      "per_step": [
+        {
+          "angle_bits": "bcc203af9ee75617",
+          "indices": [
+            0
+          ],
+          "pauli": "Z"
+        }
+      ],
+      "rational_drift": [
+        "0",
+        "1"
+      ],
+      "schedule_sha256": "46e3f892a195384666359d6869904c724682b0249832b0d2f129fdfe2cc7fa77",
+      "terms_verified_on_workbench": 1
+    }
+  },
+  "source_edge_artifact_sha256": "94771c418c9ecdc06877cab624d5cbcbfaebbbc27edbf8d80d5caf7d43855542"
+}

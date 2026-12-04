@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New `receive_static_v2_request()` for the `knm.scpn-upde.v2` static evolution
+  request. It takes the request as exact bytes and refuses, with a typed
+  `StaticV2RequestError.reason`, bytes over the 16,384-byte profile budget,
+  bytes that are not their own canonical JSON (whitespace, duplicate or
+  reordered members, non-ASCII, and any number token that is not a canonical
+  decimal integer: `1.0`, `1e0`, `-0`, `NaN`, refused at parse time before the
+  shape could read it as an integer), any field outside the closed profile shape, a
+  non-finite scalar, mismatched raw dimensions, an asymmetric coupling, carried
+  effective terms unequal to those recomputed from the raw operands, a wrong
+  raw, effective or request digest, a non-positive total time or step, an
+  inexact second-order half step, a schedule over 4064 logical rotations and an
+  angle that is zero or not finite, and nesting too deep to parse. The returned
+  `StaticV2Schedule` is immutable throughout: its per-step rotations are frozen
+  `StaticV2Rotation` objects with tuple indices and exact angle bits, and
+  `to_dict()` returns new, fully detached data, so editing a preview cannot
+  change the schedule. It also carries the schedule digest, the exact rational
+  drift, and the transport length and digest; both permissions stay false.
+  `render_static_v2_openqasm()` takes the request bytes, verifies them in the
+  same call and writes the program in stdgates only, so the program is derived
+  only from a verified request. The 19
+  producer reference requests and their expected schedules are test fixtures,
+  matched bit for bit.
+- `import_scpn_upde_edge_v2()` and `encode_scpn_upde_import_v2()` now document
+  their `Raises`, `Parameters` and `Returns` sections, which the public API
+  docstring contract test requires.
+
 ### Security
 
 - `audit_qpu_target_readiness()` trusted the manifest it was given: a manifest

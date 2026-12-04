@@ -311,6 +311,16 @@ def encode_scpn_upde_import_v2(record: dict[str, object]) -> bytes:
     its canonical JSON without the live ``coupling_state``, which a reader
     rehydrates from ``coupling_knm`` instead of trusting an object.
 
+    Parameters
+    ----------
+    record : dict[str, object]
+        A record from :meth:`QuantumControlBridge.import_scpn_upde_edge_v2`.
+
+    Returns
+    -------
+    bytes
+        The record's canonical JSON, UTF-8 encoded, without ``coupling_state``.
+
     Raises
     ------
     ValueError
@@ -727,6 +737,13 @@ class QuantumControlBridge:
         dict[str, object]
             The v2 import record; read it back with
             :func:`read_scpn_upde_import_v2`.
+
+        Raises
+        ------
+        ValueError
+            If the edge fails any input check of :meth:`import_scpn_upde_edge`.
+        TypeError
+            If the v1 import returns no ``CouplingState``.
         """
         admitted = self.import_scpn_upde_edge(edge_payload)
         manifest = _require_mapping(

@@ -72,6 +72,13 @@ from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
     encode_scpn_upde_import_v2,
     read_scpn_upde_import_v2,
 )
+from scpn_phase_orchestrator.adapters.quantum_static_v2 import (
+    StaticV2RequestError,
+    StaticV2Rotation,
+    StaticV2Schedule,
+    receive_static_v2_request,
+    render_static_v2_openqasm,
+)
 from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
 from scpn_phase_orchestrator.adapters.remanentia_bridge import (
     CoherenceMemorySnapshot,
@@ -163,6 +170,11 @@ __all__ = [
     "QuantumControlBridge",
     "read_scpn_upde_import_v2",
     "encode_scpn_upde_import_v2",
+    "receive_static_v2_request",
+    "render_static_v2_openqasm",
+    "StaticV2RequestError",
+    "StaticV2Rotation",
+    "StaticV2Schedule",
     "RedisStateStore",
     "RemanentiaBridge",
     "SCPNControlBridge",
