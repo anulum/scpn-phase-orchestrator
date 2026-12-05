@@ -99,6 +99,12 @@ from scpn_phase_orchestrator.adapters.quantum_static_v2 import (
     receive_static_v2_request,
     render_static_v2_openqasm,
 )
+from scpn_phase_orchestrator.adapters.quantum_target_receipt import (
+    TargetCompilationArtifacts,
+    TargetCompilationReading,
+    TargetReceiptError,
+    receive_target_compilation_receipt,
+)
 from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
 from scpn_phase_orchestrator.adapters.remanentia_bridge import (
     CoherenceMemorySnapshot,
@@ -211,6 +217,10 @@ __all__ = [
     "issue_static_program_receipt",
     "receive_static_program_receipt",
     "static_program_error_bits",
+    "TargetCompilationArtifacts",
+    "TargetCompilationReading",
+    "TargetReceiptError",
+    "receive_target_compilation_receipt",
     "RedisStateStore",
     "RemanentiaBridge",
     "SCPNControlBridge",

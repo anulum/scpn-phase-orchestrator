@@ -4,15 +4,15 @@
     "core_engine_modules": 365,
     "domainpacks": 36,
     "github_workflows": 20,
-    "integration_modules": 35,
+    "integration_modules": 36,
     "optional_extras": 24,
     "public_api_exports": 29,
     "public_documentation_pages": 246,
-    "python_package_modules": 769,
+    "python_package_modules": 770,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1137
+    "test_files": 1138
   },
   "documentation": {
     "public_pages": [
@@ -387,7 +387,8 @@
       "runtime/cli/_quickstart_assets/*/*.yaml",
       "runtime/cli/_quickstart_assets/*/*.json",
       "runtime/cli/_demo_domainpacks/*/*.yaml",
-      "reactor_semantics/data/*.json"
+      "reactor_semantics/data/*.json",
+      "adapters/data/*.json"
     ]
   },
   "product_boundaries": {
@@ -781,6 +782,7 @@
       "src/scpn_phase_orchestrator/adapters/quantum_import_receipt.py",
       "src/scpn_phase_orchestrator/adapters/quantum_program_receipt.py",
       "src/scpn_phase_orchestrator/adapters/quantum_static_v2.py",
+      "src/scpn_phase_orchestrator/adapters/quantum_target_receipt.py",
       "src/scpn_phase_orchestrator/adapters/redis_store.py",
       "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py",
       "src/scpn_phase_orchestrator/adapters/scpn_control_bridge.py",
@@ -1208,6 +1210,7 @@
     "src/scpn_phase_orchestrator/adapters/quantum_import_receipt.py",
     "src/scpn_phase_orchestrator/adapters/quantum_program_receipt.py",
     "src/scpn_phase_orchestrator/adapters/quantum_static_v2.py",
+    "src/scpn_phase_orchestrator/adapters/quantum_target_receipt.py",
     "src/scpn_phase_orchestrator/adapters/redis_store.py",
     "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py",
     "src/scpn_phase_orchestrator/adapters/scpn_control_bridge.py",
@@ -2768,6 +2771,7 @@
       "tests/test_quantum_import_receipt.py",
       "tests/test_quantum_program_receipt.py",
       "tests/test_quantum_static_v2.py",
+      "tests/test_quantum_target_receipt.py",
       "tests/test_queuewaves_check_scrapes.py",
       "tests/test_queuewaves_domainpack.py",
       "tests/test_queuewaves_pipeline.py",

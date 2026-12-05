@@ -208,6 +208,27 @@ qualification with edited programs; `classify_static_comparison()` applies the
 constants. A reading grants no issuer authority, current use, QPU execution or
 actuation.
 
+`receive_target_compilation_receipt()` reads the
+`scpn.quantum.target-compilation-receipt.v1` receipt that the quantum hardware
+abstraction layer issues when it compiles a static program for one concrete
+Target; SPO does not compile for Targets. The receipt is admitted as exact bytes
+(at most 16 KiB, ASCII, no duplicate names, integers only, the frozen closed
+schema shipped with the package, canonical bytes and its domain-separated
+`receipt_sha256`). The accompanying static program receipt is then re-read with
+`receive_static_program_receipt()`, whose replay must confirm its verdict, and
+the Target receipt must name the SHA-256 of those exact receipt bytes, the
+program's `program.sha256` and its width. Only then are the Target snapshot,
+compiler environment, compile policy, lowered program and comparison evidence
+in `TargetCompilationArtifacts` checked against their digests, and the issuer's
+status (`compiled_qualified`, `target_incompatible` or `unavailable`) reported.
+For `compiled_qualified` every lowered gate must be a Target instruction on the
+same physical sites, the error and tolerance must satisfy
+`0 <= error <= tolerance <= 1e-12`, and SPO replays the phase-aligned spectral
+norm of the lowered program against the static program itself; a wider Target
+is refused rather than embedded. Refusals are typed `TargetReceiptError`
+reasons. The reading carries the issuer role as a description only and grants
+no issuer authority, current use, QPU execution or actuation.
+
 Use `audit_qpu_target_readiness()` to produce a non-executing target-readiness
 record for a reviewed manifest:
 

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-05 — the receiver of a concrete Target compilation receipt
+
+- `receive_target_compilation_receipt()`
+  (`scpn_phase_orchestrator.adapters.quantum_target_receipt`) reads a
+  `scpn.quantum.target-compilation-receipt.v1` receipt beside the static program
+  receipt it accompanies. The receipt is admitted as exact bytes against the
+  frozen closed schema shipped with the package (SHA-256 `bfa4a259…`), its
+  canonical form and its domain-separated digest. The static program receipt is
+  re-read and its replay must confirm its verdict, and the Target receipt must
+  name the exact static receipt bytes, the program digest and the width before
+  any outcome is reported. The Target snapshot, compiler environment, compile
+  policy, lowered program and comparison evidence are checked against their
+  digests; for `compiled_qualified`, every lowered gate must be a Target
+  instruction, the error and tolerance must lie within `1e-12`, and SPO replays
+  the phase-aligned operator comparison itself. A wider Target is refused, not
+  embedded. Refusals are typed `TargetReceiptError` reasons, and a reading
+  grants no issuer authority, current use, QPU execution or actuation.
+
 ## [1.6.0] - 2026-12-04
 
 ### Changed — 2026-12-05 — CI runs each Python version's tests in six duration-balanced shards

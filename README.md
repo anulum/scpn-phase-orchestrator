@@ -363,15 +363,15 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 |---|---:|
 | Package version | 1.6.0 |
 | Public API exports | 29 |
-| Python package modules | 769 |
+| Python package modules | 770 |
 | Core Engine modules | 365 |
 | Runtime/Serving modules | 160 |
-| Integration modules | 35 |
+| Integration modules | 36 |
 | Research/Experimental modules | 204 |
 | Domainpack files | 36 |
 | Rust kernel files | 132 |
 | Optional extras | 24 |
-| Python test files | 1137 |
+| Python test files | 1138 |
 | Public documentation pages | 246 |
 | GitHub Actions workflows | 20 |
 

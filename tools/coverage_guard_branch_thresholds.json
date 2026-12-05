@@ -71,6 +71,7 @@
     "upde": 99.28,
     "visualization": 98.9
   },
+  "_comment_target_receipt": "2026-12-05: adapters/quantum_target_receipt.py ships at 100% line and branch coverage (new module: the concrete Target compilation receipt receiver, exercised through the issued outcome fixtures, the recorded negative vectors and every typed refusal).",
   "file_min_line_rate": {
     "src/scpn_phase_orchestrator/__init__.py": 100.0,
     "src/scpn_phase_orchestrator/_array_types.py": 100.0,
@@ -104,6 +105,7 @@
     "src/scpn_phase_orchestrator/adapters/plasma_control_bridge.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/prometheus.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py": 98.83,
+    "src/scpn_phase_orchestrator/adapters/quantum_target_receipt.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/redis_store.py": 98.94,
     "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/scpn_control_bridge.py": 97.46,
@@ -856,6 +858,7 @@
     "src/scpn_phase_orchestrator/adapters/plasma_control_bridge.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/prometheus.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py": 97.26,
+    "src/scpn_phase_orchestrator/adapters/quantum_target_receipt.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/redis_store.py": 89.13,
     "src/scpn_phase_orchestrator/adapters/remanentia_bridge.py": 100.0,
     "src/scpn_phase_orchestrator/adapters/scpn_control_bridge.py": 95.65,
