@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import importlib
 import json
-import os
 import platform
 import re
 import sys
@@ -19,7 +18,7 @@ import time
 from collections.abc import Iterable, Mapping
 from datetime import date
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import NamedTuple, TypedDict
 
 import numpy as np
@@ -606,18 +605,22 @@ def portable_executable(executable: str, *, root: Path = REPOSITORY_ROOT) -> str
         return path.name
 
 
-def portable_text(text: str, *, root: Path = REPOSITORY_ROOT) -> str:
+def portable_text(text: str, *, root: PurePath = REPOSITORY_ROOT) -> str:
     """Rewrite absolute paths into the repository as repository-relative paths.
 
     The repository root itself becomes ``.``; a sibling directory that merely
-    shares the root's name as a prefix is left unchanged.
+    shares the root's name as a prefix is left unchanged. The root is matched
+    as written by the platform and with forward slashes, each followed by
+    either separator, so a Windows checkout's paths are rewritten as a POSIX
+    checkout's are.
     """
-    prefix = str(root)
-    text = text.replace(prefix + os.sep, "")
-    return re.sub(re.escape(prefix) + r"(?![\w.-])", ".", text)
+    for prefix in dict.fromkeys((str(root), root.as_posix())):
+        text = re.sub(re.escape(prefix) + r"[/\\]", "", text)
+        text = re.sub(re.escape(prefix) + r"(?![\w.-])", ".", text)
+    return text
 
 
-def portable_record(value: object, *, root: Path = REPOSITORY_ROOT) -> object:
+def portable_record(value: object, *, root: PurePath = REPOSITORY_ROOT) -> object:
     """Apply :func:`portable_text` to every string in a JSON-compatible record."""
     if isinstance(value, str):
         return portable_text(value, root=root)

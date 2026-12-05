@@ -354,10 +354,15 @@ def test_module_entry_point_exits_with_the_command_status(
 
 
 def test_location_records() -> None:
-    """Locations are recorded relative to the prefix; an absent module has none."""
+    """Locations are recorded relative to the prefix; an absent module has none.
+
+    The probe directory does not exist, so resolving the path keeps its spelling
+    on every platform (a Windows environment spells its library ``Lib``).
+    """
     assert exchange._location(None) is None
     assert exchange._location("/elsewhere/x.py") == "outside the environment prefix"
-    assert exchange._location(str(Path(sys.prefix) / "lib" / "x.py")) == "lib/x.py"
+    probe = Path(sys.prefix) / "spo-location-probe" / "x.py"
+    assert exchange._location(str(probe)) == "spo-location-probe/x.py"
 
 
 def test_receipt_names_the_locations(monkeypatch: pytest.MonkeyPatch) -> None:

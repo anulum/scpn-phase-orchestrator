@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.0] - 2026-12-04
 
+### Fixed — 2026-12-05 — the Windows FFI lanes and the test typing ratchet pass again
+
+- The Windows FFI lanes, once they no longer timed out, failed nine tests
+  that had only ever run on Linux and macOS:
+  - `portable_text()` in the benchmark reference suite matched the
+    repository root only as the platform writes it and only before the
+    platform separator. It now matches the root with backslashes or forward
+    slashes, followed by either separator, so a Windows checkout's paths
+    become repository-relative as a POSIX checkout's do.
+  - The installed-exchange location test expected the library directory to
+    be spelled `lib`; a Windows environment spells it `Lib`. The test now
+    uses a directory that does not exist, whose spelling is kept.
+  - The private-path guard tests decoded the guard's UTF-8 output with the
+    platform's code page. They now decode it as UTF-8.
+- The new Target receipt tests added three strict-typing errors and two
+  `typing.cast` calls, which the test typing ratchet refuses. They now have
+  none. `TargetCompilationArtifacts` declares that its fields may be
+  `bytearray` as well as `bytes`, as the receiver already read them.
+
 ### Fixed — 2026-12-05 — long test parameters get short test IDs
 
 - pytest spelled byte parameters of up to 512 KiB into test IDs, and with

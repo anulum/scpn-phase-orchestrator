@@ -150,7 +150,7 @@ class TargetCompilationArtifacts:
     """The original bytes of the artifacts a Target receipt references.
 
     Each is compared with its digest in the receipt; none is decoded beyond what
-    the module's checks need.
+    the module's checks need. Each may be given as ``bytes`` or ``bytearray``.
 
     Attributes
     ----------
@@ -168,11 +168,11 @@ class TargetCompilationArtifacts:
         ``compiled_qualified``.
     """
 
-    target_snapshot: bytes | None = None
-    compiler_environment: bytes | None = None
-    compile_policy: bytes | None = None
-    lowered_artifact: bytes | None = None
-    comparison_evidence: bytes | None = None
+    target_snapshot: bytes | bytearray | None = None
+    compiler_environment: bytes | bytearray | None = None
+    compile_policy: bytes | bytearray | None = None
+    lowered_artifact: bytes | bytearray | None = None
+    comparison_evidence: bytes | bytearray | None = None
 
 
 @dataclass(frozen=True)

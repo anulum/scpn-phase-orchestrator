@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -77,6 +77,26 @@ def test_metadata_records_no_absolute_interpreter_path() -> None:
 def test_portable_text_rewrites_only_repository_paths(text: str, expected: str) -> None:
     """Only the repository root and paths below it are rewritten."""
     assert portable_text(text, root=Path("/work/checkout")) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (r"C:\work\checkout\src\module.py", r"src\module.py"),
+        (r"C:\work\checkout/.venv/bin/python", ".venv/bin/python"),
+        ("C:/work/checkout/.venv/Scripts/python.exe", ".venv/Scripts/python.exe"),
+        (r"cwd=C:\work\checkout; done", "cwd=.; done"),
+        ("C:/work/checkout", "."),
+        (r"C:\work\checkout-other\file", r"C:\work\checkout-other\file"),
+        ("C:/work/checkout.bak/file", "C:/work/checkout.bak/file"),
+    ],
+    ids=["native", "mixed", "forward", "bare", "forward-bare", "sibling", "suffix"],
+)
+def test_portable_text_reads_a_windows_root_in_either_spelling(
+    text: str, expected: str
+) -> None:
+    """A Windows root is matched with backslashes or forward slashes."""
+    assert portable_text(text, root=PureWindowsPath(r"C:\work\checkout")) == expected
 
 
 def test_portable_record_rewrites_every_nested_string_and_nothing_else() -> None:

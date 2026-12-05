@@ -73,7 +73,11 @@ def _guard(
     *args: str,
     stdin: str = "",
 ) -> subprocess.CompletedProcess[str]:
-    """Run the guard in ``repo`` with ``args`` and ``stdin``."""
+    """Run the guard in ``repo`` with ``args`` and ``stdin``.
+
+    The guard writes UTF-8 whatever the platform's locale, so its output is
+    decoded as UTF-8 (Windows would otherwise read it as its ANSI code page).
+    """
     if BASH is None:
         message = "bash is required by these tests"
         raise RuntimeError(message)
@@ -84,7 +88,7 @@ def _guard(
         check=False,
         cwd=repo,
         env=_environment(),
-        text=True,
+        encoding="utf-8",
     )
 
 

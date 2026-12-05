@@ -27,7 +27,7 @@ import re
 import struct
 import tomllib
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 import pytest
@@ -100,7 +100,7 @@ def _artifacts(label: str) -> t.TargetCompilationArtifacts:
 
 
 def _read(
-    receipt: bytes,
+    receipt: bytes | bytearray,
     artifacts: t.TargetCompilationArtifacts | None = QUALIFIED_ARTIFACTS,
     **options: Any,
 ) -> t.TargetCompilationReading:
@@ -119,10 +119,11 @@ def _refusal(
 
 
 def _record(name: str = "qualified.receipt.json") -> dict[str, Any]:
-    return json.loads(_bytes(name))
+    record: dict[str, Any] = json.loads(_bytes(name))
+    return record
 
 
-def _snapshot(target_id: str, width: int, instructions: list[dict[str, Any]]) -> bytes:
+def _snapshot(target_id: str, width: int, instructions: object) -> bytes:
     return _canonical(
         {
             "instructions": instructions,
@@ -499,16 +500,17 @@ def test_an_operator_mismatch_on_a_full_width_target_is_read() -> None:
 
 
 @pytest.mark.parametrize(
-    "artifacts",
+    "changes",
     [
-        dataclasses.replace(QUALIFIED_ARTIFACTS, target_snapshot=cast(bytes, "text")),
-        dataclasses.replace(QUALIFIED_ARTIFACTS, compile_policy=b" " * 16385),
-        dataclasses.replace(QUALIFIED_ARTIFACTS, lowered_artifact=b" " * 1048577),
-        dataclasses.replace(QUALIFIED_ARTIFACTS, target_snapshot=b" " * 65537),
+        {"target_snapshot": "text"},
+        {"compile_policy": b" " * 16385},
+        {"lowered_artifact": b" " * 1048577},
+        {"target_snapshot": b" " * 65537},
     ],
     ids=["text", "policy", "lowered", "snapshot"],
 )
-def test_artifact_budget(artifacts: t.TargetCompilationArtifacts) -> None:
+def test_artifact_budget(changes: dict[str, Any]) -> None:
+    artifacts = dataclasses.replace(QUALIFIED_ARTIFACTS, **changes)
     assert _refusal(QUALIFIED, artifacts) == "artifact_budget_exceeded"
 
 
@@ -574,7 +576,7 @@ def _snapshot_refusal(snapshot: bytes) -> str:
                 "width": 3,
             }
         ),
-        _snapshot("qualified", 3, cast(Any, [["h", [0]]])),
+        _snapshot("qualified", 3, [["h", [0]]]),
         _snapshot("qualified", 3, [{"name": "h"}]),
         _snapshot("qualified", 3, [{"name": "h h", "sites": [0]}]),
         _snapshot("qualified", 3, [{"name": 7, "sites": [0]}]),
