@@ -202,6 +202,8 @@ jobs:
         with:
           name: test-shard-${{ matrix.python-version }}-${{ matrix.shard }}
           path: .ci-test-shard
+          # The directory is hidden, so upload-artifact skips it unless told.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 

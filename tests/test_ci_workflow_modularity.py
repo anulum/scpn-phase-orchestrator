@@ -197,6 +197,32 @@ def test_python_test_shards_select_every_module_once_per_version() -> None:
     assert "coverage combine .coverage.test-* .coverage.ffi" in coverage
 
 
+def test_uploads_naming_a_hidden_path_include_hidden_files() -> None:
+    """Require ``include-hidden-files`` wherever an upload names a hidden path.
+
+    upload-artifact skips hidden files and directories by default, so a path
+    such as ``.ci-test-shard`` or ``.coverage.test-1`` uploads nothing unless
+    the step opts in; a hidden parent directory alone (``.ci-timing/test.json``)
+    is not skipped.
+    """
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    missing = []
+    for workflow in sorted(workflows.glob("*.yml")):
+        jobs = yaml.safe_load(workflow.read_text("utf-8")).get("jobs") or {}
+        for job_id, job in jobs.items():
+            for step in job.get("steps") or []:
+                if "actions/upload-artifact" not in str(step.get("uses", "")):
+                    continue
+                settings = step.get("with") or {}
+                paths = str(settings.get("path", "")).split()
+                hidden = [
+                    p for p in paths if p.lstrip("!").rsplit("/", 1)[-1][:1] == "."
+                ]
+                if hidden and settings.get("include-hidden-files") is not True:
+                    missing.append(f"{workflow.name}:{job_id}:{step.get('name')}")
+    assert missing == []
+
+
 def test_inventory_reconstructs_real_jobs_and_resolves_owners() -> None:
     """Expose physical category ownership through one ordered compatibility view."""
     source = inventory.read_ci_workflow_source()
