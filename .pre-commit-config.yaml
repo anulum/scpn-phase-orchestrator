@@ -25,6 +25,8 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: ["--maxkb=500"]
+        # The owner's brand kit is copied byte for byte; its ANULUM mark is 879 KB.
+        exclude: ^docs/assets/brand/anulum_aaa_transparent\.png$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.3
