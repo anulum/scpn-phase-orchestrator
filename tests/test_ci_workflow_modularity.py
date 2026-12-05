@@ -182,6 +182,8 @@ def test_python_test_shards_select_every_module_once_per_version() -> None:
     assert 'python-version: ["3.11", "3.12", "3.13"]' in shard_job
     assert "shard: [1, 2, 3, 4, 5, 6]" in shard_job
     assert 'select --shard "${{ matrix.shard }}/6"' in shard_job
+    assert 'python -m pytest "${modules[@]}"' in shard_job
+    assert "-p tools.pytest_timing_plugin" in shard_job
     for ignored in single_run_ignores:
         assert f"--ignore {ignored}" in shard_job
     assert "--ignore 'tests/test_nn_physics_validation*.py'" in shard_job

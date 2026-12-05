@@ -179,7 +179,9 @@ jobs:
       - name: Run tests (with coverage on 3.12)
         run: |
           mapfile -t modules < .ci-test-shard/modules.txt
-          pytest "${modules[@]}" -v --tb=short \
+          # python -m puts the checkout on sys.path, so the timing plugin in
+          # tools/ imports; the pytest console script would not.
+          python -m pytest "${modules[@]}" -v --tb=short \
             -p tools.pytest_timing_plugin --module-timings .ci-test-shard/timings.json \
             -m "not slow and not performance and not native_runtime" \
             -k "not performance" \
