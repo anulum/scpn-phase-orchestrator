@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+### Fixed — 2026-12-05 — long test parameters get short test IDs
+
+- pytest spelled byte parameters of up to 512 KiB into test IDs, and with
+  `-v` each such line held the Windows CI console for minutes: the Windows
+  FFI lanes ran past their 60-minute limit. Those parameters are now named
+  by type and length, and the test session refuses a collection with an ID
+  longer than 4,096 characters.
+
 ### Fixed — 2026-12-05 — shard discovery lists a test module once
 
 - `tools/pytest_shards.py` listed a module whose name matches both pytest
@@ -31,8 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the phase-aligned operator comparison itself. A wider Target is refused, not
   embedded. Refusals are typed `TargetReceiptError` reasons, and a reading
   grants no issuer authority, current use, QPU execution or actuation.
-
-## [1.6.0] - 2026-12-04
 
 ### Changed — 2026-12-05 — CI runs each Python version's tests in six duration-balanced shards
 

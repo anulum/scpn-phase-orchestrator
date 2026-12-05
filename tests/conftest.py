@@ -100,3 +100,26 @@ def sample_binding_spec() -> BindingSpec:
 @pytest.fixture
 def upde_engine() -> UPDEEngine:
     return UPDEEngine(n_oscillators=8, dt=0.01)
+
+
+MAX_TEST_ID_LENGTH = 4096
+"""Longest admitted test node ID.
+
+pytest spells parameter values into test IDs. A 512 KiB byte parameter made
+an ID of the same size, and with ``-v`` each such line held the Windows CI
+console for minutes; name long parameters with ``ids=`` instead.
+"""
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Refuse a collection that contains an over-long test ID."""
+    long_ids = [item.nodeid for item in items if len(item.nodeid) > MAX_TEST_ID_LENGTH]
+    if long_ids:
+        shown = ", ".join(
+            f"{nodeid[:80]}… ({len(nodeid)} chars)" for nodeid in long_ids
+        )
+        raise pytest.UsageError(
+            f"test IDs longer than {MAX_TEST_ID_LENGTH} characters: {shown}"
+        )

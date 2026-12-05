@@ -65,6 +65,17 @@ MATRIX_ISSUER = (
 )
 
 
+def _short_id(value: object) -> str | None:
+    """Name a long byte or text parameter by its type and length.
+
+    pytest otherwise spells the whole value into the test ID; with ``-v`` a
+    512 KiB ID held the Windows CI console for minutes per test.
+    """
+    if isinstance(value, (bytes, str)) and len(value) > 64:
+        return f"{type(value).__name__}-{len(value)}"
+    return None
+
+
 def _edge(name: str) -> bytes:
     return (FIXTURES / "edges" / f"{name}.edge.json").read_bytes()
 
@@ -584,6 +595,7 @@ def test_a_missing_source_is_reported_and_a_restored_one_verifies() -> None:
         ("wrong-length", b"{}"),
         ("wrong-digest", None),
     ],
+    ids=_short_id,
 )
 def test_a_source_artifact_outside_its_identity_or_bounds_is_refused(
     subreason: str, artifact: bytes | None

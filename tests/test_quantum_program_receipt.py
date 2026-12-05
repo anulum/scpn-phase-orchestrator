@@ -40,6 +40,17 @@ DOMAIN = "spo.quantum-control.static-program-receipt.v1/"
 FAST = sorted(name for name in EXPECTED["positives"] if name != "dense-8")
 
 
+def _short_id(value: object) -> str | None:
+    """Name a long byte or text parameter by its type and length.
+
+    pytest otherwise spells the whole value into the test ID; with ``-v`` a
+    512 KiB ID held the Windows CI console for minutes per test.
+    """
+    if isinstance(value, (bytes, str)) and len(value) > 64:
+        return f"{type(value).__name__}-{len(value)}"
+    return None
+
+
 def _canonical(value: object) -> bytes:
     return json.dumps(
         value, ensure_ascii=True, allow_nan=False, sort_keys=True, separators=(",", ":")
@@ -402,6 +413,7 @@ def test_each_self_digest_is_recomputed(mutate: object) -> None:
         b'{"b":1,"a":2}',
         b'{"a": 1}',
     ],
+    ids=_short_id,
 )
 def test_receipt_bytes_are_bounded_canonical_and_integer_only(payload: object) -> None:
     assert _reason(payload, b"", b"") == "receipt-bytes"
@@ -417,6 +429,7 @@ def test_receipt_bytes_are_bounded_canonical_and_integer_only(payload: object) -
         ("workbench-first", b"x" * 16385),
         ("drift", "workbench-first"),
     ],
+    ids=_short_id,
 )
 def test_missing_custody(program: object, source: object) -> None:
     program_bytes = (
@@ -566,6 +579,7 @@ def _measurement_with(**changes: object) -> bytes:
         b"[]",
         b'{"a":1}',
     ],
+    ids=_short_id,
 )
 def test_measurement_bytes_are_bounded_and_closed(payload: object) -> None:
     assert (
@@ -879,6 +893,7 @@ def test_the_evaluator_admits_only_the_profiles_gate_calls(line: bytes) -> None:
         (b"", b"{}", "source-refused"),
         (b"\xff\n\n\n", None, "program-mismatch"),
     ],
+    ids=_short_id,
 )
 def test_evaluator_input_refusals(
     program: object, request_bytes: object, reason: str
