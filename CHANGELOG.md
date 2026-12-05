@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.0] - 2026-12-04
 
+### Fixed — 2026-12-05 — the branch profile guard binds the raised thresholds
+
+- The Target receipt receiver added its module to the branch thresholds at
+  100 % without rebinding the reviewed residual disposition, so the branch
+  profile guard refused its first hosted run. The change only adds one
+  module at 100 %; no floor is lowered and the reviewed guard sources are
+  unchanged. The disposition now binds the current thresholds digest.
+
 ### Fixed — 2026-12-05 — the Windows FFI lanes and the test typing ratchet pass again
 
 - The Windows FFI lanes, once they no longer timed out, failed nine tests
