@@ -59,6 +59,15 @@ def test_discover_follows_pytest_names_and_ignore_semantics(tmp_path: Path) -> N
     assert len(discover(tmp_path, "tests", [])) == len(_NAMES)
 
 
+def test_discover_lists_a_name_matching_both_patterns_once(tmp_path: Path) -> None:
+    """List ``test_*_test.py`` once, as pytest collects it once."""
+    _tree(tmp_path, ["tests/test_cli_hil_test.py", "tests/test_a.py"])
+    assert discover(tmp_path, "tests", []) == [
+        "tests/test_a.py",
+        "tests/test_cli_hil_test.py",
+    ]
+
+
 def test_discover_refuses_an_empty_selection(tmp_path: Path) -> None:
     """Refuse a run that would select nothing."""
     _tree(tmp_path, ["tests/test_a.py"])

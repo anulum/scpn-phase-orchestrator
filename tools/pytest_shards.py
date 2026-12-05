@@ -57,11 +57,14 @@ def discover(root: Path, tests: str, ignored: Sequence[str]) -> list[str]:
         If the directory holds no selected module.
     """
     base = root / tests
+    # A name such as test_cli_hil_test.py matches both patterns; list it once.
     found = sorted(
-        path.relative_to(root).as_posix()
-        for pattern in ("test_*.py", "*_test.py")
-        for path in base.rglob(pattern)
-        if path.is_file()
+        {
+            path.relative_to(root).as_posix()
+            for pattern in ("test_*.py", "*_test.py")
+            for path in base.rglob(pattern)
+            if path.is_file()
+        }
     )
     selected = [
         name for name in found if not any(_ignored(name, item) for item in ignored)

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-05 — shard discovery lists a test module once
+
+- `tools/pytest_shards.py` listed a module whose name matches both pytest
+  patterns, such as `test_cli_hil_test.py`, twice, so selection refused the
+  run. It is now listed once, as pytest collects it. No SPO module has such a
+  name today; SCPN Control's has.
+
 ### Added — 2026-12-05 — the receiver of a concrete Target compilation receipt
 
 - `receive_target_compilation_receipt()`
