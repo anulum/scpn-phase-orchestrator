@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
+### Changed — 2026-12-05 — CI runs each Python version's tests in six duration-balanced shards
+
+- The single pytest run per Python version (3.11, 3.12 and 3.13) is split into
+  six shards. `tools/pytest_shards.py` assigns test modules to shards from
+  one timing snapshot per run, restored from the CI cache; selection, markers
+  and the 3.12 coverage lane are those of the single run they replace, and the
+  quality targets that ran beside it keep their own job. A final job refuses
+  the run unless each version's shards together selected every discovered test
+  module exactly once, then records the next snapshot from the 3.12 module
+  times. The 3.12 shards' coverage data is combined in the coverage assurance
+  job as before.
+
 ### Documentation — 2026-12-05 — the owner's brand kit in `docs/assets/brand`
 
 - The PROTOSCIENCE logo, the ANULUM "aaa" mark and the SCPN Systems Integration
@@ -14,8 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copied byte for byte from the owner's kit under
   `LicenseRef-Owner-Supplied-Emblem`. A test pins their SHA-256 digests and the
   licence, and the large-file hook exempts only the 879 KB ANULUM mark PNG.
-
-## [1.6.0] - 2026-12-04
 
 ### Security — 2026-12-04 — patched dependencies and a dated PyTables suppression
 
@@ -49,8 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   associative arrays are missing, and paths are lowered with `tr` under
   `LC_ALL=C`.
 - A pre-push line that ends in CRLF, as Git for Windows can pass it, is read
-  instead of being refused as malformed; a fifth field still makes the line
-  malformed. Three tests cover CRLF input.
+  instead of being refused as malformed, and so is one that ends in CR CR LF,
+  which a text-mode writer on Windows produces; a fifth field still makes the
+  line malformed. Four tests cover these line endings, and the test that
+  removes an object file first makes it writable, as Windows requires.
 
 ### Added — 2026-12-04 — a required installed-wheel lane for the historical Fusion review exchange
 
