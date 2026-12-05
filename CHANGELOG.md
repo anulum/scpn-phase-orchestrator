@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.6.0] - 2026-12-04
 
+### Tests — 2026-12-05 — the quantum bridge's refusal paths run in the branch lane
+
+- The branch coverage lane, which leaves out the live bridge tests, did not
+  reach eleven refusal lines of `adapters/quantum_control_bridge.py` added
+  with the v2 import and parity checks: a missing or out-of-range phase
+  binding, a binding that misses or adds oscillator IDs, a v1 import
+  override without a `CouplingState`, a compiler manifest of another
+  register size, an unparsable gate line and a program off the expected
+  gate skeleton. Its branch coverage fell below the module's floors. Tests
+  now reach each of them; no floor changes.
+
 ### Fixed — 2026-12-05 — the branch profile guard binds the raised thresholds
 
 - The Target receipt receiver added its module to the branch thresholds at

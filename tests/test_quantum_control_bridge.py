@@ -1516,3 +1516,152 @@ class TestScpnUpdeImportV2CouplingCustody:
     def test_the_encoder_refuses_an_unverified_record(self) -> None:
         with pytest.raises(ValueError, match="does not hash to its import_sha256"):
             encode_scpn_upde_import_v2(dict(self._record(), edge_sha256="1" * 64))
+
+
+class TestRefusalPathsOfTheReceiversAndTheParityCheck:
+    """Each refusal the receivers and the operator parity check can reach."""
+
+    def _bilayer_state(self) -> UPDEState:
+        state = QuantumControlBridge(n_oscillators=2).import_artifact(
+            {"phases": [0.25, 1.25], "fidelity": 0.5}
+        )
+        assert isinstance(state, UPDEState)
+        return state
+
+    def _stub_backend(
+        self, monkeypatch: pytest.MonkeyPatch, oscillator_ids: tuple[str, ...]
+    ) -> None:
+        """Install a phase backend whose specification names ``oscillator_ids``."""
+        root = ModuleType("scpn_quantum_control")
+        attrs: Any = root
+
+        def orchestrator_to_quantum_phases(
+            layer_phases: dict[str, float],
+        ) -> NDArray[np.float64]:
+            return np.array([layer_phases.get(name, 0.0) for name in oscillator_ids])
+
+        def quantum_to_orchestrator_phases(
+            theta: NDArray[np.float64],
+        ) -> dict[str, float]:
+            return {
+                name: float(value)
+                for name, value in zip(oscillator_ids, theta, strict=True)
+            }
+
+        attrs.orchestrator_to_quantum_phases = orchestrator_to_quantum_phases
+        attrs.quantum_to_orchestrator_phases = quantum_to_orchestrator_phases
+        monkeypatch.setitem(sys.modules, "scpn_quantum_control", root)
+
+    def test_orchestrator_to_quantum_requires_a_binding(self) -> None:
+        with pytest.raises(ValueError, match="needs an explicit binding"):
+            QuantumControlBridge(n_oscillators=2).orchestrator_to_quantum(
+                self._bilayer_state()
+            )
+
+    @pytest.mark.parametrize(
+        "layer", [True, 2, -1, "0"], ids=["bool", "past", "neg", "str"]
+    )
+    def test_a_binding_that_names_no_layer_is_refused(self, layer: object) -> None:
+        with pytest.raises(ValueError, match="names no layer of the state"):
+            QuantumControlBridge(n_oscillators=2).orchestrator_to_quantum(
+                self._bilayer_state(), binding=_call(dict, first=layer)
+            )
+
+    @pytest.mark.parametrize(
+        ("binding", "match"),
+        [
+            ({"first": 0}, r"missing \['second'\], not in the specification \[\]"),
+            (
+                {"first": 0, "second": 1, "third": 1},
+                r"missing \[\], not in the specification \['third'\]",
+            ),
+        ],
+        ids=["missing", "extra"],
+    )
+    def test_a_binding_must_cover_exactly_the_specification(
+        self, monkeypatch: pytest.MonkeyPatch, binding: dict[str, int], match: str
+    ) -> None:
+        self._stub_backend(monkeypatch, ("first", "second"))
+        with pytest.raises(ValueError, match=match):
+            QuantumControlBridge(n_oscillators=2).orchestrator_to_quantum(
+                self._bilayer_state(), binding=binding
+            )
+
+    def test_an_import_override_returning_no_coupling_state_is_refused(self) -> None:
+        def import_without_coupling(
+            self: Any, edge_payload: dict[str, object]
+        ) -> dict[str, object]:
+            admitted = QuantumControlBridge.import_scpn_upde_edge(self, edge_payload)
+            return dict(admitted, coupling_state=None)
+
+        # A subclass that overrides the v1 import must not slip a v2 record past
+        # the CouplingState check.
+        DetachedCoupling: Any = type(
+            "DetachedCoupling",
+            (QuantumControlBridge,),
+            {"import_scpn_upde_edge": import_without_coupling},
+        )
+        with pytest.raises(TypeError, match="returned no CouplingState"):
+            DetachedCoupling(n_oscillators=2).import_scpn_upde_edge_v2(
+                _scpn_upde_edge_payload()
+            )
+
+    def test_a_manifest_of_another_register_size_is_refused_against_the_admitted_k(
+        self,
+    ) -> None:
+        record = QuantumControlBridge(n_oscillators=2).import_scpn_upde_edge_v2(
+            _scpn_upde_edge_payload()
+        )
+        three = QuantumControlBridge(n_oscillators=3).build_quantum_compiler_manifest(
+            np.array([[0.0, 0.3, 0.1], [0.3, 0.0, 0.2], [0.1, 0.2, 0.0]]),
+            np.array([1.0, -0.5, 0.25]),
+            dt=0.1,
+        )
+        with pytest.raises(ValueError, match="admitted K does not match n_qubits"):
+            read_scpn_upde_import_v2(dict(record, compiler_manifest=three))
+
+    def _program(self) -> tuple[list[str], NDArray[np.float64], NDArray[np.float64]]:
+        knm = np.array([[0.0, 0.3], [0.3, 0.0]])
+        omegas = np.array([1.0, -0.5])
+        manifest = QuantumControlBridge(
+            n_oscillators=2
+        ).build_quantum_compiler_manifest(knm, omegas, dt=0.1)
+        openqasm = manifest["openqasm"]
+        assert isinstance(openqasm, str)
+        return openqasm.strip().splitlines(), knm, omegas
+
+    def test_the_emitted_program_passes_operator_parity(self) -> None:
+        lines, knm, omegas = self._program()
+        parity = _BRIDGE_MODULE._operator_parity("\n".join(lines), knm, omegas, dt=0.1)
+        assert parity["gate_skeleton_matches"] is True
+        assert parity["operator_parity_passed"] is True
+
+    def test_an_unparsable_gate_line_is_refused(self) -> None:
+        with pytest.raises(ValueError, match="unexpected OpenQASM gate line"):
+            _BRIDGE_MODULE._parse_gate_line("rz(pi/2) q[0];")
+
+    @pytest.mark.parametrize(
+        "edit",
+        ["drop-last", "unparsable", "swapped-qubits", "missing-angle"],
+    )
+    def test_a_program_off_the_expected_skeleton_fails_parity(self, edit: str) -> None:
+        lines, knm, omegas = self._program()
+        header, body = lines[:3], lines[3:]
+        cx = body.index("cx q[0], q[1];")
+        rz = body.index("rz(-0.2) q[0];")
+        if edit == "drop-last":
+            body = body[:-1]
+        elif edit == "unparsable":
+            body[cx] = "rz(pi/2) q[0];"
+        elif edit == "swapped-qubits":
+            body[cx] = "cx q[1], q[0];"
+        else:
+            body[rz] = "h q[0];"
+        parity = _BRIDGE_MODULE._operator_parity(
+            "\n".join(header + body), knm, omegas, dt=0.1
+        )
+        assert parity["gate_skeleton_matches"] is False
+        assert parity["max_abs_angle_error"] is None
+        assert parity["operator_error"] is None
+        assert parity["operator_simulated"] is False
+        assert parity["operator_parity_passed"] is False
