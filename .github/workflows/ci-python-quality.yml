@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  test-quality:
+    # Quality targets, the JAX chimera qualification and the notebooks; the
+    # pytest run itself is the `test` shards below.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -93,37 +95,159 @@ jobs:
           python -m ruff format --check "${files[@]}"
       - name: Qualify the distinct actual JAX chimera model
         run: python -m pytest tests/test_nn_chimera.py --strict-markers --tb=short
-      - name: Run tests (with coverage on 3.12)
-        run: >
-          pytest tests/ -v --tb=short
-          --ignore=tests/test_kuramoto_layer.py
-          --ignore=tests/test_stuart_landau_nn.py
-          --ignore=tests/test_bold.py
-          --ignore=tests/test_reservoir.py
-          --ignore=tests/test_ude_kuramoto.py
-          --ignore=tests/test_inverse.py
-          --ignore=tests/test_oim.py
-          --ignore=tests/test_quantum_bridge_live.py
-          --ignore=tests/test_geometry_walk.py
-          --ignore-glob=tests/test_nn_physics_validation*.py
-          -m "not slow and not performance and not native_runtime"
-          -k "not performance"
-          ${{ matrix.python-version == '3.12' && '--cov=scpn_phase_orchestrator --cov-report=term-missing --cov-fail-under=0' || '' }}
-      - name: Rename coverage data (test)
-        if: matrix.python-version == '3.12'
-        run: mv .coverage .coverage.test
-      - name: Upload coverage data (test)
-        if: matrix.python-version == '3.12'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: coverage-data-test
-          path: .coverage.test
-          include-hidden-files: true
       - name: Validate notebooks
         if: matrix.python-version == '3.12'
         run: |
           pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
           jupyter nbconvert --execute --to notebook notebooks/*.ipynb --ExecutePreprocessor.timeout=120
+  test-timing:
+    # One immutable timing snapshot per run: every shard schedules from the
+    # same measurements. A cache miss is a cold run with an empty snapshot,
+    # which still selects every module exactly once.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Restore the latest measured module durations
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-timing/test.json
+          key: spo-test-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: spo-test-timings-v1-
+      - name: Start cold when no measurement exists
+        run: |
+          mkdir -p .ci-timing
+          test -f .ci-timing/test.json \
+            || printf '{"durations": {}, "schema": 1}\n' > .ci-timing/test.json
+      - name: Share this run's timing snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-timing-snapshot
+          path: .ci-timing/test.json
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    # The pytest run of each Python version, split by measured module duration
+    # into 6 shards. Selection, markers, Hypothesis profile and the 3.12
+    # coverage lane are those of the single run they replace; test-timings
+    # proves that each version's shards selected every module exactly once.
+    needs: [test-timing]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+        shard: [1, 2, 3, 4, 5, 6]
+        include:
+          - python-version: "3.11"
+            lockfile: requirements/dev-lock-py311.txt
+          - python-version: "3.12"
+            lockfile: requirements/dev-lock.txt
+          - python-version: "3.13"
+            lockfile: requirements/dev-lock-py313.txt
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install (lockfile)
+        run: pip install --require-hashes --no-deps -r ${{ matrix.lockfile }} && pip install --no-deps -e .
+      - name: Install pinned Studio SDK for the coverage lane
+        if: matrix.python-version == '3.12'
+        run: pip install --require-hashes --no-deps -r requirements/studio-sdk.txt
+      - name: Download this run's timing snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: test-timing-snapshot
+          path: .ci-timing
+      - name: Select this shard's test modules
+        run: |
+          mkdir -p .ci-test-shard
+          python -m tools.pytest_shards --ignore tests/test_kuramoto_layer.py \
+          --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py \
+          --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py \
+          --ignore tests/test_inverse.py --ignore tests/test_oim.py \
+          --ignore tests/test_quantum_bridge_live.py \
+          --ignore tests/test_geometry_walk.py \
+          --ignore 'tests/test_nn_physics_validation*.py' \
+            select --shard "${{ matrix.shard }}/6" --timings .ci-timing/test.json \
+            --receipt .ci-test-shard/selection.json > .ci-test-shard/modules.txt
+      - name: Run tests (with coverage on 3.12)
+        run: |
+          mapfile -t modules < .ci-test-shard/modules.txt
+          pytest "${modules[@]}" -v --tb=short \
+            -p tools.pytest_timing_plugin --module-timings .ci-test-shard/timings.json \
+            -m "not slow and not performance and not native_runtime" \
+            -k "not performance" \
+            ${{ matrix.python-version == '3.12' && '--cov=scpn_phase_orchestrator --cov-report=term-missing --cov-fail-under=0' || '' }}
+      - name: Rename coverage data (test shard)
+        if: matrix.python-version == '3.12'
+        run: mv .coverage .coverage.test-${{ matrix.shard }}
+      - name: Upload coverage data (test shard)
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-data-test-${{ matrix.shard }}
+          path: .coverage.test-${{ matrix.shard }}
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Upload this shard's selection and timings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-shard-${{ matrix.python-version }}-${{ matrix.shard }}
+          path: .ci-test-shard
+          if-no-files-found: error
+          retention-days: 7
+
+  test-timings:
+    # Prove that every Python version's shards selected each discovered module
+    # exactly once, then feed the 3.12 durations to later runs. Timings decide
+    # only where a module runs, never whether it runs.
+    needs: [test-timing, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Download the snapshot and every shard's selection and timings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: test-*
+          path: .ci-test-inputs
+      - name: Verify complete selections and record the next timing snapshot
+        run: |
+          for version in 3.11 3.12 3.13; do
+            python -m tools.pytest_shards --ignore tests/test_kuramoto_layer.py \
+          --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py \
+          --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py \
+          --ignore tests/test_inverse.py --ignore tests/test_oim.py \
+          --ignore tests/test_quantum_bridge_live.py \
+          --ignore tests/test_geometry_walk.py \
+          --ignore 'tests/test_nn_physics_validation*.py' \
+              verify --count 6 .ci-test-inputs/test-shard-"$version"-*/selection.json
+          done
+          mkdir -p .ci-timing
+          python -m tools.pytest_shards --ignore tests/test_kuramoto_layer.py \
+          --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py \
+          --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py \
+          --ignore tests/test_inverse.py --ignore tests/test_oim.py \
+          --ignore tests/test_quantum_bridge_live.py \
+          --ignore tests/test_geometry_walk.py \
+          --ignore 'tests/test_nn_physics_validation*.py' \
+            record --previous .ci-test-inputs/test-timing-snapshot/test.json \
+            --output .ci-timing/test.json .ci-test-inputs/test-shard-3.12-*/timings.json
+      - name: Keep the measurement for later runs
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-timing/test.json
+          key: spo-test-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
   slow-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -108,7 +108,7 @@ def test_live_inventory_is_complete_unique_and_bounded() -> None:
     jobs = [job for category in policy["categories"] for job in category["jobs"]]
 
     assert len(policy["categories"]) == 8
-    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 34
+    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 37
     assert set(jobs) == set(policy["job_order"])
     assert modularity.audit_ci_workflow_modularity(policy) == []
     assert modularity.main() == 0
@@ -144,7 +144,10 @@ def test_native_branch_shards_build_once_and_feed_the_profile_binder() -> None:
     policy = inventory.load_ci_workflow_policy()
     quality = next(c for c in policy["categories"] if c["id"] == "python-quality")
     assert quality["jobs"] == [
+        "test-quality",
+        "test-timing",
         "test",
+        "test-timings",
         "slow-tests",
         "nn-coverage",
         "branch-native-build",
@@ -158,6 +161,38 @@ def test_native_branch_shards_build_once_and_feed_the_profile_binder() -> None:
     assert "needs: [branch-native-build, branch-native-shard]" in source
     assert "verify --count 4 .ci-branch/native/shards/selection-*.json" in source
     assert "shard: [1, 2, 3, 4]" in source
+
+
+def test_python_test_shards_select_every_module_once_per_version() -> None:
+    """Split each version's pytest run into six shards proven complete before reuse."""
+    source = inventory.workflow_path_for_job("test").read_text("utf-8")
+    shard_job = source[source.index("  test:\n") : source.index("  test-timings:\n")]
+    single_run_ignores = [
+        "tests/test_kuramoto_layer.py",
+        "tests/test_stuart_landau_nn.py",
+        "tests/test_bold.py",
+        "tests/test_reservoir.py",
+        "tests/test_ude_kuramoto.py",
+        "tests/test_inverse.py",
+        "tests/test_oim.py",
+        "tests/test_quantum_bridge_live.py",
+        "tests/test_geometry_walk.py",
+    ]
+    assert "needs: [test-timing]" in shard_job
+    assert 'python-version: ["3.11", "3.12", "3.13"]' in shard_job
+    assert "shard: [1, 2, 3, 4, 5, 6]" in shard_job
+    assert 'select --shard "${{ matrix.shard }}/6"' in shard_job
+    for ignored in single_run_ignores:
+        assert f"--ignore {ignored}" in shard_job
+    assert "--ignore 'tests/test_nn_physics_validation*.py'" in shard_job
+    assert "needs: [test-timing, test]" in source
+    assert (
+        'verify --count 6 .ci-test-inputs/test-shard-"$version"-*/selection.json'
+        in source
+    )
+    coverage = inventory.workflow_path_for_job("coverage-guard").read_text("utf-8")
+    assert "pattern: coverage-data-test-*" in coverage
+    assert "coverage combine .coverage.test-* .coverage.ffi" in coverage
 
 
 def test_inventory_reconstructs_real_jobs_and_resolves_owners() -> None:

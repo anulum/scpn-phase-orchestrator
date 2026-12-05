@@ -25,7 +25,10 @@
       "workflow": ".github/workflows/ci-python-quality.yml",
       "caller_needs": [],
       "jobs": [
+        "test-quality",
+        "test-timing",
         "test",
+        "test-timings",
         "slow-tests",
         "nn-coverage",
         "branch-native-build",
@@ -110,7 +113,10 @@
   "job_order": [
     "lint",
     "typecheck",
+    "test-quality",
+    "test-timing",
     "test",
+    "test-timings",
     "slow-tests",
     "nn-coverage",
     "julia-backend",
