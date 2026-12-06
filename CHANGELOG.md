@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-06 — the citation file carries the Zenodo DOIs
+
+- `CITATION.cff` now names the concept DOI `10.5281/zenodo.18820849`,
+  which resolves to the latest archived version, and lists the archive
+  DOI of version 1.6.0, `10.5281/zenodo.24893859`, beside it.
+
 ### Changed — 2026-12-06 — coverage floors raised to the measured coverage
 
 - The line and branch coverage floors in `tools/coverage_guard_thresholds.json`

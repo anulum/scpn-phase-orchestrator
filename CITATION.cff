@@ -12,6 +12,14 @@ date-released: "2026-12-04"
 license: AGPL-3.0-or-later
 url: "https://github.com/anulum/scpn-phase-orchestrator"
 repository-code: "https://github.com/anulum/scpn-phase-orchestrator"
+doi: "10.5281/zenodo.18820849"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.24893859"
+    description: "Zenodo archive (v1.6.0)"
+  - type: doi
+    value: "10.5281/zenodo.18820849"
+    description: "Zenodo concept DOI (all versions)"
 abstract: "Domain-agnostic Kuramoto phase-dynamics engine for synchronising coupled-cycle systems. Extracts phases from arbitrary signals, integrates the Unified Phase Dynamics Equation via Euler/RK4/RK45, and applies coherence-based supervisory control through a binding-spec abstraction layer."
 keywords:
   - kuramoto
