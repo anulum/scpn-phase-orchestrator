@@ -444,7 +444,7 @@ The CI pipeline runs:
 | Job | Matrix | What |
 |-----|--------|------|
 | `rust-check` | 3 OS (Linux, macOS, Windows) | `cargo fmt --check`, `clippy -D warnings`, `cargo test` |
-| `ffi-test` | 3 OS x 2 Python (3.11, 3.12) | `maturin develop --release`, `pytest tests/` |
+| `ffi-test` | 3 OS x 2 Python (3.11, 3.12) | `maturin build --release` once per lane, `pytest tests/ native-tests/` in four duration-balanced `ffi-shard` jobs, then the native-only checks |
 | `cargo-audit` | Linux | `cargo audit` for known vulnerabilities |
 | `cargo-deny` | Linux | RustSec advisories, banned wildcard dependencies, and source registry policy |
 | `rust-miri` | Linux nightly | Miri smoke tests for pure-Rust type/supervisor crates |
@@ -457,6 +457,7 @@ not necessarily bitwise. Symbolic ring phases and graph qualities may differ
 in their last bits above `2**53`: Rust divides converted operands while
 Python rounds an integer quotient. The `2**53 + 1` regression preserves this
 explicit finite-precision contract without changing parity tolerances.
-The CI `ffi-test` job runs the full Python test suite with
-`spo_kernel` installed, confirming parity across all integration methods
-(euler, rk4, rk45) and both engines (UPDEEngine, StuartLandauEngine).
+The CI `ffi-shard` jobs run the full Python test suite in four shards per lane
+with `spo_kernel` installed, and `ffi-test` checks that each module ran once.
+This confirms parity across all integration methods (euler, rk4, rk45) and
+both engines (UPDEEngine, StuartLandauEngine).

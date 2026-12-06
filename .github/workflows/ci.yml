@@ -31,11 +31,14 @@ jobs:
   integration:
     uses: ./.github/workflows/ci-integration.yml
 
+  ffi:
+    uses: ./.github/workflows/ci-ffi.yml
+
   branch-profiles:
     uses: ./.github/workflows/ci-branch-profiles.yml
 
   coverage-assurance:
-    needs: [python-quality, integration, branch-profiles]
+    needs: [python-quality, integration, ffi, branch-profiles]
     permissions:
       contents: read
       id-token: write
@@ -57,6 +60,7 @@ jobs:
       - static-analysis
       - python-quality
       - integration
+      - ffi
       - branch-profiles
       - coverage-assurance
       - security-assurance

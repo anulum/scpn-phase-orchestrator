@@ -305,25 +305,24 @@ def _pytest_invocations(run: str) -> list[str]:
 
 
 def test_ffi_matrix_excludes_slow_tests() -> None:
-    """The broad suite excludes slow tests; owner cohorts name explicit targets."""
+    """The sharded broad suite excludes slow tests; owner cohorts name targets."""
     workflow = _ci_workflow()
-    ffi_steps = workflow["jobs"]["ffi-test"]["steps"]
-    invocations = [
+    shard_runs = [
+        " ".join(str(step.get("run", "")).replace("\\\n", " ").split())
+        for step in workflow["jobs"]["ffi-shard"]["steps"]
+        if 'python -m pytest "${modules[@]}"' in str(step.get("run", ""))
+    ]
+    assert len(shard_runs) == 1
+    assert '-m "not slow and not performance and not native_runtime"' in shard_runs[0]
+    assert '-k "not performance"' in shard_runs[0]
+
+    native_runs = [
         invocation
-        for step in ffi_steps
+        for step in workflow["jobs"]["ffi-test"]["steps"]
         for invocation in _pytest_invocations(str(step.get("run", "")))
     ]
-    suite_runs = [command for command in invocations if " tests/ " in command]
-    native_runs = [command for command in invocations if command not in suite_runs]
-
-    assert suite_runs
-    assert all(
-        '-m "not slow and not performance and not native_runtime"' in command
-        for command in suite_runs
-    )
-    assert all('-k "not performance"' in command for command in suite_runs)
-
     assert native_runs
+    assert all(" tests/ " not in command for command in native_runs)
     assert any(
         "-m native_runtime --strict-markers" in command for command in native_runs
     )

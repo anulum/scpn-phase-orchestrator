@@ -107,8 +107,8 @@ def test_live_inventory_is_complete_unique_and_bounded() -> None:
     policy = inventory.load_ci_workflow_policy()
     jobs = [job for category in policy["categories"] for job in category["jobs"]]
 
-    assert len(policy["categories"]) == 8
-    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 37
+    assert len(policy["categories"]) == 9
+    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 40
     assert set(jobs) == set(policy["job_order"])
     assert modularity.audit_ci_workflow_modularity(policy) == []
     assert modularity.main() == 0
@@ -126,6 +126,7 @@ def test_branch_profiles_start_with_the_run_and_gate_coverage_assurance() -> Non
     assert assurance["caller_needs"] == [
         "python-quality",
         "integration",
+        "ffi",
         "branch-profiles",
     ]
     assert assurance["jobs"] == ["coverage-guard", "branch-profile-guard"]
@@ -195,6 +196,37 @@ def test_python_test_shards_select_every_module_once_per_version() -> None:
     coverage = inventory.workflow_path_for_job("coverage-guard").read_text("utf-8")
     assert "pattern: coverage-data-test-*" in coverage
     assert "coverage combine .coverage.test-* .coverage.ffi" in coverage
+
+
+def test_ffi_lanes_build_once_shard_and_gate_each_lane() -> None:
+    """Build one kernel per lane, shard the broad suite, and gate each lane."""
+    policy = inventory.load_ci_workflow_policy()
+    ffi = next(c for c in policy["categories"] if c["id"] == "ffi")
+    assert ffi["jobs"] == ["ffi-build", "ffi-timing", "ffi-shard", "ffi-test"]
+    source = inventory.workflow_path_for_job("ffi-test").read_text("utf-8")
+    assert source == inventory.workflow_path_for_job("ffi-shard").read_text("utf-8")
+    shard_job = source[source.index("  ffi-shard:\n") : source.index("  ffi-test:\n")]
+    gate_job = source[source.index("  ffi-test:\n") :]
+    assert "maturin build --release --locked" in source
+    assert "needs: [ffi-build, ffi-timing]" in shard_job
+    assert "shard: [1, 2, 3, 4]" in shard_job
+    assert "--tests tests --tests native-tests" in shard_job
+    assert 'select --shard "${{ matrix.shard }}/4"' in shard_job
+    assert 'python -m pytest "${modules[@]}"' in shard_job
+    assert "-p tools.pytest_timing_plugin" in shard_job
+    assert "pip install --no-index --no-deps kernel-wheels/*.whl" in shard_job
+    assert "pip install --no-deps -e ." in shard_job
+    assert "needs: [ffi-build, ffi-timing, ffi-shard]" in gate_job
+    assert "verify --count 4" in gate_job
+    assert (
+        "python -m coverage combine .ci-ffi-inputs/ffi-shard-linux-3.12-*" in gate_job
+    )
+    assert "name: coverage-data-ffi" in gate_job
+    assert "maturin" not in gate_job
+    coordinator = (
+        Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+    ).read_text("utf-8")
+    assert "needs: [python-quality, integration, ffi, branch-profiles]" in coordinator
 
 
 def test_uploads_naming_a_hidden_path_include_hidden_files() -> None:

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-05 — the FFI lanes build the kernel once and test in four shards
+
+- Each of the six FFI lanes (three operating systems, Python 3.11 and 3.12)
+  built the Rust kernel and ran the whole Python suite in one job. The new
+  reusable workflow `ci-ffi.yml` builds the kernel wheel once per lane and
+  runs `tests/` and `native-tests/` in four duration-balanced shards that
+  install that wheel. `ffi-test` stays the lane's gate: it checks that every
+  module ran in exactly one shard, combines the Linux 3.12 coverage, and runs
+  the native-only checks as before.
+- `tools/pytest_shards.py` accepts `--tests` more than once, and the
+  capability inventory counts 21 workflows.
+
 ## [1.6.0] - 2026-12-04
 
 ### Tests — 2026-12-05 — the quantum bridge's refusal paths run in the branch lane

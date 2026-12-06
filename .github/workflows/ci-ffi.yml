@@ -1,0 +1,296 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — FFI kernel lanes in duration-balanced shards
+
+name: CI · FFI kernel lanes
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ffi-build:
+    # One release kernel wheel per lane, installed unchanged by its shards
+    # and its gate, so every test of a lane measures the same native bytes.
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
+        include:
+          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}
+          - {lane: windows-3.12, os: windows-latest, python-version: "3.12", lockfile: requirements/dev-lock-windows-ffi-py312.txt}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            spo-kernel/target
+          key: cargo-ffi-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('spo-kernel/Cargo.lock') }}
+          restore-keys: cargo-ffi-${{ runner.os }}-
+      - name: Build the release kernel wheel once for this lane
+        shell: bash
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+          maturin build --release --locked -m spo-kernel/crates/spo-ffi/Cargo.toml --out kernel-wheels
+          wheels=(kernel-wheels/*.whl)
+          test "${#wheels[@]}" -eq 1 && test -f "${wheels[0]}"
+      - name: Share the kernel wheel with this lane's shards and gate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ffi-kernel-${{ matrix.lane }}
+          path: kernel-wheels/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  ffi-timing:
+    # One timing snapshot per run; a cache miss is a cold, complete run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Restore the latest measured module durations
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-timing/ffi.json
+          key: spo-ffi-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: spo-ffi-timings-v1-
+      - name: Start cold when no measurement exists
+        run: |
+          mkdir -p .ci-timing
+          test -f .ci-timing/ffi.json \
+            || printf '{"durations": {}, "schema": 1}\n' > .ci-timing/ffi.json
+      - name: Share this run's timing snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ffi-timing-snapshot
+          path: .ci-timing/ffi.json
+          if-no-files-found: error
+          retention-days: 7
+
+  ffi-shard:
+    # The broad suite of each lane against its installed kernel, in four
+    # shards; the gate proves the shards selected every module exactly once.
+    needs: [ffi-build, ffi-timing]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
+        shard: [1, 2, 3, 4]
+        include:
+          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}
+          - {lane: windows-3.12, os: windows-latest, python-version: "3.12", lockfile: requirements/dev-lock-windows-ffi-py312.txt}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Download this lane's kernel wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ffi-kernel-${{ matrix.lane }}
+          path: kernel-wheels
+      - name: Download this run's timing snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ffi-timing-snapshot
+          path: .ci-timing
+      - name: Install the lane kernel and the package
+        shell: bash
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+          pip install --no-index --no-deps kernel-wheels/*.whl
+          pip install --require-hashes --no-deps -r ${{ matrix.lockfile }} && pip install --no-deps -e .
+          pip install --require-hashes --no-deps -r requirements/build-tools.txt
+      - name: Select this shard's test modules
+        shell: bash
+        run: |
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          mkdir -p .ci-ffi-shard
+          python -m tools.pytest_shards --tests tests --tests native-tests \
+            --ignore tests/test_kuramoto_layer.py --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py --ignore tests/test_inverse.py --ignore tests/test_oim.py --ignore tests/test_quantum_bridge_live.py --ignore tests/test_geometry_walk.py --ignore 'tests/test_nn_physics_validation*.py' \
+            select --shard "${{ matrix.shard }}/4" --timings .ci-timing/ffi.json \
+            --receipt .ci-ffi-shard/selection.json | tr -d '\r' > .ci-ffi-shard/modules.txt
+      - name: Test this shard
+        shell: bash
+        # The CR-free list is read under the macOS Bash 3.2 and each listed
+        # module must exist; only the Ubuntu 3.12 lane measures coverage.
+        run: |
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          modules=()
+          while IFS= read -r module; do
+            test -f "$module" || { echo "selected module not found: $module" >&2; exit 1; }
+            modules+=("$module")
+          done < .ci-ffi-shard/modules.txt
+          python -m pytest "${modules[@]}" -v --tb=short \
+            -p tools.pytest_timing_plugin --module-timings .ci-ffi-shard/timings.json \
+            -m "not slow and not performance and not native_runtime" \
+            -k "not performance" \
+            ${{ matrix.lane == 'linux-3.12' && '--cov=scpn_phase_orchestrator --cov-report= --cov-fail-under=0' || '' }}
+      - name: Keep this shard's coverage (Ubuntu, Python 3.12)
+        if: matrix.lane == 'linux-3.12'
+        run: mv .coverage ".ci-ffi-shard/.coverage.ffi-${{ matrix.shard }}"
+      - name: Upload this shard's selection, timings and coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ffi-shard-${{ matrix.lane }}-${{ matrix.shard }}
+          path: .ci-ffi-shard
+          include-hidden-files: true
+          if-no-files-found: error
+
+  ffi-test:
+    # The lane gate: every shard ran, the native-only owners run against the
+    # same kernel, and the Ubuntu 3.12 coverage of all of them is handed on.
+    needs: [ffi-build, ffi-timing, ffi-shard]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
+        include:
+          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}
+          - {lane: windows-3.12, os: windows-latest, python-version: "3.12", lockfile: requirements/dev-lock-windows-ffi-py312.txt}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Download this lane's kernel wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ffi-kernel-${{ matrix.lane }}
+          path: kernel-wheels
+      - name: Download this lane's shard selections, timings and coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: ffi-shard-${{ matrix.lane }}-*
+          path: .ci-ffi-inputs
+      - name: Install the lane kernel and the package
+        shell: bash
+        run: |
+          python -m venv .venv
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          pip install --require-hashes --no-deps -r requirements/ci-tools.txt
+          pip install --no-index --no-deps kernel-wheels/*.whl
+          pip install --require-hashes --no-deps -r ${{ matrix.lockfile }} && pip install --no-deps -e .
+          pip install --require-hashes --no-deps -r requirements/build-tools.txt
+      - name: Verify that this lane's shards selected every module once
+        shell: bash
+        run: |
+          . .venv/bin/activate 2>/dev/null || . .venv/Scripts/activate
+          python -m tools.pytest_shards --tests tests --tests native-tests \
+            --ignore tests/test_kuramoto_layer.py --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py --ignore tests/test_inverse.py --ignore tests/test_oim.py --ignore tests/test_quantum_bridge_live.py --ignore tests/test_geometry_walk.py --ignore 'tests/test_nn_physics_validation*.py' \
+            verify --count 4 .ci-ffi-inputs/ffi-shard-"${{ matrix.lane }}"-*/selection.json
+      - name: Native-only owners (Unix, Python 3.12)
+        if: runner.os != 'Windows' && matrix.python-version == '3.12'
+        run: |
+          . .venv/bin/activate
+          if [ "${{ matrix.lane }}" = linux-3.12 ]; then
+            python -m coverage combine .ci-ffi-inputs/ffi-shard-linux-3.12-*/.coverage.ffi-*
+          fi
+          pytest tests/test_chimera_backends.py tests/test_chimera_real_runtime.py -k rust --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest native-tests/test_chimera_boundary.py native-tests/test_hodge_boundary.py --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest tests/test_chimera.py::test_local_order_parameter_uses_backend_when_available --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          python -m benchmarks.chimera_benchmark --parity-gate --sizes 16 --calls 20 --require-backends rust
+          pytest tests/test_kernel_runtime.py tests/test_cli_serve.py tests/test_kernel_deployment.py native-tests/test_sindy_runtime_profiles.py native-tests/test_attention_residuals_profiles.py native-tests/test_basin_bifurcation_profiles.py \
+            -m native_runtime --strict-markers --tb=short \
+            --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          mv .coverage .coverage.ffi
+      - name: Exercise real built-in native loading (Linux, Python 3.12)
+        if: runner.os == 'Linux' && matrix.python-version == '3.12'
+        run: |
+          . .venv/bin/activate
+          mv .coverage.ffi .coverage
+          pytest tests/test_kernel_embedded_profile.py \
+            -m native_runtime --strict-markers --tb=short \
+            --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          mv .coverage .coverage.ffi
+      - name: Upload coverage data (ffi, ubuntu only)
+        if: matrix.lane == 'linux-3.12'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-data-ffi
+          path: .coverage.ffi
+          include-hidden-files: true
+      - name: Native-only owners (Unix, Python 3.11)
+        if: runner.os != 'Windows' && matrix.python-version != '3.12'
+        run: |
+          . .venv/bin/activate
+          pytest tests/test_chimera_backends.py tests/test_chimera_real_runtime.py -k rust --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest native-tests/test_chimera_boundary.py native-tests/test_hodge_boundary.py --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest tests/test_chimera.py::test_local_order_parameter_uses_backend_when_available --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          python -m benchmarks.chimera_benchmark --parity-gate --sizes 16 --calls 20 --require-backends rust
+          pytest tests/test_kernel_runtime.py tests/test_cli_serve.py tests/test_kernel_deployment.py native-tests/test_sindy_runtime_profiles.py native-tests/test_attention_residuals_profiles.py native-tests/test_basin_bifurcation_profiles.py \
+            -m native_runtime --strict-markers --tb=short
+      - name: Exercise real built-in native loading (Linux, Python 3.11)
+        if: runner.os == 'Linux' && matrix.python-version == '3.11'
+        run: |
+          . .venv/bin/activate
+          pytest tests/test_kernel_embedded_profile.py \
+            -m native_runtime --strict-markers --tb=short
+      - name: Native-only owners (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          source .venv/Scripts/activate
+          pytest tests/test_chimera_backends.py tests/test_chimera_real_runtime.py -k rust --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest native-tests/test_chimera_boundary.py native-tests/test_hodge_boundary.py --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          pytest tests/test_chimera.py::test_local_order_parameter_uses_backend_when_available --strict-markers --tb=short --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          python -m benchmarks.chimera_benchmark --parity-gate --sizes 16 --calls 20 --require-backends rust
+          pytest tests/test_kernel_runtime.py tests/test_cli_serve.py tests/test_kernel_deployment.py native-tests/test_sindy_runtime_profiles.py native-tests/test_attention_residuals_profiles.py native-tests/test_basin_bifurcation_profiles.py \
+            -m native_runtime --strict-markers --tb=short
+      - name: Download this run's timing snapshot (Ubuntu, Python 3.12)
+        if: matrix.lane == 'linux-3.12'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ffi-timing-snapshot
+          path: .ci-ffi-timing
+      - name: Record the next timing snapshot (Ubuntu, Python 3.12)
+        if: matrix.lane == 'linux-3.12'
+        run: |
+          . .venv/bin/activate
+          mkdir -p .ci-timing
+          python -m tools.pytest_shards --tests tests --tests native-tests \
+            --ignore tests/test_kuramoto_layer.py --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py --ignore tests/test_inverse.py --ignore tests/test_oim.py --ignore tests/test_quantum_bridge_live.py --ignore tests/test_geometry_walk.py --ignore 'tests/test_nn_physics_validation*.py' \
+            record --previous .ci-ffi-timing/ffi.json \
+            --output .ci-timing/ffi.json .ci-ffi-inputs/ffi-shard-linux-3.12-*/timings.json
+      - name: Keep the measurement for later runs (Ubuntu, Python 3.12)
+        if: matrix.lane == 'linux-3.12'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ci-timing/ffi.json
+          key: spo-ffi-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}

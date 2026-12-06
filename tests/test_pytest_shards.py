@@ -68,6 +68,48 @@ def test_discover_lists_a_name_matching_both_patterns_once(tmp_path: Path) -> No
     ]
 
 
+def test_discover_merges_several_collected_directories(tmp_path: Path) -> None:
+    """Select modules from every named directory, once each, in one sorted list."""
+    _tree(tmp_path, ["tests/test_a.py", "native-tests/test_b.py", "native-tests/x.py"])
+    assert discover(tmp_path, ["tests", "native-tests"], []) == [
+        "native-tests/test_b.py",
+        "tests/test_a.py",
+    ]
+    assert discover(tmp_path, ["tests", "tests"], []) == ["tests/test_a.py"]
+
+
+def test_cli_reads_repeated_test_directories(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Repeat ``--tests`` to select across directories; omit it for ``tests``."""
+    _tree(tmp_path, ["tests/test_a.py", "native-tests/test_b.py"])
+    base = ["--root", str(tmp_path)]
+    receipt = tmp_path / "r.json"
+    assert (
+        main(
+            [
+                *base,
+                "--tests",
+                "tests",
+                "--tests",
+                "native-tests",
+                "select",
+                "--shard",
+                "1/1",
+                "--receipt",
+                str(receipt),
+            ]
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.split() == [
+        "native-tests/test_b.py",
+        "tests/test_a.py",
+    ]
+    assert main([*base, "select", "--shard", "1/1", "--receipt", str(receipt)]) == 0
+    assert capsys.readouterr().out.split() == ["tests/test_a.py"]
+
+
 def test_discover_refuses_an_empty_selection(tmp_path: Path) -> None:
     """Refuse a run that would select nothing."""
     _tree(tmp_path, ["tests/test_a.py"])

@@ -29,7 +29,7 @@ All gates must pass before `ci-gate` allows merge.
 | module-linkage | `tools/check_test_module_linkage.py` | Every source module has ≥1 test reference |
 | security | `bandit -r src/` + `pip-audit` | OWASP + supply-chain vulnerabilities |
 | rust-check | `cargo fmt/clippy/doc/test` (3 OS) | Formatting, lints, docs, correctness |
-| ffi-test | `maturin develop` + `pytest` (3 OS × 2 Python) | Rust↔Python binding correctness |
+| ffi-test | `maturin build` once per lane, `pytest` in four duration-balanced shards, then the native-only checks (3 OS × 2 Python) | Rust↔Python binding correctness |
 | cargo-audit | `cargo audit` | Rust dependency CVEs |
 | rust-msrv | Rust 1.89.0 build | Minimum supported Rust version |
 | benchmark | `bench/run_benchmarks.py` → `bench/compare_baseline.py` | ≤20% regression vs baseline |

@@ -31,15 +31,17 @@ SCHEMA = 1
 """Version of the timing manifest and of the selection receipt."""
 
 
-def discover(root: Path, tests: str, ignored: Sequence[str]) -> list[str]:
+def discover(
+    root: Path, tests: str | Sequence[str], ignored: Sequence[str]
+) -> list[str]:
     """Return the sorted test modules pytest collects under ``tests``.
 
     Parameters
     ----------
     root : pathlib.Path
         Repository root; returned paths are relative to it, POSIX style.
-    tests : str
-        The collected directory, relative to ``root``.
+    tests : str or sequence of str
+        The collected directory, or directories, relative to ``root``.
     ignored : sequence of str
         Exclusions relative to ``root``. An entry with ``*``, ``?`` or ``[``
         is an ``--ignore-glob`` pattern matched against the whole path; any
@@ -54,13 +56,16 @@ def discover(root: Path, tests: str, ignored: Sequence[str]) -> list[str]:
     Raises
     ------
     ValueError
-        If the directory holds no selected module.
+        If the directories hold no selected module.
     """
-    base = root / tests
+    bases = (
+        [root / tests] if isinstance(tests, str) else [root / item for item in tests]
+    )
     # A name such as test_cli_hil_test.py matches both patterns; list it once.
     found = sorted(
         {
             path.relative_to(root).as_posix()
+            for base in bases
             for pattern in ("test_*.py", "*_test.py")
             for path in base.rglob(pattern)
             if path.is_file()
@@ -264,7 +269,11 @@ def _arguments() -> argparse.ArgumentParser:
     """Build the command-line interface."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--tests", default="tests")
+    parser.add_argument(
+        "--tests",
+        action="append",
+        help="a collected directory; repeat for several (default: tests)",
+    )
     parser.add_argument("--ignore", action="append", default=[])
     commands = parser.add_subparsers(dest="command", required=True)
     select = commands.add_parser("select", help="write one shard's modules")
@@ -296,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = _arguments().parse_args(argv)
     try:
-        modules = discover(args.root, args.tests, args.ignore)
+        modules = discover(args.root, args.tests or ["tests"], args.ignore)
         if args.command == "select":
             index_text, _, count_text = args.shard.partition("/")
             index, count = int(index_text), int(count_text)
