@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-06 — coverage floors raised to the measured coverage
+
+- The line and branch coverage floors in `tools/coverage_guard_thresholds.json`
+  and `tools/coverage_guard_branch_thresholds.json` rise to the rates of the
+  green hosted run of the 1.6.0 source (`06a2d3c8`), rounded down to two
+  decimals: 156 line floors and 327 branch-lane floors, with the global line
+  floor from 98.67 % to 99.73 % and the global branch floor from 96.96 % to
+  98.70 %. No floor is lowered and no file is added. The reviewed branch
+  residual disposition binds the new thresholds digest, and the validation
+  report and testing guide cite the new floors.
+
 ### Changed — 2026-12-05 — the FFI lanes build the kernel once and test in four shards
 
 - Each of the six FFI lanes (three operating systems, Python 3.11 and 3.12)
