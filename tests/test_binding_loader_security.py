@@ -37,20 +37,14 @@ class TestMalformedYAML:
         with pytest.raises(BindingLoadError, match="YAML parse error"):
             load_binding_spec(p)
 
-    def test_yaml_recursion_error_is_parse_error(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import yaml
-
+    def test_yaml_recursion_error_is_parse_error(self, tmp_path: Path) -> None:
+        """Nesting deeper than the interpreter's recursion limit is a parse error."""
         p = tmp_path / "recursive.yaml"
-        p.write_text("rules: []\n", encoding="utf-8")
-
-        def raise_recursion(_raw: str, **_kwargs: object) -> object:
-            raise RecursionError("nested YAML")
-
-        monkeypatch.setattr(yaml, "load", raise_recursion)
-        with pytest.raises(BindingLoadError, match="YAML parse error"):
+        depth = 2000
+        p.write_text("rules: " + "[" * depth + "]" * depth + "\n", encoding="utf-8")
+        with pytest.raises(BindingLoadError, match="YAML parse error") as caught:
             load_binding_spec(p)
+        assert isinstance(caught.value.__cause__, RecursionError)
 
     def test_duplicate_yaml_keys_fail_closed(self, tmp_path: Path) -> None:
         p = tmp_path / "duplicate.yaml"

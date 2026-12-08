@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from scpn_phase_orchestrator.binding.types import (
     DEFAULT_VALIDATION_TIER,
@@ -43,6 +43,9 @@ from scpn_phase_orchestrator.binding.types import (
     resolve_extractor_type,
 )
 from scpn_phase_orchestrator.exceptions import BindingError
+
+if TYPE_CHECKING:
+    import yaml
 
 __all__ = ["load_binding_spec"]
 
@@ -355,7 +358,7 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
         try:
             # SafeLoader subclass only: blocks arbitrary Python constructors
             # while rejecting duplicate mapping keys.
-            data = yaml.load(raw, Loader=_binding_spec_safe_loader(yaml))  # noqa: S506  # nosec B506
+            data = _load_binding_yaml(raw)
         except (RecursionError, yaml.YAMLError) as exc:
             raise BindingLoadError(f"YAML parse error in {path.name}: {exc}") from exc
     elif path.suffix == ".json":
@@ -616,21 +619,52 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
     )
 
 
-def _binding_spec_safe_loader(yaml_module: Any) -> type:
+def _load_binding_yaml(raw: str) -> object:
+    """Parse one YAML document with the duplicate-key-refusing safe loader.
+
+    This is what ``yaml.load`` does with an explicit loader class: build the
+    loader over the text, return its single document and dispose of it.
+
+    Parameters
+    ----------
+    raw : str
+        YAML text of a binding specification.
+
+    Returns
+    -------
+    object
+        The parsed document; the caller checks its shape.
+
+    Raises
+    ------
+    yaml.YAMLError
+        The text is not one well-formed YAML document, or it repeats a mapping
+        key or uses an unhashable key.
+    """
+    loader = _binding_spec_safe_loader()(raw)
+    try:
+        return loader.get_single_data()
+    finally:
+        loader.dispose()
+
+
+def _binding_spec_safe_loader() -> type[yaml.SafeLoader]:
     """Return a SafeLoader variant that rejects duplicate mapping keys.
 
     PyYAML's ``safe_load`` blocks arbitrary Python constructors, but its default
     mapping constructor silently accepts duplicate keys. Binding specs are
     security-sensitive configuration, so a repeated key must fail closed instead
-    of letting the last value win.
+    of letting the last value win. PyYAML is imported here, not at module
+    import, to keep the package's import time low.
     """
+    import yaml as yaml_module
 
-    class BindingSpecSafeLoader(yaml_module.SafeLoader):  # type: ignore[misc]  # base resolved from lazily imported yaml module to keep package import-time low
+    class BindingSpecSafeLoader(yaml_module.SafeLoader):
         """YAML safe-loader that rejects duplicate keys for binding specs."""
 
-        pass
-
-    def construct_mapping(loader: Any, node: Any, deep: bool = False) -> dict[Any, Any]:
+    def construct_mapping(
+        loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[Any, Any]:
         """Construct a mapping from a YAML node, rejecting duplicate keys."""
         loader.flatten_mapping(node)
         pairs = loader.construct_pairs(node, deep=deep)

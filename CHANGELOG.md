@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the binding loader parses YAML without waivers
+
+- Binding specifications are parsed by building the duplicate-key-refusing
+  safe loader over the text and taking its single document, which is what
+  `yaml.load` did with that loader. The behaviour is unchanged. The
+  `noqa: S506` and `nosec B506` markers on that call and the
+  `type: ignore[misc]` on the loader class are gone: the loader factory now
+  imports PyYAML itself and is fully typed.
+
 ### Added — 2026-12-08 — daily PyPI download history on the `metrics` branch
 
 - A scheduled workflow, `pypi-downloads.yml`, records the package's daily
