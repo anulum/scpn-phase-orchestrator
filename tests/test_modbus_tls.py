@@ -8,11 +8,10 @@
 
 from __future__ import annotations
 
-import builtins
 import importlib
+import sys
 from collections.abc import Callable
 from pathlib import Path
-from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -25,17 +24,12 @@ class TestSecureModbusAdapterTLS:
     ) -> None:
         import scpn_phase_orchestrator.adapters.modbus_tls as modbus_tls
 
-        real_import: Callable[..., ModuleType] = builtins.__import__
-
-        def guarded_import(name: str, *args: object, **kwargs: object) -> ModuleType:
-            if name == "pymodbus.client":
-                raise ImportError("pymodbus client unavailable")
-            return real_import(name, *args, **kwargs)
-
         with monkeypatch.context() as patcher:
-            patcher.setattr(builtins, "__import__", guarded_import)
+            # A None entry fails every import of the module, like an absent package.
+            patcher.setitem(sys.modules, "pymodbus.client", None)
             reloaded = importlib.reload(modbus_tls)
             assert reloaded.HAS_PYMODBUS is False
+            assert reloaded.ModbusTlsClient is None
 
         restored = importlib.reload(modbus_tls)
         assert restored.HAS_PYMODBUS is True

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the Modbus/TLS adapter types its optional client without waivers
+
+- pymodbus is optional and ships no type information. The adapter imported
+  its TLS client under `type: ignore[import-not-found]`, rebound the name to
+  `None` under `type: ignore[assignment,misc]`, and called the client under
+  `type: ignore[attr-defined]` and `type: ignore[no-untyped-call]`. It now
+  loads the client with `importlib.import_module` into a name typed `Any`,
+  and its connection is typed `Any`. The six waivers are removed. A missing
+  package, or a package without the client class, still leaves the name
+  `None`, and the adapter then refuses to connect as before.
+- The import-failure test now blocks the module through `sys.modules`, which
+  fails both import forms. New tests cover a successful register write and
+  closing a client that has no callable `close`, so the adapter is at full
+  line and branch coverage.
+- The package source carries 22 `type: ignore` waivers.
+
 ### Changed — 2026-12-08 — five more type waivers removed from the package source
 
 - The queuewaves alerter, collector and server fell back to `OSError` when

@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1145
+    "test_files": 1146
   },
   "documentation": {
     "public_pages": [
@@ -2546,6 +2546,7 @@
       "tests/test_minimal_domain_pipeline_workflow.py",
       "tests/test_modal_participation.py",
       "tests/test_modbus_tls.py",
+      "tests/test_modbus_tls_client_paths.py",
       "tests/test_mojtahedi_dnb_evidence.py",
       "tests/test_monitor_coherence.py",
       "tests/test_monitor_coupling_julia_runtime_contracts.py",

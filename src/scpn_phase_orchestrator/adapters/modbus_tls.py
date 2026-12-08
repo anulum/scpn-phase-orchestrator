@@ -17,8 +17,10 @@ deployment CA bundle or rely on the operating-system trust store.
 from __future__ import annotations
 
 import ssl
+from importlib import import_module
 from numbers import Integral
 from pathlib import Path
+from typing import Any
 
 from scpn_phase_orchestrator._validation import non_negative_int
 from scpn_phase_orchestrator.adapters._schema import (
@@ -28,15 +30,16 @@ from scpn_phase_orchestrator.adapters._schema import (
 
 __all__ = ["SecureModbusAdapter", "HAS_PYMODBUS"]
 
+# pymodbus is optional and ships no type information, so its client is typed as Any;
+# without it the name is None and the adapter refuses to connect.
+ModbusTlsClient: Any
 try:
-    # type ignore: pymodbus is optional and has incomplete typing on supported releases.
-    from pymodbus.client import ModbusTlsClient  # type: ignore[import-not-found]
-
-    HAS_PYMODBUS = True
-except ImportError:
-    # type ignore: None sentinel mirrors the optional pymodbus import boundary.
-    ModbusTlsClient = None  # type: ignore[assignment,misc]
+    ModbusTlsClient = import_module("pymodbus.client").ModbusTlsClient
+except (ImportError, AttributeError):
+    ModbusTlsClient = None
     HAS_PYMODBUS = False
+else:
+    HAS_PYMODBUS = True
 
 
 def _int_value(value: object, *, field: str) -> int:
@@ -104,7 +107,7 @@ class SecureModbusAdapter:
         except ssl.SSLError:
             raise ConnectionError("TLS context creation failed") from None
 
-    def _connect(self) -> object:
+    def _connect(self) -> Any:
         """Open the mutual-TLS Modbus TCP connection."""
         if ModbusTlsClient is None:
             raise ConnectionError(
@@ -115,7 +118,7 @@ class SecureModbusAdapter:
             port=self._port,
             sslctx=self._ctx,
         )
-        if not client.connect():  # type: ignore[no-untyped-call]  # pymodbus client.connect is untyped
+        if not client.connect():
             raise ConnectionError("Modbus TLS connection failed")
         return client
 
@@ -140,10 +143,7 @@ class SecureModbusAdapter:
             If the read fails or the device returns a Modbus error frame.
         """
         address = non_negative_int(address, name="address")
-        # type ignore: optional pymodbus client is stored as object after runtime guard.
-        result = self._client.read_holding_registers(  # type: ignore[attr-defined]
-            address, count=1
-        )
+        result = self._client.read_holding_registers(address, count=1)
         if result.isError():
             raise ConnectionError(f"Modbus read error at address {address}: {result}")
         return int(result.registers[0])
@@ -167,8 +167,7 @@ class SecureModbusAdapter:
         """
         address = non_negative_int(address, name="address")
         value = _int_value(value, field="value")
-        # type ignore: optional pymodbus client is stored as object after runtime guard.
-        result = self._client.write_register(address, value)  # type: ignore[attr-defined]
+        result = self._client.write_register(address, value)
         if result.isError():
             raise ConnectionError(f"Modbus write error at address {address}: {result}")
 
@@ -181,8 +180,7 @@ class SecureModbusAdapter:
             Return True if the TLS-wrapped Modbus connection is active.
         """
         try:
-            # type ignore: optional pymodbus client is stored as object.
-            return bool(self._client.connected)  # type: ignore[attr-defined]
+            return bool(self._client.connected)
         except (AttributeError, OSError, RuntimeError):
             return False
 
