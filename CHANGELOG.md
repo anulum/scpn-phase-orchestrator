@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 — the documentation site publishes again with checkout credentials dropped
+
+- `mkdocs gh-deploy` pushes the built site to `gh-pages` with Git. Once the checkout stopped keeping its token, that
+  push had no credentials, and the deploy job failed. Only the publishing step now receives the job token, as a
+  masked extra header for that one push. A new test requires every pushing step to authenticate itself.
+
 ### Security — 2026-12-08 — workflow hardening: checkout credentials, OIDC scope, two workflow linters
 
 - Every `actions/checkout` step now sets `persist-credentials: false` (52 steps in 19 workflows), so no job keeps

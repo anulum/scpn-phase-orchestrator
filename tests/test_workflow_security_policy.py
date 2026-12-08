@@ -113,3 +113,19 @@ def test_lint_job_runs_both_workflow_linters_from_pinned_sources() -> None:
     assert re.search(
         r"^zizmor==\d+\.\d+\.\d+ \\\n    --hash=sha256:[0-9a-f]{64}", lock, re.MULTILINE
     )
+
+
+def test_every_pushing_step_authenticates_itself() -> None:
+    """With no checkout credentials, a step that pushes must bring its own token."""
+    pushing = []
+    for path in WORKFLOWS:
+        for job, step in _steps(path):
+            script = step.get("run")
+            if isinstance(script, str) and (
+                "git push" in script or "gh-deploy" in script
+            ):
+                pushing.append(f"{path.name}:{job}")
+                assert step.get("env", {}).get("GH_TOKEN") == "${{ github.token }}"
+                assert "::add-mask::" in script
+                assert script.index("extraheader") < script.index("gh-deploy")
+    assert pushing == ["docs.yml:deploy"]
