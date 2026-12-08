@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-08 — semgrep in CI, gitleaks in the hooks, Scorecard and DOI badges
+
+- The security job runs semgrep with the `p/python` and `p/security-audit`
+  packs over `src/scpn_phase_orchestrator/`, failing on any finding.
+  Semgrep 1.179.0 runs from its official image pinned by digest. The
+  package is clean under those packs.
+- The pre-commit hooks run gitleaks v8.30.1 on staged changes.
+- The README shows the OpenSSF Scorecard score next to the Best Practices
+  badge, and the concept DOI badge, which resolves to the latest archived
+  version.
+
 ### Fixed — 2026-12-08 — the Zenodo metadata names this repository
 
 - `.zenodo.json` said the archive supplements `scpn-fusion-core` and is
