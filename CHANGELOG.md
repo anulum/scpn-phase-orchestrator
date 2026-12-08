@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 — the metrics writer refuses an extra file before fetching
+
+- The download-history workflow checks the `metrics` branch before it
+  fetches anything. Bash gives `||` and `&&` equal precedence, so a branch
+  holding the series and one extra file passed that first check. A later
+  check before the commit still refused it. The one-path case is now
+  grouped, and a test pins the grouped form.
+
 ### Changed — 2026-12-08 — accelerator boundary modules re-export by name
 
 - The 95 public accelerator boundary modules (`coupling`, `monitor` and

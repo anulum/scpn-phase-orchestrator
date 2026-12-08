@@ -649,3 +649,20 @@ def test_workflow_has_one_push_only_bounded_writer_and_pinned_actions() -> None:
     action_refs = re.findall(r"uses: [^@\n]+@([^\s#]+)", workflow)
     assert action_refs
     assert all(re.fullmatch(r"[0-9a-f]{40}", reference) for reference in action_refs)
+
+
+def test_workflow_refuses_any_unexpected_metrics_path_before_fetching() -> None:
+    """The pre-fetch guard groups the one-path case, so two paths always refuse.
+
+    Bash gives ``||`` and ``&&`` equal precedence. Without the group, a branch
+    holding the series and one extra file passed this guard.
+    """
+    workflow = (_ROOT / ".github" / "workflows" / "pypi-downloads.yml").read_text(
+        encoding="utf-8"
+    )
+    guard = (
+        "if (( ${#tracked_before[@]} > 1 )) || \\\n"
+        "             { (( ${#tracked_before[@]} == 1 )) && \\\n"
+        '               [[ "${tracked_before[0]}" != "$csv_path" ]]; }; then\n'
+    )
+    assert guard in workflow
