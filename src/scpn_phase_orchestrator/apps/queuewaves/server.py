@@ -27,12 +27,6 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, TypeVar
 
-try:
-    from httpx import HTTPError as _HTTPError
-except ImportError:  # pragma: no cover
-    # type ignore: optional httpx dependency falls back to a base I/O error.
-    _HTTPError = OSError  # type: ignore[assignment,misc]
-
 from scpn_phase_orchestrator.apps.queuewaves.alerter import WebhookAlerter
 from scpn_phase_orchestrator.apps.queuewaves.collector import PrometheusCollector
 from scpn_phase_orchestrator.apps.queuewaves.config import QueueWavesConfig, load_config
@@ -42,6 +36,15 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     PipelineSnapshot,
 )
 from scpn_phase_orchestrator.runtime.network_security import FixedWindowRateLimiter
+
+_HTTPError: type[Exception]
+try:
+    from httpx import HTTPError as _HTTPXError
+except ImportError:  # pragma: no cover
+    # httpx is optional; without it a base I/O error stands in for its HTTPError.
+    _HTTPError = OSError
+else:
+    _HTTPError = _HTTPXError
 
 _IO_ERRORS: tuple[type[BaseException], ...] = (
     ConnectionError,

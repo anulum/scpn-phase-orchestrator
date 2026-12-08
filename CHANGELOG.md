@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — five more type waivers removed from the package source
+
+- The queuewaves alerter, collector and server fell back to `OSError` when
+  `httpx` is absent by rebinding an imported class name under
+  `type: ignore[assignment,misc]`. Each now declares the fallback name as
+  `type[Exception]` and binds it in the `except` or `else` branch of the
+  import, so the type checker accepts both.
+- The active-inference phase update used a `type: ignore[assignment]`
+  because the wrapped phase array widened to a NumPy scalar type. The
+  result is now converted with `np.asarray(..., dtype=np.float64)`, which
+  keeps the array and its dtype unchanged.
+- The integrated-information partition validator passed `object` input to
+  `tuple()` under `type: ignore[arg-type]`. It now refuses non-iterables
+  with its existing message before calling `tuple()`. Objects that support
+  only the legacy `__getitem__` sequence protocol are refused too; they
+  were accepted before. New tests pin a failing iterator, a legacy
+  sequence and accepted iterables.
+- With the previous change, the package source carries 28 `type: ignore`
+  waivers, down from 38.
+
 ### Changed — 2026-12-08 — the PHA-C scalar validators type their input without waivers
 
 - The five scalar validators of the PHA-C timeline, handoff, acceptance and
@@ -31,8 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `importlib.import_module` instead of binding an unused name under
   `noqa: F401`. It still performs the real import, so a broken
   installation still reads as unavailable.
-- With rounds 29 to 41, the package source now carries no `noqa` and no
-  `nosec`.
+- With the earlier waiver removals in this release, the package source now
+  carries no `noqa` and no `nosec`.
 
 ### Changed — 2026-12-08 — the read-only mount test reads every mount spelling
 

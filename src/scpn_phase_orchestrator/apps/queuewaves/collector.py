@@ -30,11 +30,14 @@ FloatArray: TypeAlias = NDArray[np.float64]
 
 logger = logging.getLogger(__name__)
 
+_HTTPError: type[Exception]
 try:
-    from httpx import HTTPError as _HTTPError
+    from httpx import HTTPError as _HTTPXError
 except ImportError:  # pragma: no cover
-    # type ignore: optional httpx dependency falls back to a base I/O error.
-    _HTTPError = OSError  # type: ignore[assignment,misc]
+    # httpx is optional; without it a base I/O error stands in for its HTTPError.
+    _HTTPError = OSError
+else:
+    _HTTPError = _HTTPXError
 
 _SCRAPE_ERRORS: tuple[type[BaseException], ...] = (OSError, RuntimeError, _HTTPError)
 

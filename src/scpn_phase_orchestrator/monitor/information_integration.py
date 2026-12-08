@@ -15,10 +15,11 @@ traces, not for theoretical integrated-information claims.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
 from numbers import Integral, Real
-from typing import Any, TypeAlias, cast
+from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
@@ -574,9 +575,11 @@ def _validate_partition_side(value: object, *, name: str) -> tuple[int, ...]:
     """Validate one partition side's unique in-range indices, else raise."""
     if isinstance(value, (str, bytes)):
         raise ValueError(f"{name} groups must contain integer indices")
+    if not isinstance(value, Iterable):
+        raise ValueError(f"{name} groups must contain integer indices")
     try:
-        # type ignore: arbitrary user iterables are validated item-by-item below.
-        items = cast("tuple[object, ...]", tuple(value))  # type: ignore[arg-type]
+        # Arbitrary user iterables are validated item by item below.
+        items: tuple[object, ...] = tuple(value)
     except TypeError as exc:
         raise ValueError(f"{name} groups must contain integer indices") from exc
     indices: list[int] = []
