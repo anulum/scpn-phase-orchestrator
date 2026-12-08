@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 — the Zenodo metadata names this repository
+
+- `.zenodo.json` said the archive supplements `scpn-fusion-core` and is
+  part of a repository that is not public. It now says the archive
+  supplements this repository, is a variant form of the PyPI package and
+  is documented by the documentation site. `scpn-fusion-core`, which the
+  `fusion` extra installs, is listed as a reference. The change applies
+  from the next archived release.
+
 ### Changed — 2026-12-08 — HTTP-only openers, no stdlib XML import, no security waivers on those paths
 
 - The Prometheus and Remanentia adapters and the LLM scaffold provider

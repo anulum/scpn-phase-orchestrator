@@ -22,13 +22,23 @@
   ],
   "related_identifiers": [
     {
-      "identifier": "https://github.com/anulum/scpn-fusion-core",
+      "identifier": "https://github.com/anulum/scpn-phase-orchestrator",
       "relation": "isSupplementTo",
       "scheme": "url"
     },
     {
-      "identifier": "https://github.com/anulum/SCPN-Framework",
-      "relation": "isPartOf",
+      "identifier": "https://pypi.org/project/scpn-phase-orchestrator/",
+      "relation": "isVariantFormOf",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://anulum.github.io/scpn-phase-orchestrator/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/anulum/scpn-fusion-core",
+      "relation": "references",
       "scheme": "url"
     }
   ],
