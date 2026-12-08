@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 import pytest
@@ -31,6 +32,7 @@ from scpn_phase_orchestrator.actuation.koopman_mpc import (
 from scpn_phase_orchestrator.adapters.fmi_cosimulation import (
     CoSimulationSlave,
     FMIVariable,
+    _instantiation_token,
     cosimulate,
     generate_model_description,
     write_fmu,
@@ -168,6 +170,88 @@ def test_model_description_token_is_deterministic() -> None:
     first = generate_model_description(_slave())
     second = generate_model_description(_slave())
     assert first == second
+
+
+def _elementtree_model_description(slave: CoSimulationSlave) -> str:
+    """Render the model description with ElementTree, as the adapter once did."""
+    root = ElementTree.Element(
+        "fmiModelDescription",
+        {
+            "fmiVersion": "3.0",
+            "modelName": slave.model_name,
+            "instantiationToken": _instantiation_token(
+                slave.model_name, slave.variables
+            ),
+            "description": "SCPN Koopman MPC controller (review-only proposal)",
+            "generationTool": "SCPN Phase Orchestrator",
+        },
+    )
+    ElementTree.SubElement(
+        root,
+        "CoSimulation",
+        {
+            "modelIdentifier": slave.model_name,
+            "canHandleVariableCommunicationStepSize": "true",
+        },
+    )
+    model_variables = ElementTree.SubElement(root, "ModelVariables")
+    for variable in slave.variables:
+        attributes = {
+            "name": variable.name,
+            "valueReference": str(variable.value_reference),
+            "causality": variable.causality,
+            "variability": "continuous",
+        }
+        if variable.start is not None:
+            attributes["start"] = repr(variable.start)
+        ElementTree.SubElement(model_variables, "Float64", attributes)
+    model_structure = ElementTree.SubElement(root, "ModelStructure")
+    for variable in slave.variables:
+        if variable.causality == "output":
+            reference = {"valueReference": str(variable.value_reference)}
+            ElementTree.SubElement(model_structure, "Output", reference)
+            ElementTree.SubElement(model_structure, "InitialUnknown", reference)
+    ElementTree.indent(root)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(
+        root, encoding="unicode"
+    )
+
+
+def _described_slave(
+    model_name: str, variables: tuple[FMIVariable, ...]
+) -> CoSimulationSlave:
+    """Return a real slave whose model name and variables are replaced."""
+    slave = _slave()
+    slave.model_name = model_name
+    slave.variables = variables
+    return slave
+
+
+@pytest.mark.parametrize(
+    "slave",
+    [
+        _slave(),
+        _described_slave(
+            'm&o<d>e"l\nname\tx\ry',
+            (
+                FMIVariable('in&<"put>', 0, "input", 0.25),
+                FMIVariable("out\nput", 1, "output"),
+                FMIVariable("second_input", 2, "input", -1e-300),
+            ),
+        ),
+        _described_slave("inputs_only", (FMIVariable("u", 0, "input", 1.0),)),
+        _described_slave("empty", ()),
+    ],
+    ids=["shipped", "escaped", "no-outputs", "no-variables"],
+)
+def test_model_description_bytes_equal_elementtree(slave: CoSimulationSlave) -> None:
+    """The direct writer matches ElementTree byte for byte, escapes included."""
+    document = generate_model_description(slave)
+    assert document == _elementtree_model_description(slave)
+    root = fromstring(document)
+    assert root.attrib["modelName"] == slave.model_name
+    names = [element.attrib["name"] for element in root.find("ModelVariables")]
+    assert names == [variable.name for variable in slave.variables]
 
 
 # --------------------------------------------------------------------------- #

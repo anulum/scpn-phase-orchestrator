@@ -19,10 +19,11 @@ is invoked for that runtime path.
 from __future__ import annotations
 
 import csv
-import http.client
 import io
 import json
 import re
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse
@@ -30,6 +31,7 @@ from urllib.parse import urlparse
 import click
 import numpy as np
 
+from scpn_phase_orchestrator._http import http_opener
 from scpn_phase_orchestrator.binding import (
     compile_symbolic_binding,
     load_binding_spec,
@@ -407,28 +409,17 @@ def _download_text(url: str, *, max_bytes: int) -> str:
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise click.ClickException("dataset URL must be an absolute HTTPS URL")
-    path = parsed.path or "/"
-    if parsed.query:
-        path = f"{path}?{parsed.query}"
-    connection = http.client.HTTPSConnection(
-        parsed.hostname,
-        parsed.port,
-        timeout=20,
-    )
+    # HTTPS only and no redirect handler: a redirect fails like any other
+    # non-success status, as before.
+    opener = http_opener(https_only=True, follow_redirects=False)
+    opener.addheaders = [("User-Agent", "scpn-phase-orchestrator-demo/1")]
     try:
-        connection.request(
-            "GET",
-            path,
-            headers={"User-Agent": "scpn-phase-orchestrator-demo/1"},
-        )
-        response = connection.getresponse()
-        if response.status < 200 or response.status >= 300:
-            raise click.ClickException(
-                f"demo dataset download failed with HTTP {response.status}"
-            )
-        payload = response.read(max_bytes + 1)
-    finally:
-        connection.close()
+        with opener.open(url, timeout=20) as response:
+            payload: bytes = response.read(max_bytes + 1)
+    except urllib.error.HTTPError as exc:
+        raise click.ClickException(
+            f"demo dataset download failed with HTTP {exc.code}"
+        ) from None
     if len(payload) > max_bytes:
         raise click.ClickException("demo dataset is too large")
     return payload.decode("utf-8")

@@ -9,9 +9,9 @@
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
 import sys
+import urllib.parse
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -346,6 +346,12 @@ def test_demo_real_data_heartbeat_downloads_and_auto_binds_review_only(
     class _Response:
         status = 200
 
+        def __enter__(self) -> _Response:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
         def read(self, _size: int) -> bytes:
             return (
                 b"Time,msgid,rr_ms,hr_bpm\n"
@@ -355,28 +361,25 @@ def test_demo_real_data_heartbeat_downloads_and_auto_binds_review_only(
                 b"01:23:02.235205Z,240,805,75\n"
             )
 
-    class _HTTPSConnection:
-        def __init__(
-            self, host: str, port: int | None = None, timeout: float | None = None
-        ) -> None:
-            assert host == "physionet.org"
-            assert port is None
+    class _Opener:
+        def __init__(self) -> None:
+            self.addheaders: list[tuple[str, str]] = []
+
+        def open(self, url: str, timeout: float) -> _Response:
+            parsed = urllib.parse.urlsplit(url)
+            assert parsed.scheme == "https"
+            assert parsed.hostname == "physionet.org"
+            assert "/files/respiratory-heartrate-dataset/" in parsed.path
+            assert [name for name, _ in self.addheaders] == ["User-Agent"]
+            assert self.addheaders[0][1].startswith("scpn-phase-orchestrator")
             assert timeout == 20
-            self.closed = False
-
-        def request(self, method: str, path: str, headers: dict[str, str]) -> None:
-            assert method == "GET"
-            assert "/files/respiratory-heartrate-dataset/" in path
-            assert headers["User-Agent"].startswith("scpn-phase-orchestrator")
-
-        def getresponse(self) -> _Response:
             return _Response()
 
-        def close(self) -> None:
-            self.closed = True
+    def _opener(*, https_only: bool, follow_redirects: bool) -> _Opener:
+        assert https_only is True and follow_redirects is False
+        return _Opener()
 
-    assert vars(cli_module.scaffold)["http"] is http
-    monkeypatch.setattr(http.client, "HTTPSConnection", _HTTPSConnection)
+    monkeypatch.setattr(cli_module.scaffold, "http_opener", _opener)
 
     result = runner.invoke(
         main,

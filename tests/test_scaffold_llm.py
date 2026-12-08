@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal, NoReturn, TypeVar
 
 import pytest
@@ -306,7 +307,9 @@ class TestLocalHTTPProvider:
             ).encode("utf-8")
             return _FakeHTTPResponse(body)
 
-        monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+        monkeypatch.setattr(
+            llm_module, "http_opener", lambda: SimpleNamespace(open=fake_urlopen)
+        )
         provider = self._provider(api_key="secret-token", timeout_s=12.0)
 
         assert provider.complete("describe the plant") == "SCAFFOLD_JSON"
@@ -320,7 +323,9 @@ class TestLocalHTTPProvider:
         def fail(request: urllib.request.Request, timeout: float) -> NoReturn:
             raise urllib.error.URLError("connection refused")
 
-        monkeypatch.setattr(urllib.request, "urlopen", fail)
+        monkeypatch.setattr(
+            llm_module, "http_opener", lambda: SimpleNamespace(open=fail)
+        )
         with pytest.raises(RuntimeError, match="request failed"):
             self._provider().complete("prompt")
 

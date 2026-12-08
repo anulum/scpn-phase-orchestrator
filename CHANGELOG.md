@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — HTTP-only openers, no stdlib XML import, no security waivers on those paths
+
+- The Prometheus and Remanentia adapters and the LLM scaffold provider
+  open their endpoints through `scpn_phase_orchestrator._http.http_opener`.
+  It carries the default handlers (environment proxies, redirects, HTTP
+  errors) except the file, FTP and data handlers, so those URL types fail
+  as unknown types. The demo dataset download uses the HTTPS-only variant
+  without redirects, as before, and now honours the proxy environment. The
+  five bandit waivers on these calls are removed.
+- The FMI model description is written directly, without `xml.etree`. Its
+  bytes are unchanged: tests compare it with the ElementTree rendering for
+  the shipped slave and for escaped names, a slave without outputs and one
+  without variables.
+- The package is clean under semgrep's `p/python` and `p/security-audit`
+  packs.
+
 ### Fixed — 2026-12-08 — serde_json 1.0.157 and pin-project-lite 0.2.19 in the kernel lock
 
 - `spo-kernel/Cargo.lock` moves serde_json from 1.0.154 to 1.0.157, which

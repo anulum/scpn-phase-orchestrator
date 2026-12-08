@@ -41,6 +41,7 @@ CORE_PACKAGES = frozenset(
         "upde",
         "_array_types",
         "_compat",
+        "_http",
         "_validation",
     }
 )

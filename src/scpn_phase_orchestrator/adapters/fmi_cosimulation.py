@@ -43,11 +43,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeAlias
 
-# ElementTree is used only to BUILD the modelDescription document from trusted
-# local model metadata, never to parse untrusted input, so the B405 parsing
-# attack surface does not apply here.
-from xml.etree import ElementTree  # nosec B405
-
 import numpy as np
 from numpy.typing import NDArray
 
@@ -259,6 +254,42 @@ def _instantiation_token(model_name: str, variables: tuple[FMIVariable, ...]) ->
     )
 
 
+_XmlNode: TypeAlias = tuple[str, dict[str, str], list["_XmlNode"]]
+
+
+def _xml_attribute(value: str) -> str:
+    """Escape an attribute value as ElementTree does.
+
+    ``&``, ``<``, ``>`` and ``"`` become entities, and CR, LF and TAB become
+    character references, so a value reads back unchanged.
+    """
+    escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    escaped = escaped.replace('"', "&quot;")
+    return escaped.replace("\r", "&#13;").replace("\n", "&#10;").replace("\t", "&#09;")
+
+
+def _xml_lines(node: _XmlNode, level: int) -> list[str]:
+    """Return the lines of one element, indented two spaces per level.
+
+    The layout is ElementTree's after ``indent``: an element without children
+    is self-closing (``<tag a="v" />``), otherwise its children follow one
+    level deeper and a closing tag ends it. The documents built here carry no
+    text content.
+    """
+    tag, attributes, children = node
+    pad = "  " * level
+    rendered = "".join(
+        f' {name}="{_xml_attribute(value)}"' for name, value in attributes.items()
+    )
+    if not children:
+        return [f"{pad}<{tag}{rendered} />"]
+    lines = [f"{pad}<{tag}{rendered}>"]
+    for child in children:
+        lines.extend(_xml_lines(child, level + 1))
+    lines.append(f"{pad}</{tag}>")
+    return lines
+
+
 def generate_model_description(slave: CoSimulationSlave) -> str:
     """Render the FMI 3.0 ``modelDescription.xml`` for a slave.
 
@@ -272,7 +303,23 @@ def generate_model_description(slave: CoSimulationSlave) -> str:
     str
         The ``modelDescription.xml`` document.
     """
-    root = ElementTree.Element(
+    variables: list[_XmlNode] = []
+    outputs: list[_XmlNode] = []
+    for variable in slave.variables:
+        attributes = {
+            "name": variable.name,
+            "valueReference": str(variable.value_reference),
+            "causality": variable.causality,
+            "variability": "continuous",
+        }
+        if variable.start is not None:
+            attributes["start"] = repr(variable.start)
+        variables.append(("Float64", attributes, []))
+        if variable.causality == "output":
+            reference = {"valueReference": str(variable.value_reference)}
+            outputs.append(("Output", reference, []))
+            outputs.append(("InitialUnknown", dict(reference), []))
+    root: _XmlNode = (
         "fmiModelDescription",
         {
             "fmiVersion": "3.0",
@@ -283,36 +330,20 @@ def generate_model_description(slave: CoSimulationSlave) -> str:
             "description": "SCPN Koopman MPC controller (review-only proposal)",
             "generationTool": "SCPN Phase Orchestrator",
         },
+        [
+            (
+                "CoSimulation",
+                {
+                    "modelIdentifier": slave.model_name,
+                    "canHandleVariableCommunicationStepSize": "true",
+                },
+                [],
+            ),
+            ("ModelVariables", {}, variables),
+            ("ModelStructure", {}, outputs),
+        ],
     )
-    ElementTree.SubElement(
-        root,
-        "CoSimulation",
-        {
-            "modelIdentifier": slave.model_name,
-            "canHandleVariableCommunicationStepSize": "true",
-        },
-    )
-    model_variables = ElementTree.SubElement(root, "ModelVariables")
-    for variable in slave.variables:
-        attributes = {
-            "name": variable.name,
-            "valueReference": str(variable.value_reference),
-            "causality": variable.causality,
-            "variability": "continuous",
-        }
-        if variable.start is not None:
-            attributes["start"] = repr(variable.start)
-        ElementTree.SubElement(model_variables, "Float64", attributes)
-    model_structure = ElementTree.SubElement(root, "ModelStructure")
-    for variable in slave.variables:
-        if variable.causality == "output":
-            reference = {"valueReference": str(variable.value_reference)}
-            ElementTree.SubElement(model_structure, "Output", reference)
-            ElementTree.SubElement(model_structure, "InitialUnknown", reference)
-    ElementTree.indent(root)
-    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(
-        root, encoding="unicode"
-    )
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + "\n".join(_xml_lines(root, 0))
 
 
 def write_fmu(slave: CoSimulationSlave, path: str | Path) -> Path:

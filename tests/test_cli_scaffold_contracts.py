@@ -8,9 +8,10 @@
 
 from __future__ import annotations
 
-import http.client
 import json
-from collections.abc import Mapping
+import urllib.error
+import urllib.request
+from email.message import Message
 from pathlib import Path
 
 import click
@@ -22,11 +23,20 @@ from scpn_phase_orchestrator.runtime.cli import scaffold as scaffold_mod
 
 
 class _HTTPResponse:
-    """Small HTTPS response double for scaffold dataset-download tests."""
+    """Context-managed response double for scaffold dataset-download tests."""
 
-    def __init__(self, *, status: int, payload: bytes) -> None:
-        self.status = status
+    def __init__(self, *, payload: bytes) -> None:
         self._payload = payload
+
+    def __enter__(self) -> _HTTPResponse:
+        """Return the response itself."""
+
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        """Record that the response was closed."""
+
+        _Opener.closed = True
 
     def read(self, _size: int) -> bytes:
         """Return the configured payload regardless of requested size."""
@@ -34,41 +44,34 @@ class _HTTPResponse:
         return self._payload
 
 
-class _HTTPSConnection:
-    """HTTPS connection double that records request paths."""
+class _Opener:
+    """HTTPS-only opener double that records requests and serves one status."""
 
     status = 200
     payload = b"ok"
     requests: list[str] = []
     closed = False
 
-    def __init__(self, host: str, port: int | None, timeout: int) -> None:
-        self.host = host
-        self.port = port
-        self.timeout = timeout
+    def __init__(self) -> None:
+        self.addheaders: list[tuple[str, str]] = []
 
-    def request(
-        self,
-        method: str,
-        path: str,
-        *,
-        headers: Mapping[str, str],
-    ) -> None:
-        """Record the outbound request path and core metadata."""
+    def open(self, url: str, timeout: float) -> _HTTPResponse:
+        """Record the URL; raise HTTPError for a non-success status."""
 
-        assert method == "GET"
-        assert "User-Agent" in headers
-        _HTTPSConnection.requests.append(path)
+        assert self.addheaders == [("User-Agent", "scpn-phase-orchestrator-demo/1")]
+        assert timeout == 20
+        _Opener.requests.append(url)
+        if not 200 <= self.status < 300:
+            raise urllib.error.HTTPError(url, self.status, "status", Message(), None)
+        return _HTTPResponse(payload=self.payload)
 
-    def getresponse(self) -> _HTTPResponse:
-        """Return the configured response object."""
 
-        return _HTTPResponse(status=self.status, payload=self.payload)
+def _https_only_opener(*, https_only: bool, follow_redirects: bool) -> _Opener:
+    """Return the opener double for an HTTPS-only download without redirects."""
 
-    def close(self) -> None:
-        """Record that the connection was closed."""
-
-        _HTTPSConnection.closed = True
+    assert https_only is True
+    assert follow_redirects is False
+    return _Opener()
 
 
 def _heartbeat_csv(rows: tuple[tuple[float, float], ...]) -> str:
@@ -149,11 +152,11 @@ def test_load_demo_dataset_accepts_local_paths_and_https_urls(
     assert local_text == csv_text
     assert local_source == str(csv_path)
 
-    _HTTPSConnection.status = 200
-    _HTTPSConnection.payload = b"remote,csv\n"
-    _HTTPSConnection.requests = []
-    _HTTPSConnection.closed = False
-    monkeypatch.setattr(http.client, "HTTPSConnection", _HTTPSConnection)
+    _Opener.status = 200
+    _Opener.payload = b"remote,csv\n"
+    _Opener.requests = []
+    _Opener.closed = False
+    monkeypatch.setattr(scaffold_mod, "http_opener", _https_only_opener)
 
     remote_text, remote_source = scaffold_mod._load_demo_dataset(
         "https://example.test/data.csv?run=1"
@@ -161,8 +164,8 @@ def test_load_demo_dataset_accepts_local_paths_and_https_urls(
 
     assert remote_text == "remote,csv\n"
     assert remote_source == "https://example.test/data.csv?run=1"
-    assert _HTTPSConnection.requests == ["/data.csv?run=1"]
-    assert _HTTPSConnection.closed is True
+    assert _Opener.requests == ["https://example.test/data.csv?run=1"]
+    assert _Opener.closed is True
 
 
 def test_load_demo_dataset_rejects_unknown_dataset() -> None:
@@ -176,15 +179,15 @@ def test_download_text_rejects_non_https_and_bad_responses(
     with pytest.raises(click.ClickException, match="absolute HTTPS URL"):
         scaffold_mod._download_text("http://example.test/data.csv", max_bytes=16)
 
-    monkeypatch.setattr(http.client, "HTTPSConnection", _HTTPSConnection)
+    monkeypatch.setattr(scaffold_mod, "http_opener", _https_only_opener)
 
-    _HTTPSConnection.status = 503
-    _HTTPSConnection.payload = b"unavailable"
+    _Opener.status = 503
+    _Opener.payload = b"unavailable"
     with pytest.raises(click.ClickException, match="HTTP 503"):
         scaffold_mod._download_text("https://example.test/data.csv", max_bytes=16)
 
-    _HTTPSConnection.status = 200
-    _HTTPSConnection.payload = b"0123456789"
+    _Opener.status = 200
+    _Opener.payload = b"0123456789"
     with pytest.raises(click.ClickException, match="too large"):
         scaffold_mod._download_text("https://example.test/data.csv", max_bytes=4)
 

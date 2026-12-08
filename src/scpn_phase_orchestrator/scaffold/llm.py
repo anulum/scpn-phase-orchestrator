@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from scpn_phase_orchestrator._http import http_opener
 from scpn_phase_orchestrator.binding import load_binding_spec, validate_binding_spec
 from scpn_phase_orchestrator.binding.types import (
     VALID_EXTRACTORS,
@@ -270,11 +271,7 @@ class LocalHTTPScaffoldProvider:
             method="POST",
         )
         try:
-            # Endpoint scheme is constrained to http/https before request creation.
-            with urllib.request.urlopen(  # nosec B310
-                request,
-                timeout=self.timeout_s,
-            ) as response:
+            with http_opener().open(request, timeout=self.timeout_s) as response:
                 raw = response.read().decode("utf-8")
         except (urllib.error.URLError, TimeoutError) as exc:
             raise RuntimeError(f"LLM scaffold provider request failed: {exc}") from exc

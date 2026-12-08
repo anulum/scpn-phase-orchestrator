@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import io
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import TypeVar, get_type_hints
 from unittest.mock import MagicMock, patch
 from urllib.error import URLError
@@ -22,6 +23,22 @@ from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 _R = TypeVar("_R")
+
+
+@contextmanager
+def _patched_open(**behaviour: object) -> Iterator[MagicMock]:
+    """Patch the adapter's opener so that ``open`` behaves as given.
+
+    ``behaviour`` takes the keyword arguments of :class:`unittest.mock.MagicMock`,
+    for example ``return_value`` or ``side_effect``. The yielded mock is the
+    ``open`` method, so call assertions read as they did on ``urlopen``.
+    """
+    opened = MagicMock(**behaviour)
+    with patch(
+        "scpn_phase_orchestrator.adapters.prometheus.http_opener",
+        return_value=MagicMock(open=opened),
+    ):
+        yield opened
 
 
 def _call(fn: Callable[..., _R], *args: object, **kwargs: object) -> _R:
@@ -90,8 +107,7 @@ class TestFetchMetric:
         body = {"status": "success", "data": {"result": [[]]}}
 
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 return_value=_mock_response(body),
             ),
             pytest.raises(ValueError, match="series"),
@@ -109,8 +125,7 @@ class TestFetchMetric:
             "data": {"result": [{"values": [[1, "0.5"], [2, "0.7"], [3, "0.9"]]}]},
         }
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+        with _patched_open(
             return_value=_mock_response(body),
         ):
             result = adapter.fetch_metric("up", 0, 100, 15)
@@ -119,8 +134,7 @@ class TestFetchMetric:
     def test_empty_result(self) -> None:
         body = {"status": "success", "data": {"result": []}}
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+        with _patched_open(
             return_value=_mock_response(body),
         ):
             result = adapter.fetch_metric("missing", 0, 100, 15)
@@ -130,8 +144,7 @@ class TestFetchMetric:
         body = {"status": "error", "errorType": "bad_data"}
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 return_value=_mock_response(body),
             ),
             pytest.raises(ValueError, match="status="),
@@ -143,8 +156,7 @@ class TestFetchMetric:
 
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 side_effect=URLError("refused"),
             ),
             pytest.raises(ConnectionError),
@@ -158,8 +170,7 @@ class TestFetchInstant:
         body = {"status": "success", "data": {"result": [[]]}}
 
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 return_value=_mock_response(body),
             ),
             pytest.raises(ValueError, match="series"),
@@ -172,8 +183,7 @@ class TestFetchInstant:
             "data": {"result": [{"value": [1234, "42.5"]}]},
         }
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+        with _patched_open(
             return_value=_mock_response(body),
         ):
             result = adapter.fetch_instant("up")
@@ -183,8 +193,7 @@ class TestFetchInstant:
         body = {"status": "success", "data": {"result": []}}
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 return_value=_mock_response(body),
             ),
             pytest.raises(ValueError, match="empty"),
@@ -230,9 +239,7 @@ class TestPrometheusAdapter:
             }
         ).encode()
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = mock_response
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -267,9 +274,7 @@ class TestPrometheusAdapter:
         ).encode()
 
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = mock_response
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -288,9 +293,7 @@ class TestPrometheusAdapter:
         ).encode()
 
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = mock_response
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -311,8 +314,7 @@ class TestPrometheusAdapter:
 
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 side_effect=URLError("connection refused"),
             ),
             pytest.raises(ConnectionError),
@@ -324,8 +326,7 @@ class TestPrometheusAdapter:
 
         adapter = PrometheusAdapter("http://metrics.internal:9090/private")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 side_effect=URLError(
                     "http://metrics.internal:9090/private/api/v1/query_range"
                     "?query=tenant_secret"
@@ -345,8 +346,7 @@ class TestPrometheusAdapter:
 
         adapter = PrometheusAdapter("http://metrics.internal:9090/private")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 side_effect=URLError(
                     "http://metrics.internal:9090/private/api/v1/query"
                     "?query=tenant_secret"
@@ -365,9 +365,7 @@ class TestPrometheusAdapter:
         from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = b"not json"
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -382,9 +380,7 @@ class TestPrometheusAdapter:
 
         adapter = PrometheusAdapter("http://localhost:9090")
         raw = b'{"status":"success","data":{"result":[{"values":[[1,NaN]]}]}}'
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = raw
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -402,9 +398,7 @@ class TestPrometheusAdapter:
             b'{"status":"error","status":"success",'
             b'"data":{"result":[{"values":[[1,"0.5"]]}]}}'
         )
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = raw
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -426,9 +420,7 @@ class TestPrometheusAdapter:
         }
         encoded = json.dumps(body).encode()
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = encoded
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -450,9 +442,7 @@ class TestPrometheusAdapter:
         }
         encoded = json.dumps(body).encode()
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = encoded
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -482,9 +472,7 @@ class TestPrometheusAdapter:
 
         encoded = json.dumps(body).encode()
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = encoded
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -507,9 +495,7 @@ class TestPrometheusAdapter:
 
         encoded = json.dumps(body).encode()
         adapter = PrometheusAdapter("http://localhost:9090")
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen"
-        ) as mock_urlopen:
+        with _patched_open() as mock_urlopen:
             mock_resp = MagicMock()
             mock_resp.read.return_value = encoded
             mock_resp.__enter__ = MagicMock(return_value=mock_resp)
@@ -539,8 +525,7 @@ class TestPrometheusErrorHandling:
     def test_connection_refused_raises_connection_error(self) -> None:
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 side_effect=URLError("refused"),
             ),
             pytest.raises(ConnectionError),
@@ -550,8 +535,7 @@ class TestPrometheusErrorHandling:
     def test_api_error_status_raises_value_error(self) -> None:
         adapter = PrometheusAdapter("http://localhost:9090")
         with (
-            patch(
-                "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+            _patched_open(
                 return_value=_mock_resp({"status": "error"}),
             ),
             pytest.raises(ValueError, match="status="),
@@ -565,8 +549,7 @@ class TestPrometheusErrorHandling:
             "status": "success",
             "data": {"resultType": "vector", "result": [{"value": [1234, "0.5"]}]},
         }
-        with patch(
-            "scpn_phase_orchestrator.adapters.prometheus.urlopen",
+        with _patched_open(
             return_value=_mock_resp(body),
         ):
             result = adapter.fetch_instant("up")

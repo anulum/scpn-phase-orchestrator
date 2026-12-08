@@ -23,10 +23,12 @@ from math import isfinite
 from typing import Any, TypeAlias, cast
 from urllib.error import URLError
 from urllib.parse import urlencode, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 import numpy as np
 from numpy.typing import NDArray
+
+from scpn_phase_orchestrator._http import http_opener
 
 FloatArray: TypeAlias = NDArray[np.float64]
 FloatLike: TypeAlias = str | bytes | bytearray | memoryview | int | float
@@ -111,9 +113,7 @@ class PrometheusAdapter:
         url = f"{self._endpoint}/api/v1/query_range?{params}"
         req = Request(url, headers={"Accept": "application/json"})
         try:
-            # Endpoint scheme is constrained to http/https in __init__, so
-            # B310's file://-style scheme concern does not apply here.
-            with urlopen(req, timeout=self._timeout) as resp:  # nosec B310
+            with http_opener().open(req, timeout=self._timeout) as resp:
                 body = _load_response_body(resp.read())
         except (URLError, OSError):
             raise ConnectionError("Prometheus query failed") from None
@@ -154,9 +154,7 @@ class PrometheusAdapter:
         url = f"{self._endpoint}/api/v1/query?{params}"
         req = Request(url, headers={"Accept": "application/json"})
         try:
-            # Endpoint scheme is constrained to http/https in __init__, so
-            # B310's file://-style scheme concern does not apply here.
-            with urlopen(req, timeout=self._timeout) as resp:  # nosec B310
+            with http_opener().open(req, timeout=self._timeout) as resp:
                 body = _load_response_body(resp.read())
         except (URLError, OSError):
             raise ConnectionError("Prometheus query failed") from None

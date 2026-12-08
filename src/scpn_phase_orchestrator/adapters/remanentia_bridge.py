@@ -36,6 +36,8 @@ from urllib.parse import urlparse
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._http import http_opener
+
 __all__ = ["RemanentiaBridge", "CoherenceMemorySnapshot"]
 FloatArray: TypeAlias = NDArray[np.float64]
 logger = logging.getLogger(__name__)
@@ -254,9 +256,7 @@ class RemanentiaBridge:
             raise ValueError(
                 "Refusing request: only http:// and https:// URLs are allowed"
             )
-        # Scheme is enforced to http/https just above, so B310's file://-style
-        # scheme concern does not apply here.
-        with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # nosec B310
+        with http_opener().open(req, timeout=self._timeout) as resp:
             return _validated_response_payload(
                 json.loads(resp.read()),
                 name="response",
