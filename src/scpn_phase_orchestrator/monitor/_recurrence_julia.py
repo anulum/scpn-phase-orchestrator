@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._recurrence_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._recurrence_julia import (
+    cross_recurrence_matrix_julia,
+    recurrence_matrix_julia,
+)
+
+__all__ = ["cross_recurrence_matrix_julia", "recurrence_matrix_julia"]

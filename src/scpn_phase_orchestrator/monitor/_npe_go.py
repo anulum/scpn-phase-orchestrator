@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._npe_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._npe_go import (
+    compute_npe_go,
+    phase_distance_matrix_go,
+)
+
+__all__ = ["phase_distance_matrix_go", "compute_npe_go"]

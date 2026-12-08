@@ -10,4 +10,14 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._embedding_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._embedding_julia import (
+    delay_embed_julia,
+    mutual_information_julia,
+    nearest_neighbor_distances_julia,
+)
+
+__all__ = [
+    "delay_embed_julia",
+    "mutual_information_julia",
+    "nearest_neighbor_distances_julia",
+]

@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._twin_confidence_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._twin_confidence_julia import (
+    twin_divergence_julia,
+)
+
+__all__ = ["twin_divergence_julia"]

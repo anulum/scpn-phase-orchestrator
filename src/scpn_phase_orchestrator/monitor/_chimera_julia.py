@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._chimera_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._chimera_julia import (
+    local_order_parameter_julia,
+)
+
+__all__ = ["local_order_parameter_julia"]

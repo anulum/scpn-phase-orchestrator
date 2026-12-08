@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — accelerator boundary modules re-export by name
+
+- The 95 public accelerator boundary modules (`coupling`, `monitor` and
+  `upde` `_*_go`, `_*_julia`, `_*_mojo`, `_*_rust` and `_engine_webgpu`)
+  import their experimental targets' names explicitly and declare the same
+  `__all__`, instead of a star import under `noqa: F401,F403`. The 95
+  waivers are gone. The four merge-window targets and the WebGPU target
+  now declare `__all__` (their own public functions, classes and
+  constants). Those five boundary modules no longer pass on names their
+  targets import from elsewhere, such as `MergeReport`, `numpy` or `os`.
+  Nothing in the repository imported those names through a boundary
+  module.
+- `tests/test_accelerator_boundary_reexports.py` finds every boundary
+  module and requires the same `__all__` and identical objects as its
+  target.
+
 ### Changed — 2026-12-08 — the simulation loop selects its integrator by type
 
 - `simulate` holds either the Stuart-Landau integrator, with its growth

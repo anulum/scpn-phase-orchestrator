@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.coupling._hodge_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.coupling._hodge_julia import hodge_decomposition_julia
+
+__all__ = ["hodge_decomposition_julia"]

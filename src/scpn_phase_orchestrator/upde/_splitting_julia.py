@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._splitting_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._splitting_julia import splitting_run_julia
+
+__all__ = ["splitting_run_julia"]

@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.coupling._spectral_go import *  # noqa: F401,F403
+from ..experimental.accelerators.coupling._spectral_go import spectral_eig_go
+
+__all__ = ["spectral_eig_go"]

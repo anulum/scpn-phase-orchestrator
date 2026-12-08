@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._opt_entropy_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._opt_entropy_mojo import (
+    ordinal_pattern_sequence_mojo,
+    transition_entropy_mojo,
+)
+
+__all__ = ["ordinal_pattern_sequence_mojo", "transition_entropy_mojo"]

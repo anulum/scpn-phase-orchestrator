@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._dimension_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._dimension_go import (
+    correlation_integral_go,
+    kaplan_yorke_dimension_go,
+)
+
+__all__ = ["correlation_integral_go", "kaplan_yorke_dimension_go"]

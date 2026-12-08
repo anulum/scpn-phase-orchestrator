@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._psychedelic_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._psychedelic_go import entropy_from_phases_go
+
+__all__ = ["entropy_from_phases_go"]

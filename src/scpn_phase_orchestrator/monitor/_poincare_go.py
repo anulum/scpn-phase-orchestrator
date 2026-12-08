@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._poincare_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._poincare_go import (
+    phase_poincare_go,
+    poincare_section_go,
+)
+
+__all__ = ["phase_poincare_go", "poincare_section_go"]

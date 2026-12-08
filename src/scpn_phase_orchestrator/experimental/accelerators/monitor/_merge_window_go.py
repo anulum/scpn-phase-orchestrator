@@ -17,6 +17,8 @@ from ._merge_window_validation import (
     validate_merge_window_report,
 )
 
+__all__ = ["evaluate_merge_window_go"]
+
 
 def evaluate_merge_window_go(*args: object, **kwargs: object) -> MergeReport:
     """Evaluate the go merge-window contract against the reference."""

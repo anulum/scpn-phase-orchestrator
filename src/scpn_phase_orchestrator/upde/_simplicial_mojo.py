@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._simplicial_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._simplicial_mojo import (
+    _ensure_exe,
+    simplicial_run_mojo,
+)
+
+__all__ = ["_ensure_exe", "simplicial_run_mojo"]

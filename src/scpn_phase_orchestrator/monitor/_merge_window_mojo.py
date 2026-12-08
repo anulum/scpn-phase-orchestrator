@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._merge_window_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._merge_window_mojo import (
+    evaluate_merge_window_mojo,
+)
+
+__all__ = ["evaluate_merge_window_mojo"]

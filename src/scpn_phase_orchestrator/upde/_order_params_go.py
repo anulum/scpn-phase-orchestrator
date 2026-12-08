@@ -10,4 +10,10 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._order_params_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._order_params_go import (
+    layer_coherence_go,
+    order_parameter_go,
+    plv_go,
+)
+
+__all__ = ["order_parameter_go", "plv_go", "layer_coherence_go"]

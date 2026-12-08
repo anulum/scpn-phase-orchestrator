@@ -10,4 +10,10 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._recurrence_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._recurrence_mojo import (
+    _ensure_exe,
+    cross_recurrence_matrix_mojo,
+    recurrence_matrix_mojo,
+)
+
+__all__ = ["_ensure_exe", "cross_recurrence_matrix_mojo", "recurrence_matrix_mojo"]

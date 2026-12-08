@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._inertial_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._inertial_go import inertial_step_go
+
+__all__ = ["inertial_step_go"]

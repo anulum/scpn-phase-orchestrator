@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._entropy_prod_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._entropy_prod_go import (
+    entropy_production_rate_go,
+)
+
+__all__ = ["entropy_production_rate_go"]

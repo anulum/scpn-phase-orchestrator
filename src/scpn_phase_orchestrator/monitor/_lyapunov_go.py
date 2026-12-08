@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._lyapunov_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._lyapunov_go import lyapunov_spectrum_go
+
+__all__ = ["lyapunov_spectrum_go"]

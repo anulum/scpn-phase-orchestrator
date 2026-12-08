@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._swarmalator_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._swarmalator_go import swarmalator_step_go
+
+__all__ = ["swarmalator_step_go"]

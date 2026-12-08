@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._pac_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._pac_mojo import (
+    modulation_index_mojo,
+    pac_matrix_mojo,
+)
+
+__all__ = ["modulation_index_mojo", "pac_matrix_mojo"]

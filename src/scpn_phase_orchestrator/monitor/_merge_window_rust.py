@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._merge_window_rust import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._merge_window_rust import (
+    evaluate_merge_window_rust,
+)
+
+__all__ = ["evaluate_merge_window_rust"]

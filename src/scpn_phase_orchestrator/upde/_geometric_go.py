@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._geometric_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._geometric_go import torus_run_go
+
+__all__ = ["torus_run_go"]

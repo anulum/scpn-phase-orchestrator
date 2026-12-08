@@ -38,6 +38,19 @@ from typing import TypeAlias, cast
 import numpy as np
 from numpy.typing import NDArray
 
+__all__ = [
+    "FloatArray",
+    "WEBGPU_WORKGROUP_SIZE",
+    "WebGPUBackendUnavailableError",
+    "WebGPUBackendCapabilities",
+    "WebGPUKernelPackage",
+    "get_webgpu_backend_capabilities",
+    "is_webgpu_runtime_available",
+    "build_webgpu_upde_package",
+    "load_webgpu_dispatch_bridge",
+    "upde_run_webgpu",
+]
+
 FloatArray: TypeAlias = NDArray[np.float64]
 
 WEBGPU_WORKGROUP_SIZE = 64

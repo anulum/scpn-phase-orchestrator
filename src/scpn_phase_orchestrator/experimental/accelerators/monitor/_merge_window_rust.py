@@ -17,6 +17,8 @@ from ._merge_window_validation import (
     validate_merge_window_report,
 )
 
+__all__ = ["evaluate_merge_window_rust"]
+
 
 def evaluate_merge_window_rust(*args: object, **kwargs: object) -> MergeReport:
     """Evaluate the rust merge-window contract against the reference."""

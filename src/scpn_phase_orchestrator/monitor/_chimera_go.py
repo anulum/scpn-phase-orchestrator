@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._chimera_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._chimera_go import local_order_parameter_go
+
+__all__ = ["local_order_parameter_go"]

@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.coupling._attnres_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.coupling._attnres_julia import attnres_modulate_julia
+
+__all__ = ["attnres_modulate_julia"]

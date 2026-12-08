@@ -10,4 +10,8 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._psychedelic_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._psychedelic_julia import (
+    entropy_from_phases_julia,
+)
+
+__all__ = ["entropy_from_phases_julia"]

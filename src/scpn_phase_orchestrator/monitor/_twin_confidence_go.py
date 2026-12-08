@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._twin_confidence_go import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._twin_confidence_go import twin_divergence_go
+
+__all__ = ["twin_divergence_go"]

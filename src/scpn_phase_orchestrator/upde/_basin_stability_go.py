@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._basin_stability_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._basin_stability_go import steady_state_r_go
+
+__all__ = ["steady_state_r_go"]

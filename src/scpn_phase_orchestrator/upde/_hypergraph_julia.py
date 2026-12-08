@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._hypergraph_julia import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._hypergraph_julia import hypergraph_run_julia
+
+__all__ = ["hypergraph_run_julia"]

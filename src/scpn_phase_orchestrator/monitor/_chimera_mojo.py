@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.monitor._chimera_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.monitor._chimera_mojo import (
+    _ensure_exe,
+    local_order_parameter_mojo,
+)
+
+__all__ = ["_ensure_exe", "local_order_parameter_mojo"]

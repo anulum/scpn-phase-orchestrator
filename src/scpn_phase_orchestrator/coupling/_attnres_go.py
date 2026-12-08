@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.coupling._attnres_go import *  # noqa: F401,F403
+from ..experimental.accelerators.coupling._attnres_go import attnres_modulate_go
+
+__all__ = ["attnres_modulate_go"]

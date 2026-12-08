@@ -10,4 +10,10 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._envelope_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._envelope_mojo import (
+    _ensure_exe,
+    envelope_modulation_depth_mojo,
+    extract_envelope_mojo,
+)
+
+__all__ = ["_ensure_exe", "envelope_modulation_depth_mojo", "extract_envelope_mojo"]

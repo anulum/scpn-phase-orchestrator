@@ -17,6 +17,8 @@ from ._merge_window_validation import (
     validate_merge_window_report,
 )
 
+__all__ = ["evaluate_merge_window_mojo"]
+
 
 def evaluate_merge_window_mojo(*args: object, **kwargs: object) -> MergeReport:
     """Evaluate the mojo merge-window contract against the reference."""

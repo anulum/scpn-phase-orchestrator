@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._market_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._market_go import (
+    market_order_parameter_go,
+    market_plv_go,
+)
+
+__all__ = ["market_order_parameter_go", "market_plv_go"]

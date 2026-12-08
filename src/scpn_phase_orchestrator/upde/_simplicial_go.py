@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._simplicial_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._simplicial_go import simplicial_run_go
+
+__all__ = ["simplicial_run_go"]

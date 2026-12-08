@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.coupling._hodge_mojo import *  # noqa: F401,F403
+from ..experimental.accelerators.coupling._hodge_mojo import (
+    _ensure_exe,
+    hodge_decomposition_mojo,
+)
+
+__all__ = ["_ensure_exe", "hodge_decomposition_mojo"]

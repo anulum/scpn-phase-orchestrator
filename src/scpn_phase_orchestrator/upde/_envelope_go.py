@@ -10,4 +10,9 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._envelope_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._envelope_go import (
+    envelope_modulation_depth_go,
+    extract_envelope_go,
+)
+
+__all__ = ["envelope_modulation_depth_go", "extract_envelope_go"]

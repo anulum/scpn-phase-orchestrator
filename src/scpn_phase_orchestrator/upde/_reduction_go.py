@@ -10,4 +10,6 @@
 
 from __future__ import annotations
 
-from ..experimental.accelerators.upde._reduction_go import *  # noqa: F401,F403
+from ..experimental.accelerators.upde._reduction_go import oa_run_go
+
+__all__ = ["oa_run_go"]
