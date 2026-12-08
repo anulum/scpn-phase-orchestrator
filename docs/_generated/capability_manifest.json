@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1143
+    "test_files": 1144
   },
   "documentation": {
     "public_pages": [
@@ -2645,6 +2645,7 @@
       "tests/test_pha_c_acceptance_measurement_inputs.py",
       "tests/test_pha_c_formal_obligation.py",
       "tests/test_pha_c_handoff.py",
+      "tests/test_pha_c_scalar_validators.py",
       "tests/test_pha_c_timeline.py",
       "tests/test_phase_autoencoder.py",
       "tests/test_phase_contract.py",

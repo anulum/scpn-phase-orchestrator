@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the PHA-C scalar validators type their input without waivers
+
+- The five scalar validators of the PHA-C timeline, handoff, acceptance and
+  formal-obligation modules passed `object` input to `float()` under
+  `type: ignore[arg-type]`. They now first check that the value is one that
+  `float()` accepts (a string, bytes, bytearray, memoryview, or an object
+  with `__float__` or `__index__`). The type checker then sees a valid
+  call, and the five waivers are removed.
+- Accepted inputs are unchanged. A value outside those types is refused
+  with the validator's existing message. It is now refused before
+  `float()` is called, so the error no longer carries `float()`'s
+  `TypeError` as its cause. A new test module pins every validator on
+  accepted inputs, on values `float()` cannot take, and on unparseable
+  strings.
+
 ### Changed — 2026-12-08 — no lint waivers left in the package source
 
 - Six `noqa` comments named rules the project does not select (`PLC0415`,

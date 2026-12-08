@@ -22,7 +22,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from math import isfinite
-from typing import Any, TypeAlias, cast
+from typing import Any, SupportsFloat, SupportsIndex, TypeAlias, cast
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -106,8 +106,12 @@ def _validate_real_scalar(value: object, *, name: str) -> float:
     """Return ``value`` as a finite real scalar, else raise ``ValueError``."""
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite real scalar")
+    if not isinstance(
+        value, (str, bytes, bytearray, memoryview, SupportsFloat, SupportsIndex)
+    ):
+        raise ValueError(f"{name} must be a finite real scalar")
     try:
-        parsed = float(value)  # type: ignore[arg-type]  # type ignore: runtime validator coerces object input
+        parsed = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite real scalar") from exc
     if not isfinite(parsed):

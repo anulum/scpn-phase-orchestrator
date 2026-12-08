@@ -23,7 +23,7 @@ import json
 from dataclasses import dataclass
 from decimal import ROUND_CEILING, Decimal
 from math import isfinite
-from typing import Any
+from typing import Any, SupportsFloat, SupportsIndex
 
 import numpy as np
 
@@ -213,8 +213,12 @@ def _validate_positive_scale(value: object, *, name: str) -> float:
     """Return ``value`` as a strictly positive scale, else raise."""
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite positive scalar")
+    if not isinstance(
+        value, (str, bytes, bytearray, memoryview, SupportsFloat, SupportsIndex)
+    ):
+        raise ValueError(f"{name} must be a finite positive scalar")
     try:
-        parsed = float(value)  # type: ignore[arg-type]  # type ignore: runtime validator coerces object input
+        parsed = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite positive scalar") from exc
     if not isfinite(parsed) or parsed <= 0.0:
@@ -226,8 +230,12 @@ def _validate_nonnegative_scalar(value: object, *, name: str) -> float:
     """Return ``value`` as a non-negative scalar, else raise."""
     if isinstance(value, (bool, np.bool_)):
         raise ValueError(f"{name} must be a finite non-negative scalar")
+    if not isinstance(
+        value, (str, bytes, bytearray, memoryview, SupportsFloat, SupportsIndex)
+    ):
+        raise ValueError(f"{name} must be a finite non-negative scalar")
     try:
-        parsed = float(value)  # type: ignore[arg-type]  # type ignore: runtime validator coerces object input
+        parsed = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite non-negative scalar") from exc
     if not isfinite(parsed) or parsed < 0.0:
