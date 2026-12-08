@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
@@ -91,15 +92,93 @@ def test_job_containers_and_services_are_pinned_by_digest() -> None:
                 assert DIGEST.search(image), f"{name}: {image}"
 
 
+WORKSPACE = re.compile(
+    r"\$GITHUB_WORKSPACE|\$\{GITHUB_WORKSPACE\}|\$\{\{\s*github\.workspace\s*\}\}"
+)
+VOLUME = re.compile(r'(?:-v|--volume)(?:\s+|=)(?:"([^"]+)"|(\S+))')
+MOUNT = re.compile(r'--mount(?:\s+|=)(?:"([^"]+)"|(\S+))')
+READ_ONLY_FLAGS = {"readonly", "ro", "readonly=true", "ro=true"}
+
+
+def _workspace_mounts(command: str) -> list[tuple[str, bool]]:
+    """Return each workspace mount of a ``docker run`` command and its mode.
+
+    ``-v``/``--volume`` mounts are ``source:target[:options]`` and read-only
+    when the options name ``ro``. ``--mount`` specifications are read-only when
+    they carry ``readonly`` or ``ro``. The workspace counts in every spelling:
+    ``$GITHUB_WORKSPACE``, ``${GITHUB_WORKSPACE}``, ``${{ github.workspace }}``.
+    """
+    mounts: list[tuple[str, bool]] = []
+    command = re.sub(r"\$\{\{\s*github\.workspace\s*\}\}", "$GITHUB_WORKSPACE", command)
+    for quoted, bare in VOLUME.findall(command):
+        spec = quoted or bare
+        if WORKSPACE.match(spec):
+            parts = WORKSPACE.sub("WORKSPACE", spec).split(":")
+            options = parts[2].split(",") if len(parts) > 2 else []
+            mounts.append((spec, "ro" in options))
+    for quoted, bare in MOUNT.findall(command):
+        spec = quoted or bare
+        fields = [field.strip() for field in spec.split(",")]
+        sources = [
+            field.split("=", 1)[1]
+            for field in fields
+            if field.split("=", 1)[0] in {"source", "src"}
+        ]
+        if any(WORKSPACE.match(source) for source in sources):
+            mounts.append((spec, any(field in READ_ONLY_FLAGS for field in fields)))
+    return mounts
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ('docker run -v "$GITHUB_WORKSPACE:/src:ro" img', [True]),
+        ("docker run -v $GITHUB_WORKSPACE:/src img", [False]),
+        ('docker run --volume="${GITHUB_WORKSPACE}:/src" img', [False]),
+        ('docker run --volume "${{ github.workspace }}:/src:ro,z" img', [True]),
+        (
+            "docker run --mount type=bind,source=$GITHUB_WORKSPACE,target=/src img",
+            [False],
+        ),
+        (
+            "docker run --mount "
+            "type=bind,src=${GITHUB_WORKSPACE},dst=/src,readonly img",
+            [True],
+        ),
+        ("docker run -v /var/run/docker.sock:/var/run/docker.sock img", []),
+        (
+            "docker run --mount "
+            "type=bind,source=${{ github.workspace }},target=/src img",
+            [False],
+        ),
+    ],
+    ids=[
+        "v-ro",
+        "v-rw",
+        "volume-braces",
+        "volume-expression-ro",
+        "mount-rw",
+        "mount-readonly",
+        "other-mount",
+        "mount-expression-unquoted",
+    ],
+)
+def test_workspace_mount_parser_reads_every_spelling(
+    command: str, expected: list[bool]
+) -> None:
+    """The parser finds workspace mounts in every spelling and reads their mode."""
+    assert [read_only for _, read_only in _workspace_mounts(command)] == expected
+
+
 def test_docker_run_mounts_the_workspace_read_only() -> None:
     """A ``docker run`` that mounts the checked-out workspace mounts it read-only."""
     mounts = [
-        (name, mount)
+        (name, spec, read_only)
         for name, workflow in _workflows()
         for job in _jobs(workflow)
         for command in _docker_run_commands(job)
-        for mount in re.findall(r'-v\s+"?(\$GITHUB_WORKSPACE[^"\s]*)', command)
+        for spec, read_only in _workspace_mounts(command)
     ]
     assert mounts
-    for name, mount in mounts:
-        assert mount.endswith(":ro"), f"{name}: {mount}"
+    for name, spec, read_only in mounts:
+        assert read_only, f"{name}: {spec}"

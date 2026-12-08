@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the read-only mount test reads every mount spelling
+
+- The workflow test that requires read-only workspace mounts now parses
+  `-v` and `--volume` (quoted or not, `=` or space) and `--mount` with
+  `source=`/`src=`. It recognises the workspace as `$GITHUB_WORKSPACE`,
+  `${GITHUB_WORKSPACE}` or `${{ github.workspace }}`, so another spelling
+  of a writable mount no longer passes it. A parametrised test pins the
+  parser on eight spellings.
+
 ### Changed — 2026-12-08 — semgrep reads the checkout through a read-only mount
 
 - The semgrep step mounts the workspace into its container read-only
