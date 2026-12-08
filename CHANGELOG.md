@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — every workflow container image is pinned by digest
+
+- The container release scan ran `anchore/grype:v0.82.0` by tag. It now
+  runs the same release pinned by its index digest
+  (`sha256:647f6ed6…0166`), as the semgrep step already is.
+- `tests/test_workflow_container_pins.py` requires a SHA-256 digest on
+  every `docker run` command and on every job container and service image
+  in the workflows. Replacing the semgrep or grype digest with a tag fails
+  it.
+
 ### Fixed — 2026-12-08 — the metrics writer refuses an extra file before fetching
 
 - The download-history workflow checks the `metrics` branch before it

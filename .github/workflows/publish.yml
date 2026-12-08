@@ -216,7 +216,7 @@ jobs:
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v /tmp:/tmp \
-            anchore/grype:v0.82.0 \
+            anchore/grype:v0.82.0@sha256:647f6ed684917a9b6c3ae51bd15f8baf92cdc7bdcf59a4fdfb431256a8860166 \
             ghcr.io/anulum/scpn-phase-orchestrator:${{ steps.meta.outputs.version }} \
             --scope all-layers \
             --only-fixed \
