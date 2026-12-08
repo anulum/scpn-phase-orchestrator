@@ -124,3 +124,22 @@ def test_runtime_probe_returns_complete_juliacall_module() -> None:
 
     assert juliacall is importlib.import_module("juliacall")
     assert juliacall.Main.seval("sum(1:10)") == 55
+
+
+def test_hypergraph_backend_status_resolves_on_first_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reading the status attributes resolves every loader, fastest first.
+
+    ``ACTIVE_BACKEND`` and ``AVAILABLE_BACKENDS`` are published lazily through
+    the module ``__getattr__``. The first read after the cached values are
+    cleared resolves the loaders, ends the list with the Python fallback and
+    caches the result in the module.
+    """
+    monkeypatch.delattr(hypergraph, "ACTIVE_BACKEND", raising=False)
+    monkeypatch.delattr(hypergraph, "AVAILABLE_BACKENDS", raising=False)
+    active = hypergraph.ACTIVE_BACKEND
+    available = hypergraph.AVAILABLE_BACKENDS
+    assert available[-1] == "python"
+    assert active == available[0]
+    assert vars(hypergraph)["ACTIVE_BACKEND"] == active
