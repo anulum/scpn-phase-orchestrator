@@ -279,6 +279,20 @@ class SimulationTwinConfidenceContext:
 PsiDriver = PhysicalDriver | InformationalDriver | SymbolicDriver
 
 
+@dataclass(frozen=True)
+class _AmplitudeIntegrator:
+    """Stuart-Landau engine with the spec's growth rates and amplitude gain.
+
+    ``simulate`` holds either this or a :class:`UPDEEngine`, so the stepping
+    loop selects the integrator by type and no optional attribute needs an
+    assertion.
+    """
+
+    engine: StuartLandauEngine
+    mu: FloatArray
+    epsilon: float
+
+
 def _spec_drive(spec: BindingSpec) -> tuple[float, float, PsiDriver | None]:
     """Return the drive a binding spec declares: baseline zeta, Psi, Psi driver.
 
@@ -440,8 +454,9 @@ def simulate(
     Raises
     ------
     ValueError
-        If the spec declares no oscillators, an unsupported control mode, or an
-        incomplete conformal-admission configuration.
+        If the spec declares no oscillators, an unsupported control mode, an
+        incomplete conformal-admission configuration, or a scenario hook leaves
+        an amplitude-mode run with a coupling that has no amplitude matrix.
     AuditError
         If ``strict_audit_integrity`` and the audit event-stream integrity check
         fails at close time (the recorded run cannot be trusted).
@@ -462,30 +477,30 @@ def simulate(
 
     binding_summary = resolved_binding_config(spec)
     builder = CouplingBuilder()
-    amplitude_mode = spec.amplitude is not None
-    sl_engine: StuartLandauEngine | None = None
-    upde_engine: UPDEEngine | None = None
-    mu: FloatArray | None = None
+    amplitude_spec = spec.amplitude
+    amplitude_mode = amplitude_spec is not None
+    integrator: _AmplitudeIntegrator | UPDEEngine
 
-    if amplitude_mode:
-        amp = spec.amplitude
-        assert amp is not None  # nosec B101
+    if amplitude_spec is not None:
         coupling = builder.build_with_amplitude(
             n_osc,
             spec.coupling.base_strength,
             spec.coupling.decay_alpha,
-            amp.amp_coupling_strength,
-            amp.amp_coupling_decay,
+            amplitude_spec.amp_coupling_strength,
+            amplitude_spec.amp_coupling_decay,
         )
-        sl_engine = StuartLandauEngine(n_osc, dt=spec.sample_period_s)
-        mu = np.full(n_osc, amp.mu)
+        integrator = _AmplitudeIntegrator(
+            engine=StuartLandauEngine(n_osc, dt=spec.sample_period_s),
+            mu=np.full(n_osc, amplitude_spec.mu),
+            epsilon=amplitude_spec.epsilon,
+        )
     else:
         coupling = builder.build(
             n_osc,
             spec.coupling.base_strength,
             spec.coupling.decay_alpha,
         )
-        upde_engine = UPDEEngine(n_osc, dt=spec.sample_period_s)
+        integrator = UPDEEngine(n_osc, dt=spec.sample_period_s)
 
     event_bus = EventBus()
     boundary_observer = BoundaryObserver(spec.boundaries)
@@ -540,8 +555,8 @@ def simulate(
     sl_state = np.array([], dtype=np.float64)
     phases_history: list[FloatArray] = []
     amps_history: list[FloatArray] = []
-    if amplitude_mode and mu is not None:
-        r_init = np.sqrt(np.maximum(mu, 0.0))
+    if isinstance(integrator, _AmplitudeIntegrator):
+        r_init = np.sqrt(np.maximum(integrator.mu, 0.0))
         sl_state = np.concatenate([phases, r_init])
 
     layer_osc_ranges: dict[int, list[int]] = {}
@@ -575,7 +590,7 @@ def simulate(
     boundary_violation_total = 0
     action_total = 0
     conformal_decisions: list[tuple[int, ConformalDecision]] = []
-    eff_mu = mu
+    eff_mu: FloatArray | None = None
 
     for step_idx in range(steps):
         if zeta_expires_at is not None and step_idx >= zeta_expires_at:
@@ -619,34 +634,39 @@ def simulate(
         input_phases = phases.copy()
         logged_zeta = zeta
         logged_psi = psi_target
-        if amplitude_mode and sl_engine is not None and mu is not None:
-            assert coupling.knm_r is not None  # nosec B101
-            eff_mu = mu
+        if isinstance(integrator, _AmplitudeIntegrator):
+            knm_r = coupling.knm_r
+            if knm_r is None:
+                # A scenario hook may replace the coupling; the Stuart-Landau
+                # step cannot run without its amplitude coupling matrix.
+                raise ValueError(
+                    "amplitude mode needs a coupling with an amplitude matrix (knm_r)"
+                )
+            eff_mu = integrator.mu
             if imprint_model is not None and imprint_state is not None:
-                eff_mu = imprint_model.modulate_mu(mu, imprint_state)
+                eff_mu = imprint_model.modulate_mu(integrator.mu, imprint_state)
             # Capture the pre-step amplitudes so the audit record pairs them with
             # the pre-step phases. Logging post-step amplitudes alongside pre-step
             # phases yields a mixed state that no single step produced, which is
             # what broke `spo replay --verify` for amplitude-driven specs.
             input_amplitudes = sl_state[n_osc:].copy()
-            sl_state = sl_engine.step(
+            sl_state = integrator.engine.step(
                 sl_state,
                 omegas,
                 eff_mu,
                 eff_knm,
-                coupling.knm_r,
+                knm_r,
                 zeta,
                 psi_target,
                 eff_alpha,
-                epsilon=spec.amplitude.epsilon,  # type: ignore[union-attr]  # amplitude_mode guard guarantees spec.amplitude is not None
+                epsilon=integrator.epsilon,
             )
             phases = sl_state[:n_osc]
             amplitudes = sl_state[n_osc:]
             phases_history.append(phases.copy())
             amps_history.append(amplitudes.copy())
         else:
-            assert upde_engine is not None  # nosec B101
-            phases = upde_engine.step(
+            phases = integrator.step(
                 phases, omegas, eff_knm, zeta, psi_target, eff_alpha
             )
 
@@ -832,11 +852,11 @@ def simulate(
                 "psi_drive": logged_psi,
                 "channel_runtime": runtime_execution.to_audit_record(),
             }
-            if amplitude_mode:
+            if isinstance(integrator, _AmplitudeIntegrator):
                 log_kwargs["amplitudes"] = input_amplitudes
                 log_kwargs["mu"] = eff_mu
                 log_kwargs["knm_r"] = coupling.knm_r
-                log_kwargs["epsilon"] = spec.amplitude.epsilon  # type: ignore[union-attr]  # amplitude_mode guard guarantees spec.amplitude is not None
+                log_kwargs["epsilon"] = integrator.epsilon
             audit_logger.log_step(step_idx, upde_state, actions, **log_kwargs)
 
         r_good_history.append(

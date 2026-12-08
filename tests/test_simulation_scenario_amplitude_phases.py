@@ -16,6 +16,7 @@ the 36 shipped domainpacks.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 
 import numpy as np
@@ -161,3 +162,14 @@ def test_hook_refusal_preserves_inputs_and_allows_fresh_run(
         )
     else:
         assert recovered.final_amplitudes is None
+
+
+def test_hook_coupling_without_amplitude_matrix_is_refused() -> None:
+    """Refuse a hook coupling that drops knm_r instead of stepping without it."""
+    spec = load_binding_spec(_SPEC)
+
+    def hook(context: SimulationScenarioContext) -> None:
+        context.coupling = dataclasses.replace(context.coupling, knm_r=None)
+
+    with pytest.raises(ValueError, match=r"amplitude matrix \(knm_r\)"):
+        simulate(spec, steps=2, seed=0, policy_enabled=False, scenario_hook=hook)

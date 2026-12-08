@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the simulation loop selects its integrator by type
+
+- `simulate` holds either the Stuart-Landau integrator, with its growth
+  rates and amplitude gain, or the UPDE engine, and selects it by type.
+  Three `assert` statements with `nosec B101` waivers and two
+  `type: ignore[union-attr]` comments are gone. Results and audit records
+  are unchanged.
+- A scenario hook that replaces the coupling of an amplitude-mode run with
+  one without an amplitude matrix (`knm_r`) now raises `ValueError`. It used
+  to stop on an assertion, or fail inside the integrator under `-O`. A test
+  covers the refusal.
+
 ### Changed — 2026-12-08 — the resolved-configuration formatter checks its input
 
 - `format_resolved_binding_config` raises `TypeError` when the summary's
