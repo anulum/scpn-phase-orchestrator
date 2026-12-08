@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-08 — serde_json 1.0.157 and pin-project-lite 0.2.19 in the kernel lock
+
+- `spo-kernel/Cargo.lock` moves serde_json from 1.0.154 to 1.0.157, which
+  fixes RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and pin-project-lite from
+  the yanked 0.2.17 to 0.2.19. No other crate changes. cargo-audit is clean
+  on the kernel and native-fixture locks, and
+  `cargo deny check advisories bans sources` passes.
+- The Phase-SINDy native coverage fixture was re-measured under the new
+  lock with its recorded command and compiler (rustc 1.100.0-nightly
+  0fc141305, cargo-llvm-cov 0.9.2). All 11 tests pass and the coverage
+  records are identical. Only the lock and raw-export digests change, and
+  the policy's lock digest follows.
+
 ### Added — 2026-12-06 — the citation file carries the Zenodo DOIs
 
 - `CITATION.cff` now names the concept DOI `10.5281/zenodo.18820849`,

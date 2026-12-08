@@ -7738,12 +7738,12 @@
   "version": "3.1.0",
   "measurement": {
     "source_sha256": "a5610d72cb3592ecc403619027b6a4307ceeaf9d9cbe96c94efb73d7f10c9d96",
-    "lock_sha256": "c76019f90bac325e32123e4e215615ca76d1d495184071944e6ac24b080081a5",
+    "lock_sha256": "72d96409f0c0801d78c5f34b3f0f00724935dbafa889e1f40a0fe474e65d4395",
     "compiler": "rustc 1.100.0-nightly (0fc141305 2026-09-11)",
     "command": "cargo +nightly llvm-cov test --no-clean --locked --branch -p spo-engine --lib --json --output-path native.json sindy",
     "tests_passed": 11,
     "previous_raw_profiles_cleared_after_retention": true,
-    "raw_export_sha256": "2562222cfd38501d60011fa52bcf994b4e491d0b45d37252a62fd0829022f00a",
+    "raw_export_sha256": "3f0d5409a1d1355d875fa40bfb676ec1fd39fb75f84f4b7968f825f0475d9f24",
     "scope": "All exact source-file vectors; only filename normalised; six same defensive gaps shifted by added remapping code"
   }
 }
