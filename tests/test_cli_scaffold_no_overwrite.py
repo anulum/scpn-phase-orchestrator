@@ -84,3 +84,19 @@ def test_scaffold_refuses_names_outside_the_pattern(
     result = CliRunner().invoke(main, ["scaffold", name])
     assert result.exit_code != 0
     assert not (tmp_path / "domainpacks").exists()
+
+
+def test_llm_scaffold_keeps_an_existing_readme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pack with its own README but no spec gets the spec; its README stays."""
+    pack = tmp_path / "domainpacks" / "traffic_grid"
+    pack.mkdir(parents=True)
+    notes = "# traffic grid notes\n"
+    (pack / "README.md").write_text(notes, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    code, output = _llm_scaffold(tmp_path, _RESPONSE)
+    assert code == 0, output
+    assert (pack / "README.md").read_text(encoding="utf-8") == notes
+    assert (pack / "binding_spec.yaml").is_file()
+    assert (pack / "llm_scaffold_audit.json").is_file()

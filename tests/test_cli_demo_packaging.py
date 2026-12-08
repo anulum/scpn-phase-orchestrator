@@ -107,3 +107,17 @@ def test_demo_available_listing_dedupes_across_roots(
         line for line in result.output.splitlines() if line.startswith("Available:")
     )
     assert available_line.count("minimal_domain") == 1
+
+
+def test_demo_prints_every_tenth_of_a_longer_run() -> None:
+    """A run longer than ten steps prints every tenth of it and the last step."""
+    result = CliRunner().invoke(
+        main, ["demo", "--domain", "minimal_domain", "--steps", "25"]
+    )
+    assert result.exit_code == 0, result.output
+    printed = [
+        int(line.split(":")[0].split()[-1])
+        for line in result.output.splitlines()
+        if line.lstrip().startswith("Step ")
+    ]
+    assert printed == [*range(2, 25, 2), 25]
