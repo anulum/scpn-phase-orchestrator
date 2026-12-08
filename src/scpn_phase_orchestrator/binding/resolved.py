@@ -229,11 +229,17 @@ def format_resolved_binding_config(summary: dict[str, object]) -> list[str]:
     -------
     list[str]
         Formatted output lines suitable for printing to a terminal.
+
+    Raises
+    ------
+    TypeError
+        The summary's ``channels`` or ``features`` entry, or one channel's
+        entry, is not a mapping.
     """
     channels = summary["channels"]
-    assert isinstance(channels, dict)  # nosec B101
     features = summary["features"]
-    assert isinstance(features, dict)  # nosec B101
+    if not isinstance(channels, dict) or not isinstance(features, dict):
+        raise TypeError("summary channels and features must be mappings")
     enabled_features = sorted(name for name, enabled in features.items() if enabled)
     feature_text = ", ".join(enabled_features) if enabled_features else "none"
     channel_names = ", ".join(sorted(str(channel) for channel in channels)) or "none"
@@ -257,7 +263,8 @@ def format_resolved_binding_config(summary: dict[str, object]) -> list[str]:
     ]
 
     for channel, raw_info in sorted(channels.items(), key=lambda item: str(item[0])):
-        assert isinstance(raw_info, dict)  # nosec B101
+        if not isinstance(raw_info, dict):
+            raise TypeError(f"summary channel {channel!r} must be a mapping")
         families = _string_list(raw_info.get("families")) or ["none"]
         extractors = _string_list(raw_info.get("extractors")) or ["none"]
         driver_keys = _string_list(raw_info.get("driver_keys")) or ["none"]

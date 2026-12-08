@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — the resolved-configuration formatter checks its input
+
+- `format_resolved_binding_config` raises `TypeError` when the summary's
+  `channels` or `features` entry, or one channel's entry, is not a mapping.
+  It used to rely on three `assert` statements with `nosec B101` waivers,
+  which Python skips under `-O`. The waivers are gone. Tests cover the three
+  refusals and a channel algebra that is not a mapping, so the module is
+  fully covered.
+
 ### Changed — 2026-12-08 — the binding loader parses YAML without waivers
 
 - Binding specifications are parsed by building the duplicate-key-refusing

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from scpn_phase_orchestrator.binding import (
@@ -386,3 +387,57 @@ def test_resolved_binding_config_is_deterministic_across_channel_order(
     ) == format_resolved_binding_config(summary_beta)
     assert summary_alpha["channels"] == summary_beta["channels"]
     assert summary_alpha["channel_algebra"] == summary_beta["channel_algebra"]
+
+
+def _minimal_summary() -> dict[str, object]:
+    """Return a well-formed summary with one channel for the refusal tests."""
+    return {
+        "name": "resolved-format-refusal",
+        "version": "1.0.0",
+        "safety_tier": "research",
+        "sample_period_s": 0.01,
+        "control_period_s": 0.1,
+        "control_interval_steps": 10,
+        "engine_mode": "kuramoto",
+        "layer_count": 1,
+        "oscillator_count": 2,
+        "channels": {"P": {"families": ["physical"]}},
+        "channel_groups": {},
+        "cross_channel_couplings": [],
+        "channel_algebra": {},
+        "features": {"amplitude": False},
+    }
+
+
+def test_format_resolved_binding_config_accepts_the_minimal_summary() -> None:
+    """The refusal tests start from a summary the formatter accepts."""
+    lines = format_resolved_binding_config(_minimal_summary())
+    assert any("channel P: families=physical" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("channels", ["P"], "channels and features must be mappings"),
+        ("features", ("amplitude",), "channels and features must be mappings"),
+        ("channels", {"P": "physical"}, "channel 'P' must be a mapping"),
+    ],
+    ids=["channels-list", "features-tuple", "channel-entry-string"],
+)
+def test_format_resolved_binding_config_refuses_non_mapping_entries(
+    key: str, value: object, message: str
+) -> None:
+    """A malformed summary raises TypeError instead of an assertion."""
+    summary = _minimal_summary()
+    summary[key] = value
+    with pytest.raises(TypeError, match=message):
+        format_resolved_binding_config(summary)
+
+
+def test_format_resolved_binding_config_skips_a_non_mapping_channel_algebra() -> None:
+    """A channel algebra that is not a mapping adds no algebra line."""
+    summary = _minimal_summary()
+    summary["channel_algebra"] = ["required_channels"]
+    lines = format_resolved_binding_config(summary)
+    assert not any(line.startswith("  channel_algebra:") for line in lines)
+    assert any("channel P: families=physical" in line for line in lines)
