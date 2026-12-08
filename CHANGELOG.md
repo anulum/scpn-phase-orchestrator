@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-08 — daily PyPI download history on the `metrics` branch
+
+- A scheduled workflow, `pypi-downloads.yml`, records the package's daily
+  download series from pypistats in `downloads/scpn-phase-orchestrator.csv`
+  on the `metrics` branch. The writer (`tools/pypi_downloads.py` with its
+  protocol and CSV helpers) is the one SCPN Control uses. It accepts only
+  that package and path, validates every response, retries transient
+  failures within a bounded window and replaces the file atomically. The
+  job pushes only the `metrics` branch, with write permission for that job
+  alone.
+- `docs/RELEASE_HYGIENE.md` describes the writer and its limits. 79 tests
+  cover it, at full line and branch coverage.
+
 ### Added — 2026-12-08 — semgrep in CI, gitleaks in the hooks, Scorecard and DOI badges
 
 - The security job runs semgrep with the `p/python` and `p/security-audit`

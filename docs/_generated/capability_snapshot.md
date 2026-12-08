@@ -15,8 +15,8 @@
 | Domainpack files | 36 |
 | Rust kernel files | 132 |
 | Optional extras | 24 |
-| Python test files | 1139 |
+| Python test files | 1141 |
 | Public documentation pages | 246 |
-| GitHub Actions workflows | 21 |
+| GitHub Actions workflows | 22 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artifacts.

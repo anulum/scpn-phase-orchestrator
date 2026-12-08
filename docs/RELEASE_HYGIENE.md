@@ -86,6 +86,34 @@ and install the stable Rust toolchain used by CI, not the workspace MSRV,
 because locked transitive crates may require newer Cargo manifest support and a
 mismatched CPython wheel will not import at runtime.
 
+## PyPI download history
+
+The scheduled `pypi-downloads.yml` workflow records the package's daily
+download series on the `metrics` branch, separately from source history.
+`python tools/pypi_downloads.py --print-package` reads the PEP 621 package
+name without fetching or writing. Snapshot mode requires `--csv`; the
+scheduled writer adds `--project-csv-only`, which accepts only the package
+`scpn-phase-orchestrator` and the relative path
+`downloads/scpn-phase-orchestrator.csv`. The workflow refuses any other
+tracked or staged path on the branch and pushes only that branch.
+
+The fixed HTTPS endpoint (`pypistats.org`) must return an overall-downloads
+object with the exact package name, ISO dates and non-negative integer
+counts, as `application/json`. Each day needs `with_mirrors`; a missing
+`without_mirrors` stays blank in the CSV. Duplicate JSON members or
+day/category pairs, malformed fields and reversed mirror ordering refuse the
+update. The counts are what the service declares; the tests do not measure
+downloads.
+
+Four attempts use a 30-second socket timeout with 15, 30 and 60 second
+delays between them; the job's own ten-minute limit bounds the run.
+Exhausted transient failures skip the snapshot with exit zero and keep the
+existing history; permanent refusals return one. Native input, decoding,
+HTTP and CSV failures never put exception text into the CLI output. A
+validated snapshot merges complete days into the history, writes sorted rows
+to a sibling file, flushes and syncs it, then replaces the destination; a
+failed replacement keeps the existing bytes.
+
 ## Fuzzing Findings
 
 ClusterFuzzLite failures are treated as release blockers when the crash is
