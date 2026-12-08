@@ -89,3 +89,17 @@ def test_job_containers_and_services_are_pinned_by_digest() -> None:
         for job in _jobs(workflow):
             for image in _job_images(job):
                 assert DIGEST.search(image), f"{name}: {image}"
+
+
+def test_docker_run_mounts_the_workspace_read_only() -> None:
+    """A ``docker run`` that mounts the checked-out workspace mounts it read-only."""
+    mounts = [
+        (name, mount)
+        for name, workflow in _workflows()
+        for job in _jobs(workflow)
+        for command in _docker_run_commands(job)
+        for mount in re.findall(r'-v\s+"?(\$GITHUB_WORKSPACE[^"\s]*)', command)
+    ]
+    assert mounts
+    for name, mount in mounts:
+        assert mount.endswith(":ro"), f"{name}: {mount}"

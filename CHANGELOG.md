@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — semgrep reads the checkout through a read-only mount
+
+- The semgrep step mounts the workspace into its container read-only
+  (`:ro`). The scan only reads the sources, and a local run of the pinned
+  image over `src/scpn_phase_orchestrator/` with the read-only mount exits
+  0. A workflow test requires every `docker run` that mounts
+  `$GITHUB_WORKSPACE` to mount it read-only.
+
 ### Changed — 2026-12-08 — every workflow container image is pinned by digest
 
 - The container release scan ran `anchore/grype:v0.82.0` by tag. It now
