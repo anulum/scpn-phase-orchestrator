@@ -286,6 +286,9 @@ LOCKS: tuple[LockSpec, ...] = (
     _input_lock("requirements/pqc-lock.txt", "requirements/pqc.in"),
     _input_lock("requirements/precommit-tools.txt", "requirements/precommit-tools.in"),
     _input_lock(
+        "requirements/workflow-lint-tools.txt", "requirements/workflow-lint-tools.in"
+    ),
+    _input_lock(
         "requirements/publish-tools.txt",
         "requirements/publish-tools.in",
         strip_extras=True,

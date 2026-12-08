@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-08 — workflow hardening: checkout credentials, OIDC scope, two workflow linters
+
+- Every `actions/checkout` step now sets `persist-credentials: false` (52 steps in 19 workflows), so no job keeps
+  the token in the repository's Git configuration after the checkout.
+- The publish workflow no longer grants `id-token: write` to every job. The workflow reads by default, and only the
+  two PyPI publishing jobs (and the container job, which already declared its own permissions) can request an OIDC
+  token.
+- The lint job runs two workflow linters. A zizmor finding of medium or higher severity fails CI.
+  - actionlint 1.7.12: the release binary, checked against its pinned SHA-256 before it runs.
+  - zizmor 1.33.1: from the new hash-locked `requirements/workflow-lint-tools.txt`, registered with the lock refresh
+    tool.
+- New tests pin the credential, input, OIDC and linter invariants.
+
 ### Changed — 2026-12-08 — the Modbus/TLS adapter types its optional client without waivers
 
 - pymodbus is optional and ships no type information. The adapter imported
