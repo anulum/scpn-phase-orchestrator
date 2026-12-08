@@ -17,6 +17,7 @@ is held to the ADMM result by the parity gate; it is never the silent default.
 
 from __future__ import annotations
 
+import importlib
 from typing import TypeAlias
 
 import numpy as np
@@ -34,7 +35,7 @@ _QP_BACKENDS = ("admm", "osqp")
 def _osqp_available() -> bool:
     """Return whether the OSQP solver is importable."""
     try:
-        import osqp  # noqa: F401
+        importlib.import_module("osqp")
     except ImportError:
         return False
     return True

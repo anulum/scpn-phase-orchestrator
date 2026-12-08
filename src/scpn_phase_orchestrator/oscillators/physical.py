@@ -170,7 +170,7 @@ class PhysicalExtractor(PhaseExtractor):
         """
         signal = _validate_signal(signal)
         sample_rate = _validate_sample_rate(sample_rate)
-        from scipy.signal import hilbert  # noqa: PLC0415
+        from scipy.signal import hilbert
 
         filtered = self._apply_bandpass(signal, sample_rate)
         analytic = hilbert(filtered)
@@ -264,7 +264,7 @@ class PhysicalExtractor(PhaseExtractor):
                 f"band {self._band} must satisfy 0 < low < high < Nyquist "
                 f"({nyquist}) for sample_rate {sample_rate}"
             )
-        from scipy.signal import butter, filtfilt  # noqa: PLC0415
+        from scipy.signal import butter, filtfilt
 
         coeff_b, coeff_a = butter(
             self._filter_order, (low / nyquist, high / nyquist), btype="band"

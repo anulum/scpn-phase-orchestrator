@@ -1319,7 +1319,7 @@ class QuantumControlBridge:
                     f"binding of {oscillator_id!r} names no layer of the state"
                 )
             checked[oscillator_id] = layer
-        from scpn_quantum_control import (  # noqa: PLC0415
+        from scpn_quantum_control import (
             orchestrator_to_quantum_phases,
             quantum_to_orchestrator_phases,
         )
@@ -1366,7 +1366,7 @@ class QuantumControlBridge:
                 f"quantum_theta shape {theta.shape} does not match "
                 f"n_oscillators={self._n}"
             )
-        from scpn_quantum_control import (  # noqa: PLC0415
+        from scpn_quantum_control import (
             quantum_to_orchestrator_phases,
         )
 

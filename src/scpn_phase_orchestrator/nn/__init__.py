@@ -304,7 +304,7 @@ _PHASE_AUTOENCODER = {
 }
 
 
-def __getattr__(name: str) -> object:  # noqa: ANN204
+def __getattr__(name: str) -> object:
     try:
         return _resolve(name)
     except ImportError as exc:

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-08 — no lint waivers left in the package source
+
+- Six `noqa` comments named rules the project does not select (`PLC0415`,
+  `ANN204`) or suppressed nothing (`F401` on an import that is used). They
+  are removed.
+- The OSQP availability probe imports the module through
+  `importlib.import_module` instead of binding an unused name under
+  `noqa: F401`. It still performs the real import, so a broken
+  installation still reads as unavailable.
+- With rounds 29 to 41, the package source now carries no `noqa` and no
+  `nosec`.
+
 ### Changed — 2026-12-08 — the read-only mount test reads every mount spelling
 
 - The workflow test that requires read-only workspace mounts now parses

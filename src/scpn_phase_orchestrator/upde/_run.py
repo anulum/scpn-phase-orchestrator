@@ -58,7 +58,7 @@ _BACKEND_NAMES = ("rust", "webgpu", "mojo", "julia", "go", "python")
 
 def _load_rust_fn() -> Callable[..., FloatArray]:
     """Load the Rust UPDE step backend callable."""
-    from spo_kernel import PyUPDEStepper  # noqa: F401
+    from spo_kernel import PyUPDEStepper
 
     def _rust_run(
         phases: FloatArray,
