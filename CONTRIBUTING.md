@@ -209,6 +209,13 @@ Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
 Historical `Co-Authored-By: Arcane Sapience <protoscience@anulum.li>` trailers
 are left unchanged, but the old trailer is no longer accepted for new commits.
 
+The subject line follows Conventional Commits, `type(scope): summary`, where
+the type is one of build, chore, ci, docs, feat, fix, perf, refactor, revert,
+security, style or test. A plain `pre-commit install` installs the
+`check-commit-authorship` and `conventional-subject` commit-msg hooks, and the
+CI `commit-messages` job checks every new commit in a push or pull request the
+same way.
+
 On a dedicated validation host with resources reserved, the CI mirror supports:
 
 ```bash

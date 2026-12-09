@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-09 — commit messages are checked at commit and in CI
+
+- Two commit-msg hooks now guard every new commit, and a plain `pre-commit install` installs them:
+  - `check-commit-authorship` (`tools/check_commit_authorship.py`) requires exactly one canonical authorship line
+    and refuses the legacy co-author trailer, as `CONTRIBUTING.md` already asked;
+  - `conventional-subject` (`tools/check_commit_subject.py`) requires a Conventional Commits subject.
+- Hooks without explicit stages run once per commit, at the pre-commit stage.
+- The new CI `commit-messages` job applies both checks to every new non-bot commit in a push or pull request.
+- Dependabot commit prefixes follow the same form.
+
 ### Changed — 2026-12-09 — every shell script runs under ShellCheck
 
 - A pinned ShellCheck hook (shellcheck-py at the commit of v0.11.0.1, ShellCheck 0.11.0) now runs on every

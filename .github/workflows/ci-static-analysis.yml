@@ -62,6 +62,61 @@ jobs:
         run: |
           pip install --require-hashes --no-deps -r requirements/workflow-lint-tools.txt
           zizmor --offline --min-severity medium .github/workflows
+
+  commit-messages:
+    # Backstop for the local commit-msg hooks: every new non-merge commit in the
+    # pushed or pull-request range carries the canonical authorship line, no
+    # legacy Co-Authored-By trailer and a Conventional Commits subject, so a
+    # commit made with --no-verify cannot bypass the policy silently.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Verify commit authorship lines and subject form
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          SUBJECT_PATTERN: '^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|security|style|test)(?:\([a-z0-9._/-]+\))?!?: \S'
+        run: |
+          set -euo pipefail
+          start="${PR_BASE:-$PUSH_BEFORE}"
+          zero="0000000000000000000000000000000000000000"
+          if [ -z "$start" ] || [ "$start" = "$zero" ] || ! git cat-file -e "${start}^{commit}" 2>/dev/null; then
+            echo "No usable base ref ('${start}'); skipping authorship range check."
+            exit 0
+          fi
+          shas="$(git rev-list --no-merges "${start}..${HEAD_SHA}")"
+          if [ -z "$shas" ]; then
+            echo "No new non-merge commits to verify."
+            exit 0
+          fi
+          workdir="$(mktemp -d)"
+          message_files=()
+          for sha in $shas; do
+            author_email="$(git log -1 --format=%ae "$sha")"
+            if [ "$author_email" = "49699333+dependabot[bot]@users.noreply.github.com" ]; then
+              echo "Skipping trusted Dependabot commit ${sha}."
+              continue
+            fi
+            message_file="${workdir}/${sha}.txt"
+            git log -1 --format=%B "$sha" > "$message_file"
+            message_files+=("$message_file")
+          done
+          if [ "${#message_files[@]}" -eq 0 ]; then
+            echo "No human-authored commits to verify."
+            exit 0
+          fi
+          python tools/check_commit_authorship.py "${message_files[@]}"
+          for message_file in "${message_files[@]}"; do
+            python tools/check_commit_subject.py --pattern "$SUBJECT_PATTERN" "$message_file"
+          done
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1148
+    "test_files": 1150
   },
   "documentation": {
     "public_pages": [
@@ -2120,6 +2120,8 @@
       "tests/test_chaos_uses_pack_policy.py",
       "tests/test_chb01_seizure_evidence.py",
       "tests/test_chbmit_crosssubject_negative_evidence.py",
+      "tests/test_check_commit_authorship.py",
+      "tests/test_check_commit_subject.py",
       "tests/test_check_tracked_ignored.py",
       "tests/test_chemical_reactor_domainpack.py",
       "tests/test_chemical_reactor_morphogenetic_field_demo.py",

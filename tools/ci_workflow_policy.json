@@ -16,6 +16,7 @@
       "caller_needs": [],
       "jobs": [
         "lint",
+        "commit-messages",
         "typecheck",
         "module-linkage"
       ]
@@ -123,6 +124,7 @@
   ],
   "job_order": [
     "lint",
+    "commit-messages",
     "typecheck",
     "test-quality",
     "test-timing",
