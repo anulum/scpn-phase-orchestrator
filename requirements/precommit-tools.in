@@ -7,3 +7,5 @@
 # SCPN Phase Orchestrator — Pre-commit CI tool inputs
 
 pre-commit==4.6.2
+# YAML structure and style hook (run by pre-commit locally and in CI)
+yamllint==1.38.0

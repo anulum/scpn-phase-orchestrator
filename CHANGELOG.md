@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-09 — YAML files are linted at commit and in CI
+
+- A strict `yamllint` hook (1.38.0, from the hash-locked `requirements/precommit-tools.txt` that the pre-commit
+  workflow installs) checks every YAML file. The style in `.yamllint.yml` extends the default rule set and relaxes
+  only line length and the document-start marker. `deploy/helm/templates/` is skipped: Helm templates are Go
+  templates and become YAML only once rendered. `tests/test_yaml_lint_policy.py` pins the hook, the style and the
+  lock.
+
 ### Changed — 2026-12-09 — commit messages are checked at commit and in CI
 
 - Two commit-msg hooks now guard every new commit, and a plain `pre-commit install` installs them:

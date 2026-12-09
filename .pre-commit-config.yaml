@@ -97,6 +97,14 @@ repos:
         pass_filenames: false
         always_run: true
 
+      - id: yamllint
+        name: YAML structure and style
+        entry: yamllint --strict
+        language: system
+        types: [yaml]
+        # Helm chart templates are Go templates, valid YAML only once rendered.
+        exclude: ^deploy/helm/templates/
+
       - id: check-commit-authorship
         name: commit authorship line
         entry: python tools/check_commit_authorship.py
