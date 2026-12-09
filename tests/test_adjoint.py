@@ -338,7 +338,7 @@ class TestAdjointPipelineWiring:
 
 
 class TestGradientKnmJax:
-    """The diffrax continuous-adjoint gradient path (KIMI B1 M3)."""
+    """The diffrax continuous-adjoint gradient path."""
 
     @staticmethod
     def _system(n: int = 5) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

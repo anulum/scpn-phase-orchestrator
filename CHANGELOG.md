@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-09 — every shell script runs under ShellCheck
+
+- A pinned ShellCheck hook (shellcheck-py at the commit of v0.11.0.1, ShellCheck 0.11.0) now runs on every
+  shell script, locally and in the pre-commit workflow over all files. `tests/test_shell_static_policy.py` keeps
+  the hook pinned to a commit and unfiltered, and requires every tracked script to declare a shell.
+- An internal outbound messaging helper for a coordination harness was removed from `tools/`. It had no
+  consumer in the repository, and it was the only script ShellCheck flagged (an unused variable).
+- Development-process labels were removed from one test docstring and from the comments of the coverage floor
+  file. Every floor value is unchanged.
+
 ### Security — 2026-12-09 — serde 1.0.229 was yanked; the kernel lock moves to 1.0.230
 
 - The `serde`, `serde_core` and `serde_derive` 1.0.229 releases were yanked on crates.io after they entered
