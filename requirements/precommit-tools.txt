@@ -131,6 +131,14 @@ pyyaml==6.0.3 \
     # via
     #   pre-commit
     #   yamllint
+toml-sort==0.26.0 \
+    --hash=sha256:03090d3d1a3e2c059059090e5be4a6d040ecb070ee44f02f3f44a1dc84a9cde0 \
+    --hash=sha256:817472aa1f1aff3d8897db694022e070879ca71cc95ae1216604d00f355c2e8d
+    # via -r requirements/precommit-tools.in
+tomlrt==2.3.5 \
+    --hash=sha256:a1d37de4c031d802b3aa6dfb41045ba273ce86ff542de5d90c959f43c0809626 \
+    --hash=sha256:f39174142230f5a96db042c36e3d63aa07fae98acaf7715d4f76ee9007e32e52
+    # via toml-sort
 virtualenv==21.15.2 \
     --hash=sha256:dbd886e6e5689eb4dde6a9bbc478ad14b4fc8ed0852690d8273ccfb8c467f635 \
     --hash=sha256:fb8c62c7c328e0238061c721068f06b7bc6bd10f7a0f5987195cef1008837ee6

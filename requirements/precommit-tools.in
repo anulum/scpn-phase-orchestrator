@@ -9,3 +9,5 @@
 pre-commit==4.6.2
 # YAML structure and style hook (run by pre-commit locally and in CI)
 yamllint==1.38.0
+# TOML formatting hook (run by pre-commit locally and in CI)
+toml-sort==0.26.0

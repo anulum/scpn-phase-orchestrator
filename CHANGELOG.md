@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-09 — TOML files are formatted by toml-sort, checked at commit and in CI
+
+- A `toml-sort --check` hook (0.26.0, from the hash-locked `requirements/precommit-tools.txt`) checks every TOML
+  file with the settings used across the project's repositories: tables keep their order, and inline arrays use four
+  spaces and a trailing comma. Cargo's lock files are skipped. `tests/test_toml_format_policy.py` pins the hook, its
+  exclusions and the lock.
+- `_typos.toml`, `pyproject.toml` and `spo-kernel/crates/spo-ffi/pyproject.toml` are reformatted. Their parsed
+  content and every comment are unchanged. In `pyproject.toml`, the note on the optional native backend shims now
+  leads the coverage `omit` list it explains; it used to trail the table, where the formatter would drop it.
+
 ### Changed — 2026-12-09 — YAML files are linted at commit and in CI
 
 - A strict `yamllint` hook (1.38.0, from the hash-locked `requirements/precommit-tools.txt` that the pre-commit

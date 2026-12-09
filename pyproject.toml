@@ -61,7 +61,7 @@ scpn-all = [
 queuewaves = [
     "fastapi>=0.136.1,<1.0",
     "starlette>=1.3.1,<2.0",
-    "anyio>=4.14.2,<5.0",  # TLS hostname validation security floor
+    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "uvicorn[standard]>=0.27,<1.0",
     "httpx>=0.27,<1.0",
     "websockets>=12.0,<18.0",
@@ -72,7 +72,7 @@ queuewaves = [
 # and lets uv's universal resolution across 3.11-3.13 succeed.
 studio = [
     "streamlit>=1.36,<2.0",
-    "gitpython>=3.1.52",  # security floor for Streamlit's transitive Git integration
+    "gitpython>=3.1.52", # security floor for Streamlit's transitive Git integration
     "scpn-studio-platform>=0.11,<0.12; python_version >= '3.12'",
 ]
 nn = [
@@ -89,14 +89,14 @@ jax = [
     "diffrax>=0.5,<1.0",
 ]
 mpc = ["osqp>=1.0,<2.0"]
-eeg = ["pyedflib>=0.1.42,<0.2"]  # EDF ingestion for the scalp-EEG early-warning capstone
-cardiac = ["wfdb>=4.3.1,<5"]  # WFDB ingestion for the cardiac-ECG early-warning capstone
-nengo = []  # pure-numpy LIF engine, no external deps
-lava = []  # external Lava runtime is operator-managed; lava-nc pins vulnerable asteval
+eeg = ["pyedflib>=0.1.42,<0.2"] # EDF ingestion for the scalp-EEG early-warning capstone
+cardiac = ["wfdb>=4.3.1,<5"] # WFDB ingestion for the cardiac-ECG early-warning capstone
+nengo = [] # pure-numpy LIF engine, no external deps
+lava = [] # external Lava runtime is operator-managed; lava-nc pins vulnerable asteval
 otel = ["opentelemetry-api>=1.20,<2.0", "opentelemetry-sdk>=1.20,<2.0"]
 opcua = ["asyncua>=1.0,<3.0"]
 mqtt = ["paho-mqtt>=2.0,<3.0"]
-pqc = ["cryptography>=50,<51"]  # ML-DSA (FIPS 204) audit-chain seal
+pqc = ["cryptography>=50,<51"] # ML-DSA (FIPS 204) audit-chain seal
 plot = ["matplotlib>=3.7,<4.0"]
 julia = ["juliacall>=0.9,<0.10"]
 notebook = [
@@ -150,20 +150,20 @@ dev = [
     "types-protobuf>=7.35,<8.0",
     "types-PyYAML>=6.0,<7.0",
     "bandit==1.9.4",
-    "mistune>=3.3.0",  # security floor: < 3.3.0 carries GHSA advisories (dev/docs only)
+    "mistune>=3.3.0", # security floor: < 3.3.0 carries GHSA advisories (dev/docs only)
     "mkdocs-material>=9.7.7,<10.0",
     "mkdocstrings[python]>=0.24,<2.0",
-    "pymdown-extensions>=11.0.1,<13.0",  # security floors: CVE-2026-61632 + GHSA 2026-08-18 fixed in 11.0.1
+    "pymdown-extensions>=11.0.1,<13.0", # security floors: CVE-2026-61632 + GHSA 2026-08-18 fixed in 11.0.1
     "pygments>=2.20,<3.0",
     "pre-commit>=3.5,<5.0",
     "twine>=6.2,<8.0",
-    "cryptography>=50,<51",  # security floor (dev transitive via twine -> keyring -> SecretStorage)
+    "cryptography>=50,<51", # security floor (dev transitive via twine -> keyring -> SecretStorage)
     # The julia CI lane installs requirements/julia-lock.txt on top of this dev lock;
     # juliapkg 0.1.28 admits filelock<5. 4.2.1 fixes GHSA-567q-5qvw-pf92,
     # GHSA-9vhv-jxww-xfm5 and GHSA-v4x8-3wr5-3wq8.
     "filelock>=4.2.1,<5.0",
     "pytest-benchmark>=5.0,<6.0",
-    "msgpack>=1.2.1",  # security floor (dev/test transitive)
+    "msgpack>=1.2.1", # security floor (dev/test transitive)
 ]
 
 [project.scripts]
@@ -242,7 +242,7 @@ ignore = ["S101", "N802", "N803", "N806", "N815", "N816", "D105"]
 "native-tests/test_branch_profile_package_aliases.py" = ["S603"]
 "native-tests/test_branch_native_assets.py" = ["S603"]
 "native-tests/test_attention_legacy_kernel.py" = ["S603"]
-"tests/test_exceptions.py" = ["S301"]  # pickle round-trip is the test subject
+"tests/test_exceptions.py" = ["S301"] # pickle round-trip is the test subject
 "tests/test_kuramoto_layer.py" = ["E402"]
 "tests/test_stuart_landau_nn.py" = ["E402"]
 "tests/test_bold.py" = ["E402"]
@@ -410,6 +410,14 @@ patch = ["subprocess"]
 # lines that only the real server process executes.
 sigterm = true
 parallel = true
+# Optional native backend shims (``coupling|monitor|upde/_*_{go,julia,mojo}.py``
+# plus their ``experimental/accelerators`` implementations) are NOT omitted: the
+# public forwarder modules and every implementation's module-level import surface
+# run in the standard matrix (see tests/test_backend_module_imports.py) and are
+# measured. Prepared Go/Julia/Mojo jobs exercise the real public Python bridges
+# and merge that coverage with the standard matrix. Julia initialises PythonCall
+# before starting the tracer. Python bridge coverage does not measure the native
+# Rust/Go/Julia/Mojo source; native instrumentation remains a separate scope.
 omit = [
     "*/runtime/grpc_gen/*",
     # External-service adapters are covered through public behavioural paths and
@@ -422,14 +430,6 @@ omit = [
     # where rtamt is present, and the package holds an explicit 100 % file
     # floor in tools/coverage_guard_thresholds.json.
 ]
-# Optional native backend shims (``coupling|monitor|upde/_*_{go,julia,mojo}.py``
-# plus their ``experimental/accelerators`` implementations) are NOT omitted: the
-# public forwarder modules and every implementation's module-level import surface
-# run in the standard matrix (see tests/test_backend_module_imports.py) and are
-# measured. Prepared Go/Julia/Mojo jobs exercise the real public Python bridges
-# and merge that coverage with the standard matrix. Julia initialises PythonCall
-# before starting the tracer. Python bridge coverage does not measure the native
-# Rust/Go/Julia/Mojo source; native instrumentation remains a separate scope.
 
 [tool.coverage.report]
 # This is a LOCAL soft floor for a quick `pytest --cov` run, not the project

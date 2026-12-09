@@ -8,20 +8,20 @@
 
 [default.extend-words]
 # Domain-specific terms
-knm = "knm"       # coupling matrix notation K_nm
-upde = "upde"      # Universal Phase Dynamics Equation
-scpn = "scpn"      # Self-Consistent Phenomenological Network
-spo = "spo"        # SCPN Phase Orchestrator
-ffi = "ffi"        # Foreign Function Interface
-otel = "otel"      # OpenTelemetry
-pac = "pac"        # Phase-Amplitude Coupling
-plv = "plv"        # Phase-Locking Value
-isi = "isi"        # Inter-Spike Interval
-iit = "iit"        # Integrated Information Theory
-Antia = "Antia"    # author surname (Antia et al. 2018, waning immunity)
-rotater = "rotater"  # verbatim title, Sakaguchi & Kuramoto 1986 "active rotater model"
-Rotater = "Rotater"  # verbatim title capitalisation of the same citation
-rng = "rng"        # Random Number Generator
-psd = "psd"        # Positive Semi-Definite / Power Spectral Density
-ND = "ND"          # NDArray identifier fragment
-Strang = "Strang"  # Strang splitting
+knm = "knm" # coupling matrix notation K_nm
+upde = "upde" # Universal Phase Dynamics Equation
+scpn = "scpn" # Self-Consistent Phenomenological Network
+spo = "spo" # SCPN Phase Orchestrator
+ffi = "ffi" # Foreign Function Interface
+otel = "otel" # OpenTelemetry
+pac = "pac" # Phase-Amplitude Coupling
+plv = "plv" # Phase-Locking Value
+isi = "isi" # Inter-Spike Interval
+iit = "iit" # Integrated Information Theory
+Antia = "Antia" # author surname (Antia et al. 2018, waning immunity)
+rotater = "rotater" # verbatim title, Sakaguchi & Kuramoto 1986 "active rotater model"
+Rotater = "Rotater" # verbatim title capitalisation of the same citation
+rng = "rng" # Random Number Generator
+psd = "psd" # Positive Semi-Definite / Power Spectral Density
+ND = "ND" # NDArray identifier fragment
+Strang = "Strang" # Strang splitting
