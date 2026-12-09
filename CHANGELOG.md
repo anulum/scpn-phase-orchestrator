@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-09 — serde 1.0.229 was yanked; the kernel lock moves to 1.0.230
+
+- The `serde`, `serde_core` and `serde_derive` 1.0.229 releases were yanked on crates.io after they entered
+  `spo-kernel/Cargo.lock`. Yanked crates are denied, so the next dependency check would have failed. The lock now
+  pins the 1.0.230 releases; no other crate changed. `cargo deny check advisories bans sources` passes.
+- The Phase-SINDy coverage policy binds the lock digest, so the native fixture was re-measured with its recorded
+  command under the same compiler (rustc 1.100.0-nightly 0fc141305) and cargo-llvm-cov 0.9.2, in a fresh target
+  directory. All 11 tests pass. Segments, summary, MC/DC and expansion records are identical. The branch records
+  are the same multiset in a different export order. The policy's lock digest follows.
+
 ### Fixed — 2026-12-08 — the documentation site publishes again with checkout credentials dropped
 
 - `mkdocs gh-deploy` pushes the built site to `gh-pages` with Git. Once the checkout stopped keeping its token, that
