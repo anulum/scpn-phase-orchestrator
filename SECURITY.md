@@ -2,11 +2,15 @@
 
 ## Supported Versions
 
-| Version | Supported          |
-|---------|--------------------|
-| 0.5.x   | Yes                |
-| 0.4.x   | Security fixes only |
-| < 0.4   | No                 |
+| Version | Supported |
+|---------|-----------|
+| 1.6.x   | Yes       |
+| < 1.6   | No        |
+
+Fixes are released only on the latest minor line; there are no maintenance
+branches. [SECURITY-INSIGHTS.yml](SECURITY-INSIGHTS.yml) restates this policy,
+the maintainers and the security tools in the OpenSSF Security Insights 2.2.0
+form.
 
 ## Reporting a Vulnerability
 

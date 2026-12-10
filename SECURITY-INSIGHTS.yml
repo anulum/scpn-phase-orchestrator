@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — Security Insights
+header:
+  schema-version: 2.2.0
+  last-updated: "2026-12-10"
+  last-reviewed: "2026-12-10"
+  url: https://github.com/anulum/scpn-phase-orchestrator/blob/main/SECURITY-INSIGHTS.yml
+  comment: |
+    Security metadata of SCPN Phase Orchestrator in the OpenSSF Security Insights 2.2.0 form. Each document link names
+    a file of this repository, and each listed tool runs where its integration flags say.
+
+project:
+  name: SCPN Phase Orchestrator
+  homepage: https://anulum.github.io/scpn-phase-orchestrator/
+  roadmap: https://github.com/anulum/scpn-phase-orchestrator/blob/main/ROADMAP.md
+  administrators:
+    - name: Miroslav Šotek
+      affiliation: Anulum Institute
+      email: protoscience@anulum.li
+      social: https://github.com/anulum
+      primary: true
+  repositories:
+    - name: SCPN Phase Orchestrator
+      url: https://github.com/anulum/scpn-phase-orchestrator
+      comment: |
+        Coherence control compiler: the Python package, the Rust kernel, the Go, Julia and Mojo ports, the Lean proofs
+        and the Studio.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    contact:
+      name: Miroslav Šotek
+      email: protoscience@anulum.li
+      primary: true
+    policy: https://github.com/anulum/scpn-phase-orchestrator/blob/main/SECURITY.md
+    comment: |
+      Report privately through GitHub Security Advisories (preferred) or by e-mail, as SECURITY.md describes; never in
+      a public issue.
+  documentation:
+    detailed-guide: https://anulum.github.io/scpn-phase-orchestrator/
+    code-of-conduct: https://github.com/anulum/scpn-phase-orchestrator/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://github.com/anulum/scpn-phase-orchestrator/blob/main/SUPPORT.md
+
+repository:
+  url: https://github.com/anulum/scpn-phase-orchestrator
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Miroslav Šotek
+      affiliation: Anulum Institute
+      email: protoscience@anulum.li
+      social: https://github.com/anulum
+      primary: true
+  license:
+    url: https://github.com/anulum/scpn-phase-orchestrator/blob/main/LICENSE
+    expression: AGPL-3.0-or-later
+  documentation:
+    contributing-guide: https://github.com/anulum/scpn-phase-orchestrator/blob/main/CONTRIBUTING.md
+    governance: https://github.com/anulum/scpn-phase-orchestrator/blob/main/GOVERNANCE.md
+    security-policy: https://github.com/anulum/scpn-phase-orchestrator/blob/main/SECURITY.md
+  release:
+    automated-pipeline: true
+    distribution-points:
+      - uri: https://pypi.org/project/scpn-phase-orchestrator/
+        comment: Source distribution and wheels, published from version tags by PyPI trusted publishing.
+      - uri: https://pypi.org/project/spo-kernel/
+        comment: The Rust kernel's source distribution and wheels, published from the same version tags.
+      - uri: https://github.com/anulum/scpn-phase-orchestrator/pkgs/container/scpn-phase-orchestrator
+        comment: >-
+          Container image, pushed only after the Trivy and Grype scans pass, with a build provenance attestation and
+          a keyless signature.
+      - uri: https://github.com/anulum/scpn-phase-orchestrator/releases
+        comment: GitHub Releases, created from version tags by the release workflow with a build provenance attestation.
+    changelog: https://github.com/anulum/scpn-phase-orchestrator/blob/main/CHANGELOG.md
+    license:
+      url: https://github.com/anulum/scpn-phase-orchestrator/blob/main/LICENSE
+      expression: AGPL-3.0-or-later
+  security:
+    assessments:
+      self:
+        comment: |
+          No formal self-assessment is published yet. The threat model, the dependency policy and the supply-chain
+          provenance are in SECURITY.md.
+    tools:
+      - name: CodeQL
+        type: SAST
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: Bandit
+        type: SAST
+        rulesets: ["pyproject.toml [tool.bandit]"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: Semgrep
+        type: SAST
+        rulesets: ["p/python", "p/security-audit"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: Gitleaks
+        type: secret
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: pip-audit
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+        comment: |
+          One advisory in PyTables, which has no fixed release yet, is ignored with a review date; SECURITY.md
+          (Dependency Security) gives the reason and the exit condition.
+      - name: cargo-audit
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: cargo-deny
+        type: SCA
+        rulesets: ["spo-kernel/deny.toml"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: dependency-review-action
+        type: SCA
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: ClusterFuzzLite
+        type: fuzzing
+        rulesets: ["address sanitizer"]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+      - name: Trivy
+        type: container
+        rulesets: ["CRITICAL,HIGH"]
+        integration: {adhoc: false, ci: false, release: true}
+        results: {}
+      - name: Grype
+        type: container
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: false, release: true}
+        results: {}
+      - name: zizmor
+        type: other
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets: ["default"]
+        integration: {adhoc: false, ci: true, release: false}
+        results: {}

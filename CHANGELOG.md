@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-10 — machine-readable maintainer and security metadata
+
+- `codemeta.json` restates the citation record for software harvesters: name, version, release date, concept
+  DOI, licence, repository, authors, the archive description and keywords, and the seven maintained languages.
+  `tests/test_codemeta.py` keeps it in step with `CITATION.cff`, `.zenodo.json` and the package version, so a
+  release bump that misses it fails.
+- `MAINTAINERS.md` names the maintainer, their role and contact, and states the bus factor: one person holds the
+  publishing rights and no second person has release access.
+- `SECURITY-INSIGHTS.yml` gives the security policy, contacts, the four distribution channels and the security
+  tools in the OpenSSF Security Insights 2.2.0 form. `tests/test_security_insights.py` checks the schema's value
+  forms, that each linked document exists, and that each listed tool runs in the workflow or hook named for it,
+  with its CI, release and ad hoc flags matching how that workflow is started.
+
+### Fixed — 2026-12-10 — the supported release line
+
+- `SECURITY.md` named 0.5.x as supported and 0.4.x as receiving security fixes while 1.6.0 is the current release
+  and no maintenance branch exists. It now names 1.6.x as the only supported line, and a test ties that line to
+  the package version.
+
 ### Changed — 2026-12-10 — every link in the built documentation is checked
 
 - The docs workflow now checks the built site with lychee (0.24.2) after the strict MkDocs build. Every local
