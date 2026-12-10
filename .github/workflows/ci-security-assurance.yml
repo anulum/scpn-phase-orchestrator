@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   security:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -62,7 +62,7 @@ jobs:
       - name: Audit the locked Python 3.11 fuzz runtime
         run: pip-audit --require-hashes -r requirements/runtime-lock-py311.txt
   private-paths:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -94,7 +94,7 @@ jobs:
           fi
           bash tools/check_push_private_paths.sh check --range "$range" --tree "$head"
   cargo-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     defaults:
@@ -127,7 +127,7 @@ jobs:
       - name: Audit the non-publishable fixture dependency lock
         run: cargo audit --file ../tests/native_output_fixture/Cargo.lock
   cargo-deny:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     defaults:
@@ -158,7 +158,7 @@ jobs:
       - name: Check Rust advisories, bans, and sources
         run: cargo deny check advisories bans sources
   rust-miri:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     defaults:
@@ -185,7 +185,7 @@ jobs:
           cargo miri test -p spo-types --lib
           cargo miri test -p spo-supervisor --lib
   rust-msrv:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: spo-kernel

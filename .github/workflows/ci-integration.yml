@@ -20,7 +20,7 @@ jobs:
     # This lane first exercises broad native parity without instrumentation,
     # then measures Python bridge and public contracts after Main is ready.
     # Julia native source coverage remains a separate instrumentation scope.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       HYPOTHESIS_PROFILE: ci
@@ -223,7 +223,7 @@ jobs:
     # the toolchain pinned by go/go.mod so a broken or bit-rotted source is caught
     # in CI (the Python loader contracts themselves run in the standard matrix).
     # Owned by the backend-integration category aggregated by ``ci-gate``.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -353,7 +353,7 @@ jobs:
     # resulting binaries, built for baseline x86-64 to avoid host-specific ISA.
     # The lane is owned by the backend-integration category
     # aggregated by ``ci-gate``.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -473,7 +473,7 @@ jobs:
           path: build/polyglot-docs/mojo
           retention-days: 14
   hierarchy-transport-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -494,7 +494,7 @@ jobs:
   rust-check:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -547,7 +547,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: cargo test -p spo-ffi --no-default-features --lib
   hodge-native-coverage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-hodge/target
@@ -661,7 +661,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   ethical-cost-runtime:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       HYPOTHESIS_PROFILE: dev
@@ -716,7 +716,7 @@ jobs:
             tests/test_ethical_cost_benchmark.py native-tests/test_ethical_cost_runtime_profiles.py \
             -m "not native_runtime" --strict-markers --tb=short -p no:cacheprovider
   connectome-runtime:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       HYPOTHESIS_PROFILE: dev
@@ -807,7 +807,7 @@ jobs:
           include-hidden-files: true
 
   fusion-installed-exchange:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

@@ -24,7 +24,7 @@ jobs:
     # native profile runs the same selection with the kernel; the Python
     # fallbacks of every module run only here. Wider timeout for the same
     # reason as the native lane: branch measurement uses the C tracer.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       HYPOTHESIS_PROFILE: dev
@@ -89,7 +89,7 @@ jobs:
           if-no-files-found: error
 
   branch-defective:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   preflight:
     name: Pre-publish CI gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -74,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: x86_64
             python_interpreter: /opt/python/cp312-cp312/bin/python
           - os: ubuntu-24.04-arm
@@ -117,7 +117,7 @@ jobs:
   build-sdist:
     name: Build pure-Python sdist
     needs: preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -144,7 +144,7 @@ jobs:
   build-fallback-wheel:
     name: Build pure-Python wheel (fallback)
     needs: preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -174,7 +174,7 @@ jobs:
       id-token: write
     name: Publish scpn-phase-orchestrator to PyPI
     needs: [build-sdist, build-fallback-wheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: pypi
       url: https://pypi.org/p/scpn-phase-orchestrator
@@ -196,7 +196,7 @@ jobs:
   build-container:
     name: Build, scan, and push container image
     needs: publish-pypi
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
@@ -293,7 +293,7 @@ jobs:
   build-kernel-sdist:
     name: Build spo-kernel sdist
     needs: preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -318,7 +318,7 @@ jobs:
       id-token: write
     name: Publish spo-kernel to PyPI
     needs: [preflight, build-wheels, build-kernel-sdist]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment:
       name: pypi-spo-kernel
       url: https://pypi.org/p/spo-kernel

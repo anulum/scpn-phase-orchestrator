@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   studio-web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: studio-web
@@ -57,7 +57,7 @@ jobs:
     # The only exception is an owner-granted, at most seven-day entry in
     # .github/npm-audit-exceptions.json for one advisory in one package that
     # is installed as a development dependency only (tools/pnpm_audit_gate.py).
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: studio-web

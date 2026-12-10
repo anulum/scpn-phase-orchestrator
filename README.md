@@ -373,7 +373,7 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Domainpack files | 36 |
 | Rust kernel files | 132 |
 | Optional extras | 24 |
-| Python test files | 1155 |
+| Python test files | 1156 |
 | Public documentation pages | 246 |
 | GitHub Actions workflows | 23 |
 

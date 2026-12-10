@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-10 — Linux CI jobs run on a pinned Ubuntu image
+
+- Linux jobs named the moving `ubuntu-latest` label, which GitHub has begun moving to Ubuntu 26.04. A sibling
+  project's runners on that image had no Ubuntu package archive configured, so `apt-get install` failed. Every
+  workflow now names `ubuntu-24.04`, in `runs-on` and in matrix `os` values.
+  `tests/test_runner_image_policy.py` forbids `ubuntu-latest` and requires every Ubuntu label to be the pinned
+  image.
+
 ### Changed — 2026-12-10 — every CI job records its runner's network egress
 
 - Every job that runs steps, 62 more jobs across all workflows, now starts with `step-security/harden-runner`

@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -72,7 +72,7 @@ jobs:
     # pushed or pull-request range carries the canonical authorship line, no
     # legacy Co-Authored-By trailer and a Conventional Commits subject, so a
     # commit made with --no-verify cannot bypass the policy silently.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -126,7 +126,7 @@ jobs:
           done
 
   typecheck:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress
@@ -150,7 +150,7 @@ jobs:
           python -m mypy --strict --config-file tools/connectome_mypy.ini
           fuzzers/policy_yaml_fuzzer.py fuzzers/test_policy_yaml_runtime.py
   module-linkage:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         name: Harden the runner and record its egress

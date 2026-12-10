@@ -22,7 +22,7 @@ jobs:
     # those runs are the separate profiles below, and their aggregate exists
     # only after the profile guard has admitted them against the reviewed list.
     needs: [branch-profile-guard]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -106,7 +106,7 @@ jobs:
   branch-profile-guard:
     # The coordinator orders this job after the branch-profiles category and
     # the native profile of python-quality.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

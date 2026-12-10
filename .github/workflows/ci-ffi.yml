@@ -23,8 +23,8 @@ jobs:
       matrix:
         lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
         include:
-          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
-          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: linux-3.11, os: ubuntu-24.04, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-24.04, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
           - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}
@@ -71,7 +71,7 @@ jobs:
 
   ffi-timing:
     # One timing snapshot per run; a cache miss is a cold, complete run.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -107,8 +107,8 @@ jobs:
         lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
         shard: [1, 2, 3, 4]
         include:
-          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
-          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: linux-3.11, os: ubuntu-24.04, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-24.04, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
           - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}
@@ -191,8 +191,8 @@ jobs:
       matrix:
         lane: [linux-3.11, linux-3.12, macos-3.11, macos-3.12, windows-3.11, windows-3.12]
         include:
-          - {lane: linux-3.11, os: ubuntu-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
-          - {lane: linux-3.12, os: ubuntu-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
+          - {lane: linux-3.11, os: ubuntu-24.04, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
+          - {lane: linux-3.12, os: ubuntu-24.04, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: macos-3.11, os: macos-latest, python-version: "3.11", lockfile: requirements/dev-lock-py311.txt}
           - {lane: macos-3.12, os: macos-latest, python-version: "3.12", lockfile: requirements/dev-lock.txt}
           - {lane: windows-3.11, os: windows-latest, python-version: "3.11", lockfile: requirements/dev-lock-windows-ffi-py311.txt}

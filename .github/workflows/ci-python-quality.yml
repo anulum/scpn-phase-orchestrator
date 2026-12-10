@@ -18,7 +18,7 @@ jobs:
   test-quality:
     # Quality targets, the JAX chimera qualification and the notebooks; the
     # pytest run itself is the `test` shards below.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       matrix:
@@ -110,7 +110,7 @@ jobs:
     # One immutable timing snapshot per run: every shard schedules from the
     # same measurements. A cache miss is a cold run with an empty snapshot,
     # which still selects every module exactly once.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -142,7 +142,7 @@ jobs:
     # coverage lane are those of the single run they replace; test-timings
     # proves that each version's shards selected every module exactly once.
     needs: [test-timing]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -228,7 +228,7 @@ jobs:
     # exactly once, then feed the 3.12 durations to later runs. Timings decide
     # only where a module runs, never whether it runs.
     needs: [test-timing, test]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -275,7 +275,7 @@ jobs:
           key: spo-test-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
   slow-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       HYPOTHESIS_PROFILE: ci
@@ -334,7 +334,7 @@ jobs:
             files: tests/test_nn_physics_validation_p3.py tests/test_nn_physics_validation_p4.py
           - shard: g
             files: tests/test_nn_physics_validation_p5.py tests/test_nn_physics_validation_p6.py
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       HYPOTHESIS_PROFILE: ci
@@ -368,7 +368,7 @@ jobs:
   branch-native-build:
     # One release kernel and one package wheel for every native branch job, so
     # the shards and the profile binder measure the same installed bytes.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -422,7 +422,7 @@ jobs:
     # One immutable timing snapshot per run: every shard schedules from the
     # same measurements. A cache miss is a cold run with an empty snapshot,
     # which still selects every module exactly once.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -454,7 +454,7 @@ jobs:
     # those of the single run they replace; branch-coverage proves the shards
     # selected every module exactly once before combining their data.
     needs: [branch-native-build, branch-native-timing]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -553,7 +553,7 @@ jobs:
     # (500 examples) — and 500-example properties under the C tracer would
     # dominate the lane's wall clock.
     needs: [branch-native-build, branch-native-shard]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       HYPOTHESIS_PROFILE: dev
@@ -947,7 +947,7 @@ jobs:
     # Feed this run's measured durations to later runs. Timings decide only
     # where a module runs, never whether it runs.
     needs: [branch-native-timing, branch-native-shard]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
