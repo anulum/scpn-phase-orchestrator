@@ -122,6 +122,7 @@ explicit control over which groups of neurons participate in collective
 interactions.
 
 Key parameters for neural hypergraphs:
+
 - **Order distribution:** Which $k$ values are present (typically $k = 2, 3, 4$)
 - **Strength hierarchy:** $\sigma_3 < \sigma_2$ (higher-order weaker)
 - **Spatial constraint:** Hyperedges limited to local circuit motifs
@@ -146,7 +147,7 @@ interactions are exactly 3-body for better performance.
 
 ## 3. Pipeline Position
 
-```
+```text
 Oscillators.extract() ──→ θ, ω
                                │
 CouplingBuilder.build() ──→ K_nm, α (optional pairwise)
@@ -170,6 +171,7 @@ Hyperedge definitions ──→ [(nodes, σ), ...]
 ### FFI Encoding
 
 Hyperedges are serialised for Rust FFI as three flat arrays:
+
 - `edge_nodes: int64[]` — concatenated node indices for all edges
 - `edge_offsets: int64[]` — start index in `edge_nodes` for each edge
 - `edge_strengths: float64[]` — coupling strength per edge
@@ -406,6 +408,7 @@ For all-to-all 3-body edges, $|E| = C(N,3) = O(N^3/6)$, making the
 total cost $O(N^3 \cdot T)$.
 
 The Rust speedup is dramatic (70-100x) because:
+
 1. Python per-edge loop overhead is eliminated
 2. No Python object allocation per edge per step
 3. Cache-friendly flat array access in Rust
@@ -434,55 +437,55 @@ Python: Same edge storage + NumPy temporaries for pairwise terms.
 1. **Tanaka, T. & Aoyagi, T.** (2011).
    "Multistable attractors in a network of phase oscillators with
    three-body interactions."
-   *Physical Review Letters* 106:224101.
+   _Physical Review Letters_ 106:224101.
    DOI: [10.1103/PhysRevLett.106.224101](https://doi.org/10.1103/PhysRevLett.106.224101)
 
 2. **Skardal, P. S. & Arenas, A.** (2019).
    "Abrupt desynchronization and extensive multistability in globally
    coupled oscillator simplexes."
-   *Physical Review Letters* 122:248301.
+   _Physical Review Letters_ 122:248301.
    DOI: [10.1103/PhysRevLett.122.248301](https://doi.org/10.1103/PhysRevLett.122.248301)
 
 3. **Bick, C., Gross, E., Harrington, H. A., & Schaub, M. T.** (2023).
    "What are higher-order networks?"
-   *Nature Reviews Physics* 5:307-317.
+   _Nature Reviews Physics_ 5:307-317.
    DOI: [10.1038/s42254-023-00573-y](https://doi.org/10.1038/s42254-023-00573-y)
 
 4. **Battiston, F., Cencetti, G., Iacopini, I., et al.** (2020).
    "Networks beyond pairwise interactions: Structure and dynamics."
-   *Physics Reports* 874:1-92.
+   _Physics Reports_ 874:1-92.
    DOI: [10.1016/j.physrep.2020.05.004](https://doi.org/10.1016/j.physrep.2020.05.004)
 
 5. **Iacopini, I., Petri, G., Barrat, A., & Latora, V.** (2019).
    "Simplicial models of social contagion."
-   *Nature Communications* 10:2485.
+   _Nature Communications_ 10:2485.
    DOI: [10.1038/s41467-019-10431-6](https://doi.org/10.1038/s41467-019-10431-6)
 
 6. **Petri, G., Expert, P., Turkheimer, F., et al.** (2014).
    "Homological scaffolds of brain functional networks."
-   *Journal of the Royal Society Interface* 11:20140873.
+   _Journal of the Royal Society Interface_ 11:20140873.
    DOI: [10.1098/rsif.2014.0873](https://doi.org/10.1098/rsif.2014.0873)
 
 7. **Gambuzza, L. V., Di Patti, F., Gallo, L., et al.** (2021).
    "Stability of synchronization in simplicial complexes."
-   *Nature Communications* 12:1255.
+   _Nature Communications_ 12:1255.
    DOI: [10.1038/s41467-021-21486-9](https://doi.org/10.1038/s41467-021-21486-9)
 
 8. **Reimann, M. W., Nolte, M., Scolamiero, M., et al.** (2017).
    "Cliques of neurons bound into cavities provide a missing link
    between structure and function."
-   *Frontiers in Computational Neuroscience* 11:48.
+   _Frontiers in Computational Neuroscience_ 11:48.
    DOI: [10.3389/fncom.2017.00048](https://doi.org/10.3389/fncom.2017.00048)
 
 9. **Millán, A. P., Torres, J. J., & Bianconi, G.** (2020).
    "Explosive higher-order Kuramoto dynamics on simplicial complexes."
-   *Physical Review Letters* 124:218301.
+   _Physical Review Letters_ 124:218301.
    DOI: [10.1103/PhysRevLett.124.218301](https://doi.org/10.1103/PhysRevLett.124.218301)
 
-9. **Acebrón, J. A., Bonilla, L. L., Pérez Vicente, C. J., Ritort, F.,
+10. **Acebrón, J. A., Bonilla, L. L., Pérez Vicente, C. J., Ritort, F.,
    & Spigler, R.** (2005).
    "The Kuramoto model: A simple paradigm for synchronization phenomena."
-   *Reviews of Modern Physics* 77:137-185.
+   _Reviews of Modern Physics_ 77:137-185.
    DOI: [10.1103/RevModPhys.77.137](https://doi.org/10.1103/RevModPhys.77.137)
 
 ---
@@ -568,7 +571,7 @@ edges between the same nodes may represent distinct physical interactions.
 
 Decision tree for higher-order Kuramoto integration:
 
-```
+```text
 Is the coupling purely pairwise?
   ├─ Yes → UPDEEngine (RK4/RK45, fastest for pairwise)
   └─ No → Are ALL higher-order interactions exactly 3-body?

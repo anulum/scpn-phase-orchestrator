@@ -208,7 +208,7 @@ These findings motivate PAC as a biomarker for closed-loop neurostimulation
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────┐     ┌──────────────┐
 │ Phase history │────→│ modulation_index │────→│ MI ∈ [0, 1] │
 │ θ_low (T,)   │     │ (Tort et al.     │     └──────────────┘
@@ -224,11 +224,13 @@ These findings motivate PAC as a biomarker for closed-loop neurostimulation
 ```
 
 **Inputs:**
+
 - `theta_low` (T,) — low-frequency phase time series
 - `amp_high` (T,) — high-frequency amplitude time series
 - `n_bins` — number of phase bins (default 18)
 
 **Outputs:**
+
 - `modulation_index` → float $\in [0, 1]$
 - `pac_matrix` → (N, N) MI matrix
 - `pac_gate` → bool
@@ -531,34 +533,34 @@ Negligible compared to input data.
 
 1. **Tort A.B.L., Komorowski R., Eichenbaum H., Kopell N.** (2010).
    Measuring phase-amplitude coupling between neuronal oscillations of
-   different frequencies. *Journal of Neurophysiology* **104**(2):1195–1210.
+   different frequencies. _Journal of Neurophysiology_ **104**(2):1195–1210.
    doi:10.1152/jn.00106.2010
 
 2. **Canolty R.T., Edwards E., Dalal S.S., et al.** (2006). High gamma
    power is phase-locked to theta oscillations in human neocortex.
-   *Science* **313**(5793):1626–1628. doi:10.1126/science.1128115
+   _Science_ **313**(5793):1626–1628. doi:10.1126/science.1128115
 
 3. **Jensen O., Colgin L.L.** (2007). Cross-frequency coupling between
-   neuronal oscillations. *Trends in Cognitive Sciences* **11**(7):267–269.
+   neuronal oscillations. _Trends in Cognitive Sciences_ **11**(7):267–269.
    doi:10.1016/j.tics.2007.05.003
 
 4. **Aru J., Aru J., Priesemann V., et al.** (2015). Untangling cross-
-   frequency coupling in neuroscience. *Current Opinion in Neurobiology*
+   frequency coupling in neuroscience. _Current Opinion in Neurobiology_
    **31**:51–61. doi:10.1016/j.conb.2014.08.002
 
 5. **Hülsemann M.J., Naumann E., Rasch B.** (2019). Quantification of
    phase-amplitude coupling in neuronal oscillations: comparison of
    phase-locking value, mean vector length, modulation index, and
-   generalized-linear-modeling-cross-frequency-coupling. *Frontiers
-   in Neuroscience* **13**:573. doi:10.3389/fnins.2019.00573
+   generalized-linear-modeling-cross-frequency-coupling. _Frontiers
+   in Neuroscience_ **13**:573. doi:10.3389/fnins.2019.00573
 
 6. **Cole S.R., Voytek B.** (2017). Brain oscillations and the importance
-   of waveform shape. *Trends in Cognitive Sciences* **21**(2):137–149.
+   of waveform shape. _Trends in Cognitive Sciences_ **21**(2):137–149.
    doi:10.1016/j.tics.2016.12.008
 
 7. **Hyafil A., Giraud A.-L., Fontolan L., Gutkin B.** (2015). Neural
    cross-frequency coupling: connecting architectures, mechanisms, and
-   functions. *Trends in Neurosciences* **38**(11):725–740.
+   functions. _Trends in Neurosciences_ **38**(11):725–740.
    doi:10.1016/j.tins.2015.09.001
 
 ---

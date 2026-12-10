@@ -29,7 +29,7 @@ Use cases:
 
 ### Update Rule
 
-```
+```text
 M_k(t + dt) = M_k(t) * exp(-decay_rate * dt) + exposure_k * dt
 M_k = clip(M_k, 0, saturation)
 ```
@@ -61,7 +61,7 @@ saturation, sustained high exposure would drive `M_k` to infinity,
 causing coupling matrix overflow. The saturation value determines the
 maximum multiplicative effect on K:
 
-```
+```text
 K_ij_effective_max = K_ij * (1 + saturation)
 ```
 
@@ -77,7 +77,7 @@ Which channels are active is configured in the binding spec.
 
 ### Coupling Modulation
 
-```
+```text
 K_ij_effective = K_ij * (1 + M_i)
 ```
 
@@ -99,7 +99,7 @@ engine.step(phases, omegas, knm_effective, zeta, psi, alpha)
 
 ### Lag Modulation
 
-```
+```text
 alpha_ij_effective = alpha_ij + M_i
 ```
 
@@ -216,7 +216,7 @@ cumulative exposure.
 
 The two are composable:
 
-```
+```text
 K_step = K_base * (1 + M_i)          # imprint modulation
 K_step += plasticity_delta            # Hebbian update within step
 ```
@@ -306,7 +306,7 @@ this is a design expectation, not a validated result).
 
 ## References
 
-- **[ebbinghaus1885]** H. Ebbinghaus (1885). *Uber das Gedachtnis*.
+- **[ebbinghaus1885]** H. Ebbinghaus (1885). _Uber das Gedachtnis_.
   Duncker & Humblot. — Exponential forgetting curve.
 - All constants in this module are original to SPO. See
   [ASSUMPTIONS.md](../ASSUMPTIONS.md) § Imprint Model for provenance

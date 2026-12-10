@@ -21,8 +21,8 @@ $\theta_i \in [0, 2\pi)$. The dynamics are:
 **Position:**
 $$
 \dot{\mathbf{x}}_i = \frac{1}{N} \sum_{j \neq i}
-\frac{(A + J\cos(\theta_j - \theta_i))\,(\mathbf{x}_j - \mathbf{x}_i)}{|\mathbf{x}_j - \mathbf{x}_i|}
-- \frac{B\,(\mathbf{x}_j - \mathbf{x}_i)}{|\mathbf{x}_j - \mathbf{x}_i|^2}
+\frac{(A + J\cos(\theta_j - \theta_i))\,(\mathbf{x}_j - \mathbf{x}_i)}{|\mathbf{x}_j - \mathbf{x}_i|} -
+\frac{B\,(\mathbf{x}_j - \mathbf{x}_i)}{|\mathbf{x}_j - \mathbf{x}_i|^2}
 $$
 
 **Phase:**
@@ -116,7 +116,7 @@ limit cycles and chaotic attractors.
 ### 2.1 Historical Background
 
 The swarmalator model was introduced by O'Keeffe, Hong & Strogatz (2017)
-in *Nature Communications*. It was inspired by biological systems where
+in _Nature Communications_. It was inspired by biological systems where
 spatial aggregation and internal dynamics are coupled:
 
 - **Sperm cells:** Flagellar beating (oscillation) coupled to chemotaxis
@@ -153,7 +153,7 @@ Swarmalator is the only engine with spatial degrees of freedom.
 
 The $(J, K)$ parameter space divides into five regions:
 
-```
+```text
 K ↑
   |  Active        Static
   |  phase wave    sync
@@ -188,6 +188,7 @@ reached steady state or is still evolving.
 ### 2.6 Analytical Results
 
 For identical oscillators ($\omega_i = 0$, $A = B = 1$) in 2D:
+
 - Static sync: all agents at same position and phase. $R = 1$, cluster
   radius $\to 0$.
 - Static async: agents on a ring of radius $\sim \sqrt{B/A}$, phases
@@ -213,7 +214,7 @@ continuation (not yet implemented in SPO) would be needed.
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────────┐     ┌──────────────┐
 │ Initial      │────→│ SwarmalatorEngine    │────→│ positions    │
 │ positions    │     │                      │     │ phases       │
@@ -226,12 +227,14 @@ continuation (not yet implemented in SPO) would be needed.
 ```
 
 **Inputs:**
+
 - `pos` (N, d) — agent positions
 - `phases` (N,) — agent phases
 - `omegas` (N,) — natural frequencies
 - `a, b, j, k` (floats) — coupling parameters (per-step)
 
 **Outputs:**
+
 - `(new_pos, new_phases)` — updated state
 
 Direct Mojo swarmalator adapters preserve raw stdout cardinality at the
@@ -511,6 +514,7 @@ has plateaued (check $|R(t) - R(t-100)| < 0.01$).
 ### 7.5 Timestep Stability
 
 Euler integration is conditionally stable. For $dt = 0.01$:
+
 - Stable for $A, B, J, K \leq 5$ and $N \leq 500$
 - Unstable for $A, B > 10$ or $N > 1000$ with $dt = 0.01$
 - Reduce $dt$ proportionally: $dt \leq 0.1 / \max(A, B, |J|, |K|)$
@@ -536,30 +540,30 @@ Euler integration is conditionally stable. For $dt = 0.01$:
 ## 8. Citations
 
 1. **O'Keeffe K.P., Hong H., Strogatz S.H.** (2017). Oscillators that
-   sync and swarm. *Nature Communications* **8**:1504.
+   sync and swarm. _Nature Communications_ **8**:1504.
    doi:10.1038/s41467-017-01190-3
 
 2. **O'Keeffe K.P., Evers J.H.M., Kolokolnikov T.** (2022). Ring states
-   in swarmalator systems. *Physical Review E* **105**(3):034307.
+   in swarmalator systems. _Physical Review E_ **105**(3):034307.
    doi:10.1103/PhysRevE.105.034307
 
 3. **Lizárraga J.U.F., de Aguiar M.A.M.** (2020). Synchronization and
-   spatial patterns in forced swarmalators. *Chaos* **30**(5):053112.
+   spatial patterns in forced swarmalators. _Chaos_ **30**(5):053112.
    doi:10.1063/1.5141343
 
 4. **Tanaka H.** (2007). General chemotactic model of oscillators.
-   *Physical Review Letters* **99**(13):134103.
+   _Physical Review Letters_ **99**(13):134103.
    doi:10.1103/PhysRevLett.99.134103
 
-5. **Kuramoto Y.** (1984). *Chemical Oscillations, Waves, and Turbulence*.
+5. **Kuramoto Y.** (1984). _Chemical Oscillations, Waves, and Turbulence_.
    Springer-Verlag. doi:10.1007/978-3-642-69689-3
 
 6. **Yoon S., O'Keeffe K.P., Mendes J.F.F., Goltsev A.V.** (2022).
-   Sync and swarm: swarmalators on random graphs. *New Journal of Physics*
+   Sync and swarm: swarmalators on random graphs. _New Journal of Physics_
    **24**:023037. doi:10.1088/1367-2630/ac4808
 
 7. **Sar G.K., Ghosh D., O'Keeffe K.** (2023). Swarmalators under
-   competitive time-varying phase interactions. *New Journal of Physics*
+   competitive time-varying phase interactions. _New Journal of Physics_
    **25**:032001. doi:10.1088/1367-2630/acc127
 
 ---

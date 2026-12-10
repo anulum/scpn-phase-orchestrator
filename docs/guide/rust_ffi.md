@@ -395,7 +395,7 @@ transport, actuation, jitter, and worst-case latency were not measured.
 
 ## Crate Structure
 
-```
+```text
 spo-kernel/
   Cargo.toml          # workspace root
   crates/

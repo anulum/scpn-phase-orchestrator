@@ -373,7 +373,7 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Domainpack files | 36 |
 | Rust kernel files | 132 |
 | Optional extras | 24 |
-| Python test files | 1152 |
+| Python test files | 1153 |
 | Public documentation pages | 246 |
 | GitHub Actions workflows | 22 |
 
@@ -400,7 +400,7 @@ SPO then separates three questions that are often mixed together:
 
 ## Core Pipeline
 
-```
+```text
 Domain Binder → Oscillator Extractors (P/I/S) → UPDE Engine → Supervisor → Actuation Mapper
 ```
 
@@ -655,8 +655,6 @@ Selected reference suites:
 | `pha_c_handoff_polyglot_parity_gate` | PHA-C moving-frame handoff parity for merge-window evidence, signed safety margins, source digests, order-parameter evidence, and non-actuating record hashes | `1251.3495582891803` |
 | `pha_c_timeline_polyglot_parity_gate` | PHA-C trajectory timeline parity for first-lock, lock-loss, reset-count, minimum signed margin, transition-hash, and tolerance-profile evidence | `349.89231022902277` |
 | `pha_c_acceptance_polyglot_gate` | PHA-C end-to-end acceptance parity across spatial modulation, Doppler correction, moving-frame propagation, kinematic residual evidence, timeline conversion, Lean proof-obligation discharge, maximum dispersion/minimum margin evidence, and aggregate subgate evidence | `29.446807795968102` |
-
-
 
 Physics invariants are also executable as focused tests:
 

@@ -9,7 +9,7 @@ actuation layer enforces physical constraints.
 
 ## Pipeline position
 
-```
+```text
 SupervisorPolicy.decide()
          │
          ↓
@@ -154,7 +154,7 @@ def project(action: ControlAction, previous_value: float) -> ControlAction
 
 Given previous value v_prev and proposed value v_new:
 
-```
+```text
 Δ = v_new - v_prev
 Δ_clamped = clamp(Δ, -rate_limit, +rate_limit)
 v_projected = clamp(v_prev + Δ_clamped, v_min, v_max)
@@ -330,6 +330,7 @@ is design-dependent and must be measured on real hardware before use — the wor
 ### Implementation Details
 
 The compiler generates a structural Verilog module that implements:
+
 1. **State Registers:** Fixed-point or floating-point registers for each $\theta_i$.
 2. **Interaction Matrix:** Parallel instantiation of sine-calculators (CORDIC or LUT).
 3. **Euler Integration:** Single-clock cycle updates for the entire manifold.

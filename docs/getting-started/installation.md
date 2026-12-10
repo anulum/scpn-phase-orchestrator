@@ -133,7 +133,7 @@ spo --help
 Expected output (truncated to the first commands; run `spo --help` for the
 full current list):
 
-```
+```text
 Usage: spo [OPTIONS] COMMAND [ARGS]...
 
   SCPN Phase Orchestrator CLI.
@@ -190,16 +190,16 @@ That check is what converts an install into an operationally ready workspace.
 
 Use this flow whenever you are preparing a new environment:
 
-1. **Install only required extras**
+1. **Install only required extras:**
    - Start with the base package and add integrations (`queuewaves`, `quantum`,
      `fusion`, `plasma`) only after the base command path works.
-2. **Run validation gates**
+2. **Run validation gates:**
    - Confirm `python -c "from scpn_phase_orchestrator import UPDEEngine; ..."`
    - Confirm `spo validate` and `spo report` can execute on a known domainpack.
-3. **Lock dependency surface**
+3. **Lock dependency surface:**
    - Record selected lockfile and optional extras in deployment notes before
      first policy run.
-4. **Run an audit-backed smoke path**
+4. **Run an audit-backed smoke path:**
    - Execute one deterministic run and one `spo replay --verify` to prove
      reproducibility.
 

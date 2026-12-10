@@ -38,6 +38,7 @@ PYTHONPATH=src python domainpacks/edge_consensus_nchannel/hierarchy_transport_de
 ```
 
 The payload is intentionally reduced and transport-focused. It includes:
+
 - `rest_boundary`, `websocket_frame`, and `jsonl_replay` audit records
 - reduced child summaries (no raw phases, coupling matrices, or actuators)
 - deterministic per-node source/sequence handling for transport replay

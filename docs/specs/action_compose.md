@@ -70,7 +70,7 @@ Returns a new `ControlAction` with the projected value.
 
 ## Composition Order
 
-```
+```text
 SupervisorPolicy.decide()
     → list[ControlAction]
     → ActionProjector.project() (per action)

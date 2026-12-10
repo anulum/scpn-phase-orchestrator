@@ -89,6 +89,7 @@ advanced simultaneously through each Runge-Kutta stage.
 ### 1.5 Post-Step Clamping
 
 After each integration step:
+
 1. $\theta_i \gets \theta_i \bmod 2\pi$ (phase wrapping on $S^1$)
 2. $r_i \gets \max(r_i, 0)$ (amplitude non-negativity)
 
@@ -163,6 +164,7 @@ for Sakaguchi phase-lag $0 < \alpha < \pi/2$. Without phase-lag ($\alpha = 0$),
 amplitude death requires infinite coupling — the Sakaguchi term is essential.
 
 For $N$ oscillators with distributed frequencies $g(\omega)$:
+
 - Frequency mismatch increases the critical coupling for synchronisation
 - But DECREASES the threshold for amplitude death
 - Result: there exists a "death island" in $(K, \Delta\omega)$ space where
@@ -173,10 +175,11 @@ For $N$ oscillators with distributed frequencies $g(\omega)$:
 The Stuart-Landau equation $\dot{W} = (\mu + i\omega)W - |W|^2 W$ is the
 **universal** normal form near a supercritical Hopf bifurcation. Any
 smooth dynamical system with a pair of complex-conjugate eigenvalues crossing
-the imaginary axis can be reduced to this form via centre-manifold reduction
-+ normal form transformation (Guckenheimer & Holmes 1983).
+the imaginary axis can be reduced to this form via centre-manifold reduction +
+normal form transformation (Guckenheimer & Holmes 1983).
 
 This means the SPO Stuart-Landau engine can model:
+
 - Neural oscillators (Morris-Lecar, Fitzhugh-Nagumo near Hopf)
 - Chemical oscillators (Belousov-Zhabotinsky near onset)
 - Laser arrays (coupled mode theory)
@@ -202,7 +205,7 @@ when amplitude is constant (i.e., all oscillators on their limit cycle).
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────────┐     ┌──────────────┐
 │ coupling/    │────→│ StuartLandauEngine   │────→│ monitor/     │
 │ knm.py       │     │                      │     │ order_params │
@@ -217,6 +220,7 @@ when amplitude is constant (i.e., all oscillators on their limit cycle).
 ```
 
 **Inputs:**
+
 - `state` (2N,) — $[\theta_1, \ldots, \theta_N, r_1, \ldots, r_N]$
 - `omegas` (N,) — natural frequencies
 - `mu` (N,) — Hopf bifurcation parameters
@@ -227,6 +231,7 @@ when amplitude is constant (i.e., all oscillators on their limit cycle).
 - `epsilon` — amplitude coupling scale
 
 **Outputs:**
+
 - `state` (2N,) — updated $[\theta, r]$ vector
 
 ---
@@ -532,39 +537,39 @@ throughout.
 ## 8. Citations
 
 1. **Stuart J.T.** (1960). On the non-linear mechanics of wave disturbances
-   in stable and unstable parallel flows. *Journal of Fluid Mechanics*
+   in stable and unstable parallel flows. _Journal of Fluid Mechanics_
    **9**(3):353–370. doi:10.1017/S002211206000116X
 
 2. **Landau L.D.** (1944). On the problem of turbulence.
-   *Doklady Akademii Nauk SSSR* **44**:339–342.
+   _Doklady Akademii Nauk SSSR_ **44**:339–342.
 
 3. **Matthews P.C., Mirollo R.E., Strogatz S.H.** (1991). Dynamics of a
-   large system of coupled nonlinear oscillators. *Physica D*
+   large system of coupled nonlinear oscillators. _Physica D_
    **52**(2–3):293–331. doi:10.1016/0167-2789(91)90129-W
 
 4. **Nakagawa N., Kuramoto Y.** (1993). Collective chaos in a population
-   of globally coupled oscillators. *Progress of Theoretical Physics*
+   of globally coupled oscillators. _Progress of Theoretical Physics_
    **89**(2):313–323. doi:10.1143/ptp/89.2.313
 
-5. **Strogatz S.H.** (2015). *Nonlinear Dynamics and Chaos: With Applications
-   to Physics, Biology, Chemistry, and Engineering*. 2nd ed., Westview Press.
+5. **Strogatz S.H.** (2015). _Nonlinear Dynamics and Chaos: With Applications
+   to Physics, Biology, Chemistry, and Engineering_. 2nd ed., Westview Press.
    Chapter 8: Bifurcations Revisited.
 
 6. **Acebrón J.A. et al.** (2005). The Kuramoto model: A simple paradigm
-   for synchronization phenomena. *Rev. Mod. Phys.* **77**(1):137–185.
+   for synchronization phenomena. _Rev. Mod. Phys._ **77**(1):137–185.
    doi:10.1103/RevModPhys.77.137
 
 7. **Reddy D.V.R., Sen A., Johnston G.L.** (1998). Time delay induced
-   death in coupled limit cycle oscillators. *Physical Review Letters*
+   death in coupled limit cycle oscillators. _Physical Review Letters_
    **80**(23):5109–5112. doi:10.1103/PhysRevLett.80.5109
 
-8. **Guckenheimer J., Holmes P.** (1983). *Nonlinear Oscillations,
-   Dynamical Systems, and Bifurcations of Vector Fields*. Springer-Verlag.
+8. **Guckenheimer J., Holmes P.** (1983). _Nonlinear Oscillations,
+   Dynamical Systems, and Bifurcations of Vector Fields_. Springer-Verlag.
    doi:10.1007/978-1-4612-1140-2
 
 9. **Daido H.** (1993). A solvable model of coupled limit-cycle oscillators
    exhibiting partial perfect synchrony and novel frequency spectra.
-   *Physica D* **69**(3–4):394–403. doi:10.1016/0167-2789(93)90102-7
+   _Physica D_ **69**(3–4):394–403. doi:10.1016/0167-2789(93)90102-7
 
 ---
 

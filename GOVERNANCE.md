@@ -3,6 +3,7 @@
 ## Project Lead
 
 **Miroslav Šotek** ([@anulum](https://github.com/anulum))
+
 - Final authority on all design decisions, releases, and roadmap
 - ORCID: [0009-0009-3560-0851](https://orcid.org/0009-0009-3560-0851)
 

@@ -186,12 +186,14 @@ Comparison with alternatives:
 | Granger causality | Directional | Causal linkages | $O(TN^2)$ VAR estimation |
 
 Advantages of $R(t)$:
+
 - Model-free (no assumed return distribution)
 - Real-time computable (no window-end effects)
 - Single scalar per timestep (easy to monitor)
 - Grounded in physics (Kuramoto theory provides interpretation)
 
 Disadvantages:
+
 - Ignores return magnitude (only phase matters)
 - No directional information
 - Hilbert phase is noisy for broadband signals
@@ -229,7 +231,7 @@ user should choose filtering appropriate to their frequency of interest.
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────┐     ┌──────────────┐
 │ Price data   │────→│ extract_phase()  │────→│ phases (T,N) │
 │ (T, N)       │     │ Hilbert transform│     └──────┬───────┘
@@ -552,32 +554,32 @@ Rust provides >10x speedup via Rayon parallelisation over time windows.
 ## 8. Citations
 
 1. **Münnix M.C., Shimada T., Schäfer R., et al.** (2012). Identifying
-   states of a financial market. *Scientific Reports* **2**:644.
+   states of a financial market. _Scientific Reports_ **2**:644.
    doi:10.1038/srep00644
 
 2. **Harmon D., de Aguiar M.A.M., Chinellato D.D., Braha D., Epstein I.R.,
    Bar-Yam Y.** (2011). Predicting economic market crises using measures
-   of collective panic. *arXiv:1102.2620*.
+   of collective panic. _arXiv:1102.2620_.
 
 3. **Kenett D.Y., Shapira Y., Madi A., Bransburg-Zabary S., Gur-Gershgoren G.,
    Ben-Jacob E.** (2012). Index Cohesive Force Analysis Reveals That the US
-   Market Became Prone to Systemic Collapses Since 2002. *PLoS ONE*
+   Market Became Prone to Systemic Collapses Since 2002. _PLoS ONE_
    **7**(2):e31144. doi:10.1371/journal.pone.0031144
 
-4. **Mantegna R.N., Stanley H.E.** (1999). *An Introduction to Econophysics:
-   Correlations and Complexity in Finance*. Cambridge University Press.
+4. **Mantegna R.N., Stanley H.E.** (1999). _An Introduction to Econophysics:
+   Correlations and Complexity in Finance_. Cambridge University Press.
    ISBN 978-0-521-62008-7.
 
-5. **Pikovsky A., Rosenblum M., Kurths J.** (2001). *Synchronization: A
-   Universal Concept in Nonlinear Sciences*. Cambridge University Press.
+5. **Pikovsky A., Rosenblum M., Kurths J.** (2001). _Synchronization: A
+   Universal Concept in Nonlinear Sciences_. Cambridge University Press.
    doi:10.1017/CBO9780511755743
 
 6. **Kritzman M., Li Y., Page S., Rigobon R.** (2011). Principal Components
-   as a Measure of Systemic Risk. *Journal of Portfolio Management*
+   as a Measure of Systemic Risk. _Journal of Portfolio Management_
    **37**(4):112–126. doi:10.3905/jpm.2011.37.4.112
 
 7. **Marchenko V.A., Pastur L.A.** (1967). Distribution of eigenvalues for
-   some sets of random matrices. *Mathematics of the USSR-Sbornik*
+   some sets of random matrices. _Mathematics of the USSR-Sbornik_
    **1**(4):457–483. doi:10.1070/SM1967v001n04ABEH001994
 
 ---

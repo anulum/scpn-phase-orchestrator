@@ -36,7 +36,7 @@ package-local review/export adapter surfaces for FMI co-simulation and hybrid
 co-compilation manifests. Run it first after any install, upgrade, or move to a
 new host.
 
-```
+```text
 spo doctor [--json-out]
 ```
 
@@ -90,7 +90,7 @@ lists for CI gating and provisioning automation.
 
 Validate a binding specification YAML file against the schema.
 
-```
+```text
 spo validate <binding_spec>
 ```
 
@@ -133,7 +133,7 @@ Resolved configuration:
 
 Run a simulation from a binding specification.
 
-```
+```text
 spo run <binding_spec> [OPTIONS]
 ```
 
@@ -168,7 +168,7 @@ spo run domainpacks/bio_stub/binding_spec.yaml --steps 500 --audit run.jsonl --s
 
 Replay an audit log and optionally verify deterministic reproducibility.
 
-```
+```text
 spo replay <audit_log> [OPTIONS]
 ```
 
@@ -201,7 +201,7 @@ Audit any early-warning detector's event-vs-null skill from a JSON scores file,
 at a matched false-alarm rate with a label-permutation p-value. Reads a local
 file and prints JSON; it never actuates, signs, or reaches the network.
 
-```
+```text
 spo audit-detector <scores_json> [OPTIONS]
 ```
 
@@ -248,7 +248,7 @@ signed/hash-linked transport envelopes, replays the ordered batch, validates the
 transport declaration, and emits one deterministic preflight bundle. It does not
 open sockets, export raw data, or permit live transport execution.
 
-```
+```text
 spo federated-transport-preflight <node_updates.jsonl> <transport.json> [--output PATH]
 ```
 
@@ -286,7 +286,7 @@ and operator approval from the deployment declaration, and emits one determinist
 preflight bundle. It does not open sockets, export raw data, or permit live
 secure-aggregation execution.
 
-```
+```text
 spo federated-secure-aggregation-preflight <commitments.jsonl> <deployment.json> [--output PATH]
 ```
 
@@ -325,7 +325,7 @@ deterministic preflight bundle. Missing prerequisites are reported as a not-read
 readiness verdict rather than an error; only malformed inputs fail closed. It does
 not open sockets, generate live noise, or permit live DP noise-service execution.
 
-```
+```text
 spo federated-dp-noise-service-preflight <request.json> <deployment.json> [--output PATH]
 ```
 
@@ -361,7 +361,7 @@ Run the deterministic offline policy-DSL mutation grammar over a compact policy-
 source and emit a review-only candidate bundle. It does not actuate, merge,
 hot-patch, or execute any mutated candidate.
 
-```
+```text
 spo evolutionary-policy-dsl-search <policy.dsl> [--generations N] [--population N] [--mutation-step F] [--output PATH]
 ```
 
@@ -375,7 +375,7 @@ spo evolutionary-policy-dsl-search <policy.dsl> [--generations N] [--population 
 Run the deterministic offline Petri-net mutation grammar over a net-like JSON
 payload (object or record array) and emit a review-only candidate bundle.
 
-```
+```text
 spo evolutionary-petri-mutation <net.json> [--generations N] [--candidates-per-generation N] [--mutation-step F] [--max-arc-weight N] [--max-token-bound N] [--output PATH]
 ```
 
@@ -389,7 +389,7 @@ spo evolutionary-petri-mutation <net.json> [--generations N] [--candidates-per-g
 Run the deterministic offline topology mutation grammar over a topology JSON with
 `nodes` and `edges` arrays and emit a review-only candidate bundle.
 
-```
+```text
 spo evolutionary-topology-mutation <topology.json> [--generations N] [--population N] [--mutation-step F] [--min-edge-weight F] [--max-edge-weight F] [--edge-add-base-weight F] [--max-add-candidates N] [--output PATH]
 ```
 
@@ -402,7 +402,7 @@ spo evolutionary-topology-mutation <topology.json> [--generations N] [--populati
 
 Assemble a review-only assurance-case bundle from audit and evidence records.
 
-```
+```text
 spo assurance-case --system NAME [OPTIONS]
 ```
 
@@ -434,7 +434,7 @@ spo assurance-case --system grid-review \
 
 Assemble a standards-shaped review package around the assurance-case bundle.
 
-```
+```text
 spo certification-evidence --system NAME --output-dir DIR [OPTIONS]
 ```
 
@@ -471,7 +471,7 @@ a local underdamped oscillator, fits a Koopman predictor, applies offline
 Koopman-MPC damping, and maps both ringdowns to PRC-028-1 / PRC-030-1 review
 evidence. It does not actuate a live plant.
 
-```
+```text
 spo koopman-mpc [--frequency-hz HZ] [--damping-ratio ZETA] [--dt S] [--horizon N] [--output PATH]
 ```
 
@@ -508,7 +508,7 @@ writes the selected channel with a SHA-256 provenance line linking the derived
 CSV back to the source capture. The derived CSV is then screened with
 `spo pmu-ringdown`.
 
-```
+```text
 spo pmu-ieee-adapt <csv_path> <output_path> [--nominal-frequency-hz HZ] [--plausible-band-hz HZ] [--time-column NAME] [--frequency-column NAME]
 ```
 
@@ -552,7 +552,7 @@ best-fit uniform grid, so a capture exported with decimal-rounded timestamps is
 accepted. The record keeps both the raw capture rate and the post-decimation
 analysis rate.
 
-```
+```text
 spo pmu-ringdown <csv_path> --event-id ID --captured-at TIMESTAMP --signal-source LABEL [--nominal-frequency-hz HZ] [--detrend MODE] [--analysis-rate-hz HZ] [--output PATH]
 ```
 
@@ -590,7 +590,7 @@ review-only PRC-029 voltage/frequency screening tables, and writes a
 hash-sealed `scpn_ibr_ride_through_prc029_audit_v1` record when `--output` is
 set. It does not actuate or certify compliance.
 
-```
+```text
 spo ibr-ride-through <csv_path> --event-id ID --captured-at TIMESTAMP --signal-source LABEL [--ibr-category other_ibr|ac_wind] [--output PATH]
 ```
 
@@ -627,7 +627,7 @@ claim boundary, content hash, and source-file SHA-256 before writing
 `scpn_power_grid_prc_audit_bundle_v1`. It is a packaging surface only: it does
 not re-screen data, actuate, or certify compliance.
 
-```
+```text
 spo power-grid-prc-bundle --bundle-id ID --created-at TIMESTAMP --operator-context TEXT --dvoc-evidence PATH --pmu-ringdown PATH --ibr-ride-through PATH [--output PATH]
 ```
 
@@ -662,7 +662,7 @@ spo power-grid-prc-bundle \
 
 Scaffold a new domainpack directory with starter files.
 
-```
+```text
 spo scaffold <name>
 spo scaffold <name> --llm --description "..."
 spo scaffold <name> --llm --description "..." --llm-response-json proposal.json
@@ -676,7 +676,7 @@ spo scaffold <name> --llm --description "..." --llm-response-json proposal.json
 
 **Creates:**
 
-```
+```text
 domainpacks/<name>/
     binding_spec.yaml
     README.md
@@ -702,7 +702,7 @@ validated before any domainpack files are written.
 
 Generate a coherence summary from an audit log.
 
-```
+```text
 spo report <audit_log> [OPTIONS]
 ```
 
@@ -733,7 +733,7 @@ spo report run.jsonl --json-out > summary.json
 
 Generate a human-readable explanation report from an audit log.
 
-```
+```text
 spo explain <audit_log> [OPTIONS]
 ```
 
@@ -766,7 +766,7 @@ spo explain run.jsonl --markdown-out explain.md --pdf-out explain.pdf
 
 Start the QueueWaves cascade failure detection server.
 
-```
+```text
 spo queuewaves serve [OPTIONS]
 ```
 
@@ -792,7 +792,7 @@ Run a one-shot health check: fetch each configured service's recent history
 from Prometheus with one range query, run the phase pipeline, and report
 anomalies.
 
-```
+```text
 spo queuewaves check [OPTIONS]
 ```
 

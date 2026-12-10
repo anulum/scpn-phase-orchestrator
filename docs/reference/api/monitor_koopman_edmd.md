@@ -22,7 +22,9 @@ Koopman operator theory lifts a nonlinear controlled system
 Mode Decomposition with control (Korda & Mezić 2018) fits that lifted linear
 system from snapshot triples `(x_i, u_i, y_i)` with `y_i = f(x_i, u_i)`:
 
-    z_{k+1} = A z_k + B u_k,        x̂_k = C z_k,        z_0 = ψ(x_0),
+```text
+z_{k+1} = A z_k + B u_k,        x̂_k = C z_k,        z_0 = ψ(x_0),
+```
 
 with `A ∈ ℝᴺˣᴺ`, `B ∈ ℝᴺˣᵐ`, `C ∈ ℝⁿˣᴺ`.
 
@@ -31,14 +33,18 @@ with `A ∈ ℝᴺˣᴺ`, `B ∈ ℝᴺˣᵐ`, `C ∈ ℝⁿˣᴺ`.
 The matrices minimise the lifted one-step residual and the reconstruction
 residual (Korda eq. 17 and eq. 20):
 
-    [A, B] = argmin Σ_i ‖ψ(y_i) − A ψ(x_i) − B u_i‖²
-    C      = argmin Σ_i ‖x_i − C ψ(x_i)‖²
+```text
+[A, B] = argmin Σ_i ‖ψ(y_i) − A ψ(x_i) − B u_i‖²
+C      = argmin Σ_i ‖x_i − C ψ(x_i)‖²
+```
 
 Both are solved in closed form through Tikhonov-regularised normal equations
 (row-major snapshot convention, `X_lift` is `K×N`):
 
-    (ΦᵀΦ + ρI) [Aᵀ; Bᵀ] = Φᵀ Y_lift,     Φ = [X_lift | U]
-    (X_liftᵀ X_lift + ρI) Cᵀ = X_liftᵀ X
+```text
+(ΦᵀΦ + ρI) [Aᵀ; Bᵀ] = Φᵀ Y_lift,     Φ = [X_lift | U]
+(X_liftᵀ X_lift + ρI) Cᵀ = X_liftᵀ X
+```
 
 The ridge `ρ ≥ 0` keeps the Gram matrices well-posed. When the dictionary
 contains the state coordinates, `C` reduces to the selection `[I, 0]` and the

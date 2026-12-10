@@ -662,27 +662,27 @@ on Python.
 ## 10. References
 
 * Benettin, G., Galgani, L., Giorgilli, A., Strelcyn, J.-M. (1980).
-  *Lyapunov characteristic exponents for smooth dynamical systems
-  and for Hamiltonian systems; a method for computing all of them.*
+  _Lyapunov characteristic exponents for smooth dynamical systems
+  and for Hamiltonian systems; a method for computing all of them._
   Meccanica **15**, 9–30.
-* Shimada, I., Nagashima, T. (1979). *A numerical approach to
-  ergodic problem of dissipative dynamical systems.* Progress of
+* Shimada, I., Nagashima, T. (1979). _A numerical approach to
+  ergodic problem of dissipative dynamical systems._ Progress of
   Theoretical Physics **61** (6), 1605–1616.
-* Pikovsky, A., Politi, A. (2016). *Lyapunov Exponents: A Tool to
-  Explore Complex Dynamics.* Cambridge University Press.
-* van Hemmen, J. L., Wreszinski, W. F. (1993). *Lyapunov function for
-  the Kuramoto model of nonlinearly coupled oscillators.* Journal of
+* Pikovsky, A., Politi, A. (2016). _Lyapunov Exponents: A Tool to
+  Explore Complex Dynamics._ Cambridge University Press.
+* van Hemmen, J. L., Wreszinski, W. F. (1993). _Lyapunov function for
+  the Kuramoto model of nonlinearly coupled oscillators._ Journal of
   Statistical Physics **72** (1–2), 145–166.
 * Daniel, J. W., Gragg, W. B., Kaufman, L., Stewart, G. W. (1976).
-  *Reorthogonalisation and stable algorithms for updating the
-  Gram-Schmidt QR factorisation.* Mathematics of Computation **30**
+  _Reorthogonalisation and stable algorithms for updating the
+  Gram-Schmidt QR factorisation._ Mathematics of Computation **30**
   (136), 772–795.
-* Kuramoto, Y. (1984). *Chemical Oscillations, Waves, and Turbulence.*
+* Kuramoto, Y. (1984). _Chemical Oscillations, Waves, and Turbulence._
   Springer Series in Synergetics **19**.
-* Sakaguchi, H., Kuramoto, Y. (1986). *A soluble active rotator model
-  showing phase transitions via mutual entrainment.* Progress of
+* Sakaguchi, H., Kuramoto, Y. (1986). _A soluble active rotator model
+  showing phase transitions via mutual entrainment._ Progress of
   Theoretical Physics **76** (3), 576–581.
-* Schreiber, T. (2000). *Measuring information transfer.* Physical
+* Schreiber, T. (2000). _Measuring information transfer._ Physical
   Review Letters **85** (2), 461.
 
 ---

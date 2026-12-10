@@ -98,7 +98,7 @@ No Python installation is required after the WASM package has been built.
 
 When deployed via GitHub Pages, the hosted demo target is:
 
-```
+```text
 https://anulum.github.io/scpn-phase-orchestrator/demo/
 ```
 
@@ -119,7 +119,7 @@ python -m http.server 8080
 
 Then open:
 
-```
+```text
 http://localhost:8080/spo-kernel/crates/spo-wasm/example/index.html
 ```
 

@@ -11,7 +11,7 @@ For a symmetric **bimodal** Lorentzian frequency law (two peaks at `±ω₀`, ha
 the incoherent state loses stability at `K_c = 4Δ`, and for `ω₀ > K/4` the fundamental
 eigenvalue is **complex** (Martens et al. 2009, via the Ott–Antonsen reduction):
 
-```
+```text
 λ_±(K) = K/4 − Δ ± √((K/4)² − ω₀²),   Re(λ) = K/4 − Δ,   Ω = √(ω₀² − (K/4)²).
 ```
 

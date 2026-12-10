@@ -1,10 +1,12 @@
 # `scpn_phase_orchestrator.nn.stuart_landau_layer` contract
 
 Purpose:
+
 - Provide differentiable phase-plus-amplitude oscillator evolution for the
   runtime neural layer surface.
 
 Public contract:
+
 1. `StuartLandauLayer.__call__(phases, amplitudes)` returns
    `(final_phases, final_amplitudes)` with unchanged oscillator dimension.
 2. `forward_with_trajectory(...)` returns
@@ -13,6 +15,7 @@ Public contract:
 3. `sync_score(...)` and `mean_amplitude(...)` return finite scalar summaries.
 
 Verification:
+
 - `tests/test_stuart_landau_nn.py::TestStuartLandauLayer::test_forward_shapes`
 - `tests/test_stuart_landau_nn.py::TestStuartLandauLayer::test_trajectory`
 - `tests/test_stuart_landau_nn.py::TestStuartLandauLayer::test_mean_amplitude_is_finite_scalar`
@@ -49,6 +52,7 @@ The trajectory contract also prevents silent replay mismatches: every training,
 validation, or audit run can be aligned on both phase and amplitude timelines.
 
 ## Practical deployment implication
+
 - This contract is the first gate for adding amplitude-aware control into an established phase-only pipeline.
 - It is intended to keep training, replay, and policy optimization paths shape-compatible.
 - Use this interface when controllers need explicit damping and growth signals in addition to phase state.

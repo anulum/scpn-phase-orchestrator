@@ -5,11 +5,12 @@
 Yoshiki Kuramoto (1975) proposed the simplest model of synchronization
 in a population of coupled oscillators:
 
-```
+```text
 dθ_i/dt = ω_i + (K/N) Σ_{j=1}^N sin(θ_j - θ_i)
 ```
 
 where:
+
 - θ_i ∈ [0, 2π): phase of oscillator i
 - ω_i: natural frequency (drawn from distribution g(ω))
 - K: global coupling strength
@@ -19,7 +20,7 @@ where:
 
 The complex order parameter z = R·exp(iΨ) summarizes the collective state:
 
-```
+```text
 z = (1/N) Σ_{j=1}^N exp(iθ_j)
 ```
 
@@ -28,7 +29,7 @@ z = (1/N) Σ_{j=1}^N exp(iθ_j)
 
 The Kuramoto model can be rewritten using z:
 
-```
+```text
 dθ_i/dt = ω_i + K·R·sin(Ψ - θ_i)
 ```
 
@@ -41,13 +42,13 @@ to both K and R. This creates a positive feedback loop: partial sync
 For a symmetric unimodal frequency distribution g(ω), there exists a
 critical coupling K_c below which the incoherent state (R = 0) is stable:
 
-```
+```text
 K_c = 2 / (π · g(0))
 ```
 
 For Lorentzian g(ω) with half-width Δ centered at ω₀:
 
-```
+```text
 K_c = 2Δ
 ```
 
@@ -58,7 +59,7 @@ Above K_c, the order parameter grows as R ~ √(K - K_c).
 For Lorentzian frequency distributions, the infinite-N Kuramoto model
 reduces exactly to a single complex ODE (Ott & Antonsen, 2008):
 
-```
+```text
 dz/dt = -(Δ + iω₀)z + (K/2)(z - |z|²z)
 ```
 
@@ -78,31 +79,39 @@ classic form above: to reproduce a uniform global coupling of strength `K`, set 
 normalisation is therefore the caller's responsibility, not applied implicitly.
 
 ### Sakaguchi-Kuramoto (Phase Lags)
-```
+
+```text
 dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j - θ_i - α_ij)
 ```
+
 The phase lag α_ij models transport delays or asymmetric coupling.
 
 ### Stuart-Landau (Amplitude Dynamics)
-```
+
+```text
 dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j - θ_i)
 dr_i/dt = (μ_i - r_i²)r_i + ε Σ_j K^r_ij r_j cos(θ_j - θ_i)
 ```
+
 Adds amplitude r_i with Hopf bifurcation: μ > 0 → r → √μ (active),
 μ < 0 → r → 0 (quiescent).
 
 ### Simplicial (Higher-Order)
-```
+
+```text
 dθ_i/dt = ω_i + (σ₁/N) Σ_j K_ij sin(θ_j - θ_i)
                 + (σ₂/N²) Σ_{j,k} sin(θ_j + θ_k - 2θ_i)
 ```
+
 3-body interactions produce explosive (first-order) synchronization
 transitions (Gambuzza et al. 2023, Nature Physics).
 
 ### Inertial (Second-Order)
-```
+
+```text
 m_i θ̈_i + d_i θ̇_i = P_i + Σ_j K_ij sin(θ_j - θ_i)
 ```
+
 The swing equation for power grid stability. Inertia m_i represents
 rotating mass of generators.
 
@@ -111,7 +120,7 @@ rotating mass of generators.
 The Synchrony Alignment Function (Skardal & Taylor, 2016) provides a
 closed-form approximation of R from the Laplacian eigenstructure of K:
 
-```
+```text
 R ≈ 1 - (1/2N) Σ_{j=2}^N λ_j⁻² ⟨v^j, ω⟩²
 ```
 
@@ -123,7 +132,7 @@ integration (10x faster).
 
 Given observed phases θ_i(t), infer K and ω by minimising:
 
-```
+```text
 L(K, ω) = Σ_t (1 - cos(θ_predicted(t) - θ_observed(t))) + λ·‖K‖₁
 ```
 

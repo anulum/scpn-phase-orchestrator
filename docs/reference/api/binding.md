@@ -9,7 +9,7 @@ the complete interface between a domain and the phase dynamics engine.
 The binding system is the **configuration layer** of the SPO pipeline.
 It is loaded once at startup and configures all downstream subsystems:
 
-```
+```text
 binding_spec.yaml
        │
        ↓
@@ -34,7 +34,7 @@ to actuate.
 
 The binding system is the first stage of the SPO pipeline:
 
-```
+```text
 Domain Data ─► binding_spec.yaml ─► Loader ─► Validator ─► BindingSpec
                                                               │
                                                     Oscillator Extractors
@@ -514,7 +514,7 @@ Topos-oriented semantic binding helpers for categorical validation surfaces.
 
 Every binding spec carries a `validation_tier` (`scaffold`, `partial`, or
 `externally_validated`; see `VALID_VALIDATION_TIERS` in
-[`binding.types`](#scpn_phase_orchestrator.binding.types)) recording how much
+[`binding.types`](#types)) recording how much
 external evidence the scaffold carries. A binding is a reusable scaffold, not a
 validated detector, so `scaffold` is the honest default; a pack is promoted only
 with a citable evidence trail. These helpers let a Studio Hub select a single tier

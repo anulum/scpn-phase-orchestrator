@@ -58,7 +58,7 @@ All methods return `Path` to the saved figure.
 
 ## Pipeline integration
 
-```
+```text
 AuditLogger.log_step() ──→ audit.jsonl
                                 │
                                 ↓

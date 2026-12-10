@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 — Markdown files are checked by pymarkdown, at commit and in CI
+
+- A `pymarkdown scan` hook (pymarkdownlnt 0.9.42, from the hash-locked `requirements/precommit-tools.txt`) checks
+  every Markdown file against the rules in `.pymarkdown.yml`, the same rules as the project's other repositories:
+  line length and the first-line heading rule are off, and inline HTML is limited to a short list of elements.
+  `tests/test_markdown_lint_policy.py` pins the hook, its exclusions, the rules and the lock.
+- Two files are not checked: the documentation home page, a Material for MkDocs layout with front matter, an HTML
+  hero and a card grid, and the JOSS manuscript, which uses the venue's format.
+- The existing pages were brought into line. Most changes are blank lines around headings, lists and code blocks,
+  a `text` language on diagram, formula and usage blocks, and one emphasis style per file. A render comparison
+  with CommonMark and with the documentation site's Markdown extensions checked every change; the visible text
+  is unchanged apart from the repairs below.
+  - The SSGF page wrote `\theta` and `\tau` with a tab in place of the backslash, which broke two formulas.
+  - Display equations in six API pages and the neural-network reference had lines starting with `+` or `-`,
+    read as list items, which broke the equation on GitHub. The operator now ends the line before.
+  - Wrapped lines that began with `+` rendered as nested list items and lost the `+` (four changelog entries,
+    the Stuart-Landau page and the CHB-MIT example).
+  - `__init__.py` in an audit heading rendered as bold "init"; it is now set as code.
+  - The plasticity formula in the validation report is set as code, so its `*` signs stay multiplication.
+  - The FAQ and plugin pages skipped a heading level, and the dependency-lock page had a second title.
+  - On the documentation site, a sentence followed by a list had run into one paragraph; these lists now render
+    as lists.
+  - The binding page linked to an anchor that only the documentation build creates. It now links to its "Types"
+    section, which works on GitHub too.
+  - The key-id description reads "the first 16 hex digits of `sha256(key)`", which the checker no longer
+    mistakes for a reversed link.
+- Releases 1.6.0, 1.5.0 and 0.5.8 listed a category more than once. Each category now appears once, with every
+  entry kept in its original order.
+
 ### Changed — 2026-12-09 — TOML files are formatted by toml-sort, checked at commit and in CI
 
 - A `toml-sort --check` hook (0.26.0, from the hash-locked `requirements/precommit-tools.txt`) checks every TOML
@@ -567,59 +596,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their `Raises`, `Parameters` and `Returns` sections, which the public API
   docstring contract test requires.
 
-### Security
-
-- `audit_qpu_target_readiness()` trusted the manifest it was given: a manifest
-  edited to read `co_simulation_parity_passed`, with its digest left stale or
-  recomputed, produced `ready_not_executed`. It now refuses a manifest that does
-  not hash to its `manifest_sha256`, and rebuilds the manifest from its own
-  couplings, frequencies, step and requested evolution, rerunning the program
-  checks and the operator parity; a manifest unequal to its rebuild is refused.
-  A manifest whose permissions were switched on is refused rather than graded.
-- New `import_scpn_upde_edge_v2()` and `read_scpn_upde_import_v2()`: the v2
-  record states `input_admitted`, carries the nested `compiler_status`, and binds
-  `compiler_manifest_sha256` into `import_sha256`, which the v1 record leaves
-  out. The reader rebuilds the embedded manifest like the readiness audit, binds
-  the record to that rebuild, and requires exactly the v2 fields with the
-  accepted edge schema, scope, a SHA-256 `edge_sha256` and the manifest's
-  register size, so a record bound to another manifest is refused. (Corrected:
-  this establishes consistency, not authenticity; the diagonal of K and pairs
-  whose average yields no term are bound only by `import_sha256`, and the whole
-  K is authenticated by re-importing the source edge.) The v1 record
-  and its status stay as released.
-- The v2 record also carries the admitted coupling matrix as `coupling_knm`,
-  inside `import_sha256`. The reader rebuilds the compiler manifest from that
-  matrix, so the matrix is bound to the emitted program, and returns a
-  `CouplingState` rehydrated from it. A carried `coupling_state` is compared
-  field by field, including the amplitude coupling `knm_r` and array dtypes, and
-  a differing one or a subclass is refused. `encode_scpn_upde_import_v2()`,
-  exported from `scpn_phase_orchestrator.adapters`, writes the verified record's
-  portable canonical bytes without the live `coupling_state`.
-- The rebuild checks the manifest's own data before allocating: the frequency
-  terms must number `n_qubits`, the coupling terms may not exceed the pairs, and
-  each pair must satisfy `0 <= source < target < n_qubits`. A value canonical
-  JSON cannot hold is refused as a `ValueError`.
-
-### Repository hygiene
-
-- `tools/check_push_private_paths.sh` refuses a push that carries coordination
-  records, session logs, agent instruction and rules files, or files under
-  the private coordination, memory, shared-agent and internal-documentation
-  directories or an agent state directory.
-  Directory names match in any letter case and the last path segment counts,
-  so a symlink or submodule named like a private directory is refused too.
-  It reads every commit of the pushed range and every pushed tip, so a file
-  that one commit adds and a later commit deletes is still refused. Merge
-  commits are compared with each parent. Any git or input error refuses the
-  push.
-- The tracked pre-push hook runs the guard before its other checks. The
-  security-assurance CI category runs it as the `private-paths` job over the
-  pushed or pull-request range and the tree of the checked-out head; when
-  the previous tip cannot be read, as after a force-push, it reads the whole
-  history of the head.
-
-### Fixed
-
 - **The quantum edge compiler now implements the Hamiltonian it claims.**
   `QuantumControlBridge.build_quantum_compiler_manifest()` emitted
   `rz(omega*dt)`, `rxx(K*dt)` and `ryy(K*dt)`. For scpn-quantum-control's
@@ -683,6 +659,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The install-profile guard now checks the separate-product extras against that
   dated record and refuses the retired `scpn-fusion-core` name in `pyproject.toml`,
   in the uv configuration and in the availability table.
+
+### Security
+
+- `audit_qpu_target_readiness()` trusted the manifest it was given: a manifest
+  edited to read `co_simulation_parity_passed`, with its digest left stale or
+  recomputed, produced `ready_not_executed`. It now refuses a manifest that does
+  not hash to its `manifest_sha256`, and rebuilds the manifest from its own
+  couplings, frequencies, step and requested evolution, rerunning the program
+  checks and the operator parity; a manifest unequal to its rebuild is refused.
+  A manifest whose permissions were switched on is refused rather than graded.
+- New `import_scpn_upde_edge_v2()` and `read_scpn_upde_import_v2()`: the v2
+  record states `input_admitted`, carries the nested `compiler_status`, and binds
+  `compiler_manifest_sha256` into `import_sha256`, which the v1 record leaves
+  out. The reader rebuilds the embedded manifest like the readiness audit, binds
+  the record to that rebuild, and requires exactly the v2 fields with the
+  accepted edge schema, scope, a SHA-256 `edge_sha256` and the manifest's
+  register size, so a record bound to another manifest is refused. (Corrected:
+  this establishes consistency, not authenticity; the diagonal of K and pairs
+  whose average yields no term are bound only by `import_sha256`, and the whole
+  K is authenticated by re-importing the source edge.) The v1 record
+  and its status stay as released.
+- The v2 record also carries the admitted coupling matrix as `coupling_knm`,
+  inside `import_sha256`. The reader rebuilds the compiler manifest from that
+  matrix, so the matrix is bound to the emitted program, and returns a
+  `CouplingState` rehydrated from it. A carried `coupling_state` is compared
+  field by field, including the amplitude coupling `knm_r` and array dtypes, and
+  a differing one or a subclass is refused. `encode_scpn_upde_import_v2()`,
+  exported from `scpn_phase_orchestrator.adapters`, writes the verified record's
+  portable canonical bytes without the live `coupling_state`.
+- The rebuild checks the manifest's own data before allocating: the frequency
+  terms must number `n_qubits`, the coupling terms may not exceed the pairs, and
+  each pair must satisfy `0 <= source < target < n_qubits`. A value canonical
+  JSON cannot hold is refused as a `ValueError`.
+
+### Repository hygiene
+
+- `tools/check_push_private_paths.sh` refuses a push that carries coordination
+  records, session logs, agent instruction and rules files, or files under
+  the private coordination, memory, shared-agent and internal-documentation
+  directories or an agent state directory.
+  Directory names match in any letter case and the last path segment counts,
+  so a symlink or submodule named like a private directory is refused too.
+  It reads every commit of the pushed range and every pushed tip, so a file
+  that one commit adds and a later commit deletes is still refused. Merge
+  commits are compared with each parent. Any git or input error refuses the
+  push.
+- The tracked pre-push hook runs the guard before its other checks. The
+  security-assurance CI category runs it as the `private-paths` job over the
+  pushed or pull-request range and the tree of the checked-out head; when
+  the previous tip cannot be read, as after a force-push, it reads the whole
+  history of the head.
 
 ### Tests
 
@@ -755,53 +782,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `branch_action_sets` paths converted the actions to a tuple first, so `None`
   escaped as a `TypeError`.
 
-### Changed
-
-- The Python floor is now 3.11.5 (`requires-python = ">=3.11.5,<3.14"`).
-  Every patched release of the transitive `soupsieve` (3.0.2 and later)
-  requires Python 3.11.5, so an older 3.11 interpreter could only resolve the
-  vulnerable 2.10. `spo doctor` compares the micro version too and reports the
-  window as `>=3.11.5,<3.14`. `uv.lock` no longer carries the separate
-  pre-3.11.5 resolution.
-
-### Security
-
-- The release container builds and scans clean again. Its base image
-  `python:3.13-slim` moves to the current digest; the rustup 1.29.1 installer
-  is fetched from its versioned archive path, because the unversioned path now
-  serves rustup 1.29.3 and failed the pinned checksum; and the production stage
-  removes pip, whose vendored msgpack, urllib3 and setuptools carry fixed HIGH
-  advisories that the release scan reported. Trivy and Grype pass on a local
-  build with the release workflow's thresholds.
-- The Studio lock audit failed from 2026-11-24: its one exception, picomatch
-  GHSA-fc5q-39xc-vjpf (granted 2026-11-17), expired that day, and the gate
-  fails on an expired exception even when the lock is clean. The advisory was
-  withdrawn on 2026-11-18, and `pnpm audit` (pnpm 11.25.0) reports no advisory
-  for `studio-web/pnpm-lock.yaml`. The exceptions file is now empty, so any new
-  advisory fails the audit until the owner grants a new exception.
-- The Studio frontend lock audit runs through `tools/pnpm_audit_gate.py`.
-  It fails on every advisory except one covered by an owner-granted exception
-  in `.github/npm-audit-exceptions.json`: at most seven days, for one advisory
-  in one package installed as a development dependency only. The one exception,
-  granted 2026-11-17 and expiring 2026-11-24, is picomatch GHSA-fc5q-39xc-vjpf
-  (ReDoS; every release through 4.0.7 is affected and none is patched), which
-  `studio-web` reaches only through vite and vitest.
-- `soupsieve` 4.0 (GHSA-mmhr-3c5m-f64f, GHSA-6655-6qjp-jx7x,
-  GHSA-7g44-g9rc-x53w) and `tornado` 6.6.1 (GHSA-5cjw-f85j-cv6r) in the five
-  development locks and in `uv.lock`. Both are development and notebook
-  dependencies; the runtime and server locks do not contain them.
-- Python 3.10 is no longer supported anywhere in the project; the floor is
-  3.11. The main package already required `>=3.11`. The `spo-kernel` Rust
-  extension now builds with `pyo3/abi3-py311` (one `cp311-abi3` wheel per
-  platform) and requires Python `>=3.11`. The native test fixture follows.
-  `tools/capability_manifest.py` drops its `tomli` fallback and uses the
-  standard-library `tomllib`.
-- The Studio web panel shares `react` and `react-dom` 19.3.1 as singletons,
-  the version the SCPN Studio Hub now pins. `@types/react` and
-  `@types/react-dom` stay at 19.3.0, the newest published.
-
-### Fixed
-
 - A live audit stream that stops inside a frame is no longer waited on in
   silence. `iter_event_stream` (and so `tail_event_stream` and `spo watch`)
   issues one `AuditStreamTornTailWarning` when the same incomplete tail stays
@@ -870,255 +850,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A closed stream that ends inside a frame is still refused. This failed
   `test_tail_of_a_valid_stream_verifies` on macOS in CI run 41080725056.
 
-### Changed
-
-- `PrometheusEvidenceSource` is a `typing.Protocol`. Any object with a
-  `to_audit_record()` method, such as `DigitalTwinOperatorEvidence`, now
-  type-checks as evidence for the Prometheus exporters, matching what they
-  already accepted at runtime. The protocol itself cannot be instantiated. A
-  subclass that leaves `to_audit_record()` unimplemented is rejected by
-  mypy, and at runtime the exporter refuses its result.
-- `winding_numbers` and `winding_vector` take `backend=`, and the new
-  `winding_backend(backend)` names the owner; a named owner that is absent
-  or whose call fails raises `RuntimeError` instead of falling back, and an
-  unknown name raises `ValueError`. The substitute (a fake
-  dispatcher) is replaced by the real Rust, Mojo, Julia, Go and Python
-  owners, checked against a plain-loop `math.remainder`/`math.fsum` oracle
-  with profiled owner calls and child-process profiles.
-- `upde_run` and `upde_run_omega_schedule` (in `upde._run` and the
-  `upde.engine` facade) take `backend=`, and the new
-  `upde_run_backend(slot, backend)` names the owner of the `"step"` or
-  `"schedule"` slot. A named owner that is absent, has no kernel for the
-  slot (WebGPU has no schedule kernel) or fails for want of a symbol raises
-  `RuntimeError`; an unknown name raises `ValueError`; `"auto"` keeps the
-  fallback chain. The substitutes (fake dispatchers, loaders,
-  `spo_kernel` steppers and Go probes) are replaced by the real Rust,
-  Mojo, Julia, Go and Python owners. They are checked against plain-loop
-  Euler, RK4 and Dormand–Prince 5(4) oracles, profiled owner calls, real
-  loader-cache counts, and child-process resolver profiles with owners
-  genuinely absent.
-- The UPDE Julia runtime probe test no longer injects a fake `juliacall`
-  module. It calls `require_juliacall_main()` on the real installation: with
-  `juliacall` present the result is the imported module itself and its
-  `Main` evaluates `sum(1:10)`; without it the probe raises `ImportError`.
-- `phase_transfer_entropy` and `transfer_entropy_matrix` take `backend=`,
-  and the new `transfer_entropy_backend(slot, backend)` names the owner; a
-  named owner that is absent, lacks the kernel or fails raises
-  `RuntimeError`. The Mojo tolerance now follows the resolved owner instead
-  of `ACTIVE_BACKEND`. The substitutes (a fake dispatcher, a
-  fake `spo_kernel`, fake kernels under a forced backend) are replaced by
-  every installed owner and the compiled Rust loader against an independent
-  `bisect`/`Counter` oracle (`tests/transfer_entropy_oracle.py`). A
-  resolution test left its stand-in Rust kernels in the module cache for
-  later tests; it now isolates the cache.
-- `te_adapt_coupling` takes `backend=`, and the new `te_adapt_backend()`
-  names the owner of the coupling update; naming Rust without its kernel
-  raises `RuntimeError`. The substitutes (a forced Rust
-  flag with a fake kernel, a fake transfer-entropy matrix) are replaced by
-  both owners applying the update law to the real transfer-entropy matrix
-  of a driven four-oscillator history.
-- The swarmalator loader tests no longer install fake
-  `spo_kernel`, `juliacall` or backend modules. They run one step of the
-  real Rust, Mojo, Julia and Go kernels in 2-D and 3-D against a plain-loop
-  O'Keeffe–Hong–Strogatz oracle.
-- `SplittingEngine` takes `backend=`, and the new `splitting_backend()`
-  names the owner; a named owner that is absent or fails raises
-  `RuntimeError`, and a named native owner refuses a negative `dt`. The substitutes (fake dispatchers, loaders, modules and probe
-  timings) are replaced by the real owners and loaders checked against a
-  plain-loop Strang oracle (drift, RK4 coupling, drift), real loader-cache
-  counts and the real resolver.
-- The spectral loader, cache and fast-path tests no longer
-  force the active backend or use fake loaders, modules or a fake Rust
-  bundle. They run the real Mojo, Julia and Go primitives and the compiled
-  Rust bundle on a weighted path graph, whose Laplacian spectrum
-  `2w(1 − cos(πk/n))` and Fiedler vector `cos(π(j + ½)/n)` are known in
-  closed form; real loader runs are counted with `cProfile`, and with Rust
-  active each derived metric is shown to call its compiled fast path once.
-- The spatial-modulator loader and adapter tests no longer
-  patch preflights, install a fake `spo_kernel` or feed fake Go, Julia and
-  Mojo runtimes. They run the real Rust, Mojo, Julia and Go kernels and
-  direct adapters on every decay form against a plain-loop oracle built on
-  `math.dist`; the now unused fake runtimes are removed.
-- The simplicial loader tests and the Go loader test no
-  longer install fake `spo_kernel`, `juliacall` or backend modules. They run
-  the real Rust, Mojo, Julia and Go kernels, with and without phase lags,
-  against an oracle that writes the 3-body term as the double sum
-  `(σ₂/N²) Σⱼₖ sin(θⱼ + θₖ − 2θᵢ)` instead of the module's `2·Sᵢ·Cᵢ` identity.
-- `OttAntonsenReduction` takes `backend=`, and the new `reduction_backend()`
-  names the owner of the integration; a named owner that is absent raises
-  `RuntimeError`. The substitutes (forced scalar flags, fake
-  kernels, fake loader modules and a module reload that left Rust disabled
-  for later tests) are replaced by the real loaders and helpers checked
-  against the analytic OA solution `z(t) = R(t)·exp(i(ψ₀ − ω₀ t))` with the
-  logistic amplitude, and by the analytic steady state.
-- `recurrence_matrix` and `cross_recurrence_matrix` take `backend=`, and
-  the new `recurrence_backend(slot, backend)` names the owner; a named owner
-  that is absent, lacks the kernel or fails raises `RuntimeError`. The substitutes (a fake dispatcher and a fake `spo_kernel`)
-  are replaced by every installed owner and the compiled Rust loader,
-  checked against plain-loop Euclidean and S¹-chord distance oracles.
-- The coupling-reduction test no longer forces the Rust flag and
-  installs a fake kernel. It profiles the real `reduce_coupling` call, which
-  reaches the compiled `reduce_coupling_rust` exactly when `spo_kernel` is
-  installed, and checks the restored square matrix element by element.
-- `poincare_section`, `return_times` and `phase_poincare` take `backend=`,
-  and the new `poincare_backend(slot, backend)` names the owner; a named
-  owner that is absent, lacks the kernel or fails raises `RuntimeError`.
-  The substitutes (a fake dispatcher and a fake `spo_kernel`)
-  are replaced by every installed owner on a helix and a wrapping phase
-  history against plain-loop crossing oracles, and by the compiled Rust
-  loader's padded outputs on hand-computed crossings.
-- The PID Rust loader test no longer installs a fake `spo_kernel`.
-  It runs the compiled kernel on a seeded phase history at 4 and 8 bins and
-  checks redundancy and synergy against an independent Williams & Beer
-  oracle built from `cmath` phases and `collections.Counter` frequencies.
-- The direct order-parameter adapter test no longer injects
-  outputs into fake Go, Julia and Mojo runtimes. It runs the real adapters
-  on phases whose mean phasor lies below the real axis and checks R, PLV,
-  layer coherence and a mean phase canonicalised into [0, 2π) against
-  `cmath` oracles.
-- `compute_order_parameter`, `compute_plv` and `compute_layer_coherence`
-  take `backend=`, and the new `order_params_backend(slot, backend)` names
-  the owner; a named owner that is absent or lacks the kernel raises
-  `RuntimeError`. The substitute (fake kernels under a forced Rust
-  flag) is replaced by every installed owner on strided input against
-  `cmath` oracles. The fall-through test keeps its stand-in owner,
-  now documented as the justified negative contract: no shipped owner lacks
-  a kernel.
-- The order-parameter loader, probe, cache and resolver tests
-  no longer use fake `spo_kernel` symbols, a fake Python kernel, fake
-  loaders or a patched resolver. They run the compiled Rust kernels against
-  `cmath` oracles for R, ψ, PLV and layer coherence, profile the Python probe
-  (one call, finite time), count real loader runs on a cold cache, and check
-  that resolution lists exactly the working real loaders before Python.
-- `ordinal_pattern_sequence` and `transition_entropy` take `backend=`, and
-  the new `opt_entropy_backend(slot, backend)` names the owner; a named
-  owner that is absent, lacks the kernel or fails raises `RuntimeError`.
-  The substitute (a fake dispatcher) is replaced by calls into every
-  installed owner, with tie-heavy series, against an independent oracle
-  that indexes each window's rank permutation in the lexicographic list of
-  permutations and counts transition pairs with `collections.Counter`.
-- `phase_distance_matrix` and `compute_npe` take `backend=`, and the new
-  `npe_backend(slot, backend)` names the owner; a named owner that is
-  absent, lacks the kernel or fails raises `RuntimeError`. The substitutes (a fake dispatcher) are replaced by calls into every
-  installed owner, checked against a plain circular-distance oracle and an
-  independent Prim-MST persistent-entropy oracle at three filtration radii.
-  The documented way to force an owner is now `backend=` instead of
-  reassigning `ACTIVE_BACKEND`.
-- The chimera and AttnRes Julia loaders probe the `juliacall` runtime
-  before using their cached side-file module, as every other Julia loader
-  does. A partial `juliacall` (no `Main`) was accepted once the side file had
-  been loaded, so the partial-runtime contract failed on hosts with Julia
-  installed. The runtime-probe test no longer installs a stub: it
-  checks that the probes return the live `juliacall` module, whose `Main`
-  evaluates Julia, or raise `ImportError` without it.
-- The regime-classifier test no longer installs a fake
-  `spo_kernel`; it profiles the real call, which reaches the compiled
-  `detect_regimes_rust` exactly when `spo_kernel` is installed, and checks
-  the threshold law including values just inside each threshold. The
-  loader-cache test no longer feeds a fake loader; two public calls
-  per installed owner on a cold cache run the real loader exactly once.
-- `market_order_parameter` and `market_plv` take `backend=`, and the new
-  `market_backend()` names the owner; a named owner that is absent raises
-  `RuntimeError`. The substitutes (fake loaders, a fake
-  `spo_kernel` and fake backend modules) are replaced: resolution is checked
-  against the real loaders, and each installed owner's order-parameter and
-  rolling-PLV kernels against plain-loop `cmath` oracles (1e-12, Mojo
-  1e-9), through both the loaders and the public functions.
-- `lyapunov_spectrum` takes `backend=`, and the new `lyapunov_backend()`
-  names the owner. A named owner that is absent or fails raises
-  `RuntimeError`; `auto` keeps its NumPy fallback. The Rust flat-matrix
-  convention now follows the resolved owner instead of `ACTIVE_BACKEND`,
-  and the three nearly identical dispatch branches are one. The substitutes (a fake dispatcher and fake Julia/Go kernels) are replaced by
-  the real owners and loaders, checked against the analytic spectrum of a
-  synchronised all-to-all network, `[0, log R(−N·k·dt)/dt, …]`.
-- `compute_itpc` and `itpc_persistence` take `backend=`, and the new
-  `itpc_backend(slot, backend)` names the owner. A named owner that is
-  absent, lacks the kernel or fails raises `RuntimeError`; `auto` keeps its
-  NumPy fallback. The calling convention now follows the owner that was
-  resolved, not `ACTIVE_BACKEND`. The dispatch substitutes,
-  which forced `ACTIVE_BACKEND` and installed fake kernels, are replaced by
-  calls into every installed owner on Fortran-order trials and repeated or
-  out-of-range pause indices, against a plain-loop `cmath` oracle, plus
-  stand-in refusal contracts. The four tests are renamed to say what they
-  check.
-- The ITPC loader tests no longer install a fake
-  `spo_kernel` or patch the Mojo, Julia and Go preflights. They call the
-  real loaders and check each returned ITPC and persistence kernel against
-  a plain-loop `cmath` oracle (1e-12, Mojo 1e-9).
-- The inertial (swing-equation) loader tests no longer
-  install fake `spo_kernel`, `juliacall` or backend modules. They call the
-  real Rust, Mojo, Julia and Go loaders and compare one step of each
-  returned kernel with a plain-loop RK4 oracle within 1e-12.
-- The torus-integrator loader tests no longer install fake
-  `spo_kernel`, `juliacall` or backend modules. They call the real Rust,
-  Mojo, Julia and Go loaders and check each returned kernel, with and
-  without phase lags, against a plain-loop `cmath` phasor oracle within
-  1e-10 (wrapped angular distance).
-- The SSGF free-energy helpers (`add_langevin_noise`, `boltzmann_weight`,
-  `effective_temperature`) take `backend=`, and `free_energy_backend()`
-  names the owner. Naming Rust without its kernels raises `RuntimeError`;
-  Rust with a caller `rng` is a `ValueError`. The substitutes,
-  which swapped in fake Rust functions, now call the compiled kernels:
-  Langevin noise is checked for shape, variance and fresh seeding, the
-  Boltzmann weight against `math.exp` with the clamp and T = 0 law, and the
-  effective temperature on a 2-D history against `statistics`.
-  `tests/test_free_energy_real_runtime.py` runs both owners and the
-  Python-only and Rust-only child profiles.
-- The direct-accelerator Julia runtime probe test no longer injects a fake
-  `juliacall` module. It calls `require_julia_main()` on the real installation: with `juliacall`
-  present the result is the runtime's own `Main` and evaluates
-  `sum(1:10)`; without it the probe raises `ImportError`.
-- `EVSMonitor(backend=)`, `EVSMonitor._frequency_specificity(..., backend=)`
-  and the new `frequency_specificity_backend()` name the owner of the EVS
-  specificity ratio. Naming Rust without the compiled kernel raises
-  `RuntimeError`. The substitutes, which installed a fake
-  `spo_kernel` and a fake kernel function, now check the real import and
-  call the compiled kernel on non-contiguous trials against a plain-loop
-  ITPC oracle. The old test reloaded the module with Rust disabled
-  and left it so for later tests; two tests that patch the NumPy reference
-  depended on that and now ask for `backend="python"`.
-  `tests/test_evs_real_runtime.py` covers both owners and Python-only and
-  Rust-only child profiles.
-- `extract_envelope` and `envelope_modulation_depth` take `backend=`, and
-  the new `envelope_backend(slot, backend)` names the owner. A named owner
-  that is absent, lacks the operation or fails raises `RuntimeError`; `auto`
-  is unchanged. The substitute, which installed a fake `spo_kernel`
-  module, now runs the compiled Rust loader on 2-D and strided input against
-  a plain-loop oracle. `tests/test_envelope_real_runtime.py` calls all five
-  owners by name, with Python-only and Rust-only child profiles. The
-  forced-Python modulation test uses `backend="python"` instead of patching
-  the dispatcher.
-- `entropy_production_rate` takes `backend=`, and the new
-  `entropy_production_backend()` names the owner a call would use. `auto`
-  keeps the fastest-first chain and its NumPy fallback. A named owner must
-  run the computation: if it is absent or fails, the call raises
-  `RuntimeError` instead of silently using another owner. The substitute test, which replaced the dispatcher with a fake kernel, is
-  replaced by `tests/test_entropy_prod_real_runtime.py`: every owner is
-  called by name and checked against an independent plain-loop oracle
-  within 1e-12, and child-process Python-only and Rust-only profiles show
-  absent owners refusing.
-- The kernel-absent and defective-kernel branch profiles move into their own
-  CI category, `branch-profiles`, which starts with the run. They download
-  nothing from other categories, yet they used to wait for every standard
-  lane to finish. Coverage assurance now waits for them, and the profile
-  guard and the coverage floors are unchanged. In the last complete run
-  (41036389305) this chain took 56 minutes; `branch-absent` (13 minutes) no
-  longer sits on it.
-- The native branch profile's public-contract selection runs in four shards
-  instead of one 23-minute step. One job builds the release kernel and the
-  package wheel once. The shards install those exact wheels (checked by
-  SHA-256), and each one schedules from the same timing snapshot.
-  `branch-coverage` then refuses the run unless the shard selections cover
-  every discovered module exactly once, combines their branch data and runs
-  the rest of the profile unchanged. `tools/pytest_shards.py` balances the
-  modules by measured duration (round-robin on a cold run), and
-  `tools/pytest_timing_plugin.py` records the durations for the next run.
-  Timings decide only where a module runs, never whether it runs. On the
-  JUnit times of run 41036389305, four shards take 4.4 minutes each with
-  measured timings and at most 5.7 minutes cold.
-
-### Fixed
-
 - The Python Lorentzian fit in `OttAntonsenReduction.predict_from_oscillators`
   used interpolated percentiles while `fit_lorentzian_rust` uses nearest-rank
   quartiles, so the two owners fitted different `Δ` for the same sample
@@ -1161,65 +892,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The same six 100 % branch floors already live in the branch threshold file,
   which the branch-profile guard enforces, so the duplicate section is
   removed. No floor is lowered.
-
-### Security
-
-- The whole dependency chain was aligned before a push. Open advisories
-  covered pillow (fixed in 13.0.0), virtualenv, aiohttp, setuptools,
-  nbconvert, filelock, gitpython, opentelemetry-api, and in `studio-web`
-  vite, `@vitest/mocker` and undici.
-  - Every generated lock was re-resolved to the newest compatible releases.
-    The two derived connectome locks follow `dev-lock.txt` and `uv.lock`.
-    The HCP closure gains `tzdata`, which python-dateutil 3.0.0 requires.
-  - The filelock bound is raised to `>=4.2.1,<5.0`: juliapkg 0.1.28 admits
-    filelock 4, so the old `<4` hold no longer applies.
-  - ruff moves to 0.17.3, and maturin, mkdocs-material, mkdocstrings and
-    pymdown-extensions to their newest releases. Both Cargo locks are updated
-    (proptest 1.12 brings rand 0.10, dev-only), and the MSRV 1.89 check passes.
-  - `studio-web` moves to Node 22.23.4, pnpm 12.16.1, vite 8.3.5 and
-    vitest 5.0.5. The undici override floors are raised to 7.30.1 and 8.12.2,
-    and postcss to 8.5.32.
-  - Action pins move to the newest release of each major.
-  - Held: pytest stays below 9.2. pytest-benchmark 5.3.0 (its newest
-    release) fails at setup under pytest 9.2 with "'Function' object has no
-    attribute '_nodeid'".
-  - The gRPC stubs are regenerated with grpcio-tools 1.85.0, and the grpcio
-    and grpcio-tools floors move to 1.85.0 to match the stub's version check.
-  - The Phase-SINDy native coverage fixture is re-measured under the new
-    Cargo lock. The source is unchanged, and so are every branch location and
-    the hit or miss outcome of every branch and segment. Only the execution
-    counts and the lock digest change.
-  - Held: mojo stays at 0.26.2.0, because Mojo 1.0 removes the `fn` syntax that
-    the Mojo accelerators use; that migration is its own unit.
-  - pytest-asyncio 1.4.1 warns when the fixture loop scope is unset, so it is
-    set to `function`, the scope every async fixture here already uses.
-  - pip-audit on every lock, `pnpm audit` and `cargo audit` report no known
-    vulnerabilities.
-
-- `studio-web` locked `source-map-js` 1.2.1, which GHSA-68fv-2mgg-jv7q
-  covers (event-loop denial of service through indexed source-map section
-  offsets; fixed in 1.2.2). The lock now holds 1.2.2. Every consumer's
-  declared range admits it, so no override is added.
-
-- CI now audits the Studio frontend lock on every run. The new
-  `studio-web-audit` job runs `pnpm audit` against `studio-web/pnpm-lock.yaml`
-  with no severity threshold and no ignore flags, so a known advisory in any
-  locked package fails CI at the head that contains it. Until now only the
-  Python locks were audited, and a vulnerable frontend package was visible
-  only as a repository alert.
-
-- The image build installed the project with `pip install .`, which the
-  supply-chain scan reports as an unpinned install. The builder stage now
-  builds the project wheel with the hash-pinned build tools and installs
-  local wheels only.
-
-- `studio-web` resolved every `undici` consumer to one exact `7.29.0` pin,
-  below the patched `7.29.1` (GHSA-w293-vg96-wgc3 and five further
-  advisories), and the pin blocked the automated update. The overrides are
-  now ranges scoped to each consumer's declared major: `jsdom` resolves
-  `8.11.2` and `@module-federation/dts-plugin` resolves `7.30.0`.
-
-### Fixed
 
 - **Delay embedding: every native owner now follows the Python law.**
   - Mutual information in the Go, Julia and Mojo owners binned with
@@ -1395,60 +1067,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the previous selector could execute an accelerator instead of NumPy.
 - Binding validation rejects required nonderived channels backed only by empty
   driver mappings, matching the channel algebra runtime-evidence report.
-
-### Repository hygiene
-
-- Native dense-stepper constructor documentation checks follow their owning
-  module. The Linux Rust CI lane installs locked Python runtime dependencies before
-  exercising the embedded NumPy borrow-refusal contract.
-- ANULUM and Fortis Studio logos carry the separate
-  `LicenseRef-ANULUM-Brand` terms rather than the software AGPL licence.
-  REUSE metadata preserves the concepts (1996–2026) and code (2020–2026)
-  copyright years.
-- The branch profile tool admits a measured file that lies under the checkout
-  source the installed package was built from, not only one under the
-  installed package. Child interpreters that the kernel and container tests
-  start on the checkout source write into the same profile, and the record
-  step refused it for their file names. The receipt records the checkout
-  source root; its schema version is 2.
-- The line coverage guard takes the admitted profile aggregate
-  (`--admitted-profile-xml`) and credits the lines it executed before the
-  floors apply, so guards that run only with an absent or defective kernel
-  count. The credit is refused unless both reports describe the same
-  statements of each file. `coverage-guard` runs after
-  `branch-profile-guard`.
-- The kernel-absent profile lane runs the same test selection as the native
-  lane; it ran nine files, so the Python fallback of most modules was
-  measured in no profile. The four profile jobs and the guard job name one
-  exact Python release, because the aggregate refuses profiles recorded
-  under different interpreters.
-- Coverage is saved when the foreground server ends by the stop signal.
-  Tests added for the websocket stream, the refusal of a required kernel in
-  a Python-only install, the refusal to build the application without the
-  web framework, the dispatcher's exhausted candidate list and waiting
-  reader, the JAX engine's conversion and JAX-absent refusals, and the delay
-  output validator's success path.
-- The branch floor of `upde/jax_engine.py` is 96.87 % (31 of 32) instead of
-  100 %. The remaining branch refuses a JAX result outside [0, 2π), which a
-  working JAX does not return; the guard stays in the code and the
-  thresholds file carries the dated note.
-
-### Changed
-
-- The minimum `protobuf` is now 7.35.1 and the `full` extra's `grpcio` and
-  `grpcio-tools` minimum is 1.84.0. The committed gRPC stubs are regenerated
-  with grpcio-tools 1.84.0 and check both versions at import, so the earlier
-  floors (`protobuf>=6.33.5`, `grpcio>=1.60`) no longer described a working
-  install.
-- The Rust workspace MSRV is 1.89.0. The `nalgebra` 0.35 dependency already
-  required Rust 1.89, so the declared 1.83.0 could not build the kernel.
-- The hash-pinned dependency locks and `uv.lock` are regenerated to the newest
-  versions the declared ranges allow, and the upper bounds on `websockets`,
-  `pymdown-extensions`, `pygments` and `twine` admit their current releases.
-  Python 3.11 keeps numpy 2.4, SciPy 1.17 and JAX 0.10, the last releases that
-  support it.
-
-### Fixed
 
 - Sleep staging uses Python by default, avoiding the slower native-wrapper
   path observed in public-API measurements. Both helpers accept an explicit
@@ -2192,6 +1810,401 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stage labels, which previously raised a bare `TypeError`.
   `classify_sleep_stage` now accepts a NumPy boolean `functional_desync`, such
   as the result of an array comparison, which it had rejected.
+
+### Changed
+
+- The Python floor is now 3.11.5 (`requires-python = ">=3.11.5,<3.14"`).
+  Every patched release of the transitive `soupsieve` (3.0.2 and later)
+  requires Python 3.11.5, so an older 3.11 interpreter could only resolve the
+  vulnerable 2.10. `spo doctor` compares the micro version too and reports the
+  window as `>=3.11.5,<3.14`. `uv.lock` no longer carries the separate
+  pre-3.11.5 resolution.
+
+- `PrometheusEvidenceSource` is a `typing.Protocol`. Any object with a
+  `to_audit_record()` method, such as `DigitalTwinOperatorEvidence`, now
+  type-checks as evidence for the Prometheus exporters, matching what they
+  already accepted at runtime. The protocol itself cannot be instantiated. A
+  subclass that leaves `to_audit_record()` unimplemented is rejected by
+  mypy, and at runtime the exporter refuses its result.
+- `winding_numbers` and `winding_vector` take `backend=`, and the new
+  `winding_backend(backend)` names the owner; a named owner that is absent
+  or whose call fails raises `RuntimeError` instead of falling back, and an
+  unknown name raises `ValueError`. The substitute (a fake
+  dispatcher) is replaced by the real Rust, Mojo, Julia, Go and Python
+  owners, checked against a plain-loop `math.remainder`/`math.fsum` oracle
+  with profiled owner calls and child-process profiles.
+- `upde_run` and `upde_run_omega_schedule` (in `upde._run` and the
+  `upde.engine` facade) take `backend=`, and the new
+  `upde_run_backend(slot, backend)` names the owner of the `"step"` or
+  `"schedule"` slot. A named owner that is absent, has no kernel for the
+  slot (WebGPU has no schedule kernel) or fails for want of a symbol raises
+  `RuntimeError`; an unknown name raises `ValueError`; `"auto"` keeps the
+  fallback chain. The substitutes (fake dispatchers, loaders,
+  `spo_kernel` steppers and Go probes) are replaced by the real Rust,
+  Mojo, Julia, Go and Python owners. They are checked against plain-loop
+  Euler, RK4 and Dormand–Prince 5(4) oracles, profiled owner calls, real
+  loader-cache counts, and child-process resolver profiles with owners
+  genuinely absent.
+- The UPDE Julia runtime probe test no longer injects a fake `juliacall`
+  module. It calls `require_juliacall_main()` on the real installation: with
+  `juliacall` present the result is the imported module itself and its
+  `Main` evaluates `sum(1:10)`; without it the probe raises `ImportError`.
+- `phase_transfer_entropy` and `transfer_entropy_matrix` take `backend=`,
+  and the new `transfer_entropy_backend(slot, backend)` names the owner; a
+  named owner that is absent, lacks the kernel or fails raises
+  `RuntimeError`. The Mojo tolerance now follows the resolved owner instead
+  of `ACTIVE_BACKEND`. The substitutes (a fake dispatcher, a
+  fake `spo_kernel`, fake kernels under a forced backend) are replaced by
+  every installed owner and the compiled Rust loader against an independent
+  `bisect`/`Counter` oracle (`tests/transfer_entropy_oracle.py`). A
+  resolution test left its stand-in Rust kernels in the module cache for
+  later tests; it now isolates the cache.
+- `te_adapt_coupling` takes `backend=`, and the new `te_adapt_backend()`
+  names the owner of the coupling update; naming Rust without its kernel
+  raises `RuntimeError`. The substitutes (a forced Rust
+  flag with a fake kernel, a fake transfer-entropy matrix) are replaced by
+  both owners applying the update law to the real transfer-entropy matrix
+  of a driven four-oscillator history.
+- The swarmalator loader tests no longer install fake
+  `spo_kernel`, `juliacall` or backend modules. They run one step of the
+  real Rust, Mojo, Julia and Go kernels in 2-D and 3-D against a plain-loop
+  O'Keeffe–Hong–Strogatz oracle.
+- `SplittingEngine` takes `backend=`, and the new `splitting_backend()`
+  names the owner; a named owner that is absent or fails raises
+  `RuntimeError`, and a named native owner refuses a negative `dt`. The substitutes (fake dispatchers, loaders, modules and probe
+  timings) are replaced by the real owners and loaders checked against a
+  plain-loop Strang oracle (drift, RK4 coupling, drift), real loader-cache
+  counts and the real resolver.
+- The spectral loader, cache and fast-path tests no longer
+  force the active backend or use fake loaders, modules or a fake Rust
+  bundle. They run the real Mojo, Julia and Go primitives and the compiled
+  Rust bundle on a weighted path graph, whose Laplacian spectrum
+  `2w(1 − cos(πk/n))` and Fiedler vector `cos(π(j + ½)/n)` are known in
+  closed form; real loader runs are counted with `cProfile`, and with Rust
+  active each derived metric is shown to call its compiled fast path once.
+- The spatial-modulator loader and adapter tests no longer
+  patch preflights, install a fake `spo_kernel` or feed fake Go, Julia and
+  Mojo runtimes. They run the real Rust, Mojo, Julia and Go kernels and
+  direct adapters on every decay form against a plain-loop oracle built on
+  `math.dist`; the now unused fake runtimes are removed.
+- The simplicial loader tests and the Go loader test no
+  longer install fake `spo_kernel`, `juliacall` or backend modules. They run
+  the real Rust, Mojo, Julia and Go kernels, with and without phase lags,
+  against an oracle that writes the 3-body term as the double sum
+  `(σ₂/N²) Σⱼₖ sin(θⱼ + θₖ − 2θᵢ)` instead of the module's `2·Sᵢ·Cᵢ` identity.
+- `OttAntonsenReduction` takes `backend=`, and the new `reduction_backend()`
+  names the owner of the integration; a named owner that is absent raises
+  `RuntimeError`. The substitutes (forced scalar flags, fake
+  kernels, fake loader modules and a module reload that left Rust disabled
+  for later tests) are replaced by the real loaders and helpers checked
+  against the analytic OA solution `z(t) = R(t)·exp(i(ψ₀ − ω₀ t))` with the
+  logistic amplitude, and by the analytic steady state.
+- `recurrence_matrix` and `cross_recurrence_matrix` take `backend=`, and
+  the new `recurrence_backend(slot, backend)` names the owner; a named owner
+  that is absent, lacks the kernel or fails raises `RuntimeError`. The substitutes (a fake dispatcher and a fake `spo_kernel`)
+  are replaced by every installed owner and the compiled Rust loader,
+  checked against plain-loop Euclidean and S¹-chord distance oracles.
+- The coupling-reduction test no longer forces the Rust flag and
+  installs a fake kernel. It profiles the real `reduce_coupling` call, which
+  reaches the compiled `reduce_coupling_rust` exactly when `spo_kernel` is
+  installed, and checks the restored square matrix element by element.
+- `poincare_section`, `return_times` and `phase_poincare` take `backend=`,
+  and the new `poincare_backend(slot, backend)` names the owner; a named
+  owner that is absent, lacks the kernel or fails raises `RuntimeError`.
+  The substitutes (a fake dispatcher and a fake `spo_kernel`)
+  are replaced by every installed owner on a helix and a wrapping phase
+  history against plain-loop crossing oracles, and by the compiled Rust
+  loader's padded outputs on hand-computed crossings.
+- The PID Rust loader test no longer installs a fake `spo_kernel`.
+  It runs the compiled kernel on a seeded phase history at 4 and 8 bins and
+  checks redundancy and synergy against an independent Williams & Beer
+  oracle built from `cmath` phases and `collections.Counter` frequencies.
+- The direct order-parameter adapter test no longer injects
+  outputs into fake Go, Julia and Mojo runtimes. It runs the real adapters
+  on phases whose mean phasor lies below the real axis and checks R, PLV,
+  layer coherence and a mean phase canonicalised into [0, 2π) against
+  `cmath` oracles.
+- `compute_order_parameter`, `compute_plv` and `compute_layer_coherence`
+  take `backend=`, and the new `order_params_backend(slot, backend)` names
+  the owner; a named owner that is absent or lacks the kernel raises
+  `RuntimeError`. The substitute (fake kernels under a forced Rust
+  flag) is replaced by every installed owner on strided input against
+  `cmath` oracles. The fall-through test keeps its stand-in owner,
+  now documented as the justified negative contract: no shipped owner lacks
+  a kernel.
+- The order-parameter loader, probe, cache and resolver tests
+  no longer use fake `spo_kernel` symbols, a fake Python kernel, fake
+  loaders or a patched resolver. They run the compiled Rust kernels against
+  `cmath` oracles for R, ψ, PLV and layer coherence, profile the Python probe
+  (one call, finite time), count real loader runs on a cold cache, and check
+  that resolution lists exactly the working real loaders before Python.
+- `ordinal_pattern_sequence` and `transition_entropy` take `backend=`, and
+  the new `opt_entropy_backend(slot, backend)` names the owner; a named
+  owner that is absent, lacks the kernel or fails raises `RuntimeError`.
+  The substitute (a fake dispatcher) is replaced by calls into every
+  installed owner, with tie-heavy series, against an independent oracle
+  that indexes each window's rank permutation in the lexicographic list of
+  permutations and counts transition pairs with `collections.Counter`.
+- `phase_distance_matrix` and `compute_npe` take `backend=`, and the new
+  `npe_backend(slot, backend)` names the owner; a named owner that is
+  absent, lacks the kernel or fails raises `RuntimeError`. The substitutes (a fake dispatcher) are replaced by calls into every
+  installed owner, checked against a plain circular-distance oracle and an
+  independent Prim-MST persistent-entropy oracle at three filtration radii.
+  The documented way to force an owner is now `backend=` instead of
+  reassigning `ACTIVE_BACKEND`.
+- The chimera and AttnRes Julia loaders probe the `juliacall` runtime
+  before using their cached side-file module, as every other Julia loader
+  does. A partial `juliacall` (no `Main`) was accepted once the side file had
+  been loaded, so the partial-runtime contract failed on hosts with Julia
+  installed. The runtime-probe test no longer installs a stub: it
+  checks that the probes return the live `juliacall` module, whose `Main`
+  evaluates Julia, or raise `ImportError` without it.
+- The regime-classifier test no longer installs a fake
+  `spo_kernel`; it profiles the real call, which reaches the compiled
+  `detect_regimes_rust` exactly when `spo_kernel` is installed, and checks
+  the threshold law including values just inside each threshold. The
+  loader-cache test no longer feeds a fake loader; two public calls
+  per installed owner on a cold cache run the real loader exactly once.
+- `market_order_parameter` and `market_plv` take `backend=`, and the new
+  `market_backend()` names the owner; a named owner that is absent raises
+  `RuntimeError`. The substitutes (fake loaders, a fake
+  `spo_kernel` and fake backend modules) are replaced: resolution is checked
+  against the real loaders, and each installed owner's order-parameter and
+  rolling-PLV kernels against plain-loop `cmath` oracles (1e-12, Mojo
+  1e-9), through both the loaders and the public functions.
+- `lyapunov_spectrum` takes `backend=`, and the new `lyapunov_backend()`
+  names the owner. A named owner that is absent or fails raises
+  `RuntimeError`; `auto` keeps its NumPy fallback. The Rust flat-matrix
+  convention now follows the resolved owner instead of `ACTIVE_BACKEND`,
+  and the three nearly identical dispatch branches are one. The substitutes (a fake dispatcher and fake Julia/Go kernels) are replaced by
+  the real owners and loaders, checked against the analytic spectrum of a
+  synchronised all-to-all network, `[0, log R(−N·k·dt)/dt, …]`.
+- `compute_itpc` and `itpc_persistence` take `backend=`, and the new
+  `itpc_backend(slot, backend)` names the owner. A named owner that is
+  absent, lacks the kernel or fails raises `RuntimeError`; `auto` keeps its
+  NumPy fallback. The calling convention now follows the owner that was
+  resolved, not `ACTIVE_BACKEND`. The dispatch substitutes,
+  which forced `ACTIVE_BACKEND` and installed fake kernels, are replaced by
+  calls into every installed owner on Fortran-order trials and repeated or
+  out-of-range pause indices, against a plain-loop `cmath` oracle, plus
+  stand-in refusal contracts. The four tests are renamed to say what they
+  check.
+- The ITPC loader tests no longer install a fake
+  `spo_kernel` or patch the Mojo, Julia and Go preflights. They call the
+  real loaders and check each returned ITPC and persistence kernel against
+  a plain-loop `cmath` oracle (1e-12, Mojo 1e-9).
+- The inertial (swing-equation) loader tests no longer
+  install fake `spo_kernel`, `juliacall` or backend modules. They call the
+  real Rust, Mojo, Julia and Go loaders and compare one step of each
+  returned kernel with a plain-loop RK4 oracle within 1e-12.
+- The torus-integrator loader tests no longer install fake
+  `spo_kernel`, `juliacall` or backend modules. They call the real Rust,
+  Mojo, Julia and Go loaders and check each returned kernel, with and
+  without phase lags, against a plain-loop `cmath` phasor oracle within
+  1e-10 (wrapped angular distance).
+- The SSGF free-energy helpers (`add_langevin_noise`, `boltzmann_weight`,
+  `effective_temperature`) take `backend=`, and `free_energy_backend()`
+  names the owner. Naming Rust without its kernels raises `RuntimeError`;
+  Rust with a caller `rng` is a `ValueError`. The substitutes,
+  which swapped in fake Rust functions, now call the compiled kernels:
+  Langevin noise is checked for shape, variance and fresh seeding, the
+  Boltzmann weight against `math.exp` with the clamp and T = 0 law, and the
+  effective temperature on a 2-D history against `statistics`.
+  `tests/test_free_energy_real_runtime.py` runs both owners and the
+  Python-only and Rust-only child profiles.
+- The direct-accelerator Julia runtime probe test no longer injects a fake
+  `juliacall` module. It calls `require_julia_main()` on the real installation: with `juliacall`
+  present the result is the runtime's own `Main` and evaluates
+  `sum(1:10)`; without it the probe raises `ImportError`.
+- `EVSMonitor(backend=)`, `EVSMonitor._frequency_specificity(..., backend=)`
+  and the new `frequency_specificity_backend()` name the owner of the EVS
+  specificity ratio. Naming Rust without the compiled kernel raises
+  `RuntimeError`. The substitutes, which installed a fake
+  `spo_kernel` and a fake kernel function, now check the real import and
+  call the compiled kernel on non-contiguous trials against a plain-loop
+  ITPC oracle. The old test reloaded the module with Rust disabled
+  and left it so for later tests; two tests that patch the NumPy reference
+  depended on that and now ask for `backend="python"`.
+  `tests/test_evs_real_runtime.py` covers both owners and Python-only and
+  Rust-only child profiles.
+- `extract_envelope` and `envelope_modulation_depth` take `backend=`, and
+  the new `envelope_backend(slot, backend)` names the owner. A named owner
+  that is absent, lacks the operation or fails raises `RuntimeError`; `auto`
+  is unchanged. The substitute, which installed a fake `spo_kernel`
+  module, now runs the compiled Rust loader on 2-D and strided input against
+  a plain-loop oracle. `tests/test_envelope_real_runtime.py` calls all five
+  owners by name, with Python-only and Rust-only child profiles. The
+  forced-Python modulation test uses `backend="python"` instead of patching
+  the dispatcher.
+- `entropy_production_rate` takes `backend=`, and the new
+  `entropy_production_backend()` names the owner a call would use. `auto`
+  keeps the fastest-first chain and its NumPy fallback. A named owner must
+  run the computation: if it is absent or fails, the call raises
+  `RuntimeError` instead of silently using another owner. The substitute test, which replaced the dispatcher with a fake kernel, is
+  replaced by `tests/test_entropy_prod_real_runtime.py`: every owner is
+  called by name and checked against an independent plain-loop oracle
+  within 1e-12, and child-process Python-only and Rust-only profiles show
+  absent owners refusing.
+- The kernel-absent and defective-kernel branch profiles move into their own
+  CI category, `branch-profiles`, which starts with the run. They download
+  nothing from other categories, yet they used to wait for every standard
+  lane to finish. Coverage assurance now waits for them, and the profile
+  guard and the coverage floors are unchanged. In the last complete run
+  (41036389305) this chain took 56 minutes; `branch-absent` (13 minutes) no
+  longer sits on it.
+- The native branch profile's public-contract selection runs in four shards
+  instead of one 23-minute step. One job builds the release kernel and the
+  package wheel once. The shards install those exact wheels (checked by
+  SHA-256), and each one schedules from the same timing snapshot.
+  `branch-coverage` then refuses the run unless the shard selections cover
+  every discovered module exactly once, combines their branch data and runs
+  the rest of the profile unchanged. `tools/pytest_shards.py` balances the
+  modules by measured duration (round-robin on a cold run), and
+  `tools/pytest_timing_plugin.py` records the durations for the next run.
+  Timings decide only where a module runs, never whether it runs. On the
+  JUnit times of run 41036389305, four shards take 4.4 minutes each with
+  measured timings and at most 5.7 minutes cold.
+
+- The minimum `protobuf` is now 7.35.1 and the `full` extra's `grpcio` and
+  `grpcio-tools` minimum is 1.84.0. The committed gRPC stubs are regenerated
+  with grpcio-tools 1.84.0 and check both versions at import, so the earlier
+  floors (`protobuf>=6.33.5`, `grpcio>=1.60`) no longer described a working
+  install.
+- The Rust workspace MSRV is 1.89.0. The `nalgebra` 0.35 dependency already
+  required Rust 1.89, so the declared 1.83.0 could not build the kernel.
+- The hash-pinned dependency locks and `uv.lock` are regenerated to the newest
+  versions the declared ranges allow, and the upper bounds on `websockets`,
+  `pymdown-extensions`, `pygments` and `twine` admit their current releases.
+  Python 3.11 keeps numpy 2.4, SciPy 1.17 and JAX 0.10, the last releases that
+  support it.
+
+### Security
+
+- The release container builds and scans clean again. Its base image
+  `python:3.13-slim` moves to the current digest; the rustup 1.29.1 installer
+  is fetched from its versioned archive path, because the unversioned path now
+  serves rustup 1.29.3 and failed the pinned checksum; and the production stage
+  removes pip, whose vendored msgpack, urllib3 and setuptools carry fixed HIGH
+  advisories that the release scan reported. Trivy and Grype pass on a local
+  build with the release workflow's thresholds.
+- The Studio lock audit failed from 2026-11-24: its one exception, picomatch
+  GHSA-fc5q-39xc-vjpf (granted 2026-11-17), expired that day, and the gate
+  fails on an expired exception even when the lock is clean. The advisory was
+  withdrawn on 2026-11-18, and `pnpm audit` (pnpm 11.25.0) reports no advisory
+  for `studio-web/pnpm-lock.yaml`. The exceptions file is now empty, so any new
+  advisory fails the audit until the owner grants a new exception.
+- The Studio frontend lock audit runs through `tools/pnpm_audit_gate.py`.
+  It fails on every advisory except one covered by an owner-granted exception
+  in `.github/npm-audit-exceptions.json`: at most seven days, for one advisory
+  in one package installed as a development dependency only. The one exception,
+  granted 2026-11-17 and expiring 2026-11-24, is picomatch GHSA-fc5q-39xc-vjpf
+  (ReDoS; every release through 4.0.7 is affected and none is patched), which
+  `studio-web` reaches only through vite and vitest.
+- `soupsieve` 4.0 (GHSA-mmhr-3c5m-f64f, GHSA-6655-6qjp-jx7x,
+  GHSA-7g44-g9rc-x53w) and `tornado` 6.6.1 (GHSA-5cjw-f85j-cv6r) in the five
+  development locks and in `uv.lock`. Both are development and notebook
+  dependencies; the runtime and server locks do not contain them.
+- Python 3.10 is no longer supported anywhere in the project; the floor is
+  3.11. The main package already required `>=3.11`. The `spo-kernel` Rust
+  extension now builds with `pyo3/abi3-py311` (one `cp311-abi3` wheel per
+  platform) and requires Python `>=3.11`. The native test fixture follows.
+  `tools/capability_manifest.py` drops its `tomli` fallback and uses the
+  standard-library `tomllib`.
+- The Studio web panel shares `react` and `react-dom` 19.3.1 as singletons,
+  the version the SCPN Studio Hub now pins. `@types/react` and
+  `@types/react-dom` stay at 19.3.0, the newest published.
+
+- The whole dependency chain was aligned before a push. Open advisories
+  covered pillow (fixed in 13.0.0), virtualenv, aiohttp, setuptools,
+  nbconvert, filelock, gitpython, opentelemetry-api, and in `studio-web`
+  vite, `@vitest/mocker` and undici.
+  - Every generated lock was re-resolved to the newest compatible releases.
+    The two derived connectome locks follow `dev-lock.txt` and `uv.lock`.
+    The HCP closure gains `tzdata`, which python-dateutil 3.0.0 requires.
+  - The filelock bound is raised to `>=4.2.1,<5.0`: juliapkg 0.1.28 admits
+    filelock 4, so the old `<4` hold no longer applies.
+  - ruff moves to 0.17.3, and maturin, mkdocs-material, mkdocstrings and
+    pymdown-extensions to their newest releases. Both Cargo locks are updated
+    (proptest 1.12 brings rand 0.10, dev-only), and the MSRV 1.89 check passes.
+  - `studio-web` moves to Node 22.23.4, pnpm 12.16.1, vite 8.3.5 and
+    vitest 5.0.5. The undici override floors are raised to 7.30.1 and 8.12.2,
+    and postcss to 8.5.32.
+  - Action pins move to the newest release of each major.
+  - Held: pytest stays below 9.2. pytest-benchmark 5.3.0 (its newest
+    release) fails at setup under pytest 9.2 with "'Function' object has no
+    attribute '_nodeid'".
+  - The gRPC stubs are regenerated with grpcio-tools 1.85.0, and the grpcio
+    and grpcio-tools floors move to 1.85.0 to match the stub's version check.
+  - The Phase-SINDy native coverage fixture is re-measured under the new
+    Cargo lock. The source is unchanged, and so are every branch location and
+    the hit or miss outcome of every branch and segment. Only the execution
+    counts and the lock digest change.
+  - Held: mojo stays at 0.26.2.0, because Mojo 1.0 removes the `fn` syntax that
+    the Mojo accelerators use; that migration is its own unit.
+  - pytest-asyncio 1.4.1 warns when the fixture loop scope is unset, so it is
+    set to `function`, the scope every async fixture here already uses.
+  - pip-audit on every lock, `pnpm audit` and `cargo audit` report no known
+    vulnerabilities.
+
+- `studio-web` locked `source-map-js` 1.2.1, which GHSA-68fv-2mgg-jv7q
+  covers (event-loop denial of service through indexed source-map section
+  offsets; fixed in 1.2.2). The lock now holds 1.2.2. Every consumer's
+  declared range admits it, so no override is added.
+
+- CI now audits the Studio frontend lock on every run. The new
+  `studio-web-audit` job runs `pnpm audit` against `studio-web/pnpm-lock.yaml`
+  with no severity threshold and no ignore flags, so a known advisory in any
+  locked package fails CI at the head that contains it. Until now only the
+  Python locks were audited, and a vulnerable frontend package was visible
+  only as a repository alert.
+
+- The image build installed the project with `pip install .`, which the
+  supply-chain scan reports as an unpinned install. The builder stage now
+  builds the project wheel with the hash-pinned build tools and installs
+  local wheels only.
+
+- `studio-web` resolved every `undici` consumer to one exact `7.29.0` pin,
+  below the patched `7.29.1` (GHSA-w293-vg96-wgc3 and five further
+  advisories), and the pin blocked the automated update. The overrides are
+  now ranges scoped to each consumer's declared major: `jsdom` resolves
+  `8.11.2` and `@module-federation/dts-plugin` resolves `7.30.0`.
+
+### Repository hygiene
+
+- Native dense-stepper constructor documentation checks follow their owning
+  module. The Linux Rust CI lane installs locked Python runtime dependencies before
+  exercising the embedded NumPy borrow-refusal contract.
+- ANULUM and Fortis Studio logos carry the separate
+  `LicenseRef-ANULUM-Brand` terms rather than the software AGPL licence.
+  REUSE metadata preserves the concepts (1996–2026) and code (2020–2026)
+  copyright years.
+- The branch profile tool admits a measured file that lies under the checkout
+  source the installed package was built from, not only one under the
+  installed package. Child interpreters that the kernel and container tests
+  start on the checkout source write into the same profile, and the record
+  step refused it for their file names. The receipt records the checkout
+  source root; its schema version is 2.
+- The line coverage guard takes the admitted profile aggregate
+  (`--admitted-profile-xml`) and credits the lines it executed before the
+  floors apply, so guards that run only with an absent or defective kernel
+  count. The credit is refused unless both reports describe the same
+  statements of each file. `coverage-guard` runs after
+  `branch-profile-guard`.
+- The kernel-absent profile lane runs the same test selection as the native
+  lane; it ran nine files, so the Python fallback of most modules was
+  measured in no profile. The four profile jobs and the guard job name one
+  exact Python release, because the aggregate refuses profiles recorded
+  under different interpreters.
+- Coverage is saved when the foreground server ends by the stop signal.
+  Tests added for the websocket stream, the refusal of a required kernel in
+  a Python-only install, the refusal to build the application without the
+  web framework, the dispatcher's exhausted candidate list and waiting
+  reader, the JAX engine's conversion and JAX-absent refusals, and the delay
+  output validator's success path.
+- The branch floor of `upde/jax_engine.py` is 96.87 % (31 of 32) instead of
+  100 %. The remaining branch refuses a JAX result outside [0, 2π), which a
+  working JAX does not return; the guard stays in the code and the
+  thresholds file carries the dated note.
 
 ## [1.4.3] - 2026-09-05
 
@@ -3381,8 +3394,8 @@ version.
   predictor competitive with the identity dictionary, typically cutting the
   multi-step state-prediction error (RMSE ratio 0.58–0.88 across seeds). No JAX on
   the control path.
-- Closed-loop Koopman-MPC oscillation damping (`runtime.dvoc_oscillation_damping`
-  + `spo koopman-mpc`): an underdamped oscillator rings down and the matrix-pencil
+- Closed-loop Koopman-MPC oscillation damping (`runtime.dvoc_oscillation_damping` +
+  `spo koopman-mpc`): an underdamped oscillator rings down and the matrix-pencil
   estimator plus the NERC PRC screener flag its poorly-damped mode; an
   EDMD-with-control Koopman predictor is fitted and driven in closed loop by the
   Koopman MPC; the controlled ringdown is re-screened and the weakest mode is
@@ -3712,6 +3725,7 @@ version.
 ## [0.6.6] - 2026-06-04
 
 ### Added
+
 - Added PHA-C.3 `MovingFrameUPDEEngine` support for joint phase and axial-position UPDE runs, including distance-modulated coupling, Doppler-corrected moving-frame schedules, collision/crossing predicates, Rust/Go/Julia/Mojo source surfaces, module-specific merger coverage, and a polyglot benchmark gate.
 - Added PHA-C.2 `DopplerEngine` support for velocity-corrected UPDE runs, including scalar/vector velocity handling, Rust/Go/Julia/Mojo schedule source surfaces, module-specific tests, Mach-1 counter-propagating lock coverage, and a polyglot benchmark gate.
 - Added PHA-C.5 time-varying `omega(t)` support for `UPDEEngine`, including configured fixed or callable frequencies, schedule-resolved backend dispatch, Rust/Go/Julia/Mojo schedule entry points, module-specific tests, and a polyglot benchmark gate.
@@ -4036,6 +4050,7 @@ version.
   UPDE nodes, with canonical wire messages, digest checks, sequence
   watermarks, bounded circular phase correction, deterministic lossy-gossip
   replay, tests, and API documentation.
+
 ### Changed
 
 - Updated the public documentation inventory and contributor documentation
@@ -4116,6 +4131,7 @@ version.
 ## [0.5.8] - 2026-05-06
 
 ### Fixed
+
 - Aligned PyPI publish preflight test scope with the protected CI Python matrix
   so tag-triggered releases do not run the CPU-JAX physics-validation suite that
   is intentionally excluded from the standard CI path.
@@ -4146,7 +4162,17 @@ version.
 - Documented why publish tooling must include dependency graphs for isolated
   artifact builds and `twine check`.
 
+- `pac_matrix_compute` docstring now matches the implementation
+  (row-major, not column-major). Callers must pass `ravel(order="C")`.
+- `spo-engine/benches/upde_bench.rs` failed to compile; three call
+  sites now pass `&mut cs.knm` to match the `UPDEStepper.step/run`
+  mutability contract.
+- 26 ruff errors and 8 cargo warnings introduced by this session's
+  commits — all cleaned. `cargo check --all` and
+  `ruff check src/ tests/ tools/` are zero-warning.
+
 ### Added (2026-04-18 — coupling.spectral multi-backend)
+
 - `julia/spectral.jl`, `go/spectral.go` (→ `libspectral.so`),
   `mojo/spectral.mojo` (→ `spectral_mojo`) implementing the
   symmetric eigendecomposition of the combinatorial graph
@@ -4201,12 +4227,13 @@ version.
   ``feedback_fallback_chain_ordering.md``.
 
 ### Added (2026-04-18 — market multi-backend)
+
 - `julia/market.jl`, `go/market.go` (→ `libmarket.so`),
   `mojo/market.mojo` (→ `market_mojo`) implementing two
   financial-Kuramoto compute kernels:
-  * ``market_order_parameter(phases, T, N) → R[T]`` — per-row
+  - ``market_order_parameter(phases, T, N) → R[T]`` — per-row
     Kuramoto order parameter, ``O(T · N)``.
-  * ``market_plv(phases, T, N, window) → PLV[n_windows, N, N]``
+  - ``market_plv(phases, T, N, window) → PLV[n_windows, N, N]``
     — rolling phase-locking-value matrix with a sincos
     precompute that eliminates trig from the inner loop,
     ``O((T − W + 1) · N² · W)``.
@@ -4239,6 +4266,7 @@ version.
   fork-join overhead dominates.
 
 ### Changed (2026-04-18 — bifurcation DRY refactor)
+
 - `upde/bifurcation.py` now delegates its single-trial Kuramoto
   integrator to :func:`basin_stability.steady_state_r` instead
   of carrying a local duplicate. The Python-composite branch of
@@ -4256,6 +4284,7 @@ version.
   actually routes through ``basin_stability.steady_state_r``.
 
 ### Added (2026-04-18 — geometric (torus) multi-backend)
+
 - `julia/geometric.jl`, `go/geometric.go` (→ `libgeometric.so`),
   `mojo/geometric.mojo` (→ `geometric_mojo`) implementing the
   torus-preserving symplectic Euler integrator on
@@ -4293,6 +4322,7 @@ version.
   retained per ``feedback_fallback_chain_ordering.md``.
 
 ### Added (2026-04-18 — reduction (Ott-Antonsen) multi-backend)
+
 - `julia/reduction.jl`, `go/reduction.go` (→ `libreduction.so`),
   `mojo/reduction.mojo` (→ `reduction_mojo`) implementing the
   Ott-Antonsen mean-field RK4 integrator for the complex-scalar
@@ -4331,6 +4361,7 @@ version.
   overhead dominates small workloads).
 
 ### Added (2026-04-18 — splitting multi-backend)
+
 - `julia/splitting.jl`, `go/splitting.go` (→ `libsplitting.so`),
   `mojo/splitting.mojo` (→ `splitting_mojo`) implementing the
   Strang second-order operator splitting integrator
@@ -4368,6 +4399,7 @@ version.
   and simplicial kernels.
 
 ### Added (2026-04-18 — simplicial multi-backend)
+
 - `julia/simplicial.jl`, `go/simplicial.go`
   (→ `libsimplicial.so`), `mojo/simplicial.mojo`
   (→ `simplicial_mojo`) implementing pairwise + 3-body
@@ -4401,6 +4433,7 @@ version.
   retained per ``feedback_fallback_chain_ordering.md``.
 
 ### Added (2026-04-18 — hypergraph multi-backend)
+
 - `julia/hypergraph.jl`, `go/hypergraph.go`
   (→ `libhypergraph.so`), `mojo/hypergraph.mojo`
   (→ `hypergraph_mojo`) implementing the generalised k-body
@@ -4439,6 +4472,7 @@ version.
   records what actually happens on this workload.
 
 ### Added (2026-04-18 — inertial multi-backend)
+
 - `julia/inertial.jl`, `go/inertial.go` (→ `libinertial.so`),
   `mojo/inertial.mojo` (→ `inertial_mojo`) implementing the
   second-order (swing-equation) Kuramoto RK4 stepper
@@ -4464,6 +4498,7 @@ version.
   it printed only a single throughput figure).
 
 ### Added (2026-04-18 — basin_stability multi-backend)
+
 - `julia/basin_stability.jl`, `go/basin_stability.go`
   (→ `libbasin_stability.so`), `mojo/basin_stability.mojo`
   (→ `basin_stability_mojo`) implementing the one-trial Kuramoto
@@ -4489,6 +4524,7 @@ version.
   ``n_measure=100``.
 
 ### Added (2026-04-18 — swarmalator multi-backend)
+
 - `julia/swarmalator.jl`, `go/swarmalator.go`
   (→ `libswarmalator.so`), `mojo/swarmalator.mojo`
   (→ `swarmalator_mojo`) implementing the O(N²·d) swarmalator
@@ -4516,6 +4552,7 @@ version.
   harness at ``N ∈ {8, 32, 128}``, ``dim=2``, 5 calls.
 
 ### Added (2026-04-18 — retrofitted per-backend benchmarks)
+
 - `benchmarks/psychedelic_benchmark.py`,
   `benchmarks/hodge_benchmark.py`,
   `benchmarks/envelope_benchmark.py` — per-backend wall-clock
@@ -4525,6 +4562,7 @@ version.
   backend.
 
 ### Added (2026-04-18 — envelope multi-backend)
+
 - `julia/envelope.jl`, `go/envelope.go` (→ `libenvelope.so`),
   `mojo/envelope.mojo` (→ `envelope_mojo`) implementing
   sliding-window RMS (O(T) cumulative-sum form) + modulation depth.
@@ -4535,13 +4573,14 @@ version.
 - Python fallback handles the ``window > T`` edge case (all-zero
   output to match Rust canonical behaviour); parity tests restrict
   Hypothesis to the physically meaningful ``window ≤ T`` regime.
-- 20 new tests — `tests/test_envelope_algorithm.py` (12 algorithmic
-  + Hypothesis), `tests/test_envelope_backends.py` (8 cross-backend
+- 20 new tests — `tests/test_envelope_algorithm.py` (12 algorithmic +
+  Hypothesis), `tests/test_envelope_backends.py` (8 cross-backend
   parity with Hypothesis sweeps for Rust / Go).
 - Parity bit-equivalent (0.0 exact) on Rust / Julia / Go; 3.3e-15
   on Mojo.
 
 ### Added (2026-04-18 — hodge multi-backend)
+
 - `julia/hodge.jl`, `go/hodge.go` (→ `libhodge.so`),
   `mojo/hodge.mojo` (→ `hodge_mojo`) implementing the Hodge
   decomposition of coupling dynamics into symmetric (gradient),
@@ -4558,6 +4597,7 @@ version.
   Mojo 8.9e-16.
 
 ### Added (2026-04-18 — psychedelic entropy multi-backend)
+
 - `julia/psychedelic.jl`, `go/psychedelic.go`
   (→ `libpsychedelic.so`), `mojo/psychedelic.mojo`
   (→ `psychedelic_mojo`) implementing the circular-phase Shannon
@@ -4579,6 +4619,7 @@ version.
   Mojo (under the 1e-9 tolerance).
 
 ### Added (2026-04-18 — poincare multi-backend)
+
 - `julia/poincare.jl`, `go/poincare.go` (→ `libpoincare.so`),
   `mojo/poincare.mojo` (→ `poincare_mojo`) implementing the
   generic hyperplane Poincaré section and the phase-oscillator
@@ -4600,6 +4641,7 @@ version.
   on Mojo (subprocess text round-trip).
 
 ### Added (2026-04-18 — embedding primitives multi-backend)
+
 - `julia/embedding.jl`, `go/embedding.go` (→ `libembedding.so`),
   `mojo/embedding.mojo` (→ `embedding_mojo`) implementing three
   delay-embedding primitives: `delay_embed`, `mutual_information`
@@ -4622,6 +4664,7 @@ version.
   within 1e-9 (histogram bin-edge rounding vs `np.histogram2d`).
 
 ### Added (2026-04-18 — recurrence multi-backend)
+
 - `julia/recurrence.jl`, `go/recurrence.go`
   (→ `librecurrence.so`), `mojo/recurrence.mojo`
   (→ `recurrence_mojo`) implementing the Eckmann 1987 recurrence
@@ -4646,6 +4689,7 @@ version.
   benchmarks, failure modes, and references.
 
 ### Added (2026-04-18 — winding multi-backend)
+
 - `julia/winding.jl`, `go/winding.go` (→ `libwinding.so`),
   `mojo/winding.mojo` (→ `winding_mojo`) implementing the
   cumulative winding-number tracker (integer int64 output).
@@ -4665,6 +4709,7 @@ version.
   modes, and references.
 
 ### Added (2026-04-18 — chimera multi-backend)
+
 - `julia/chimera.jl`, `go/chimera.go` (→ `libchimera.so`),
   `mojo/chimera.mojo` (→ `chimera_mojo`) implementing the
   Kuramoto & Battogtokh 2002 local order parameter per oscillator.
@@ -4672,8 +4717,8 @@ version.
   `monitor/_chimera_go.py`, `monitor/_chimera_mojo.py`.
 - `monitor/chimera.py` upgraded to five-backend dispatcher.
   Classification thresholds + partition stay Python-side.
-- 24 new tests — `tests/test_chimera_algorithm.py` (13 algorithmic
-  + Hypothesis + exact uniform-circle identity),
+- 24 new tests — `tests/test_chimera_algorithm.py` (13 algorithmic +
+  Hypothesis + exact uniform-circle identity),
   `tests/test_chimera_backends.py` (8 cross-backend parity with
   Hypothesis sweeps for Rust / Go), `tests/test_chimera_stability.py`
   (3 long-run invariants incl. narrow-kernel ring chimera,
@@ -4685,6 +4730,7 @@ version.
   measured benchmarks, failure modes, and references.
 
 ### Added (2026-04-18 — dimension multi-backend)
+
 - `julia/dimension.jl`, `go/dimension.go`
   (→ `libdimension.so`), `mojo/dimension.mojo`
   (→ `dimension_mojo`) implementing the Grassberger-Procaccia 1983
@@ -4708,6 +4754,7 @@ version.
   notes, measured benchmarks, failure modes, and references.
 
 ### Added (2026-04-18 — entropy_prod multi-backend)
+
 - `julia/entropy_prod.jl`, `go/entropy_prod.go`
   (→ `libentropy_prod.so`), `mojo/entropy_prod.mojo`
   (→ `entropy_prod_mojo`) implementing the overdamped-Kuramoto
@@ -4729,6 +4776,7 @@ version.
   benchmarks on the local host, failure-mode audit, and references.
 
 ### Added (2026-04-18 — itpc multi-backend)
+
 - `julia/itpc.jl`, `go/itpc.go` (→ `libitpc.so`), `mojo/itpc.mojo`
   (→ `itpc_mojo`) implementing Lachaux 1999 inter-trial phase
   coherence (`compute_itpc` + `itpc_persistence`).
@@ -4747,6 +4795,7 @@ version.
   the local host, and failure-mode audit.
 
 ### Added (2026-04-18 — upde engine multi-backend)
+
 - `julia/upde_engine.jl`, `go/upde_engine.go`
   (→ `libupde_engine.so`), `mojo/upde_engine.mojo`
   (→ `upde_engine_mojo`) implementing the Sakaguchi-Kuramoto UPDE
@@ -4758,8 +4807,8 @@ version.
   5-backend dispatcher (`ACTIVE_BACKEND`, `AVAILABLE_BACKENDS`).
   `UPDEEngine.run` now routes through `upde_run` so every available
   toolchain is exercised.
-- Python reference `_upde_run_python` with RK4 / Euler substepping
-  + inline Dormand-Prince tableau matching
+- Python reference `_upde_run_python` with RK4 / Euler substepping +
+  inline Dormand-Prince tableau matching
   `spo-engine/src/upde.rs` bit-for-bit (verified against Rust to
   1e-12, Mojo to 1e-6).
 - 42 new tests — `tests/test_upde_run_algorithm.py` (13
@@ -4773,6 +4822,7 @@ version.
   section + measured benchmark table on the local host.
 
 ### Added (2026-04-18 — lyapunov spectrum multi-backend)
+
 - `julia/lyapunov.jl`, `go/lyapunov.go` (→ `liblyapunov.so`),
   `mojo/lyapunov.mojo` (→ `lyapunov_mojo`) implementing the Benettin
   1980 / Shimada-Nagashima 1979 spectrum with RK4 integration and
@@ -4799,6 +4849,7 @@ version.
   failure modes, and references.
 
 ### Added (2026-04-17 — transfer_entropy multi-backend)
+
 - `julia/transfer_entropy.jl`, `go/transfer_entropy.go`
   (→ `libtransfer_entropy.so`), `mojo/transfer_entropy.mojo`
   (→ `transfer_entropy_mojo`) implementing Schreiber 2000 phase
@@ -4814,6 +4865,7 @@ version.
   PID.
 
 ### Added (2026-04-17 — NPE multi-backend)
+
 - `julia/npe.jl`, `go/npe.go` (→ `libnpe.so`), `mojo/npe.mojo`
   (→ `npe_mojo`) implementing the normalised persistent entropy
   and the circular phase-distance matrix.
@@ -4824,6 +4876,7 @@ version.
 - `benchmarks/npe_benchmark.py` multi-backend harness.
 
 ### Added (2026-04-17 — PAC multi-backend)
+
 - Julia port `julia/pac.jl`, Go port `go/pac.go` (→ `libpac.so`),
   Mojo port `mojo/pac.mojo` (→ `pac_mojo` executable) for Tort 2010
   phase-amplitude coupling.
@@ -4840,6 +4893,7 @@ version.
 - `benchmarks/pac_benchmark.py` — multi-backend wall-clock harness.
 
 ### Added (2026-04-17 — order_params multi-backend)
+
 - Julia port `julia/order_params.jl`, Go port `go/order_params.go`
   (→ `liborder_params.so`), Mojo port `mojo/order_params.mojo`
   (→ `order_params_mojo` executable).
@@ -4876,6 +4930,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   than left to decay.
 
 ### Added — AttnRes multi-language fallback chain (Phase-3 spike)
+
 - `coupling/attention_residuals.py` — new ``attnres_modulate`` pure
   function plus multi-backend dispatcher following the global
   fastest-first rule (Rust → Mojo → Julia → Go → Python). Two public
@@ -4909,6 +4964,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   compute dispatcher across GOTM orders backends fastest-first.
 
 ### Changed — type discipline (continued)
+
 - `attention_residuals.py` dispatcher uses a canonical
   ``_BackendFn`` Callable alias so loader functions are strictly
   typed; the only remaining ``type: ignore`` is on the juliacall
@@ -4916,6 +4972,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   inline with its reason.
 
 ### Security
+
 - `adapters/modbus_tls.py` no longer echoes the full private-key or
   certificate path in `ConnectionError` messages — only the filename.
 - `binding/loader.py` scrubs paths from YAML / JSON / missing-file
@@ -4928,6 +4985,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   a CA bundle is configured (previously `CERT_NONE` by default).
 
 ### Added — amplitude metric chain in QueueWaves pipeline
+
 - `PhaseComputePipeline.tick()` now populates `mean_amplitude`,
   `subcritical_fraction`, and `pac_max` on the emitted `UPDEState`
   using a 32-tick rolling window of Hilbert amplitudes. Policy rules
@@ -4936,6 +4994,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   instead of a hard-coded 1.0.
 
 ### Added — criterion bench suite expansion
+
 - `spo-kernel/crates/spo-engine/benches/parallel_bench.rs` extended
   to cover all salvaged Rayon compute paths (chimera, bifurcation,
   dimension, poincare, market, coupling_est, sindy, kaplan_yorke).
@@ -4949,6 +5008,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Coverage across 4 bench binaries is now ~24 spo-engine modules.
 
 ### Changed — type discipline
+
 - `src/scpn_phase_orchestrator/server.py` `_lifespan` annotated
   `AsyncIterator[None]` (was missing a return type).
 - `tools/benchmark_summary.py` rewritten to use an argv list plus
@@ -4967,6 +5027,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   files, 0 errors (from 16).
 
 ### Added — cross-platform tooling
+
 - `tools/normalise_spdx_headers.py` — one-shot normaliser that
   converts the 6-line merged SPDX variant to the canonical 7-line
   form with `--dry-run` / `--apply` / `--verify` modes. Applied to
@@ -4975,6 +5036,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   `generate_grpc.sh`, callable from Windows without WSL.
 
 ### Added — FPGA synthesisable Verilog
+
 - `KuramotoVerilogCompiler` now emits Q16.16 fixed-point Verilog that
   instantiates `cordic_sincos` from `spo-fpga/kuramoto_core.v` for
   every non-zero K_ij entry — replacing the previous simulation-only
@@ -4983,12 +5045,14 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   summation chain.
 
 ### Added — observability
+
 - Structured `logging.getLogger(__name__)` instrumentation on
   `server.py` (lifespan startup / shutdown, api.reset, api.step),
   `server_grpc.py` (Step / Reset RPCs) and `supervisor/policy.py`
   (regime + action count + knob list extras on every `decide()` call).
 
 ### Added — concurrent-safety primitives
+
 - `threading.RLock()` around `UPDEEngine.step/run` and
   `StuartLandauEngine.step` so shared pre-allocated scratch arrays
   cannot be corrupted by concurrent callers (multi-client gRPC /
@@ -5002,6 +5066,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   shutdown.
 
 ### Added — constructor validation
+
 - `UPDEEngine`, `SwarmalatorEngine`, `SimplicialEngine`, `DelayBuffer`,
   `DelayedEngine`, `InertialKuramotoEngine`, `OttAntonsenReduction`,
   `JaxUPDEEngine`, `JaxStuartLandauEngine` raise `ValueError` on
@@ -5012,6 +5077,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   `EventBus.maxlen`, `PGBO.cost_weights` all gain up-front validation.
 
 ### Performance
+
 - `reporting/plots.py` defers the matplotlib import to the first
   plot call. Importing `CoherencePlot` no longer triggers matplotlib
   backend init or font cache loading on CLI / server paths.
@@ -5022,17 +5088,8 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   headers preserved throughout. Dedicated criterion benchmarks added
   in `spo-engine/benches/parallel_bench.rs`.
 
-### Fixed
-- `pac_matrix_compute` docstring now matches the implementation
-  (row-major, not column-major). Callers must pass `ravel(order="C")`.
-- `spo-engine/benches/upde_bench.rs` failed to compile; three call
-  sites now pass `&mut cs.knm` to match the `UPDEStepper.step/run`
-  mutability contract.
-- 26 ruff errors and 8 cargo warnings introduced by this session's
-  commits — all cleaned. `cargo check --all` and
-  `ruff check src/ tests/ tools/` are zero-warning.
-
 ### Changed
+
 - SPDX headers normalised to canonical 7-line format across 632
   files (Python, Rust, YAML, TOML, Shell, Markdown). The previous
   6-line merged `SPDX-License-Identifier: ... | Commercial license
@@ -5043,7 +5100,17 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Incidental `protoscience@anylum.li` email typo corrected to
   `protoscience@anulum.li` in 9 files.
 
+- Preflight excludes JAX nn/ tests (CPU XLA too slow; tests run on GPU or in CI)
+- Preflight excludes test_quantum_bridge_live.py (Qiskit Aer segfault on Windows)
+- `pyproject.toml`: nn extras (`jax>=0.4, equinox>=0.11`), per-file E402 ignores
+- Coverage/mypy: nn/ excluded from CI gate (JAX not available in CI environment)
+- pip-audit: ignore CVE-2026-4539 (pygments transitive dep, no fix available)
+- Ruff bumped 0.15.6 → 0.15.7
+- Pre-commit ruff pinned to v0.15.7 (was v0.15.6, caused CI format divergence)
+- GitHub Actions bumped: codeql-action 4.34.1, rust-toolchain, actions/cache 5.0.4, action-gh-release 2.6.1
+
 ### Tests — Phase-7 property-based invariants
+
 - `test_property_monitors.py` (new, 6 tests) — PID non-negativity and
   empty-group zero-return; phase transfer entropy bounded by
   `log(n_bins)` for independent signals and for self-TE; Kuramoto
@@ -5056,6 +5123,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   sparsity masks (10–90%).
 
 ### Tests — CI-tool defensive coverage
+
 - `test_bench_compare_baseline.py` (new, 14 tests) — the CI
   benchmark-regression guard is now under test: PASS/FAIL branches,
   list + dict baseline layouts, missing-key / zero-baseline skip,
@@ -5078,6 +5146,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   bypass.
 
 ### Tests — S6 THIN file strengthening
+
 - `test_ffi_parity.py` 4 → 15 (Sakaguchi lag, external drive,
   negative / asymmetric coupling, N=64 scale, degenerate zero state,
   run() batch, determinism, N=1 / antiphase / full-sync order
@@ -5107,6 +5176,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
   error message).
 
 ### Added — Rust Path Expansion (36 → 53 spo-engine modules)
+
 - 17 new Rust engine modules: simplicial, hypergraph, geometric, envelope, reduction, splitting, te_adaptive, prior, ethical, sleep_staging, evs, sindy, coupling_est, phase_extract, carrier, connectome, freq_id
 - 17 new reference documentation pages (567+ lines each, 8 sections, verified benchmarks) for all new Rust modules
 - Python `_HAS_RUST` auto-select wiring for 15 of 17 modules (coupling_est and phase_extract disabled — LAPACK/FFT faster)
@@ -5116,6 +5186,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Benchmarked all 17 modules: speedups range from 2.4x (prior) to 96x (OA reduction), with 2 modules where Python/LAPACK is faster
 
 ### Added — nn/ Physics Validation Suite (194 tests, 13 phases)
+
 - `tests/test_nn_physics_validation.py` through `_p13.py`: 194 automated physics tests validating the JAX nn/ module against analytical results
 - `docs/reference/nn.md`: complete 677-line API reference for nn/ module (16 source files, 90+ symbols)
 - `docs/reference/nn_physics_validation_plan.md`: validation plan with results, 14 findings register, full-suite verification
@@ -5126,6 +5197,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Cross-project sync with scpn-quantum-control (NB37-43) and sc-neurocore (v3.14.0)
 
 ### Added — Final Examples + Strategic Docs (23 → 25)
+
 - `imprint_memory.py`: coupling that remembers past synchronisation (Hebbian memory)
 - `petri_policy_demo.py`: Petri net FSM regime transitions + event bus
 - `docs/guide/digital_twin.md`: how SPO fits into digital twin architectures
@@ -5133,6 +5205,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - `docs/competitive_comparison.md`: capability comparison table vs Brian2/TVB/neurolib/pyDSTool
 
 ### Added — Deep Physics Examples (17 → 23)
+
 - `plasticity_learning.py`: Hebbian eligibility + TE-adaptive coupling evolving over time
 - `ssgf_closure_loop.py`: geometry → dynamics → cost → gradient → geometry self-organisation
 - `hodge_decomposition.py`: gradient vs curl vs harmonic coupling flow (3 cases)
@@ -5141,11 +5214,13 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - `audit_replay_demo.py`: SHA-256 chain, deterministic replay, tamper detection
 
 ### Added — Interactive Tools & Media
+
 - `tools/spo_studio.py`: Streamlit GUI — browse 33 domainpacks, tune K/ζ/Ψ knobs, live R(t) chart, regime timeline, per-layer breakdown (`streamlit run tools/spo_studio.py`)
 - `docs/demo/index.html`: WASM interactive demo — 66KB Rust→WebAssembly Kuramoto in browser, real-time R(t) + phase portrait, sliders for N/K/spread/dt
 - `docs/video_scripts.md`: 7 × 60-second demo scripts with voiceover text for Loom/OBS recording
 
 ### Added — Showcase Examples (12 → 17)
+
 - `supervisor_advantage.py`: open-loop vs closed-loop coherence, quantified % improvement
 - `failure_recovery.py`: inject coupling fault, detect R drop, boost remaining links, recover
 - `cross_domain_universality.py`: same 4-line pattern across plasma, cardiac, power, traffic, neuro
@@ -5153,6 +5228,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - `inverse_coupling_demo.py`: learn hidden coupling matrix from observed phase trajectories
 
 ### Added — Adoption & Ecosystem
+
 - `spo demo` CLI command: one-command full-stack demo for any domainpack
 - 32-domainpack benchmark table in domainpack gallery (measured R values, Kaggle Linux)
 - Kaggle reproducibility scripts: `tools/kaggle_demo_all32.py`, `tools/kaggle_mutation_test.py`
@@ -5162,6 +5238,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Real-data ingestion examples: EEG file → Hilbert → phases, Prometheus → QueueWaves
 
 ### Added — Infrastructure Hardening
+
 - `/api/health` deep health endpoint (engine + R + regime checks)
 - `test_grpc_integration.py`: 6 in-process gRPC servicer tests (GetState, Step, Reset, GetConfig, layers)
 - Trivy container security scanning in publish pipeline (blocks on CRITICAL/HIGH)
@@ -5170,11 +5247,13 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Production guide: health check docs, GHCR registry, Trivy scanning, updated Dockerfile examples
 
 ### Added — Mutation Testing & Killer Tests
+
 - `test_mutation_killers.py`: 32 tests targeting mutants that survived mutmut analysis (order_params.py: 16 survivors killed, numerics.py: 5 survivors killed)
 - Mutation testing pipeline on Kaggle (mutmut 2.4.5, kernel: anulum/spo-mutmut-v2)
 - Testing guide: mutation testing results, methodology, Kaggle/WSL instructions
 
 ### Added — Domain Examples (3 → 10)
+
 - `examples/neuroscience_eeg.py`: 8-electrode EEG alpha-band synchronization with chimera detection
 - `examples/cardiac_rhythm.py`: SA node pacemaker, AV block scenario, external drive recovery
 - `examples/plasma_control.py`: tokamak MHD mode locking with Lyapunov guard
@@ -5184,11 +5263,13 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - `examples/stuart_landau_bifurcation.py`: Hopf bifurcation μ sweep, r → √μ analytical comparison
 
 ### Added — Cross-Engine Parity & Analytical Validation
+
 - `test_engine_parity.py`: UPDE vs TorusEngine vs SplittingEngine vs Simplicial equivalence matrix; free rotation exact match across 3 engines; spectral K_c vs bifurcation simulation; Stuart-Landau r → √μ property-based proof
 - `test_engine_rigor.py`: 27 dedicated tests for HypergraphEngine, market module, envelope solver, adjoint gradients, DelayBuffer/DelayedEngine
 - `test_stress_scale.py`: N=1000 oscillators, T=50000 steps, OA analytical validation (K_c = 2Δ, R_ss formula, OA vs UPDE on Lorentzian)
 
 ### Added — Property-Based Test Suite (680+ new tests)
+
 - 14 property-based test files (`test_prop_*.py`) proving mathematical invariants via hypothesis: Lyapunov spectrum bounds, Kaplan-Yorke dimension, basin stability, transfer entropy, Hodge decomposition, spectral graph theory, recurrence/RQA, chimera detection, winding numbers, Boltzmann weights, SSGF costs, delay embedding, EI balance, NPE, simplicial reduction, swarmalator/inertial dynamics, plasticity, stochastic injection
 - `test_degenerate_edges.py`: 98 boundary tests (N=1, dt=0, zero coupling) across all 5 engine types
 - `test_roundtrip_consistency.py`: 86 cross-module mathematical consistency proofs
@@ -5197,9 +5278,11 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Total: 2,420 → 3,008 tests (24.3% increase), 99.33% coverage
 
 ### Added — Testing Documentation
+
 - `docs/guide/testing.md`: testing guide with hypothesis profiles, test architecture, invariant catalogue, contribution patterns
 
 ### Added — Differentiable Phase Dynamics (`nn/` module)
+
 - `nn/functional.py`: `kuramoto_step`, `kuramoto_rk4_step`, `kuramoto_forward` — JAX differentiable Kuramoto with JIT, vmap, autodiff
 - `nn/functional.py`: `simplicial_step`, `simplicial_rk4_step`, `simplicial_forward` — first differentiable 3-body Kuramoto (Gambuzza 2023)
 - `nn/functional.py`: `stuart_landau_step`, `stuart_landau_rk4_step`, `stuart_landau_forward` — differentiable phase + amplitude dynamics
@@ -5213,17 +5296,20 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - `nn/oim.py`: `oim_forward`, `extract_coloring`, `coloring_energy` — oscillator Ising machine for graph coloring
 
 ### Added — NumPy Dynamics Engines
+
 - `upde/inertial.py`: `InertialKuramotoEngine` — second-order swing equation for power grids (Filatrella 2008)
 - `upde/market.py`: `extract_phase`, `market_order_parameter`, `detect_regimes`, `sync_warning` — financial market regime detection
 - `upde/swarmalator.py`: `SwarmalatorEngine` — coupled spatial + phase dynamics (O'Keeffe 2017)
 
 ### Added — Documentation
+
 - 4 guide pages: Advanced Dynamics, Control Systems, Analysis Toolkit, Hardware & Deployment
 - API reference page for nn/ module (mkdocstrings)
 - Usage guide with code examples for all nn/ modules
 - README capabilities section with full feature inventory
 
 ### Added — Rich API Documentation for Pre-existing Modules
+
 - API reference pages rewritten for: stochastic engine, geometric engine,
   delay engine, Ott-Antonsen reduction, variational predictor, adjoint
   gradients, Hodge decomposition, three-factor plasticity, TE adaptive
@@ -5232,6 +5318,7 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Each page includes theory background, equations, usage examples, paper refs
 
 ### Added — Documentation Audit (2026-03-25)
+
 - ARCHITECTURE.md rewritten: 9 UPDE engines, 15 monitors, nn/ module, ssgf/,
   autotune/, visualization/ — all 14 subpackages + 5 top-level modules documented
 - Competitive analysis updated: JAX GPU, Lyapunov, AKOrN/XGI comparison, 10 use cases
@@ -5241,16 +5328,6 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Gallery: notebooks table expanded 7 → 19 entries with descriptions
 - Test/domainpack counts corrected across all docs (2200+ Python, 211 Rust, 32 packs)
 - identity_coherence domainpack added to gallery, README, and all count references
-
-### Changed
-- Preflight excludes JAX nn/ tests (CPU XLA too slow; tests run on GPU or in CI)
-- Preflight excludes test_quantum_bridge_live.py (Qiskit Aer segfault on Windows)
-- `pyproject.toml`: nn extras (`jax>=0.4, equinox>=0.11`), per-file E402 ignores
-- Coverage/mypy: nn/ excluded from CI gate (JAX not available in CI environment)
-- pip-audit: ignore CVE-2026-4539 (pygments transitive dep, no fix available)
-- Ruff bumped 0.15.6 → 0.15.7
-- Pre-commit ruff pinned to v0.15.7 (was v0.15.6, caused CI format divergence)
-- GitHub Actions bumped: codeql-action 4.34.1, rust-toolchain, actions/cache 5.0.4, action-gh-release 2.6.1
 
 ## [0.5.0] - 2026-03-22
 

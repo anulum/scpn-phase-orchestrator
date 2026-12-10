@@ -50,6 +50,7 @@ $$
 
 where $I_0, I_1$ are modified Bessel functions of the first kind. This
 transcendental equation has:
+
 - $R = 0$ as a solution for all $(K, D)$ (incoherent state)
 - $R > 0$ solution exists when $K > 2D$ (synchronised state)
 
@@ -176,6 +177,7 @@ long stochastic sweeps and downstream reports.
 
 Adding noise to a system exhibiting chimera states (coexisting coherent
 and incoherent populations) has complex effects:
+
 - Low noise: chimera pattern preserved but boundaries fluctuate
 - Moderate noise: chimera can be stabilised (noise sustains the incoherent
   population against drift toward coherence)
@@ -188,6 +190,7 @@ This makes noise a potential control parameter for chimera engineering.
 The splitting scheme (deterministic step + noise) has strong convergence
 order 0.5 and weak convergence order 1.0 (standard Euler-Maruyama). For
 higher accuracy:
+
 - Milstein scheme: strong order 1.0 (not implemented — requires computing
   derivative of noise coefficient, which is constant here → equivalent to
   Euler-Maruyama for additive noise)
@@ -198,6 +201,7 @@ For additive noise (as in this module), Euler-Maruyama = Milstein.
 ### 2.7 Noise-Induced Transitions
 
 Beyond stochastic resonance, noise can cause qualitative transitions:
+
 - **Kramers escape:** noise-induced switching between bistable synchronised
   states ($\theta_{\text{lock}} = 0$ vs $\theta_{\text{lock}} = \pi$).
   Rate: $\sim e^{-\Delta V / D}$ (Arrhenius law).
@@ -210,7 +214,7 @@ Beyond stochastic resonance, noise can cause qualitative transitions:
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────┐     ┌──────────────┐
 │ UPDEEngine  │────→│ StochasticInjector│────→│ θ + noise    │
 │ step()       │     │ inject(θ, dt)    │     │ → wrapped    │
@@ -243,6 +247,7 @@ engine (UPDEEngine, StuartLandauEngine, InertialKuramotoEngine, etc.).
 ### 4.2 Composable Design
 
 The injector is engine-agnostic — use with any SPO engine:
+
 ```python
 phases = engine.step(phases, omegas, knm, zeta, psi, alpha)
 phases = injector.inject(phases, engine._dt)

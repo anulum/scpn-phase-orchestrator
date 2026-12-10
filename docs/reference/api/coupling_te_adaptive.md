@@ -51,10 +51,12 @@ The coupling matrix $K_{ij}$ is updated using TE as a learning signal:
 $$K_{ij}(t+1) = (1 - \lambda) \cdot K_{ij}(t) + \eta \cdot TE(i \to j)$$
 
 with the constraints:
+
 - **Diagonal zero:** $K_{ii} = 0$ (no self-coupling)
 - **Non-negative:** $K_{ij} \geq 0$ (excitatory only)
 
 Where:
+
 - $\eta$ is the learning rate (how fast TE drives coupling adaptation)
 - $\lambda$ is the decay rate (how fast old couplings forget)
 
@@ -120,6 +122,7 @@ of Granger causality (Schreiber, 2000):
 
 For Kuramoto-type oscillators, TE naturally captures the causal
 structure:
+
 - If $K_{ij} > 0$ and $K_{ji} = 0$, then $TE(i \to j) > 0$
   and $TE(j \to i) \approx 0$.
 - The magnitude of TE scales with coupling strength and phase
@@ -145,7 +148,7 @@ of structure learning that complements the SSGF geometry control
 
 ## 3. Pipeline Position
 
-```
+```text
 UPDEEngine.step() ──→ phases(t) ──→ trajectory buffer
                                           │
                                           ↓ (n, T) phase history
@@ -485,6 +488,7 @@ entropy estimation. The function returns $TE = 0$ when $T < 3$
 
 **Recommendation:** Use $T \geq 100$ for reliable estimates.
 The bias-variance trade-off is:
+
 - Few bins ($B = 4$): low variance, high bias (cannot resolve
   fine structure)
 - Many bins ($B = 32$): low bias, high variance (bins sparsely
@@ -531,6 +535,7 @@ SSGF geometry optimisation:
 | Hebbian plasticity | Fast ($\eta_{Hebb} \sim 10^{-1}$) | Pairwise alignment |
 
 In a three-timescale architecture:
+
 1. Hebbian plasticity adjusts coupling every step (fast)
 2. TE adaptation corrects causal structure every ~100 steps (medium)
 3. SSGF optimises global topology every ~1000 steps (slow)

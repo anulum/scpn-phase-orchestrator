@@ -35,7 +35,7 @@ spo replay valve_tune_audit.jsonl --verify
 ```
 
 When rotating keys, verify historical records by supplying a keyring whose
-object keys are the stored key ids, computed as `sha256(secret)[:16]`:
+object keys are the stored key ids, computed as the first 16 hex digits of `sha256(secret)`:
 
 ```bash
 export SPO_AUDIT_KEY="$(openssl rand -hex 32)"

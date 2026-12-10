@@ -82,6 +82,7 @@ The gRPC package exposes `PhaseStreamServicer` for an integration-owned
 `grpc.Server`; SPO does not currently ship a top-level gRPC launcher command.
 
 Endpoints:
+
 - `GET /api/state` — current R, regime, phases
 - `GET /api/studio-feed` — live `studio.control-feed.v1` envelope for STUDIO ingestion
 - `GET /api/health` — deep health check

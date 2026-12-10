@@ -29,6 +29,7 @@ The softplus function ensures non-negative coupling:
 $$\text{softplus}(x) = \log(1 + e^x)$$
 
 Properties:
+
 - $\text{softplus}(x) \geq 0$ for all $x$
 - $\text{softplus}(x) \to x$ as $x \to +\infty$ (linear regime)
 - $\text{softplus}(x) \to 0$ as $x \to -\infty$ (suppressed coupling)
@@ -95,6 +96,7 @@ distinguishes it from standard Kuramoto + Hebbian plasticity.
 
 The decode architecture $z \mapsto W$ is structurally similar to
 the decoder in a variational autoencoder (VAE):
+
 - $z$ is the latent code
 - $A$ is the decoder weight matrix
 - softplus is the output activation
@@ -108,6 +110,7 @@ $U_{\text{total}}$, not reconstructed from data.
 In the Free Energy Principle (Friston, 2010), an agent minimises
 its variational free energy by updating internal parameters. The
 `GeometryCarrier` implements a form of active inference where:
+
 - **Internal model:** $z$ parametrises the agent's belief about
   optimal connectivity
 - **Free energy:** $U_{\text{total}}$ measures the mismatch between
@@ -141,7 +144,7 @@ the system's own phase dynamics, not from external specification.
 
 ## 3. Pipeline Position
 
-```
+```text
  ┌── GeometryCarrier(n, z_dim=8, lr=0.01) ──────┐
  │                                                │
  │  z (latent, d-dim)                             │
@@ -397,6 +400,7 @@ dispatches to optimised BLAS (OpenBLAS or MKL) for the matrix-vector
 product, which uses SIMD instructions.
 
 The Rust path uses a naive double loop for the dot product:
+
 ```rust
 for i in 0..nn {
     for j in 0..z_dim {
@@ -407,6 +411,7 @@ for i in 0..nn {
 
 This does not use BLAS or SIMD. For the decode function to benefit
 from Rust, it would need:
+
 - A BLAS binding (e.g., `ndarray-linalg` with LAPACK)
 - Or manual SIMD vectorisation of the inner loop
 
@@ -574,6 +579,7 @@ dynamics — the carrier should increase its learning rate.
 ### With RegimeManager
 
 The `SSGFState.grad_norm` serves as a convergence indicator:
+
 - `grad_norm > 0.1` → geometry is still evolving rapidly
 - `grad_norm < 0.01` → geometry has converged to a local minimum
 - `grad_norm ≈ 0` → either converged or `cost_fn` is `None`

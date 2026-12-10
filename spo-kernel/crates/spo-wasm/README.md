@@ -23,6 +23,7 @@ wasm-pack build crates/spo-wasm --target web --out-dir ../../../wasm-pkg
 ```
 
 This produces `wasm-pkg/` containing:
+
 - `spo_wasm_bg.wasm` — compiled WebAssembly module
 - `spo_wasm.js` — ES-module JS bindings
 - `spo_wasm.d.ts` — TypeScript declarations

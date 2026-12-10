@@ -125,4 +125,5 @@ here. The raw ECG is read but never copied; only the derived sealed records are.
   commodity, which is exactly why the auditable sealed evidence — not the lead — is
   the deliverable, and why the same conclusion holds across two independent
   physiological domains.
-```
+
+```text

@@ -28,6 +28,7 @@ $$\dot{x} = -\Delta x + \omega_0 y + \frac{K}{2}(1 - x^2 - y^2)\,x$$
 $$\dot{y} = -\Delta y - \omega_0 x + \frac{K}{2}(1 - x^2 - y^2)\,y$$
 
 The three terms have clear physical meanings:
+
 1. **$-\Delta z$**: Damping from frequency spread (wider distribution → faster decay)
 2. **$-i\omega_0 z$**: Rotation at the mean frequency
 3. **$\frac{K}{2}(z - |z|^2 z)$**: Cubic self-coupling from the Lorentzian
@@ -77,6 +78,7 @@ prediction that converges as $1/\sqrt{N}$.
 ### Domain of Validity
 
 The Ott-Antonsen ansatz applies when:
+
 1. **Coupling is global** (all-to-all): $K_{ij} = K/N$ for all $i, j$
 2. **Frequency distribution is Lorentzian** (or can be well approximated)
 3. **No noise** (deterministic dynamics)
@@ -104,6 +106,7 @@ original work.
 ### Applications in SPO
 
 The `OttAntonsenReduction` serves as a **fast diagnostic**:
+
 - Before running expensive N-oscillator simulations, predict whether
   the given $(K, \Delta)$ will produce synchronisation
 - Estimate the steady-state $R$ for parameter sweeps in seconds rather
@@ -116,6 +119,7 @@ The `OttAntonsenReduction` serves as a **fast diagnostic**:
 
 The `predict_from_oscillators()` method automatically estimates
 $(\omega_0, \Delta)$ from a set of measured frequencies:
+
 - $\omega_0 = \text{median}(\omega)$ (robust central tendency)
 - $\Delta = \text{IQR}(\omega) / 2$ (the IQR of a Lorentzian equals $2\Delta$)
 
@@ -142,7 +146,7 @@ real-runtime tests use as their oracle.
 
 ## 3. Pipeline Position
 
-```
+```text
 Oscillators.extract() ──→ ω₁, ω₂, ..., ωₙ
                                 │
                                 ↓
@@ -356,6 +360,7 @@ Measured on Intel Core i5-11600K @ 3.90 GHz, 32 GB DDR4-2400.
 
 The OA reduction is a **scalar** complex ODE. Each RK4 step requires
 4 evaluations of $f(z)$, each involving:
+
 - 1 complex multiply ($|z|^2$)
 - 2 complex multiply-adds
 - ~10 floating-point operations total
@@ -456,6 +461,7 @@ $|z| \to 1$ exponentially with rate $K/2$.
 ### Non-Lorentzian Distributions
 
 For Gaussian $g(\omega) = \frac{1}{\sigma\sqrt{2\pi}} e^{-(\omega-\omega_0)^2/2\sigma^2}$:
+
 - The OA ansatz is **not** exact
 - Using $\Delta = \sigma \cdot \sqrt{2\ln 2}$ (FWHM matching) gives
   $R_{ss}$ accurate to $\sim 5\%$ for moderate coupling
@@ -470,6 +476,7 @@ always satisfied. If $K > 100$, reduce $\Delta t$ accordingly.
 ### Finite-$N$ Corrections
 
 For $N$ oscillators (not $N \to \infty$):
+
 - $R$ fluctuates around $R_{ss}$ with variance $\sim 1/N$
 - The transition at $K_c$ is rounded: $R > 0$ for all $K > 0$
   (finite-size precursors)
@@ -557,6 +564,7 @@ this function and uses SSE2/AVX for the multiply-adds.
 
 The Lorentzian fitting uses order statistics rather than
 maximum-likelihood estimation:
+
 - **Median** for $\omega_0$: breakdown point 50%, robust to outliers
 - **IQR/2** for $\Delta$: exploits the exact relationship $\text{IQR} = 2\Delta$
   for a Cauchy distribution
@@ -609,6 +617,7 @@ is $K/N$, you need to use the per-pair value multiplied by $N$
 ### Issue: Mismatch Between OA and Full Simulation
 
 **Diagnosis:** Common causes:
+
 1. Non-Lorentzian frequency distribution (OA is approximate)
 2. Finite-$N$ fluctuations ($R$ deviates by $\sim 1/\sqrt{N}$)
 3. Phase frustration ($\alpha_{ij} \neq 0$) — OA assumes zero frustration

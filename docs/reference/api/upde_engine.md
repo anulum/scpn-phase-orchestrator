@@ -18,9 +18,9 @@ The Universal Phase Dynamics Equation governs the evolution of N coupled
 oscillators on the circle $S^1$:
 
 $$
-\frac{d\theta_i}{dt} = \omega_i
-+ \sum_{j=1}^{N} K_{ij} \sin(\theta_j - \theta_i - \alpha_{ij})
-+ \zeta \sin(\Psi - \theta_i)
+\frac{d\theta_i}{dt} = \omega_i +
+\sum_{j=1}^{N} K_{ij} \sin(\theta_j - \theta_i - \alpha_{ij}) +
+\zeta \sin(\Psi - \theta_i)
 $$
 
 where:
@@ -165,6 +165,7 @@ floating-point reductions do not provide compensated-summation guarantees.
 ### 2.2 Why UPDE?
 
 The "Universal" in UPDE reflects that this single equation subsumes:
+
 - Standard Kuramoto (set $\alpha = 0$, $\zeta = 0$)
 - Sakaguchi-Kuramoto (set $\zeta = 0$)
 - Externally driven Kuramoto (set $\alpha = 0$)
@@ -195,7 +196,7 @@ All specialised engines share the same `step()` → `run()` API pattern.
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌─────────────┐     ┌──────────────┐
 │ binding/      │────→│ UPDEEngine  │────→│ monitor/     │
 │ loader.py     │     │ step()/run()│     │ order_params │
@@ -221,6 +222,7 @@ All specialised engines share the same `step()` → `run()` API pattern.
 ```
 
 **Inputs:**
+
 - `phases` (N,) — current oscillator phases in $[0, 2\pi)$
 - `omegas` (N,) — natural frequencies
 - `knm` (N, N) — coupling matrix $K_{ij}$
@@ -229,6 +231,7 @@ All specialised engines share the same `step()` → `run()` API pattern.
 - `psi` (float) — external drive phase
 
 **Outputs:**
+
 - `phases` (N,) — updated phases after integration step
 
 ---
@@ -246,6 +249,7 @@ All specialised engines share the same `step()` → `run()` API pattern.
 ### 4.2 Input Validation
 
 Every call to `step()` validates:
+
 - Phase, omega, knm, alpha shapes match `n_oscillators`
 - No NaN or Inf in any input array
 - `zeta` and `psi` are finite scalars

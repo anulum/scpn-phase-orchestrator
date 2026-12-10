@@ -160,9 +160,10 @@ distribution. This should be documented prominently.
 ### Full-Suite Verification (2026-03-29)
 
 Complete re-run of all 194 tests in two batches:
+
 - P1-P6, P8-P13: 180 collected, 171 passed, 8 xfail, 1 skip — 13m14s
 - P7 (FIM): 14 collected, 12 passed, 2 xfail — 32m11s
-- **Total: 194 collected, 183 passed, 10 xfail, 1 skip, 0 failed — 45m25s**
+- **Total:** 194 collected, 183 passed, 10 xfail, 1 skip, 0 failed — 45m25s
 
 All 14 findings are genuine limitations, not bugs. None falsify the core
 physics. The framework is sound.

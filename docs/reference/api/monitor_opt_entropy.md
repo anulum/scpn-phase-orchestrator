@@ -279,7 +279,7 @@ returns codes or a scalar with no side effects. Its sole downstream consumer in
 the SPO tree is the explosive-synchronisation monitor, which calls
 `transition_entropy` per node per sliding window.
 
-```
+```text
                          ┌─────────────────────────┐
    x(t) (one node) ─────▶│  ordinal_pattern_sequence│────▶ codes ∈ [0, D!-1]
                          └─────────────────────────┘

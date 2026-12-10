@@ -113,6 +113,17 @@ repos:
         # Cargo writes its lock files.
         exclude: ^(spo-kernel|tests/native_output_fixture)/Cargo\.lock$
 
+      - id: pymarkdown
+        name: Markdown structure
+        entry: pymarkdown scan
+        language: system
+        types: [markdown]
+        # The settings are in .pymarkdown.yml. The documentation home page is a
+        # Material for MkDocs layout (front matter, HTML hero and card grid), and
+        # the JOSS manuscript uses the venue's format (YAML front matter,
+        # level-one sections); the rules reject both.
+        exclude: ^docs/(index|papers/JOSS_DRAFT)\.md$
+
       - id: check-commit-authorship
         name: commit authorship line
         entry: python tools/check_commit_authorship.py

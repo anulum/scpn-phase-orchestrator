@@ -119,7 +119,7 @@ alpha_modulated = model.modulate_lag(alpha, state)
 
 ## Pipeline integration
 
-```
+```text
 UPDEEngine.step() ──→ phases ──→ compute_exposure()
                                         │
                                         ↓
@@ -153,6 +153,7 @@ records which signals caused the modulation.
 ### Validation
 
 `ImprintModel.__init__` validates:
+
 - `decay_rate >= 0` (non-negative; 0 = permanent memory)
 - `saturation > 0` (positive; prevents runaway accumulation)
 

@@ -11,6 +11,7 @@ dynamics for oscillator $i$ are:
 $$\frac{d\theta_i}{dt} = \omega_i + \underbrace{\sum_{j=1}^{N} K_{ij} \sin(\theta_j - \theta_i - \alpha_{ij})}_{\text{pairwise coupling}} + \underbrace{\frac{\sigma_2}{N^2} \sum_{j,k} \sin(\theta_j + \theta_k - 2\theta_i)}_{\text{3-body simplicial term}} + \underbrace{\zeta \sin(\Psi - \theta_i)}_{\text{external drive}}$$
 
 where:
+
 - $\theta_i \in [0, 2\pi)$ — phase of oscillator $i$
 - $\omega_i$ — natural frequency
 - $K_{ij}$ — pairwise coupling matrix (from `CouplingBuilder`)
@@ -74,6 +75,7 @@ transition** where the order parameter $R$ jumps abruptly from near-zero
 to near-one (Skardal & Arenas 2019).
 
 This explosive transition has profound implications:
+
 - Basins of attraction shrink dramatically (Menck et al. 2013)
 - Hysteresis: the desynchronisation threshold $K_c^{down} < K_c^{up}$
 - Metastable chimera states become more prevalent
@@ -118,7 +120,7 @@ is a hallmark of explosive synchronisation.
 
 ## 3. Pipeline Position
 
-```
+```text
 Oscillators.extract() ──→ θ, ω
                                │
 CouplingBuilder.build() ──→ K_nm, α
@@ -382,11 +384,13 @@ actual floating-point computation dominates.
 ### Memory Allocation
 
 The Rust implementation allocates:
+
 - `Vec<f64>` of length $N$ for the working phases (copied from input)
 - `Vec<f64>` of length $N$ for the derivative (per step, stack-reused)
 - No heap allocations inside the inner loop
 
 The Python fallback allocates NumPy arrays via broadcasting:
+
 - `(N, N)` for `diff` matrix (pairwise phase differences)
 - `(N,)` for `three_body` accumulator
 - Multiple temporaries from `np.sin`, `np.sum`
@@ -426,64 +430,64 @@ numeric-string phase aliases cannot be laundered through NumPy float coercion.
 
 1. **Gambuzza, L. V., Di Patti, F., Gallo, L., et al.** (2021).
    "Stability of synchronization in simplicial complexes."
-   *Nature Communications* 12:1255.
+   _Nature Communications_ 12:1255.
    DOI: [10.1038/s41467-021-21486-9](https://doi.org/10.1038/s41467-021-21486-9)
 
 2. **Gambuzza, L. V., Di Patti, F., Gallo, L., et al.** (2023).
    "The master stability function for synchronization in simplicial complexes."
-   *Nature Physics* (forthcoming).
+   _Nature Physics_ (forthcoming).
 
 3. **Tang, Y., Shi, D., & Lü, L.** (2025).
    "Optimizing higher-order network topology for synchronization."
-   *Communications Physics* 5:50.
+   _Communications Physics_ 5:50.
 
 4. **Skardal, P. S. & Arenas, A.** (2019).
    "Abrupt desynchronization and extensive multistability in globally
    coupled oscillator simplexes."
-   *Physical Review Letters* 122:248301.
+   _Physical Review Letters_ 122:248301.
    DOI: [10.1103/PhysRevLett.122.248301](https://doi.org/10.1103/PhysRevLett.122.248301)
 
 5. **Skardal, P. S. & Arenas, A.** (2020).
    "Higher order interactions in complex networks of phase oscillators
    promote abrupt synchronization switching."
-   *Communications Physics* 3:218.
+   _Communications Physics_ 3:218.
 
 6. **Tanaka, T. & Aoyagi, T.** (2011).
    "Multistable attractors in a network of phase oscillators with
    three-body interactions."
-   *Physical Review Letters* 106:224101.
+   _Physical Review Letters_ 106:224101.
    DOI: [10.1103/PhysRevLett.106.224101](https://doi.org/10.1103/PhysRevLett.106.224101)
 
 7. **Bick, C., Gross, E., Harrington, H. A., & Schaub, M. T.** (2023).
    "What are higher-order networks?"
-   *Nature Reviews Physics* 5:307-317.
+   _Nature Reviews Physics_ 5:307-317.
    DOI: [10.1038/s42254-023-00573-y](https://doi.org/10.1038/s42254-023-00573-y)
 
 8. **Petri, G., Expert, P., Turkheimer, F., et al.** (2014).
    "Homological scaffolds of brain functional networks."
-   *Journal of the Royal Society Interface* 11:20140873.
+   _Journal of the Royal Society Interface_ 11:20140873.
    DOI: [10.1098/rsif.2014.0873](https://doi.org/10.1098/rsif.2014.0873)
 
 9. **Kuramoto, Y.** (1975).
    "Self-entrainment of a population of coupled non-linear oscillators."
-   In *International Symposium on Mathematical Problems in Theoretical Physics*,
+   In _International Symposium on Mathematical Problems in Theoretical Physics_,
    Lecture Notes in Physics 39:420-422. Springer.
    DOI: [10.1007/BFb0013365](https://doi.org/10.1007/BFb0013365)
 
 10. **Menck, P. J., Heitzig, J., Marwan, N., & Kurths, J.** (2013).
     "How basin stability complements the linear-stability paradigm."
-    *Nature Physics* 9:89-92.
+    _Nature Physics_ 9:89-92.
     DOI: [10.1038/nphys2516](https://doi.org/10.1038/nphys2516)
 
 11. **Sporns, O. & Kotter, R.** (2004).
     "Motifs in brain networks."
-    *PLoS Biology* 2:e369.
+    _PLoS Biology_ 2:e369.
     DOI: [10.1371/journal.pbio.0020369](https://doi.org/10.1371/journal.pbio.0020369)
 
 12. **Acebrón, J. A., Bonilla, L. L., Pérez Vicente, C. J., Ritort, F.,
     & Spigler, R.** (2005).
     "The Kuramoto model: A simple paradigm for synchronization phenomena."
-    *Reviews of Modern Physics* 77:137-185.
+    _Reviews of Modern Physics_ 77:137-185.
     DOI: [10.1103/RevModPhys.77.137](https://doi.org/10.1103/RevModPhys.77.137)
 
 ---

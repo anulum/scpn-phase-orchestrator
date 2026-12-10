@@ -7,7 +7,7 @@ regime states) into the wire format expected by the target system.
 
 ## Pipeline position
 
-```
+```text
 UPDEEngine ──→ UPDEState ──→ Adapters (output)
                                 │
                   ┌─────────────┼──────────────────┐
@@ -401,6 +401,7 @@ The  implements **Layer 12: Distributed Mesh** of the SCPN architecture. It prov
 Multiple independent instances of SPO running across different machines can "couple" together. Instead of exchanging raw (N)$ phases, nodes exchange their macroscopic **Order Parameters** ({global}, \Psi_{global}$). The bridge integrates the peer fields and translates them into external forcing parameters ($\zeta$, $\Psi$) for the local .
 
 ### Features
+
 - **Stateless UDP Broadcasting:** Designed for high-frequency, loss-tolerant mesh topologies.
 - **Topological Consensus:** Enables thousands of independent agents (drones, servers) to synchronize without a central command node.
 - **Timeout-Aware:** Automatically drops stale peers from the mean-field calculation to prevent phantom drag.
@@ -427,6 +428,7 @@ LSL timestamps must be finite non-negative values before samples enter the
 Hilbert phase buffer.
 
 ### Features
+
 - **Real-Time Phase Extraction:** Uses Hilbert transforms on sliding windows
   to track neural phase state.
 - **Hardware Agnostic:** Supports any EEG device with an LSL outlet.

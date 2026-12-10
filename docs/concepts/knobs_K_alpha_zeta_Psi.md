@@ -8,7 +8,7 @@ configuring the system correctly.
 
 ## The Equation
 
-```
+```text
 dtheta_i/dt = omega_i
             + sum_j K_ij sin(theta_j - theta_i - alpha_ij)
             + zeta sin(Psi - theta_i)
@@ -51,7 +51,7 @@ phase relationship.
 The `CouplingBuilder` constructs K_nm from the binding spec. Default
 form for layer-structured systems:
 
-```
+```text
 K_ij = base_strength * exp(-decay_alpha * |layer_i - layer_j|)
 ```
 
@@ -77,7 +77,7 @@ The critical coupling strength `K_c` depends on the frequency
 distribution. For Lorentzian-distributed natural frequencies with
 half-width gamma:
 
-```
+```text
 K_c = 2 * gamma
 ```
 

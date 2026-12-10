@@ -40,9 +40,9 @@ answer is sealed either way.
 The raw captures are **citation-only** and **not redistributed**. Obtain them
 from the dataset authors' library:
 
-- Page: <https://web.eecs.utk.edu/~kaisun/Oscillation/actualcases.html>
+* Page: <https://web.eecs.utk.edu/~kaisun/Oscillation/actualcases.html>
   (`ISO-NE-case1.zip` … `ISO-NE-case3.zip`; each contains `ISO-NE_caseN.csv`).
-- Cite as requested there: S. Maslennikov, B. Wang, Q. Zhang, F. Ma, X. Luo,
+* Cite as requested there: S. Maslennikov, B. Wang, Q. Zhang, F. Ma, X. Luo,
   K. Sun, E. Litvinov, *A test cases library for methods locating the sources
   of sustained oscillations*, IEEE PES General Meeting, 2016.
 

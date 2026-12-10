@@ -91,6 +91,7 @@ For a signal $x(t)$, the moving RMS with window $w$ is:
 $$\text{RMS}_w(t) = \left(\frac{1}{w} \sum_{k=0}^{w-1} x(t-k)^2\right)^{1/2}$$
 
 This is equivalent to:
+
 1. Square the signal: $y(t) = x(t)^2$
 2. Apply a boxcar (rectangular) moving average: $\bar{y}(t) = \frac{1}{w}\sum y(t-k)$
 3. Take the square root: $\text{RMS}(t) = \sqrt{\bar{y}(t)}$
@@ -106,12 +107,14 @@ signal with $w = 50$: frequencies above 2 Hz are attenuated.
 ### Choice of Window Size
 
 The window size $w$ controls the trade-off between:
+
 - **Temporal resolution:** Small $w$ tracks fast amplitude changes
   but includes more noise
 - **Smoothness:** Large $w$ gives a clean envelope but blurs fast
   transients (e.g. spindle onset)
 
 Practical guidelines:
+
 - **Sleep staging:** $w \approx$ 1-2 seconds (100-200 samples at 100 Hz)
 - **PAC analysis:** $w \approx$ 2-3 cycles of the low-frequency rhythm
 - **Entrainment:** $w \approx$ 5-10 stimulus periods
@@ -137,7 +140,7 @@ signal lengths are rare in oscillator monitoring.
 
 ## 3. Pipeline Position
 
-```
+```text
 StuartLandauEngine.step() ──→ [θ, r]
                                    │
                                    │ r = amplitudes
@@ -459,38 +462,38 @@ due to SIMD optimisation in NumPy's C backend.
 
 2. **Nozaradan, S., Peretz, I., Missal, M., & Mouraux, A.** (2011).
    "Tagging the neuronal entrainment to beat and meter."
-   *Journal of Neuroscience* 31(28):10234-10240.
+   _Journal of Neuroscience_ 31(28):10234-10240.
    DOI: [10.1523/JNEUROSCI.0411-11.2011](https://doi.org/10.1523/JNEUROSCI.0411-11.2011)
 
 3. **Canolty, R. T., Edwards, E., Dalal, S. S., et al.** (2006).
    "High gamma power is phase-locked to theta oscillations in human
    neocortex."
-   *Science* 313(5793):1626-1628.
+   _Science_ 313(5793):1626-1628.
    DOI: [10.1126/science.1128115](https://doi.org/10.1126/science.1128115)
 
 4. **Tort, A. B. L., Komorowski, R., Eichenbaum, H., & Kopell, N.** (2010).
    "Measuring phase-amplitude coupling between neuronal oscillations
    of different frequencies."
-   *Journal of Neurophysiology* 104(2):1195-1210.
+   _Journal of Neurophysiology_ 104(2):1195-1210.
    DOI: [10.1152/jn.00106.2010](https://doi.org/10.1152/jn.00106.2010)
 
 5. **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001).
-   *Synchronization: A Universal Concept in Nonlinear Sciences.*
+   _Synchronization: A Universal Concept in Nonlinear Sciences._
    Cambridge University Press.
    DOI: [10.1017/CBO9780511755743](https://doi.org/10.1017/CBO9780511755743)
 
 6. **Boashash, B.** (1992).
    "Estimating and interpreting the instantaneous frequency of a signal."
-   *Proceedings of the IEEE* 80(4):520-568.
+   _Proceedings of the IEEE_ 80(4):520-568.
    DOI: [10.1109/5.135376](https://doi.org/10.1109/5.135376)
 
 7. **Cohen, M. X.** (2014).
-   *Analyzing Neural Time Series Data: Theory and Practice.*
+   _Analyzing Neural Time Series Data: Theory and Practice._
    MIT Press.
    — Chapter 13: Hilbert transform and analytic signal.
 
 8. **Oppenheim, A. V. & Willsky, A. S.** (1997).
-   *Signals and Systems.* 2nd ed. Prentice Hall.
+   _Signals and Systems._ 2nd ed. Prentice Hall.
    — Chapter 8: modulation and sampling.
 
 ---
@@ -539,11 +542,13 @@ the overhead of $N$ FFI calls may negate the benefit for small $T$.
 | Wavelet envelope | (scipy) | $O(T \log T)$ | Scale-dependent | Scale-dependent |
 
 The RMS envelope is preferred for:
+
 - Fast computation ($O(T)$ vs $O(T \log T)$)
 - Predictable smoothing (controlled by $w$)
 - No edge artefacts (unlike Hilbert, which has Gibbs phenomena at boundaries)
 
 The Hilbert envelope is preferred for:
+
 - Instantaneous amplitude (no smoothing delay)
 - Consistency with analytic signal theory
 - Phase-amplitude coupling analysis (PAC)

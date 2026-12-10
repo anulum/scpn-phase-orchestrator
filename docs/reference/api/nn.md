@@ -30,7 +30,7 @@ smoke tests that intentionally run without a GPU/TPU.
 
 ## Architecture
 
-```
+```text
                         ┌─────────────────────────┐
                         │   Functional API (JAX)   │
                         │  kuramoto_forward()      │

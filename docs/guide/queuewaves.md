@@ -7,7 +7,7 @@ the cascade reaches user-facing endpoints.
 
 ## Architecture
 
-```
+```text
 PrometheusCollector ─┐
   (scrape PromQL)    │
                      ├──► PhaseComputePipeline ──► AnomalyDetector ──► WebhookAlerter

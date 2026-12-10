@@ -23,6 +23,7 @@ The curvature proxy $ represents how much the phase embedding
 936898 K_g = \frac{\sum_{i,j} h_{ij}}{\sum_{i,j} |W_{ij}|} 936898
 
 ### Features
+
 - **Curvature Detection:** High $ indicates that the geometry is tightly wrapped around highly coherent phase clusters.
 - **Topological Feedback:** Provides the mathematical basis for Phase $\rightarrow$ Geometry $\rightarrow$ Phase bidirectional coupling.
 - **Metric Invariants:** Measures the structural integrity of the synchronization manifold.
@@ -37,6 +38,7 @@ director logic to engage only when topological integration exceeds
 the $\tau_{h1} > 0.72$ threshold.
 
 ### Features
+
 - **Vietoris-Rips Filtration:** Computes max $ lifetimes using the `ripser` algorithm (or Rust-native streaming PH).
 - **Complexity Gating:** Prevents the supervisor from acting on chaotic or topologically incoherent noise.
 
@@ -99,6 +101,7 @@ interactions between oscillators.
 ### The Two-Timescale Engine
 
 SPO implements SSGF as a two-timescale system:
+
 1. **Fast Scale ($\\theta$):** Phase dynamics evolve according to the
    standard UPDE/Kuramoto equations.
 2. **Slow Scale ($W$):** The geometry evolves to minimize a free energy
@@ -129,9 +132,10 @@ delay-embedded space, the "distance" between oscillators is not
 merely their index separation but their phase divergence.
 
 ### The Metric Tensor $h_{\mu
+
 u}$
 
-By defining the metric tensor $h_{ij} = W_{ij} \cos(	heta_j - 	heta_i)$,
+By defining the metric tensor $h_{ij} = W_{ij} \cos(\theta_j - \theta_i)$,
 we treat the coupling strengths as the "volume" or "density" of
 connections, and the phase cosine as the "stretching factor."
 
@@ -264,7 +268,7 @@ within the SCPN framework.
 
 ### The 0.72 Threshold
 
-The threshold $	au_{h1} = 0.72$ is derived from empirical studies of
+The threshold $\tau_{h1} = 0.72$ is derived from empirical studies of
 metastable synchronization. Below 0.72, the cycles are transient and
 noisy. Above 0.72, the topological structure is resilient enough to
 support higher-order cognitive processing or stable control logic.
@@ -296,11 +300,11 @@ of the free energy minimization to an FPGA-based solver, enabling
 nanosecond-scale geometry adaptation for high-frequency plasma
 control and quantum error correction.
 
-*   **Metric Evolution:** Moving from scalar curvature proxies to full
+- **Metric Evolution:** Moving from scalar curvature proxies to full
     tensor-field gradients.
-*   **Geometric Jitter:** Adding stochastic noise to the W-evolution
+- **Geometric Jitter:** Adding stochastic noise to the W-evolution
     to escape local minima in the free energy landscape.
-*   **Layer 12 Coupling:** Synchronizing the SSGF geometry across
+- **Layer 12 Coupling:** Synchronizing the SSGF geometry across
     distributed nodes in the Gaian mesh.
 
 ---

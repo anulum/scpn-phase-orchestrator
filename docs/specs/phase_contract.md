@@ -168,7 +168,7 @@ than `pi` (satisfied when `dt * max(|omega|) < pi`).
 
 Phase lags `alpha_ij` shift the coupling interaction:
 
-```
+```text
 coupling_ij = K_ij * sin(theta_j - theta_i - alpha_ij)
 ```
 
@@ -358,7 +358,7 @@ pre-call timestep proposal across an entire batch. See the
 
 The `StuartLandauEngine` adds amplitude dynamics:
 
-```
+```text
 dr_i/dt = (mu_i - r_i^2) * r_i + epsilon * sum_j K^r_ij * r_j * cos(theta_j - theta_i)
 ```
 

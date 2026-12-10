@@ -1,5 +1,4 @@
 
-
 Validation rejects object-dtype complex phase aliases before float coercion so the EVS battery remains defined on real trial-phase recordings before ITPC, persistence, and frequency-specificity evaluation.| `phases_trials` | `NDArray[float64]` | `(N_trials, T)` | 00, 2\pi)0 Finite real phase per trial per timepoint; boolean and complex aliases rejected |# Entrainment Verification Score (EVS)
 
 ## 1. Mathematical Formalism
@@ -60,6 +59,7 @@ criteria pass:
 $$\text{is\_entrained} = \left(\overline{\text{ITPC}} \geq \tau_{\text{itpc}}\right) \wedge \left(\text{Persistence} \geq \tau_{\text{pers}}\right) \wedge \left(\text{Specificity} \geq \tau_{\text{spec}}\right)$$
 
 Default thresholds:
+
 - $\tau_{\text{itpc}} = 0.6$ (moderate phase coherence)
 - $\tau_{\text{pers}} = 0.4$ (survives brief pause)
 - $\tau_{\text{spec}} = 1.5$ (50% stronger at target than control)
@@ -112,7 +112,7 @@ to synchronise to the stimulus frequency. This is distinct from:
 ### Historical Context
 
 - **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001):
-  *Synchronization: A Universal Concept in Nonlinear Sciences.*
+  _Synchronization: A Universal Concept in Nonlinear Sciences._
   Comprehensive theory of entrainment in oscillatory systems.
 - **Giraud, A.-L. & Poeppel, D.** (2012): "Cortical oscillations and
   speech processing." Demonstrated that cortical theta entrains to
@@ -142,7 +142,7 @@ frequency specificity from the resulting phase dynamics.
 
 ## 3. Pipeline Position
 
-```
+```text
  Stimulus generator (Fluctara / tACS / auditory)
                           │
                           ↓
@@ -429,48 +429,48 @@ current latency guarantee.
 ## 8. Citations
 
 1. **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001).
-   *Synchronization: A Universal Concept in Nonlinear Sciences.*
+   _Synchronization: A Universal Concept in Nonlinear Sciences._
    Cambridge University Press. ISBN: 978-0-521-59285-7.
 
 2. **Giraud, A.-L. & Poeppel, D.** (2012).
    "Cortical oscillations and speech processing: Emerging computational
    principles and operations."
-   *Nature Neuroscience* 15(4):511-517.
+   _Nature Neuroscience_ 15(4):511-517.
    DOI: [10.1038/nn.3063](https://doi.org/10.1038/nn.3063)
 
 3. **Lakatos, P., Karmos, G., Mehta, A. D., Ulbert, I., & Schroeder, C. E.**
    (2008).
    "Entrainment of neuronal oscillations as a mechanism of attentional
    selection."
-   *Science* 320(5872):110-113.
+   _Science_ 320(5872):110-113.
    DOI: [10.1126/science.1154735](https://doi.org/10.1126/science.1154735)
 
 4. **Lachaux, J.-P., Rodriguez, E., Martinerie, J., & Varela, F. J.**
    (1999).
    "Measuring phase synchrony in brain signals."
-   *Human Brain Mapping* 8(4):194-208.
+   _Human Brain Mapping_ 8(4):194-208.
    DOI: [10.1002/(SICI)1097-0193(1999)8:4<194::AID-HBM4>3.0.CO;2-C](https://doi.org/10.1002/(SICI)1097-0193(1999)8:4<194::AID-HBM4>3.0.CO;2-C)
 
 5. **Thut, G., Schyns, P. G., & Gross, J.** (2011).
    "Entrainment of perceptually relevant brain oscillations by
    non-invasive rhythmic stimulation of the human brain."
-   *Frontiers in Psychology* 2:170.
+   _Frontiers in Psychology_ 2:170.
    DOI: [10.3389/fpsyg.2011.00170](https://doi.org/10.3389/fpsyg.2011.00170)
 
 6. **Nozaradan, S., Peretz, I., Missal, M., & Mouraux, A.** (2011).
    "Tagging the neuronal entrainment to beat and meter."
-   *Journal of Neuroscience* 31(28):10234-10240.
+   _Journal of Neuroscience_ 31(28):10234-10240.
    DOI: [10.1523/JNEUROSCI.0411-11.2011](https://doi.org/10.1523/JNEUROSCI.0411-11.2011)
 
 7. **Tallon-Baudry, C., Bertrand, O., Delpuech, C., & Pernier, J.**
    (1996).
    "Stimulus specificity of phase-locked and non-phase-locked 40 Hz
    visual responses in human."
-   *Journal of Neuroscience* 16(13):4240-4249.
+   _Journal of Neuroscience_ 16(13):4240-4249.
 
 8. **Obleser, J. & Kayser, C.** (2019).
    "Neural entrainment and attentional selection in the listening brain."
-   *Trends in Cognitive Sciences* 23(11):913-926.
+   _Trends in Cognitive Sciences_ 23(11):913-926.
    DOI: [10.1016/j.tics.2019.08.004](https://doi.org/10.1016/j.tics.2019.08.004)
 
 ---
@@ -519,6 +519,7 @@ else:
 ### With Sleep Staging
 
 Entrainment efficacy varies by sleep stage:
+
 - Wake/N1: Best entrainment response
 - N2/N3: Reduced (endogenous slow oscillations compete)
 - REM: Variable (depends on cortical activation)
@@ -536,6 +537,7 @@ frequency-specific synchronisation.
 ### Issue: is_entrained Always False
 
 **Diagnosis:** Check which criterion fails:
+
 - Low ITPC → phases are inconsistent across trials (too much noise)
 - Low persistence → entrainment is stimulus-locked, not endogenous
 - Low specificity → entrainment is broadband, not frequency-specific

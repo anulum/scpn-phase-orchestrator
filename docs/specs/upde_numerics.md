@@ -2,7 +2,7 @@
 
 ## Equation
 
-```
+```text
 dtheta_i/dt = omega_i
             + sum_j K_ij sin(theta_j - theta_i - alpha_ij)
             + zeta sin(Psi - theta_i)
@@ -12,7 +12,7 @@ dtheta_i/dt = omega_i
 
 ### Euler (default)
 
-```
+```text
 theta(t+dt) = theta(t) + dt * f(theta(t))
 ```
 
@@ -20,7 +20,7 @@ First-order. Sufficient when `dt` satisfies the stability condition.
 
 ### RK4
 
-```
+```text
 k1 = f(theta)
 k2 = f(theta + dt/2 * k1)
 k3 = f(theta + dt/2 * k2)
@@ -34,7 +34,7 @@ Fourth-order. Use for stiff systems or when accuracy matters more than speed. 4x
 
 Embedded pair: 5th-order solution with 4th-order error estimate, 6 stages per attempt.
 
-```
+```text
 k_i = f(theta + dt * sum_j A[i,j] * k_j)   for i = 0..5
 y5  = theta + dt * sum_i B5[i] * k_i        (5th-order, accepted)
 y4  = theta + dt * sum_i B4[i] * k_i        (4th-order, error reference)
@@ -57,7 +57,7 @@ Coefficients: Dormand & Prince (1980), *J. Comput. Appl. Math.* 6(1), 19–26.
 
 Coupled phase-amplitude system (Acebrón et al. 2005, Rev. Mod. Phys. 77, 137):
 
-```
+```text
 dtheta_i/dt = omega_i + sum_j K_ij sin(theta_j - theta_i - alpha_ij) + zeta sin(Psi - theta_i)
 dr_i/dt     = (mu_i - r_i^2) * r_i + epsilon * sum_j K^r_ij * r_j * cos(theta_j - theta_i)
 ```
@@ -67,6 +67,7 @@ State vector `(2N,)`: `state[:N]` = phases, `state[N:]` = amplitudes. Post-step:
 Order parameter: `Z = mean(r_i * exp(i*theta_i))`, `R = |Z|`. When amplitudes are uniform this reduces to standard Kuramoto.
 
 Key invariants:
+
 - `r_i >= 0` always (non-negativity enforced by clamp)
 - Uncoupled with `mu > 0`: `r -> sqrt(mu)` (supercritical limit cycle)
 - Uncoupled with `mu < 0`: `r -> 0` (subcritical decay)
@@ -78,7 +79,7 @@ Scratch arrays: `_phase_diff (N,N)`, `_sin_diff (N,N)`, `_cos_diff (N,N)`, `_scr
 
 CFL-like bound:
 
-```
+```text
 dt < pi / (max(omega) + N * max(K) + zeta)
 ```
 

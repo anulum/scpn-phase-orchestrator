@@ -9,19 +9,21 @@ topology. Calibration is the process of determining K_nm values from
 domain data, prior knowledge, or optimisation targets.
 
 A well-calibrated K_nm produces:
+
 - R_good converging to the target coherence level.
 - R_bad remaining suppressed.
 - Stable dynamics without divergence or collapse.
 - PLV matrix matching observed pairwise correlations.
 
 A poorly calibrated K_nm produces:
+
 - Either no synchronisation (K too low) or pathological lock-in (K too high).
 - R oscillations that the supervisor cannot stabilise.
 - Divergence in adaptive-step integrators.
 
 ## Construction Pipeline
 
-```
+```text
 CouplingBuilder.build(n_osc, base_strength, decay_alpha)
     -> distance-decay initialisation
     -> template overlay (optional)
@@ -36,7 +38,7 @@ CouplingBuilder.build(n_osc, base_strength, decay_alpha)
 Default construction uses exponential decay with oscillator index
 distance:
 
-```
+```text
 K_nm[i,j] = base_strength * exp(-decay_alpha * |i - j|)
 K_nm[i,i] = 0  (zero diagonal — no self-coupling)
 ```
@@ -171,11 +173,13 @@ assert base_strength > Kc, f"below critical coupling: {base_strength} < {Kc}"
 
 Set `base_strength` and `decay_alpha` from domain knowledge.
 Appropriate for:
+
 - Small oscillator counts (N < 20).
 - Well-characterised systems with known coupling strengths.
 - Initial exploration before data-driven refinement.
 
 Guidelines:
+
 - Start with `base_strength = 2 * gamma` where gamma is the
   half-width of the natural frequency distribution.
 - Set `decay_alpha = 1.0 / characteristic_length` where
@@ -189,10 +193,12 @@ Estimate K_nm from observed phase-locking:
 1. Record phase trajectories from domain data (minimum 100 cycles
    per oscillator pair for statistical reliability).
 2. Compute pairwise PLV matrix:
+
    ```python
    from scpn_phase_orchestrator.upde import compute_plv
    plv_matrix = compute_plv(phase_trajectory)
    ```
+
 3. Threshold: `K_nm[i,j] = plv_matrix[i,j] if plv > threshold else 0`.
 4. Scale: multiply by a global factor to match target R.
 
@@ -263,6 +269,7 @@ print(SCPN_CALIBRATION_ANCHORS)
 ```
 
 These anchors were derived from:
+
 - Inter-layer correlation analysis across 12 domain datasets.
 - Consistency with Ott-Antonsen mean-field predictions.
 - Stability analysis (all eigenvalues of the linearised system have

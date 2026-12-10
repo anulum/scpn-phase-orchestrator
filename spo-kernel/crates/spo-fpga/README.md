@@ -13,7 +13,7 @@ targeting the Xilinx Zynq-7020 SoC (~15K LUT budget).
 
 ## Architecture
 
-```
+```text
                  AXI-Lite bus (PS ↔ PL)
                         │
               ┌─────────┴─────────┐

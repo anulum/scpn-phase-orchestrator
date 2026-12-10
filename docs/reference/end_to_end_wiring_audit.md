@@ -26,11 +26,11 @@ and imported. One expected failure:
 
 ---
 
-## 2. Core Public API (__init__.py, 15 symbols)
+## 2. Core Public API (`__init__.py`, 15 symbols)
 
 All symbols in `__all__` resolve:
 
-```
+```text
 AuditLogger, BifurcationDiagram, BindingSpec, BoundaryObserver,
 ControlAction, CouplingBuilder, PhaseExtractor, PhaseState,
 RegimeManager, SPOError, StuartLandauEngine, SupervisorPolicy,
@@ -96,7 +96,7 @@ Tested on the SAME power_grid data as core pipeline:
 
 The 2026-03-29 wiring audit snapshot loaded 33 domainpacks without error:
 
-```
+```text
 agent_coordination, autonomous_vehicles, brain_connectome,
 cardiac_rhythm, chemical_reactor, circadian_biology, epidemic_sir,
 financial_markets, firefly_swarm, fusion_equilibrium,
@@ -109,7 +109,7 @@ sleep_architecture, social_opinion, swarm_robotics,
 traffic_flow, vortex_shedding, weather_teleconnection, wildlife_migration
 ```
 
-**33/33 snapshot OK**
+**Result:** 33/33 snapshot OK.
 
 ---
 

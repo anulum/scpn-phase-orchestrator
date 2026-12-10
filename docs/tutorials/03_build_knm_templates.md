@@ -6,7 +6,7 @@ How to construct coupling matrices for a new domain.
 
 The default `CouplingBuilder.build()` produces:
 
-```
+```text
 K_ij = base_strength * exp(-decay_alpha * |i - j|)
 K_ii = 0
 ```

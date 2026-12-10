@@ -71,8 +71,8 @@ map of the Lie algebra $\mathfrak{so}(2) \cong \mathbb{R}$ to the Lie
 group $SO(2) \cong S^1$. This guarantees that phases remain on the
 torus without the need for modular arithmetic.
 
-Reference: Hairer, Lubich & Wanner (2006), *Geometric Numerical
-Integration*, Springer, Chapter IV.
+Reference: Hairer, Lubich & Wanner (2006), _Geometric Numerical
+Integration_, Springer, Chapter IV.
 
 ### When to Use Geometric Integration
 
@@ -111,12 +111,14 @@ the **canonical retraction** on $SO(2)$.
 ### Preservation Properties
 
 The geometric integrator preserves:
+
 1. **Topology:** Phases remain on $T^N$ exactly (no escaping the torus)
 2. **Equivariance:** The dynamics are invariant under global phase shifts
    $\theta_i \to \theta_i + \phi$ — the integrator respects this symmetry
 3. **Smoothness:** No discontinuities at $0/2\pi$ boundary
 
 It does **not** preserve:
+
 - **Energy** (not symplectic in the Hamiltonian sense — use `SplittingEngine`)
 - **Measure** (the Euler step is not volume-preserving on $T^N$)
 
@@ -148,7 +150,7 @@ and smooth phase trajectories remain smooth through the integration.
 
 ## 3. Pipeline Position
 
-```
+```text
 Oscillators.extract() ──→ θ, ω
                                │
 CouplingBuilder.build() ──→ K_nm, α
@@ -447,6 +449,7 @@ coupling sum). The Python path benefits from NumPy's BLAS-vectorised
 complex arithmetic, reducing the gap at large $N$.
 
 The Rust speedup decreases with $N$ because:
+
 1. Python's NumPy complex broadcast is highly optimised for large arrays
 2. Rust's scalar loop over $z_i$ does not use SIMD (potential improvement)
 3. The `atan2` + `sin_cos` per oscillator per step adds overhead vs
@@ -463,6 +466,7 @@ making it significantly faster for the same integration order.
 ### Breakdown of Per-Step Cost
 
 For each oscillator per step, the Rust implementation performs:
+
 1. `atan2(im, re)` — extract angle ($\sim 20$ ns)
 2. $N$ multiplications + $N$ sin evaluations — coupling sum ($O(N)$)
 3. `sin_cos(α)` — rotation angle ($\sim 5$ ns)
@@ -504,46 +508,46 @@ allocations.
 ## 8. Citations
 
 1. **Hairer, E., Lubich, C., & Wanner, G.** (2006).
-   *Geometric Numerical Integration: Structure-Preserving Algorithms
-   for Ordinary Differential Equations.* 2nd ed. Springer.
+   _Geometric Numerical Integration: Structure-Preserving Algorithms
+   for Ordinary Differential Equations._ 2nd ed. Springer.
    DOI: [10.1007/3-540-30666-8](https://doi.org/10.1007/3-540-30666-8)
    — Chapter IV: Lie group methods.
 
 2. **Iserles, A., Munthe-Kaas, H. Z., Nørsett, S. P., & Zanna, A.** (2000).
    "Lie-group methods."
-   *Acta Numerica* 9:215-365.
+   _Acta Numerica_ 9:215-365.
    DOI: [10.1017/S0962492900002154](https://doi.org/10.1017/S0962492900002154)
 
 3. **Celledoni, E., Marthinsen, H., & Owren, B.** (2014).
    "An introduction to Lie group integrators — basics, new developments
    and applications."
-   *Journal of Computational Physics* 257:1040-1061.
+   _Journal of Computational Physics_ 257:1040-1061.
    DOI: [10.1016/j.jcp.2012.12.031](https://doi.org/10.1016/j.jcp.2012.12.031)
 
 4. **Kuramoto, Y.** (1975).
    "Self-entrainment of a population of coupled non-linear oscillators."
-   In *International Symposium on Mathematical Problems in Theoretical Physics*,
+   In _International Symposium on Mathematical Problems in Theoretical Physics_,
    Lecture Notes in Physics 39:420-422. Springer.
    DOI: [10.1007/BFb0013365](https://doi.org/10.1007/BFb0013365)
 
 5. **Acebrón, J. A., Bonilla, L. L., Pérez Vicente, C. J., Ritort, F.,
    & Spigler, R.** (2005).
    "The Kuramoto model: A simple paradigm for synchronization phenomena."
-   *Reviews of Modern Physics* 77:137-185.
+   _Reviews of Modern Physics_ 77:137-185.
    DOI: [10.1103/RevModPhys.77.137](https://doi.org/10.1103/RevModPhys.77.137)
 
 6. **Marsden, J. E. & Ratiu, T. S.** (1999).
-   *Introduction to Mechanics and Symmetry.* 2nd ed. Springer.
+   _Introduction to Mechanics and Symmetry._ 2nd ed. Springer.
    — Chapter 9: Lie groups and rigid body mechanics.
 
 7. **Blanes, S. & Casas, F.** (2016).
-   *A Concise Introduction to Geometric Numerical Integration.*
+   _A Concise Introduction to Geometric Numerical Integration._
    CRC Press.
    DOI: [10.1201/b21563](https://doi.org/10.1201/b21563)
 
 8. **McLachlan, R. I. & Quispel, G. R. W.** (2002).
    "Splitting methods."
-   *Acta Numerica* 11:341-434.
+   _Acta Numerica_ 11:341-434.
    DOI: [10.1017/S0962492902000053](https://doi.org/10.1017/S0962492902000053)
 
 ---
@@ -581,7 +585,7 @@ $\Delta t \cdot \omega_{\text{max}} < 0.5$ for accurate trajectories.
 
 ## Appendix: Decision Tree — Choosing an Integrator
 
-```
+```text
 Is the problem Hamiltonian (energy must be conserved)?
   ├─ Yes → SplittingEngine (2nd-order symplectic)
   └─ No → Is the simulation very long (>10⁵ steps)?

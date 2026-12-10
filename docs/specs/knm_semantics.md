@@ -12,7 +12,7 @@ The coupling matrix `K_ij` (Knm) satisfies:
 
 ## Default Construction
 
-```
+```text
 K_ij = base_strength * exp(-decay_alpha * |i - j|)
 K_ii = 0
 ```
@@ -26,7 +26,7 @@ Parameters from the binding spec `coupling` section:
 
 `K_ij` is the strength with which oscillator j influences oscillator i. In the UPDE derivative:
 
-```
+```text
 sum_j K_ij sin(theta_j - theta_i - alpha_ij)
 ```
 
@@ -64,7 +64,7 @@ Template switching is atomic: one matrix replaces another. The alpha matrix is p
 
 When the imprint model is active, effective Knm is:
 
-```
+```text
 K_ij_effective = K_ij * (1 + M_i)
 ```
 
@@ -90,6 +90,7 @@ The `K_ij` convention and row-wise semantics are the primary anti-footgun
 guardrails when teams migrate from toy scripts to operator runs.
 
 Two practical effects in production are:
+
 - deterministic controller behavior during template transitions, and
 - explainable coupling changes after imprint or recovery actions.
 

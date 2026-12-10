@@ -82,7 +82,7 @@ See the [Coupling API reference](../reference/api/coupling.md) for the full
 Higher-order interactions beyond pairwise: the 3-body term induces
 explosive (first-order) synchronization transitions.
 
-```
+```text
 dθ_i/dt = ω_i + (σ₁/N) Σ_j K_ij sin(θ_j - θ_i)
                 + (σ₂/N²) Σ_{j,k} sin(θ_j + θ_k - 2θ_i)
 ```
@@ -124,7 +124,7 @@ phase wrapping errors.
 
 Exact analytical reduction for Lorentzian frequency distributions:
 
-```
+```text
 dz/dt = -(Δ + iω₀)z + (K/2)(z - |z|²z)
 ```
 
@@ -138,7 +138,7 @@ Used by the PredictiveSupervisor as a fast forward model for MPC
 
 The swing equation models power grid transient stability:
 
-```
+```text
 m_i θ̈_i + d_i θ̇_i = P_i + Σ_j K_ij sin(θ_j - θ_i)
 ```
 
@@ -184,6 +184,7 @@ Agents that are simultaneously self-propelled particles AND phase oscillators.
 Phase modulates spatial attraction; proximity modulates phase coupling.
 
 Five collective states emerge depending on J and K:
+
 - J > 0, K > 0: static sync (clustered, phase-locked)
 - J > 0, K < 0: static async (clustered, anti-phase)
 - J < 0, K > 0: static phase wave (spatially ordered by phase)

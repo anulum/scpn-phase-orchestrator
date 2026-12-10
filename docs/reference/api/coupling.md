@@ -13,7 +13,7 @@ bridge files.
 
 ## Pipeline position
 
-```
+```text
 CouplingBuilder.build() ──→ K_nm, α ──→ UPDEEngine.step()
        ↑                                       │
   UniversalPrior                                ↓
@@ -86,7 +86,6 @@ A failed overlay leaves its source unchanged. Template and overlay results copy
 phase/lag matrices; the optional amplitude matrix retains its existing shared
 reference. A frozen record does not make the contained NumPy arrays immutable.
 
-
 The [historical construction and projection benchmark](../data/coupling_builder_measurement_types_benchmark_2026-09-26.json)
 records actual kernel-absent Python and release-kernel environments, source
 hashes and a reproduction script. It verifies public construction and projection
@@ -110,7 +109,6 @@ and `cargo bench -p spo-engine --bench coupling_builder_bench -- --noplot` from
 `spo-kernel`. Use separate actual native and absent interpreters; timing ratios
 across differing NumPy versions or a shared host are not causal speed-up claims.
 
-
 ### CouplingState (frozen dataclass)
 
 | Field | Type | Description |
@@ -124,7 +122,7 @@ across differing NumPy versions or a shared host are not causal speed-up claims.
 
 For the standard Kuramoto model, the coupling enters as:
 
-```
+```text
 dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j - θ_i - α_ij) + ζ sin(Ψ - θ_i)
 ```
 
@@ -139,7 +137,7 @@ K_ij is the (i,j) entry of the coupling matrix. The matrix must satisfy:
 
 `CouplingBuilder.build(n, base_strength, decay_alpha)` produces:
 
-```
+```text
 K_ij = base_strength × exp(-decay_alpha × |i - j|),  K_ii = 0
 ```
 
@@ -266,7 +264,7 @@ known physical distances.
 
 `LagModel.estimate_from_distances(distances, speed)` computes:
 
-```
+```text
 α_ij = 2π × distances[i,j] / speed
 ```
 
@@ -297,7 +295,7 @@ phase-lag estimate.
 `build_alpha_matrix(lag_estimates, n_layers, carrier_freq_hz=1.0)` converts
 pairwise lag estimates (in seconds) to a phase-offset matrix (in radians):
 
-```
+```text
 α_ij = 2π × carrier_freq_hz × lag_seconds_ij
 ```
 
@@ -357,7 +355,7 @@ edge-flow components via combinatorial Hodge theory (Jiang, Lim, Yao &
 Ye 2011, *Statistical ranking and combinatorial Hodge theory*,
 Math. Program. **127** (1):203–244):
 
-```
+```text
 coupling current  f = gradient ⊕ curl ⊕ harmonic
 ```
 
@@ -367,7 +365,7 @@ symmetric coupling, and triangles are the 3-cliques of that graph (or an
 explicit user-supplied set). The decomposed object is the alternating
 edge flow
 
-```
+```text
 f_ij = ½(K_ij + K_ji) · sin(θ_j − θ_i)
 ```
 
@@ -375,7 +373,7 @@ f_ij = ½(K_ij + K_ji) · sin(θ_j − θ_i)
 so it satisfies `f_ji = −f_ij`. With node–edge incidence `B1` and
 edge–triangle incidence `B2`:
 
-```
+```text
 gradient = B1ᵀ · L0⁺ · (B1 f)     # curl-free conservative flow
 curl     = B2  · L2⁺ · (B2ᵀ f)    # divergence-free rotational flow
 harmonic = f − gradient − curl    # ker of the Hodge 1-Laplacian
@@ -525,7 +523,7 @@ Algebraic graph-theoretic properties of the coupling network.
 The Dörfler-Bullo bound gives the minimum coupling strength for
 synchronisation:
 
-```
+```text
 K_c = max_{i,j} |ω_i - ω_j| / λ₂(L)
 ```
 
@@ -563,7 +561,7 @@ payloads.
 
 Coupling adaptation rule inspired by biological synaptic plasticity:
 
-```
+```text
 ΔK_ij = lr × eligibility_ij × modulator × phase_gate
 ```
 
@@ -605,7 +603,7 @@ measurement boundary before calling plasticity functions.
 
 Directed causal adaptation that breaks symmetry:
 
-```
+```text
 K_ij(t+1) = (1 - decay) × K_ij(t) + lr × TE(i → j)
 ```
 

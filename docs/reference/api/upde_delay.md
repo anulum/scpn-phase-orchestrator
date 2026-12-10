@@ -30,8 +30,8 @@ The update uses row-major coupling from source $j$ into receiver $i$:
 $$
 \theta_i^{k+1} = \Pi\!\left(\theta_i^k + \Delta t
 \left[\omega_i + \sum_j K_{ij}
-\sin(\widetilde\theta_j^k-\theta_i^k-\alpha_{ij})
-+ \zeta\sin(\Psi-\theta_i^k)\right]\right).
+\sin(\widetilde\theta_j^k-\theta_i^k-\alpha_{ij}) +
+\zeta\sin(\Psi-\theta_i^k)\right]\right).
 $$
 
 The physical delay is $\tau=d\,\Delta t$. Early steps use their **current**

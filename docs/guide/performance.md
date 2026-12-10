@@ -29,7 +29,7 @@ and creates ambiguous benchmark comparisons.
 
 ## CFL Stability Bound
 
-```
+```text
 dt < pi / (max(omega) + N * max(K) + zeta)
 ```
 

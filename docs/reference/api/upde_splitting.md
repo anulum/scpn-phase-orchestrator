@@ -122,13 +122,13 @@ The Strang splitting inherits favourable geometric properties:
   difference schemes." Introduced the symmetric splitting.
 - **Marchuk, G. I. (1968):** Independent discovery of the same
   scheme in the Soviet literature (Marchuk splitting).
-- **Hairer, Lubich & Wanner (2006):** *Geometric Numerical
-  Integration*, §II.5 — comprehensive treatment of splitting
+- **Hairer, Lubich & Wanner (2006):** _Geometric Numerical
+  Integration_, §II.5 — comprehensive treatment of splitting
   methods for ODEs and PDEs.
 - **McLachlan & Quispel (2002):** Survey of splitting methods
   with emphasis on geometric properties.
-- **Blanes & Casas (2016):** *A Concise Introduction to Geometric
-  Numerical Integration* — modern reference.
+- **Blanes & Casas (2016):** _A Concise Introduction to Geometric
+  Numerical Integration_ — modern reference.
 
 ### Comparison with Other Integrators in SPO
 
@@ -146,6 +146,7 @@ rotation exactly. The trade-off is second-order global accuracy
 versus fourth-order for monolithic RK4.
 
 For the SCPN pipeline, the Strang splitting is preferred when:
+
 - Integration spans many oscillation periods ($T > 100/\omega_{\max}$)
 - The coupling is moderate ($K \sim \omega$)
 - Long-term stability matters more than per-step accuracy
@@ -154,7 +155,7 @@ For the SCPN pipeline, the Strang splitting is preferred when:
 
 ## 3. Pipeline Position
 
-```
+```text
 CouplingBuilder.build() ──→ CouplingState(knm, alpha)
                                        │
 Oscillators.extract() ──→ ω₁, ..., ωₙ │
@@ -376,6 +377,7 @@ reference, and a named native owner refuses it with `ValueError`.
 `splitting_backend(backend)` names the owner.
 
 Pre-allocates three scratch arrays:
+
 - `_phase_diff`: `(N, N)` — pairwise phase differences
 - `_sin_diff`: `(N, N)` — $\sin(\theta_j - \theta_i - \alpha_{ij})$
 - `_scratch`: `(N,)` — coupling derivative accumulator
@@ -526,41 +528,41 @@ stages (k1-k4).
 
 1. **Strang, G.** (1968).
    "On the construction and comparison of difference schemes."
-   *SIAM Journal on Numerical Analysis* 5(3):506-517.
+   _SIAM Journal on Numerical Analysis_ 5(3):506-517.
    DOI: [10.1137/0705041](https://doi.org/10.1137/0705041)
 
 2. **Hairer, E., Lubich, C., & Wanner, G.** (2006).
-   *Geometric Numerical Integration: Structure-Preserving Algorithms
-   for Ordinary Differential Equations.* 2nd ed., Springer.
+   _Geometric Numerical Integration: Structure-Preserving Algorithms
+   for Ordinary Differential Equations._ 2nd ed., Springer.
    ISBN: 978-3-540-30663-4. §II.5 (Splitting Methods).
 
 3. **McLachlan, R. I. & Quispel, G. R. W.** (2002).
    "Splitting methods."
-   *Acta Numerica* 11:341-434.
+   _Acta Numerica_ 11:341-434.
    DOI: [10.1017/S0962492902000053](https://doi.org/10.1017/S0962492902000053)
 
 4. **Blanes, S. & Casas, F.** (2016).
-   *A Concise Introduction to Geometric Numerical Integration.*
+   _A Concise Introduction to Geometric Numerical Integration._
    CRC Press. ISBN: 978-1-4822-6341-1.
 
 5. **Marchuk, G. I.** (1968).
    "Some application of splitting-up methods to the solution of
    mathematical physics problems."
-   *Aplikace Matematiky* 13(2):103-132.
+   _Aplikace Matematiky_ 13(2):103-132.
 
 6. **Kuramoto, Y.** (1984).
-   *Chemical Oscillations, Waves, and Turbulence.*
+   _Chemical Oscillations, Waves, and Turbulence._
    Springer. ISBN: 978-3-642-69691-6.
 
 7. **Acebrón, J. A., Bonilla, L. L., Pérez Vicente, C. J., Ritort, F.,
    & Spigler, R.** (2005).
    "The Kuramoto model: A simple paradigm for synchronization phenomena."
-   *Reviews of Modern Physics* 77:137-185.
+   _Reviews of Modern Physics_ 77:137-185.
    DOI: [10.1103/RevModPhys.77.137](https://doi.org/10.1103/RevModPhys.77.137)
 
 8. **Yoshida, H.** (1990).
    "Construction of higher order symplectic integrators."
-   *Physics Letters A* 150(5-7):262-268.
+   _Physics Letters A_ 150(5-7):262-268.
    DOI: [10.1016/0375-9601(90)90092-3](https://doi.org/10.1016/0375-9601(90)90092-3)
 
 ---
@@ -646,6 +648,7 @@ assert abs(R_predicted - R_measured) < 0.1
 
 The `GeometricEngine` (SO(2) exponential map) and `SplittingEngine`
 are complementary:
+
 - **GeometricEngine:** preserves the torus geometry exactly (unit complex
   numbers), first-order accurate
 - **SplittingEngine:** preserves the rotation exactly, second-order

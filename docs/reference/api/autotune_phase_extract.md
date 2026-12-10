@@ -95,6 +95,7 @@ $\cos(\phi(t))$ do not overlap.
 ### Computational Implementation
 
 The SciPy `hilbert` function computes the analytic signal via:
+
 1. FFT of the input signal: $\hat{X}_k = \text{FFT}(x)$
 2. Construct one-sided spectrum:
    $\hat{Z}_k = \begin{cases} \hat{X}_0 & k = 0 \\ 2\hat{X}_k & 1 \leq k < N/2 \\ \hat{X}_{N/2} & k = N/2 \\ 0 & k > N/2 \end{cases}$
@@ -147,7 +148,7 @@ The quality of the extracted phase depends on:
 - **Bedrosian, E.** (1963): "A product theorem for Hilbert transforms."
   Established conditions for meaningful phase extraction.
 - **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001):
-  *Synchronization.* Chapter 6: Phase extraction from data.
+  _Synchronization._ Chapter 6: Phase extraction from data.
 - **Boashash, B.** (1992): "Estimating and interpreting the
   instantaneous frequency of a signal." Comprehensive review.
 - **Marple, S. L.** (1999): "Computing the discrete-time 'analytic
@@ -164,7 +165,7 @@ and for environments without SciPy.
 
 ## 3. Pipeline Position
 
-```
+```text
  Raw time series (EEG, audio, sensor)
                     │
                     ↓
@@ -378,41 +379,41 @@ the roadmap.
 
 1. **Gabor, D.** (1946).
    "Theory of communication. Part 1: The analysis of information."
-   *Journal of the Institution of Electrical Engineers* 93(26):429-441.
+   _Journal of the Institution of Electrical Engineers_ 93(26):429-441.
    DOI: [10.1049/ji-3-2.1946.0074](https://doi.org/10.1049/ji-3-2.1946.0074)
 
 2. **Bedrosian, E.** (1963).
    "A product theorem for Hilbert transforms."
-   *Proceedings of the IEEE* 51(5):868-869.
+   _Proceedings of the IEEE_ 51(5):868-869.
    DOI: [10.1109/PROC.1963.2308](https://doi.org/10.1109/PROC.1963.2308)
 
 3. **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001).
-   *Synchronization: A Universal Concept in Nonlinear Sciences.*
+   _Synchronization: A Universal Concept in Nonlinear Sciences._
    Cambridge University Press. ISBN: 978-0-521-59285-7.
 
 4. **Boashash, B.** (1992).
    "Estimating and interpreting the instantaneous frequency of a
    signal."
-   *Proceedings of the IEEE* 80(4):520-568.
+   _Proceedings of the IEEE_ 80(4):520-568.
    DOI: [10.1109/5.135376](https://doi.org/10.1109/5.135376)
 
 5. **Marple, S. L.** (1999).
    "Computing the discrete-time 'analytic signal' via FFT."
-   *IEEE Transactions on Signal Processing* 47(9):2600-2603.
+   _IEEE Transactions on Signal Processing_ 47(9):2600-2603.
    DOI: [10.1109/78.782222](https://doi.org/10.1109/78.782222)
 
 6. **Cohen, L.** (1995).
-   *Time-Frequency Analysis.*
+   _Time-Frequency Analysis._
    Prentice Hall. ISBN: 978-0-13-594532-2.
 
 7. **Feldman, M.** (2011).
-   *Hilbert Transform Applications in Mechanical Vibration.*
+   _Hilbert Transform Applications in Mechanical Vibration._
    John Wiley & Sons. ISBN: 978-0-470-97827-6.
 
 8. **Huang, N. E. et al.** (1998).
    "The empirical mode decomposition and the Hilbert spectrum for
    nonlinear and non-stationary time series analysis."
-   *Proceedings of the Royal Society A* 454(1971):903-995.
+   _Proceedings of the Royal Society A_ 454(1971):903-995.
    DOI: [10.1098/rspa.1998.0193](https://doi.org/10.1098/rspa.1998.0193)
 
 ---

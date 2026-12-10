@@ -58,7 +58,9 @@ Applicable standards:
 
 All control actions output by the ActionProjector shall satisfy:
 
-    lo <= action.value <= hi
+```text
+lo <= action.value <= hi
+```
 
 for the configured bounds `(lo, hi)` of each Knob. This is enforced by
 `project_value()` in the Rust kernel and verified by Kani proof
@@ -71,18 +73,24 @@ for the configured bounds `(lo, hi)` of each Knob. This is enforced by
 The absolute change in any control output between consecutive steps shall
 not exceed the configured rate limit:
 
-    |action(t) - action(t-1)| <= rate_limit
+```text
+|action(t) - action(t-1)| <= rate_limit
+```
 
 The floating supervisor path enforces this in `ActionProjector::project()`.
 Certification-oriented actuator paths use the exact fixed-point helpers
 `compute_adaptive_rate_limit_fixed()` and `project_fixed_point_value()`, where
 the adaptive limit is bounded by:
 
-    min_limit <= rate_limit(t) <= max_limit
+```text
+min_limit <= rate_limit(t) <= max_limit
+```
 
 and the projected actuator movement satisfies:
 
-    |action(t) - action(t-1)| <= rate_limit(t)
+```text
+|action(t) - action(t-1)| <= rate_limit(t)
+```
 
 Kani proofs: `adaptive_rate_limit_contract` and
 `action_projector_adaptive_fixed_point_rate_limit_contract`.
@@ -94,7 +102,9 @@ Kani proofs: `adaptive_rate_limit_contract` and
 The RegimeManager shall never transition directly from Critical to Nominal.
 The path must pass through Recovery:
 
-    Critical -> Recovery -> Nominal
+```text
+Critical -> Recovery -> Nominal
+```
 
 This prevents abrupt removal of safety interlocks. Kani proof:
 `critical_never_evaluates_directly_to_nominal`.
@@ -106,7 +116,9 @@ This prevents abrupt removal of safety interlocks. Kani proof:
 From a Nominal current regime with no hard boundary violations, a finite
 mean coherence summary satisfying:
 
-    R_CRITICAL <= mean_R <= 1.0
+```text
+R_CRITICAL <= mean_R <= 1.0
+```
 
 shall not classify directly as Critical. The verified proof harness is
 `nominal_safe_summary_never_classifies_critical`.
@@ -115,21 +127,21 @@ Coupling-bounds guarantees are enforced at the action-projection layer. A
 full continuous-time proof that bounded `K` preserves the coherence premise
 for every oscillator topology remains a separate Lyapunov/reachability task.
 
-**Status: Verified for the discrete supervisor classification contract**
+**Status:** verified for the discrete supervisor classification contract.
 
 ### 3.4 Critical Bypass (SR-4)
 
 Transition to Critical regime shall always succeed, regardless of cooldown
 state. Safety-critical state changes must never be delayed.
 
-**Status: Verified by unit tests; Kani transition-state proof remains future work**
+**Status:** verified by unit tests; a Kani transition-state proof remains future work.
 
 ### 3.5 Transition Log Bounded (SR-5)
 
 The transition log shall never exceed `MAX_LOG_LEN` (100) entries. Unbounded
 growth would constitute a memory safety violation in long-running deployments.
 
-**Status: Verified by unit tests; Kani bounded-log proof remains future work**
+**Status:** verified by unit tests; a Kani bounded-log proof remains future work.
 
 ### 3.6 TLS Authentication (SR-6)
 

@@ -4,7 +4,7 @@
 
 Imprint tracks cumulative exposure per oscillator. The state vector **m_k(t)** evolves as:
 
-```
+```text
 m_k(t+dt) = m_k(t) * exp(-decay_rate * dt) + exposure_k * dt
 m_k = clip(m_k, 0, saturation)
 ```
@@ -24,7 +24,7 @@ Imprint modulates the coupling matrix and phase lags before each UPDE step:
 
 **Coupling modulation** — rows of K_nm scaled by accumulated exposure:
 
-```
+```text
 K'_nm = K_nm * (1 + m_n)
 ```
 
@@ -32,7 +32,7 @@ Oscillators with higher imprint receive stronger coupling from all neighbours.
 
 **Lag modulation** — antisymmetric offset added to alpha:
 
-```
+```text
 alpha'_nm = alpha_nm + (m_n - m_m)
 ```
 

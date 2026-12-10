@@ -54,6 +54,7 @@ biological oscillators (Stankovski et al. 2017).
 ### Identifiability Conditions
 
 The coupling matrix is identifiable when:
+
 1. $T \gg N$: sufficient data points relative to unknowns
 2. The phases explore diverse phase differences (not locked at $\Delta\theta = 0$)
 3. The coupling function is correctly specified (sinusoidal for first harmonic)
@@ -67,6 +68,7 @@ $$\text{Var}(\hat{K}_{ij}) \geq \frac{\sigma^2_{\text{noise}}}{T \cdot \text{Var
 
 where $\sigma^2_{\text{noise}}$ is the phase noise variance. This
 shows that:
+
 - Longer trajectories ($T$) reduce estimation variance as $1/T$
 - Higher phase variability (more diverse $\Delta\theta$) improves estimates
 - Phase noise directly degrades accuracy
@@ -133,6 +135,7 @@ networks require nonlinear regression on trigonometric basis functions.
 
 Least-squares coupling estimation is the simplest and fastest
 approach. It is appropriate when:
+
 - The coupling is approximately sinusoidal
 - The data is relatively clean (SNR > 10)
 - Speed matters more than statistical optimality
@@ -141,6 +144,7 @@ approach. It is appropriate when:
 
 The `estimate_coupling` function and `PhaseSINDy` solve the same
 mathematical problem. The differences:
+
 - `estimate_coupling`: Dense solution (all K_ij estimated, including
   near-zero values)
 - `PhaseSINDy`: Sparse solution (small K_ij thresholded to zero)
@@ -151,7 +155,7 @@ be dense. Use `PhaseSINDy` when sparsity is expected.
 ### Historical Context
 
 - **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001):
-  *Synchronization.* Phase dynamics reconstruction from data.
+  _Synchronization._ Phase dynamics reconstruction from data.
 - **Stankovski, T. et al.** (2017): "Coupling functions: Universal
   insights." Higher-harmonic coupling estimation.
 - **Kralemann, B. et al.** (2008): Phase dynamics reconstruction
@@ -164,11 +168,13 @@ be dense. Use `PhaseSINDy` when sparsity is expected.
 ### Why LAPACK Beats Rust
 
 The LAPACK lstsq solver uses:
+
 1. **SVD decomposition** (divide-and-conquer dgesdd)
 2. **BLAS Level 3** matrix-matrix operations (cache-aware)
 3. **SIMD vectorisation** (SSE2/AVX2 on x86)
 
 The Rust implementation uses:
+
 1. **Normal equations** $(X^T X)^{-1} X^T y$ — numerically less stable
 2. **Gaussian elimination** — scalar loops without SIMD
 3. **No BLAS dependency** — portable but slower
@@ -182,7 +188,7 @@ algebra.
 
 ## 3. Pipeline Position
 
-```
+```text
  UPDEEngine.run() ──→ phases(n, T), omegas(n)
                            │
                            ↓
@@ -447,45 +453,45 @@ $O(N^4)$ total. For $N = 16$, $T = 200$: ~4.6 ms.
 ## 8. Citations
 
 1. **Pikovsky, A., Rosenblum, M., & Kurths, J.** (2001).
-   *Synchronization: A Universal Concept in Nonlinear Sciences.*
+   _Synchronization: A Universal Concept in Nonlinear Sciences._
    Cambridge University Press. ISBN: 978-0-521-59285-7.
 
 2. **Stankovski, T., Pereira, T., McClintock, P. V. E., &
    Stefanovska, A.** (2017).
    "Coupling functions: Universal insights into dynamical interaction
    mechanisms."
-   *Reviews of Modern Physics* 89(4):045001.
+   _Reviews of Modern Physics_ 89(4):045001.
    DOI: [10.1103/RevModPhys.89.045001](https://doi.org/10.1103/RevModPhys.89.045001)
 
 3. **Kralemann, B., Cimponeriu, L., Rosenblum, M., Pikovsky, A., &
    Mrowka, R.** (2008).
    "Phase dynamics of coupled oscillators reconstructed from data."
-   *Physical Review E* 77(6):066205.
+   _Physical Review E_ 77(6):066205.
    DOI: [10.1103/PhysRevE.77.066205](https://doi.org/10.1103/PhysRevE.77.066205)
 
 4. **Tokuda, I. T., Jain, S., Kiss, I. Z., & Hudson, J. L.** (2007).
    "Inferring phase equations from multivariate time series."
-   *Physical Review Letters* 99(6):064101.
+   _Physical Review Letters_ 99(6):064101.
    DOI: [10.1103/PhysRevLett.99.064101](https://doi.org/10.1103/PhysRevLett.99.064101)
 
 5. **Ota, K. & Aoyagi, T.** (2014).
    "Direct extraction of phase dynamics from fluctuating rhythmic
    data."
-   *Frontiers in Computational Neuroscience* 8:98.
+   _Frontiers in Computational Neuroscience_ 8:98.
    DOI: [10.3389/fncom.2014.00098](https://doi.org/10.3389/fncom.2014.00098)
 
 6. **Dörfler, F. & Bullo, F.** (2014).
    "Synchronization in complex networks of phase oscillators."
-   *Automatica* 50(6):1539-1564.
+   _Automatica_ 50(6):1539-1564.
    DOI: [10.1016/j.automatica.2014.04.012](https://doi.org/10.1016/j.automatica.2014.04.012)
 
 7. **Golub, G. H. & Van Loan, C. F.** (2013).
-   *Matrix Computations.* 4th ed. Johns Hopkins University Press.
+   _Matrix Computations._ 4th ed. Johns Hopkins University Press.
    ISBN: 978-1-4214-0794-4.
    (Chapters on least squares and SVD algorithms.)
 
 8. **Kuramoto, Y.** (1984).
-   *Chemical Oscillations, Waves, and Turbulence.*
+   _Chemical Oscillations, Waves, and Turbulence._
    Springer. ISBN: 978-3-642-69691-6.
 
 ---

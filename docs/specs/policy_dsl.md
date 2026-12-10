@@ -105,6 +105,7 @@ auto-detects:
 Rules are evaluated in order.  All matching rules fire (not first-match-only).
 
 For compound conditions:
+
 - **AND**: all sub-conditions must pass
 - **OR**: at least one sub-condition must pass
 
@@ -112,6 +113,7 @@ Each matching rule produces one `ControlAction` per entry in its `actions`
 list. The `justification` field of each action references the rule name.
 
 Rate-limiting applies per rule:
+
 - `cooldown_s` prevents re-firing within the specified interval
 - `max_fires` caps the total number of times the rule can fire
 

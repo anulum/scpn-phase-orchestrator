@@ -30,11 +30,15 @@ Over a horizon `H` the lifted states are eliminated so the only decision
 variable is the input sequence `U` (Korda & Mezić 2018, eq. 24); the online cost
 is independent of the lift dimension `N`. The predicted outputs stack as
 
-    Y = Ψ ψ(x_k) + Θ U,        Ψ_i = C Aⁱ,        Θ_{i,j} = C A^{i-1-j} B (j < i),
+```text
+Y = Ψ ψ(x_k) + Θ U,        Ψ_i = C Aⁱ,        Θ_{i,j} = C A^{i-1-j} B (j < i),
+```
 
 and the controller minimises the tracking-and-effort cost
 
-    Σ_{i=1}^{H} (y_i − r)ᵀ Q (y_i − r) + u_{i-1}ᵀ R u_{i-1} + (y_H − r)ᵀ Q_f (y_H − r)
+```text
+Σ_{i=1}^{H} (y_i − r)ᵀ Q (y_i − r) + u_{i-1}ᵀ R u_{i-1} + (y_H − r)ᵀ Q_f (y_H − r)
+```
 
 subject to actuator bounds `u_min ≤ u_i ≤ u_max` and optional move limits
 `|u_i − u_{i-1}| ≤ Δ`. Condensing gives `min ½UᵀPU + qᵀU` with

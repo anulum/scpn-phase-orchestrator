@@ -170,6 +170,7 @@ would provide stronger guarantees but is not implemented.
 ### 3.4 Unit and Integration Tests
 
 SPO has 1305+ tests covering:
+
 - Regime FSM transitions and hysteresis
 - ActionProjector bounding and rate limiting
 - Order parameter computation

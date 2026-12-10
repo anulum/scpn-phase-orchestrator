@@ -52,7 +52,7 @@ by swapping a domainpack rather than code.
 
 ## 2. Canonical pipeline
 
-```
+```text
  domainpack YAML
       │
       ▼

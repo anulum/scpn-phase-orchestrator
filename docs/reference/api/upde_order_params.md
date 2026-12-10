@@ -187,7 +187,7 @@ and unlocking events between SCPN layers.
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌─────────────┐     ┌────────────────────┐     ┌──────────────┐
 │ UPDEEngine  │────→│ compute_order_     │────→│ UPDEState    │
 │ step() out  │     │ parameter(phases)  │     │ .layers[].R  │
@@ -245,6 +245,7 @@ typed scalar validator runs.
 ### 4.3 Empty Array Handling
 
 All three functions gracefully handle empty inputs:
+
 - `compute_order_parameter([])` → `(0.0, 0.0)`
 - `compute_plv([], [])` → `0.0`
 - `compute_layer_coherence(phases, empty_mask)` → `0.0`

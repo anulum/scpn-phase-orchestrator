@@ -30,6 +30,7 @@ $$f_k = \frac{|\text{Im}(\ln \lambda_k)|}{2\pi \Delta t}$$
 
 where $\Delta t = 1/f_s$ is the sampling interval. The magnitude
 $|\lambda_k|$ indicates the growth/decay rate of each mode:
+
 - $|\lambda_k| = 1$: neutrally stable (sustained oscillation)
 - $|\lambda_k| < 1$: decaying mode
 - $|\lambda_k| > 1$: growing mode (unstable)
@@ -100,6 +101,7 @@ it simultaneously identifies frequencies and their spatial patterns.
 
 The Rust implementation (`freq_id.rs`) uses autocorrelation-based
 frequency detection rather than DMD. The interfaces are incompatible:
+
 - Rust: `autocorrelation_frequencies(signal, fs) -> Vec<f64>`
   (returns frequency list)
 - Python: `identify_frequencies(data, fs) -> FrequencyResult`
@@ -139,7 +141,7 @@ DMD pipeline, the Python path is required.
 
 ## 3. Pipeline Position
 
-```
+```text
  Multichannel data (EEG, sensor array)
               │  shape: (n_channels, n_samples)
               ↓
@@ -356,6 +358,7 @@ Python (numpy SVD + eigendecomposition) only.
 ### Scaling Analysis
 
 The cost is dominated by:
+
 1. SVD of $X$ (n_ch × T): $O(\min(n_{\text{ch}}^2 T, n_{\text{ch}} T^2))$
 2. Eigendecomposition of $\tilde{A}$ (r × r): $O(r^3)$
 3. Per-channel Hilbert extraction: $O(n_{\text{ch}} \cdot T \log T)$

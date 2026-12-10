@@ -12,13 +12,13 @@ die (amplitude collapse) or grow.
 
 Phase (unchanged from Kuramoto, Acebron et al. 2005, Rev. Mod. Phys. 77, 137):
 
-```
+```text
 dtheta_i/dt = omega_i + sum_j K_ij sin(theta_j - theta_i - alpha_ij) + zeta sin(Psi - theta_i)
 ```
 
 Amplitude:
 
-```
+```text
 dr_i/dt = (mu_i - r_i^2) * r_i + epsilon * sum_j K^r_ij * r_j * cos(theta_j - theta_i)
 ```
 

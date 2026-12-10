@@ -185,7 +185,7 @@ spans and metrics (no-op fallback).
 QueueWaves exposes a `/api/v1/metrics/prometheus` endpoint in text exposition
 format:
 
-```
+```text
 queuewaves_r_good 0.123456
 queuewaves_r_bad 0.654321
 queuewaves_regime{name="degraded"} 1

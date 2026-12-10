@@ -48,7 +48,7 @@ This four-step pipeline is the **SCPN Phase Orchestrator (SPO)**.
 
 ### 2.1 The Unified Phase Dynamics Equation (UPDE)
 
-```
+```text
 dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j − θ_i − α_ij) + ζ sin(Ψ − θ_i)
 ```
 
@@ -69,7 +69,7 @@ to the controller.
 
 For a group G of oscillators:
 
-```
+```text
 R_G e^{iψ_G} = (1/|G|) Σ_{i∈G} e^{iθ_i}
 ```
 
@@ -102,7 +102,7 @@ without domain-specific cost function engineering.
 
 The supervisor maps (R_good, R_bad, boundary violations) to four regimes:
 
-```
+```text
 NOMINAL ←→ DEGRADED ←→ CRITICAL ←→ RECOVERY
 ```
 
@@ -179,6 +179,7 @@ Layers 0, 2, 3 (micro-turbulence, tearing, sawtooth/ELM) are *bad* —
 their synchronisation indicates confinement-degrading MHD activity.
 
 **Policy rules** implement two key responses:
+
 1. `suppress_elm_storm`: when R_bad on the sawtooth/ELM layer exceeds
    0.7, inject phase lag α on the turbulence layer to decouple the
    cascade.
@@ -210,7 +211,7 @@ step: it takes an (L×L) *layer-level* coupling matrix (describing how
 fast turbulence couples to slow equilibrium) and expands it to an
 (N×N) *oscillator-level* matrix via Kronecker product:
 
-```
+```text
 K_osc = K_layer ⊗ 1_{n×n}
 ```
 
@@ -227,7 +228,7 @@ diagonal).
 
 A register of N qubits evolving under an XY Hamiltonian:
 
-```
+```text
 H = Σ_{i<j} J_ij (X_i X_j + Y_i Y_j) + Σ_i h_i Z_i
 ```
 
@@ -253,6 +254,7 @@ Hamiltonian).  R_logical measures logical error rate stability.
 is no better than random.
 
 The `QuantumControlBridge` provides:
+
 - `import_artifact` / `export_artifact`: pure dict conversion, no
   quantum library needed.
 - `build_quantum_circuit`: constructs a Trotterised circuit from the
@@ -283,7 +285,7 @@ coupling topology to maintain synchrony.  This is relevant for:
 
 The Grad-Shafranov equation governs tokamak equilibrium:
 
-```
+```text
 Δ*ψ = −μ_0 R² dp/dψ − F dF/dψ
 ```
 
@@ -481,7 +483,7 @@ as actuator commands that drive real hardware.
 
 ### 9.1 General Pipeline Architecture
 
-```
+```text
 ┌──────────────┐    ┌────────────┐    ┌──────────┐    ┌────────────┐
 │ Sensors      │───►│ Phase      │───►│ UPDE     │───►│ Supervisor │
 │ (domain HW)  │    │ Extraction │    │ Engine   │    │ + Policy   │
@@ -497,6 +499,7 @@ as actuator commands that drive real hardware.
 ```
 
 **Timing**: The binding spec declares two periods:
+
 - `sample_period_s` (e.g. 1 ms) — sensor acquisition and phase update rate.
 - `control_period_s` (e.g. 10 ms) — supervisor evaluation and actuator
   command rate.  Multiple sample cycles accumulate before one control decision.
@@ -604,7 +607,8 @@ Every `control_period_s` (10 ms), the supervisor evaluates:
    greenwald > 1.2 → immediate CRITICAL transition.
 
 The RegimeManager updates the state machine:
-```
+
+```text
 NOMINAL (R_good ≥ 0.6, no hard violations)
    ↓ R_good drops below 0.55
 DEGRADED (R_good ∈ [0.3, 0.6), or R_bad rising)
@@ -626,18 +630,22 @@ Two policy rules in `plasma_control/policy.yaml`:
 
 **suppress_elm_storm**: fires in NOMINAL or DEGRADED when R_bad
 on sawtooth_elm layer exceeds 0.7.  Emits:
-```
+
+```text
 ControlAction(knob="alpha", scope="layer_0", value=0.4, ttl_s=5.0)
 ```
+
 This injects phase lag on the micro_turbulence layer, decoupling
 the turbulence↔ELM cascade.  The physical effect: turbulence-driven
 edge pressure build-up is disrupted, preventing the next ELM trigger.
 
 **restore_transport_barrier**: fires in DEGRADED or RECOVERY when
 R_good on transport_barrier layer drops below 0.3.  Emits:
-```
+
+```text
 ControlAction(knob="K", scope="global", value=0.2, ttl_s=10.0)
 ```
+
 This increases global coupling, strengthening the inter-layer
 synchronization.  The physical effect: tighter coordination between
 equilibrium, transport, and boundary layers, restoring the H-mode
@@ -673,6 +681,7 @@ actuators:
 ```
 
 The output is a command dict:
+
 ```python
 {"actuator": "coupling_global", "knob": "K", "scope": "global",
  "value": 0.15, "ttl_s": 10.0}
@@ -698,7 +707,7 @@ plasma control system.
 
 The complete loop for one control cycle:
 
-```
+```text
 t=0.000 ms  Mirnov/SXR/interferometer acquire raw signals
 t=0.010 ms  ADC digitisation complete
 t=0.100 ms  Phase extraction (Hilbert / ratio / counter)
@@ -724,7 +733,7 @@ controllers lack.
 
 ### 9.4 Tokamak Fusion: Full Data Flow Diagram
 
-```
+```text
  TOKAMAK VESSEL
  ┌─────────────────────────────────────────────────────────────┐
  │  Diagnostics (sensors)              Actuators (effectors)   │
@@ -809,7 +818,7 @@ Superconducting qubit operations run at ~GHz clock rates with
 ~100 ns gate times.  The SPO control cycle must fit within the
 coherence time T₂ (~100 μs for current hardware):
 
-```
+```text
 t=0      Readout pulse → IQ data (500 ns)
 t=1 μs   Phase extraction (direct IQ angle)
 t=2 μs   UPDE step (8 oscillators, O(64) operations)
@@ -997,6 +1006,7 @@ The specific value proposition:
   calibration and boundary thresholds, not rewriting the controller.
 
 **What SPO does NOT expect to do for fusion**:
+
 - Replace the real-time equilibrium reconstruction (EFIT runs anyway)
 - Replace machine-protection interlocks (hard-wired, below SPO)
 - Guarantee disruption avoidance (it improves detection, not elimination)
@@ -1093,6 +1103,7 @@ and actuator response — all domain-specific, all requiring
 experimental validation.
 
 The framework is **most likely to succeed** in domains where:
+
 - Pathological synchronisation is a known failure mode (ELMs, retry
   storms, seizure-like cascades)
 - Multi-scale coupling is strong and poorly handled by independent
@@ -1100,6 +1111,7 @@ The framework is **most likely to succeed** in domains where:
 - The good/bad coherence partition is physically clear
 
 The framework is **least likely to succeed** in domains where:
+
 - Observables lack oscillatory or quasi-periodic character
 - Coupling topology is unknown or highly nonlinear beyond first-harmonic
 - Actuators cannot modulate coupling (observation-only systems)

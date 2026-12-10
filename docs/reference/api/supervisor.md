@@ -7,7 +7,7 @@ does not establish domain-event prediction or close a control loop on hardware.
 
 ## Pipeline position
 
-```
+```text
 UPDEEngine.step() ──→ phases ──→ compute_order_parameter()
                                           │
                                           ↓
@@ -84,7 +84,7 @@ RegimeManager(
 To prevent oscillation between regimes when R is near a threshold,
 the manager applies a hysteresis band:
 
-```
+```text
 NOMINAL → DEGRADED: requires R < threshold - hysteresis
 DEGRADED → NOMINAL: requires R > threshold + hysteresis
 ```
@@ -856,6 +856,7 @@ actions = engine.evaluate(regime, upde_state, good_layers, bad_layers)
 ```
 
 Rules are evaluated in list order. Each rule fires if:
+
 1. Current regime is in `rule.regimes`
 2. Condition evaluates True against UPDEState metrics
 3. Cooldown has expired since last firing
@@ -1215,6 +1216,7 @@ the implemented local objective and does not establish domain-level optimality
 or safe actuation.
 
 ### Features
+
 - **Candidate suppression:** can propose anti-phase driving
   ($\Psi = \psi + \pi$) against a configured coherence objective.
 - **Rust implementation:** available through the optional `spo_kernel` FFI;

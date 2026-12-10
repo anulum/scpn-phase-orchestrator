@@ -115,8 +115,8 @@ test of whether the **power-grid** detector's winning form — the exponential
 envelope-growth rate, focal aggregation, and the fit-quality (R²) gate that certifies
 its streaming operating point — transfers to scalp EEG. It scores the same a-priori
 beta/delta band-power ratio trajectory by the exponential growth rate of its envelope
-(the grid statistic) instead of a rank trend, through the identical matched-false-alarm
-+ permutation moat on the same six preictal segments.
+(the grid statistic) instead of a rank trend, through the identical matched-false-alarm +
+permutation moat on the same six preictal segments.
 
 It does **not** transfer. At a matched 10 % false alarm:
 

@@ -102,13 +102,12 @@ one deliberately low floor (protobuf stubs).
 | λ₂ > 0 iff connected | Theorem | Verified (hypothesis) | test_prop_hodge_spectral.py |
 | Ring λ₂ > chain λ₂ | Theorem | Verified (N=8) | test_convergence_topology.py |
 
-
 ### 2.5 Augmented Components (v0.5.1)
 
 | Test | Expectation | Measured | File |
 |------|-------------|----------|------|
 | Sparse UPDE Step | Parity with Dense | Invariant difference < 1e-12 | test_sparse_engine.py |
-| Rust Plasticity | cos-weighted K update | delta = lr * mod * cos * dt | test_sparse_engine.py |
+| Rust Plasticity | cos-weighted K update | `delta = lr * mod * cos * dt` | test_sparse_engine.py |
 | Active Inference Agent | R-error driven action | Target R acquisition verified | test_active_inference_agent.py |
 | Gauged PGBO | Curvature proxy finite | 0.0 <= Kg <= 1.0 (typical) | test_pgbo.py |
 | Sheaf UPDE Step | Multi-D parity with 1D | Invariant difference < 1e-12 | test_sheaf_engine.py |
@@ -226,6 +225,7 @@ mutmut run --paths-to-mutate src/scpn_phase_orchestrator/upde/order_params.py \
 ```
 
 ## Reporting boundary
+
 - This report is evidence-driven and should be interpreted with environment and hardware context in every release package.
 - Keep any execution commands above synchronized with the actual CI profile used at merge time.
 - Record environment details with each benchmark claim so reproducibility and drift analysis remain auditable.

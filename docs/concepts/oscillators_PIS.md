@@ -23,7 +23,7 @@ with a dominant oscillatory component).
 
 **Method:** Hilbert transform via the analytic signal:
 
-```
+```text
 a(t) = s(t) + i * H[s(t)]
 theta(t) = arg(a(t))         — instantaneous phase
 A(t) = |a(t)|                — instantaneous amplitude (envelope)
@@ -45,7 +45,7 @@ phase multiplied by the sample rate, in rad/s.
 
 **Quality metric:** Variation of the analytic envelope:
 
-```
+```text
 quality = clip(1 - std(abs(a)) / mean(abs(a)), 0, 1)
 ```
 
@@ -56,6 +56,7 @@ produce finite values; otherwise public extraction raises `ValueError`. This sco
 signal-to-noise power ratio; it does not establish physical observability.
 
 **When to use:**
+
 - EEG, MEG, LFP (neural oscillations)
 - ECG (heartbeat waveform)
 - Accelerometer, gyroscope (mechanical vibration)
@@ -64,6 +65,7 @@ signal-to-noise power ratio; it does not establish physical observability.
 - Any signal where the observable is a continuous oscillating quantity
 
 **When NOT to use:**
+
 - Event streams (use I-channel instead)
 - Discrete state sequences (use S-channel instead)
 - Signals with no oscillatory component (e.g., monotonic trends)
@@ -87,7 +89,7 @@ arrival, a heartbeat R-peak, a job completion, a user click.
 The extractor represents the observed event train by its median instantaneous
 frequency and cumulative phase:
 
-```
+```text
 IEI_k = t_{k+1} - t_k           — inter-event interval
 f_k = 1 / IEI_k                 — instantaneous frequency
 omega = 2 * pi * median(f_k)    — angular frequency (robust to outliers)
@@ -96,7 +98,7 @@ omega = 2 * pi * median(f_k)    — angular frequency (robust to outliers)
 The extractor returns the cumulative median-frequency phase over the observed
 train, not an interpolation between the two most recent events:
 
-```
+```text
 theta = (2 * pi * median(f_k) * (t_last - t_first)) mod (2 * pi)
 ```
 
@@ -107,7 +109,7 @@ Amplitude is the mean instantaneous frequency. For an even interval count,
 
 **Quality metric:** Inverse coefficient of variation:
 
-```
+```text
 CV = std(IEI) / mean(IEI)
 quality = 1 / (1 + CV)
 ```
@@ -117,6 +119,7 @@ irregular events (high CV) score low. A Poisson process (CV=1) scores
 quality=0.5 — barely usable.
 
 **When to use:**
+
 - Neural spike trains
 - Network packet arrivals
 - Heartbeat R-peaks (when only peak times are available, not the full
@@ -126,6 +129,7 @@ quality=0.5 — barely usable.
 - Any observable that is a point process
 
 **Implementation detail:** `InformationalExtractor` handles edge cases:
+
 - Fewer than 2 events: returns quality=0 (no phase estimate possible).
 - Duplicate timestamps: ignore zero intervals; an all-identical train returns
   zero phase, frequency, amplitude and quality. No interval flooring is applied.
@@ -154,7 +158,7 @@ Markov chain positions, categorical labels.
 
 Maps discrete state to equally spaced phases on the unit circle:
 
-```
+```text
 theta = (2 * pi * (s mod N) / N) mod (2 * pi)
 ```
 
@@ -164,7 +168,7 @@ the circular topology — state N-1 is adjacent to state 0.
 Frequency is computed from phase differences between consecutive
 observations:
 
-```
+```text
 omega = (theta_current - theta_previous) / dt
 ```
 
@@ -176,7 +180,7 @@ The first frequency is zero; an exact half-turn selects the negative direction.
 Graph mode accumulates absolute linear index differences along the observed
 sequence, then normalises that cumulative distance:
 
-```
+```text
 theta = (2 * pi * cumulative_distance / total_distance) mod (2 * pi)
 ```
 
@@ -214,6 +218,7 @@ Low quality indicates the state machine is behaving unexpectedly
 unreliable.
 
 **When to use:**
+
 - TCP/protocol state machines
 - Workflow/pipeline stages
 - Markov chain position tracking

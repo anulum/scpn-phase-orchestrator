@@ -34,6 +34,7 @@ a sparse linear combination of terms from a library $\Theta$:
 $$ \dot{\theta} = \Theta(\theta) \Xi $$
 
 For SPO, the library $\Theta$ includes:
+
 1. **Constant terms:** Representing natural frequencies $\omega_i$.
 2. **Coupling terms:** $\sin(\theta_j - \theta_i)$ representing Kuramoto-style interactions.
 
@@ -42,6 +43,7 @@ discover the sparsest set of coefficients that explain the data,
 effectively filtering out noise and revealing the underlying topology.
 
 ### Use Cases
+
 - **System Identification:** Discovering the coupling strength $K_{nm}$
   in a biological network where the wiring is unknown.
 - **Topological Verification:** Verifying that a physical system actually
@@ -151,6 +153,7 @@ against domain constraints, and explicitly promote a policy only through normal
 supervision gates.
 
 In practical terms, autotune is most valuable in three moments:
+
 - preflight analysis on unknown domains,
 - topological recovery after a major drift event,
 - and proposal generation for domain-specific handoff when new systems are onboarded.

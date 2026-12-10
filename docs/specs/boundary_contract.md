@@ -167,7 +167,7 @@ The return value of `observe()` is a `BoundaryState` dataclass:
 
 Each violation message follows the pattern:
 
-```
+```text
 {name}: {variable}={value:.4g} outside [{lower}, {upper}]
 ```
 

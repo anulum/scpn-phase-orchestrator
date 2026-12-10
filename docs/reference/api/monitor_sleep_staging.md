@@ -35,11 +35,13 @@ Human sleep follows an approximately 90-minute ultradian rhythm
 $$\phi_{\text{ultradian}}(t) = \frac{(t - t_{\text{N3}}) \bmod T_{\text{ultradian}}}{T_{\text{ultradian}}}$$
 
 where:
+
 - $t_{\text{N3}}$ is the time of the most recent N3 epoch (cycle trough)
 - $T_{\text{ultradian}} = 5400$ seconds (90 minutes)
 - $\phi \in [0, 1)$ represents the position within the cycle
 
 The cycle structure:
+
 - $\phi \approx 0$: N3 onset (deepest sleep, highest $R$)
 - $\phi \approx 0.3$: N2/N1 (ascending, decreasing $R$)
 - $\phi \approx 0.5$: REM (lowest $R$ of sleep)
@@ -83,6 +85,7 @@ of cortical oscillations:
 
 The mapping from EEG to $R$ is grounded in the view of cortical
 columns as coupled oscillators (Breakspear, 2017):
+
 - Each cortical column oscillates at its natural frequency
 - Thalamocortical input provides global coupling
 - Sleep is the state where global coupling ($K$) exceeds the
@@ -123,6 +126,7 @@ which is outside the scope of the phase classifier.
 ### Clinical Relevance
 
 Automated sleep staging is clinically important:
+
 - **Sleep apnoea:** Stage distribution (reduced N3) is diagnostic
 - **Insomnia:** Prolonged N1, reduced N3
 - **Narcolepsy:** REM onset within 15 minutes (short $\phi$ to REM)
@@ -136,7 +140,7 @@ a computational analogue for brain-inspired control systems.
 
 ## 3. Pipeline Position
 
-```
+```text
  UPDEEngine.step() ──→ phases
                           │
                           ↓
@@ -511,6 +515,7 @@ threshold logic but physically meaningless (R should be in [0, 1]).
 
 The `ultradian_phase` function assumes a fixed 90-minute period.
 In reality, the cycle period varies:
+
 - First cycle: ~70-100 minutes
 - Later cycles: ~90-120 minutes
 - N3 duration decreases through the night
@@ -566,6 +571,7 @@ Sleep stages map to SCPN regime transitions:
 ### With HCP Connectome
 
 Sleep stages modulate effective connectivity:
+
 - N3: Strong thalamocortical coupling → high effective $W$
 - REM: Reduced long-range coupling → weakened inter-hemispheric $W$
 
@@ -595,6 +601,7 @@ else:
 ### With SSGF Geometry Control
 
 The ultradian phase can modulate the SSGF learning rate:
+
 - Near N3 ($\phi \approx 0$): Low learning rate (stable geometry)
 - Near REM ($\phi \approx 0.5$): High learning rate (exploratory)
 

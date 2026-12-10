@@ -58,10 +58,10 @@ streamlit run tools/spo_studio.py
    - **Connectors**: memory, JSONL, REST, gRPC, Kafka, and hardware connector
      ownership plan, dry-run execution records, contract hash, auth posture,
      and `connector_plan.json`.
-    - **Exports**: deployment-readiness checklist, deployment package manifest,
-      package materialisation plan, hardware target package, plus review
-      artefacts for binding YAML, audit JSON, Docker manifest, WASM manifest,
-      verified hardware evidence, and project state.
+   - **Exports**: deployment-readiness checklist, deployment package manifest,
+     package materialisation plan, hardware target package, plus review
+     artefacts for binding YAML, audit JSON, Docker manifest, WASM manifest,
+     verified hardware evidence, and project state.
 
 The standalone shell now reads `build_studio_product_manifest()` at startup.
 That manifest lists the passive integrated-information, strange-loop,

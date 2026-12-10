@@ -329,7 +329,7 @@ test lives at the caller level.
 
 ## 7. Pipeline position
 
-```
+```text
                      ┌────────────────────────────┐
     phases_history ──▶ phase_transfer_entropy or  ─▶ TE value(s)
                      │  transfer_entropy_matrix   │    (scalar or N×N)

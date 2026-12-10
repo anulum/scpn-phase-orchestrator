@@ -9,7 +9,7 @@ onto one or more named channels.
 
 ## Pipeline position
 
-```
+```text
 Raw signals ──→ PhysicalExtractor  ──→ PhaseState(θ, ω, quality)
 Event streams ──→ InformationalExtractor ──→ PhaseState(θ, ω, quality)
 Sequences ──→ SymbolicExtractor ──→ PhaseState(θ, ω, quality)
@@ -121,7 +121,7 @@ Boolean values in numeric lists are also rejected before NumPy promotes them
 to numbers. Convert temporal quantities to explicitly chosen physical units
 at ingestion; changing a duration dtype must not silently change the waveform.
 
-```
+```text
 z(t) = x(t) + i H[x(t)]
 θ(t) = arg(z(t)),  A(t) = |z(t)|
 ω = 2π × median(instantaneous frequency)
@@ -131,7 +131,7 @@ z(t) = x(t) + i H[x(t)]
 
 The returned `PhaseState.quality` uses the coefficient of variation (CV) of the analytic signal envelope:
 
-```
+```text
 quality = clip(1.0 - CV(|z(t)|), 0, 1)
 ```
 
@@ -162,7 +162,6 @@ before entering either statistics core.
 
 **Local test budget:** `extract(1s @ 1kHz)` averages below 5 ms in the
 owning host-sensitive test. This is not a published latency guarantee.
-
 
 ### Reproducing local physical diagnostics
 

@@ -69,7 +69,7 @@ HMAC fields added when signing is enabled:
 | `_signature` | HMAC algorithm, key id, and signature value |
 
 The raw key is never written to the audit file. The stored key id is
-`sha256(key)[:16]`, which lets replay choose the right verification key without
+the first 16 hex digits of `sha256(key)`, which lets replay choose the right verification key without
 logging secret material.
 
 When `SPO_AUDIT_KEY` is configured, `ReplayEngine.verify_integrity()` and
@@ -109,7 +109,7 @@ export SPO_AUDIT_KEYRING='{
 spo replay audit.jsonl --verify
 ```
 
-Each keyring object key must match `sha256(secret)[:16]`; mismatches fail
+Each keyring object key must match the first 16 hex digits of `sha256(secret)`; mismatches fail
 closed. Do not commit these environment values, include them in diagnostics, or
 store them in audit artefacts.
 
@@ -214,7 +214,7 @@ format for existing reports and replay tooling.
 
 The audit logger sits at the output of the supervisor loop:
 
-```
+```text
 SupervisorPolicy.decide() ──→ list[ControlAction]
                                       │
                                ┌──────┼──────┐

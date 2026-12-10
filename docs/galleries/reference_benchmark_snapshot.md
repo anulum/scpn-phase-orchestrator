@@ -97,6 +97,7 @@ benchmarks under a single local environment and single Python backend unless
 specifically noted by `evidence kind`.
 
 For release decisions, compare:
+
 - `evidence kind` and isolation method,
 - `suite_version` and command metadata,
 - and consistency of pass/fail over repeated snapshots.
@@ -106,6 +107,7 @@ values as directional indicators and pair them with the benchmark provenance
 record (command and runtime metadata) before capacity or SLO claims are made.
 
 ## Scope and refresh rule
+
 - This page is a directional evidence snapshot and should not be copied as a production guarantee.
 - Refresh the snapshot with matching command and environment metadata whenever dependency stacks or benchmark baselines change.
 - Keep the provenance fields visible with any pull request that updates benchmark numbers or adds new test matrices.

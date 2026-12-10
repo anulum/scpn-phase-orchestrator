@@ -18,7 +18,7 @@ first principles. By the end you will understand:
 N oscillators, each with a phase θ_i ∈ [0, 2π) and natural frequency ω_i.
 They interact through a coupling matrix K:
 
-```
+```text
 dθ_i/dt = ω_i + Σ_j K_ij sin(θ_j - θ_i)
 ```
 

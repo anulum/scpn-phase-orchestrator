@@ -8,7 +8,7 @@ custom actuation code decides how those channels affect Ψ(t).
 
 ## Pipeline position
 
-```
+```text
 PhysicalDriver.compute(t)  ──→ Ψ_P(t)
 InformationalDriver.compute(t) ──→ Ψ_I(t)   ──→  UPDEEngine.step(..., ζ, Ψ, ...)
 SymbolicDriver.compute(step)  ──→ Ψ_S(k)

@@ -60,7 +60,7 @@ The detector extracts the Fpz-Cz channel, applies a 0.5–4 Hz Butterworth
 band-pass, computes the Hilbert envelope of both the delta-filtered signal and
 the raw broadband signal, and returns, for each 30-second epoch:
 
-```
+```text
 score = mean(|H(delta_filter(eeg))|) / mean(|H(eeg)|)
 ```
 
@@ -135,7 +135,7 @@ The sealed audit record lives at
 `examples/real_data/sleepedf_staging/sleepedf_n3_vs_wake_audit.json`. Its
 `content_hash` is:
 
-```
+```text
 836b9deda96455b31734c319cb3f30e87fb1ec005fe4a397a555619b57e690d0
 ```
 

@@ -11,3 +11,5 @@ pre-commit==4.6.2
 yamllint==1.38.0
 # TOML formatting hook (run by pre-commit locally and in CI)
 toml-sort==0.26.0
+# Markdown structure hook (run by pre-commit locally and in CI)
+pymarkdownlnt==0.9.42

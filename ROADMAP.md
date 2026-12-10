@@ -99,6 +99,7 @@
 - ~~Stable public API freeze discipline slice: top-level manifest, docs, and
   regression test guard `scpn_phase_orchestrator.__all__` drift~~ (done —
   `docs/specs/public_api_manifest.txt`, `tests/test_public_api_manifest.py`)
+
 ### Deferred track (documented, not current focus)
 
 Deferred and maintenance items are consolidated in

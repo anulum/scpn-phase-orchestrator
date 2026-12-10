@@ -40,7 +40,7 @@ Exception: escalation to CRITICAL always bypasses cooldown.
 
 ## Transition Logic
 
-```
+```text
 proposed = evaluate(upde_state, boundary_state)
 regime   = transition(current, proposed)
 ```
@@ -81,6 +81,7 @@ Because transitions are gated, this manager protects against noisy oscillations
 creating unnecessary action churn.
 
 Typical runbook mapping:
+
 - NOMINAL: monitor for drift only; policy remains passive.
 - DEGRADED: allow preparatory control actions while preserving normal posture.
 - CRITICAL: enforce hard safety behavior immediately.

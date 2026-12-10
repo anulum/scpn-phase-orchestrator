@@ -79,7 +79,7 @@ For each channel the signal is band-pass filtered to 0.5–4 Hz and its Hilbert
 phase is extracted. At every time sample the Kuramoto order parameter across
 channels is
 
-```
+```text
 R(t) = | (1/C) sum_c exp(i phi_c(t)) |
 ```
 
@@ -93,7 +93,7 @@ Within each epoch the channel's weight is the square root of its local
 delta-band SNR (delta power / total power). The weighted Kuramoto order
 parameter is
 
-```
+```text
 R(t) = | sum_c w_c(t) exp(i phi_c(t)) | / sum_c w_c(t)
 ```
 
@@ -108,7 +108,7 @@ For each channel and each epoch it computes a quality weight that rewards
 high delta-band SNR and penalises excess kurtosis (a transient / muscle-artefact
 proxy). The weighted Kuramoto order parameter
 
-```
+```text
 R(t) = | sum_c w_c(t) exp(i phi_c(t)) | / sum_c w_c(t)
 ```
 

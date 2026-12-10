@@ -12,7 +12,7 @@ ordinary service telemetry.
 QueueWaves is a **complete SPO application** — it instantiates the
 full pipeline from data collection to alerting:
 
-```
+```text
 Prometheus/StatsD (queue metrics)
          │
          ↓
@@ -42,7 +42,7 @@ Prometheus/StatsD (queue metrics)
 
 ## Architecture
 
-```
+```text
 Collector → Pipeline → Detector → Alerter
    │            │          │          │
  Prometheus   phase     chimera    Slack/
@@ -99,6 +99,7 @@ QueueWaves is a reference application of the same reusable SPO pipeline, so this
 page should be read as a production playbook example, not a side experiment.
 
 The full cascade-response loop depends on three invariants:
+
 - deterministic extraction,
 - bounded synchronization metrics,
 - auditable alert generation.

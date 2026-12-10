@@ -46,6 +46,7 @@ SPO operates in environments ranging from research simulations to
 safety-critical control systems. The threat model covers:
 
 ### Input Validation
+
 - **Binding specifications**: validated against JSON schema at load time.
   Malformed YAML cannot reach the engine.
 - **Phase arrays**: checked for finite values, correct dimensions.
@@ -54,6 +55,7 @@ safety-critical control systems. The threat model covers:
   non-negativity (where required by geometry constraints).
 
 ### Audit Integrity
+
 - **SHA256 hash chain**: each audit record includes the hash of the
   previous record. Tampering with any record breaks the chain.
 - **HMAC record signing**: each record is HMAC-signed when `SPO_AUDIT_KEY`
@@ -88,6 +90,7 @@ shared secret, anyone who can verify can also sign — for third-party verifiabi
 layer the post-quantum chain seal above on top.
 
 ### Dependency Security
+
 - All CI dependencies are **SHA-pinned** (not floating tags).
 - Bandit security scanner runs on every commit (pre-commit + CI).
 - Ruff linter flags common security anti-patterns.
@@ -115,6 +118,7 @@ layer the post-quantum chain seal above on top.
   the exception itself from its expiry date. Renewing it needs a new grant.
 
 ### Supply-chain provenance
+
 Released artefacts carry **SLSA build provenance**, signed keylessly through
 sigstore (Fulcio certificate + Rekor transparency log) using the workflow's
 OIDC identity — no long-lived signing secrets exist.
@@ -140,6 +144,7 @@ cosign verify ghcr.io/anulum/scpn-phase-orchestrator:<version> \
 ```
 
 ### Control System Safety
+
 - **Rate limits**: actuation layer enforces maximum parameter change
   per step, preventing discontinuous jumps that destabilise dynamics.
 - **Regime FSM**: hard violations force CRITICAL regime regardless of

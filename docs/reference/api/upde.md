@@ -16,7 +16,7 @@ adjoint gradients, and finite-horizon coupling sweeps.
 
 ## Pipeline position
 
-```
+```text
 CouplingBuilder.build() ──→ K_nm, α
                                 │
 Oscillators.extract() ──→ θ, ω │
@@ -614,6 +614,7 @@ For a k-hyperedge {i₁, ..., iₖ}, the coupling on oscillator iₘ is:
 σₖ · sin(Σ_{j≠m} θ_{iⱼ} - (k-1)·θ_{iₘ})
 
 This generalizes:
+
 - k=2: sin(θ_j - θ_i) — standard Kuramoto
 - k=3: sin(θ_j + θ_k - 2θ_i) — simplicial
 - k=4: sin(θ_j + θ_k + θ_l - 3θ_i) — quartic interaction
@@ -686,6 +687,7 @@ copies add work with the same scaling. Node count alone does not establish a
 crossover or a real-time capacity limit.
 
 ### Features
+
 - **Scalability:** Uses CSR row pointers, column indices, coupling values,
   and phase-lag values so sparse topologies avoid dense `N x N` allocation.
 - **FFI parity:** Offloads sparse integration to the Rust backend when
@@ -760,9 +762,9 @@ a restriction map—a block matrix $B_{ij} \in \mathbb{R}^{D \times D}$ that
 maps the phase space of node $j$ into the reference frame of node $i$.
 
 $$
-\dot{\theta}_{i,d} = \omega_{i,d}
-+ \sum_j \sum_k B_{ij}^{dk} \sin(\theta_{j,k} - \theta_{i,d})
-+ \zeta \sin(\Psi_d - \theta_{i,d})
+\dot{\theta}_{i,d} = \omega_{i,d} +
+\sum_j \sum_k B_{ij}^{dk} \sin(\theta_{j,k} - \theta_{i,d}) +
+\zeta \sin(\Psi_d - \theta_{i,d})
 $$
 
 ### Features

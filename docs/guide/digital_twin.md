@@ -8,7 +8,7 @@ physical system.
 
 ## Architecture
 
-```
+```text
 Physical System ──► Sensors ──► Phase Extraction (P/I/S)
                                       │
                                       ▼

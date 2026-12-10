@@ -21,7 +21,7 @@ For a step-by-step map from YAML to extractors, engines, supervisor,
 actuation, audit, and replay, see
 [How the Pipeline Fires](pipeline_firing.md).
 
-```
+```text
 Domain Signals
     |
     v

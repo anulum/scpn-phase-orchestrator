@@ -21,7 +21,7 @@ SPO defines a hierarchy of domain-specific exceptions rooted at
 `SPOError`. Each subsystem raises its own subclass so that callers
 can catch errors at the appropriate granularity:
 
-```
+```text
 SPOError
 ├── BindingError          # Invalid binding specification or missing fields
 ├── ValidationError       # Schema or constraint violation

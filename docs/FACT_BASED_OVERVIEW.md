@@ -57,7 +57,7 @@ deployment claim; several are optional or review-only.
 | Detection | `monitor/` | critical-slowing-down indicators and grid modal growth-rate estimation |
 | Evaluation | `evaluation/` | detector-agnostic matched-false-alarm + label-permutation auditor with hash-sealed records (`spo audit-detector`) |
 | Supervision | `supervisor/` | regime classification (nominal / degraded / critical) and a Petri-net state machine |
-| Control (review-only) | policy surfaces | bounded, rate-limited control *proposals* with replay evidence — not actuation |
+| Control (review-only) | policy surfaces | bounded, rate-limited control _proposals_ with replay evidence — not actuation |
 | Assurance | `assurance/` | hash-sealed evidence records and canonical-record hashing |
 | Acceleration | `spo-kernel` (Rust FFI) | integration kernels with parity tests against the Python path |
 | Adapters (optional, review-only) | `adapters/` | OPC-UA / MQTT ingestion, LSL, mesh, and simulator bridges — scaffolds, not validated integrations |

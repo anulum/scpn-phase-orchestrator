@@ -426,7 +426,7 @@ returns a scalar; it has no side effects on the integrator, no
 downstream consumers outside a logging / alerting layer, and is
 therefore safe to enable or disable at any time.
 
-```
+```text
                      ┌────────────────────┐
     phases(t) ──────▶│   compute_npe     │────▶ NPE(t) scalar
                      │  (union-find over  │
@@ -580,6 +580,7 @@ pipeline (``upde.engine``) do wrap the phases at every step, but
 research callers who integrate outside the engine may forget.
 
 ### 12.4 Why path compression is kept in the Rust / Julia / Go /
+
 Python backends
 
 Mojo is the only backend that hits the aliasing constraint; the

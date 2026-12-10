@@ -13,7 +13,7 @@ That runs the whole supported workflow — validate → run → replay (audit-ch
 verification) → report — on a bundled, research-tier power-grid binding, so nothing
 else needs to be on disk. You should see the four checkpoints and a coherence report:
 
-```
+```text
 === SPO quickstart: power ===
 binding power_grid_quickstart v0.1.0 (safety_tier=research) — 12 oscillators, 5 layers
 [1/4] validate: OK
@@ -51,7 +51,7 @@ the review-only verdict. The wheel carries a byte-identical copy of the canonica
 record under `examples/real_data/iso_ne_case1/`, guarded against drift in tests, so
 this path works after `pip install` without a repository checkout:
 
-```
+```text
 [1/3] top-level seal: VERIFIED
 [2/3] nested PRC seal: VERIFIED
 [3/3] verdict: flagged_for_review — 3 mode(s) flagged, worst damping ratio -1.0000

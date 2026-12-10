@@ -153,7 +153,7 @@ robust z-score explode on negligible movement.
 
 ## 6. Pipeline position
 
-```
+```text
    signals (N, T) ──▶ explosive_sync_warning ──▶ ExplosiveSyncWarning
         │                      │                        │
         │                      ▼                        ▼

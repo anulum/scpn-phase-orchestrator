@@ -131,7 +131,6 @@ threshold, confidence interval, attraction certificate or production safety
 classification. Previously unqualified speed estimates are removed; comparison
 runs belong to the actual source-qualified benchmark record.
 
-
 ## Source-qualified comparison diagnostics
 
 The [2026-10-07 raw record](../data/basin_bifurcation_real_runtime_benchmark_2026-10-07.json)

@@ -8,7 +8,7 @@
 
 # Dependency Locks
 
-# Why this page exists
+## Why this page exists
 
 Dependency locking is a production control surface in this repository, not just a
 build convenience. The same dependency set can execute differently across

@@ -486,7 +486,6 @@ Python, seconds on Mojo (subprocess-bound).
   stability) plus the multi-backend benchmark harness. Parity
   ≤ 1e-19 measured across all four non-Python backends.
 
-
 ### Original measurement types
 
 Public and direct accelerator inputs reject boolean, text, complex and temporal
@@ -495,7 +494,6 @@ values. Real numeric object arrays remain supported. Scalar alpha and dt must be
 plain finite real numbers; dt is nonnegative. Native Rust requires contiguous
 float64 buffers with exact n/n*n cardinality and refuses nonfinite dissipation.
 Valid empty networks and zero timesteps keep their zero result.
-
 
 ### Measurement boundary comparison
 

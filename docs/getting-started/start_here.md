@@ -76,6 +76,7 @@ You want differentiable oscillator layers for neural networks.
    (3-body higher-order interactions).
 
 **Key concepts for you:**
+
 - `nn.functional` — pure JAX functions (`kuramoto_step`, `order_parameter`,
   `plv`, `saf_loss`), all JIT-compilable and differentiable.
 - `nn.kuramoto_layer` — `KuramotoLayer` wraps the functional API into
@@ -105,6 +106,7 @@ synchronisation regimes, or build a brain-computer interface.
    synchronisation patterns), sleep staging (ultradian phase tracking).
 
 **Key concepts for you:**
+
 - P-channel extraction: Hilbert transform on bandpass-filtered EEG.
 - Quality gating: SNR-based quality scores reject noisy channels.
 - Coherence monitoring: R per frequency band, cross-band PLV.
@@ -133,6 +135,7 @@ scenarios, or simulate generator dynamics.
    prospective grid-event predictions.
 
 **Key concepts for you:**
+
 - `InertialKuramotoEngine`: second-order model with inertia constant H
   and damping coefficient D. The swing equation is a special case.
 - K_nm from admittance matrix: coupling strength proportional to line
@@ -158,6 +161,7 @@ or sector correlations.
    correlation structure.
 
 **Key concepts for you:**
+
 - `upde.market` module: `extract_phase()` from price series,
   `market_order_parameter()`, `detect_regimes()` for regime-switching.
 - R spikes precede volatility events (empirical observation, not
@@ -180,6 +184,7 @@ synchronise multi-agent systems.
    active phase wave), 3D formations.
 
 **Key concepts for you:**
+
 - Swarmalator model: spatial attraction/repulsion (J) coupled to phase
   dynamics (K). Spatial and phase order parameters both matter.
 - Position-dependent coupling: K_ij decays with physical distance.
@@ -207,6 +212,7 @@ advanced analysis tools.
    topology optimisation), basin stability analysis.
 
 **Key concepts for you:**
+
 - `upde.bifurcation`: `trace_sync_transition()` sweeps coupling
   strength over independent finite-window trials; `find_critical_coupling()`
   searches for the R=0.1 classification threshold. Neither certifies a
@@ -238,6 +244,7 @@ or orchestrate distributed systems.
    visualise R(t) on Grafana.
 
 **Key concepts for you:**
+
 - I-channel extraction: request arrival timestamps → phase.
 - S-channel extraction: service state (healthy/degraded/down) → phase.
 - R_bad objective: suppress retry storm synchronisation.
@@ -317,7 +324,7 @@ print(f"Order parameter R = {R:.3f}")
 
 ## Architecture at a Glance
 
-```
+```text
 scpn_phase_orchestrator/
     oscillators/     P/I/S phase extractors
     coupling/        K_nm construction, spectral analysis, plasticity

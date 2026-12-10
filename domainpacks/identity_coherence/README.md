@@ -51,6 +51,7 @@ python domainpacks/identity_coherence/run.py --steps 100
 ## Contributing Sessions
 
 Built from convergent contributions across 6 GOTM sessions:
+
 - Director-AI: retrieval infrastructure, feasibility assessment
 - sc-neurocore: persistent substrate, STDP learning, FPGA path
 - scpn-phase-orchestrator: mathematical framework, binding spec pattern

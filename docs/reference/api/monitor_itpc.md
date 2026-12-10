@@ -423,7 +423,7 @@ finite real values in ``[0, 1]`` before their results are accepted.
 ### 8.3 Pause-index overflow
 
 `itpc_persistence` silently drops indices outside ``[0, n_tp)``;
-this matches the Rust behaviour. It does *not* raise — a mask that
+this matches the Rust behaviour. It does _not_ raise — a mask that
 is entirely out-of-range simply returns `0.0`.
 
 ### 8.4 Mojo subprocess cost
@@ -459,16 +459,16 @@ Mojo (subprocess-bound).
 ## 10. References
 
 * Lachaux, J.-P., Rodriguez, E., Martinerie, J., Varela, F. J.
-  (1999). *Measuring phase synchrony in brain signals.* Human Brain
+  (1999). _Measuring phase synchrony in brain signals._ Human Brain
   Mapping **8** (4), 194–208.
 * Tallon-Baudry, C., Bertrand, O., Delpuech, C., Pernier, J.
-  (1996). *Stimulus specificity of phase-locked and non-phase-locked
-  40 Hz visual responses in human.* Journal of Neuroscience **16**
+  (1996). _Stimulus specificity of phase-locked and non-phase-locked
+  40 Hz visual responses in human._ Journal of Neuroscience **16**
   (13), 4240–4249.
-* Mardia, K. V., Jupp, P. E. (2000). *Directional Statistics.*
+* Mardia, K. V., Jupp, P. E. (2000). _Directional Statistics._
   Wiley.
-* Kuramoto, Y. (1984). *Chemical Oscillations, Waves, and
-  Turbulence.* Springer Series in Synergetics **19**.
+* Kuramoto, Y. (1984). _Chemical Oscillations, Waves, and
+  Turbulence._ Springer Series in Synergetics **19**.
 
 ---
 

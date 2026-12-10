@@ -138,7 +138,7 @@ spo run domainpacks/my_domain/binding_spec.yaml --steps 500 --audit my_audit.jso
 
 Output:
 
-```
+```text
 R_good=0.9876  R_bad=0.0000  regime=NOMINAL
 ```
 
@@ -177,7 +177,7 @@ spo replay my_audit.jsonl --verify
 
 Expected output:
 
-```
+```text
 Steps logged: 500
 Events logged: 0
 Final regime: NOMINAL

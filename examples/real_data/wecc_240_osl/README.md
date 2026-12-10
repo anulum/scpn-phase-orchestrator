@@ -49,11 +49,11 @@ amendment is disclosed in the payload; the outcome is sealed either way.
 The raw exports are **citation-only** and **not redistributed**. Obtain them
 from the dataset authors' library:
 
-- Page: <https://web.eecs.utk.edu/~kaisun/Oscillation/contestcases.html>
+* Page: <https://web.eecs.utk.edu/~kaisun/Oscillation/contestcases.html>
   (`All_cases.zip`, 41.3 MB, cases `Case1` … `Case13`, each with
   `CaseN_PMU/BusVolMag.txt` among the four PMU exports; the solution key and
   TSAT file description PDFs are linked on the same page).
-- The scenario set was designed by the IEEE-NASPI OSL Committee on the
+* The scenario set was designed by the IEEE-NASPI OSL Committee on the
   reduced WECC 240-bus model developed by NREL (H. Yuan, R. S. Biswas,
   J. Tan, Y. Zhang, *Developing a Reduced 240-Bus WECC Dynamic Model for
   Frequency Response Study of High Renewable Integration*, 2020 IEEE/PES

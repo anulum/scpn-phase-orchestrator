@@ -14,7 +14,7 @@ an optional JAX differentiable backend.
 
 ## Pipeline
 
-```
+```text
 Domain YAML ──► Binding Loader ──► Validator
                                       │
                      ┌────────────────┘
@@ -70,7 +70,7 @@ Domain YAML ──► Binding Loader ──► Validator
 
 ### Parallel Track: Differentiable Backend (nn/)
 
-```
+```text
 JAX/Equinox ─► KuramotoLayer / StuartLandauLayer
                ├── Simplicial 3-body
                ├── BOLD hemodynamic model
@@ -250,7 +250,7 @@ default algorithm at parse time.
 
 ### Oscillator Extractors
 
-```
+```text
 PhaseExtractor (ABC)
 ├── PhysicalExtractor      # Hilbert, wavelet ridge, zero-crossing
 ├── InformationalExtractor # Inter-event interval, queue depth
@@ -263,7 +263,7 @@ entropy-aware for S).
 
 ### UPDE Engine Family
 
-```
+```text
 UPDEEngine              # Standard Kuramoto (Euler/RK4/RK45)
 ├── rust: PyUPDEStepper # Rust-accelerated (auto-delegated when available)
 StuartLandauEngine      # Phase + amplitude (Hopf bifurcation)
@@ -289,7 +289,7 @@ moving-frame call retains readonly coupling. See
 
 ### Supervisor Stack
 
-```
+```text
 RegimeManager
 ├── evaluate(UPDEState, BoundaryState) → Regime
 ├── transition(Regime) → Regime  [with cooldown + hysteresis]
@@ -311,7 +311,7 @@ PetriNetFSM
 
 ### SSGF Closure Loop
 
-```
+```text
 GeometryCarrier
 ├── z (latent vector)
 ├── decode(z) → W (coupling matrix via softplus decoder)
@@ -328,7 +328,7 @@ CyberneticClosure
 
 ### Monitor → Supervisor Data Flow
 
-```
+```text
                      ┌─── BoundaryState ───┐
                      │                     │
 phases, knm ──► Monitor Array             ▼

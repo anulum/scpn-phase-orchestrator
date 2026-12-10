@@ -104,6 +104,7 @@ PYTHONPATH=src python domainpacks/power_grid/hierarchy_transport_demo.py
 ```
 
 The payload is intentionally reduced and transport-focused. It includes:
+
 - `rest_boundary`, `websocket_frame`, and `jsonl_replay` audit records
 - reduced child summaries (no raw phases, coupling matrices, or actuators)
 - deterministic source/sequence ordering for transport replay slices

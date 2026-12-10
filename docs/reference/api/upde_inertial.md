@@ -6,6 +6,7 @@ Each oscillator has both phase $\theta_i$ and frequency deviation
 $\dot{\omega}_i$ as state variables, making the system second-order.
 
 This is the canonical model for:
+
 - **Power grid stability** — synchronous generators with mechanical inertia
 - **Rotating machinery** — coupled mechanical oscillators
 - **Neural oscillators with adaptation** — slow frequency adaptation
@@ -105,6 +106,7 @@ This is the dominant failure mode in power grids — "inter-area oscillations"
 between generator clusters.
 
 The damping ratio $\zeta_d = D / (2\sqrt{KM})$ determines the character:
+
 - $\zeta_d > 1$: overdamped (first-order-like, no oscillations)
 - $0 < \zeta_d < 1$: underdamped (oscillatory approach to sync)
 - $\zeta_d = 0$: undamped (perpetual oscillations)
@@ -150,6 +152,7 @@ coupling (Laplacian-like). This is a damped harmonic system with $N$
 coupled modes.
 
 The eigenvalues of the linearised system $\lambda_k$ determine stability:
+
 - All $\text{Re}(\lambda_k) < 0$: stable (all modes damped)
 - Any $\text{Re}(\lambda_k) > 0$: oscillatory instability
 - $\text{Re}(\lambda_k) = 0$: marginal (Hopf bifurcation possible)
@@ -163,9 +166,9 @@ typically an inter-area oscillation between generator clusters.
 For uniform damping $D$, the system has a Lyapunov-like energy function:
 
 $$
-V = \sum_i \frac{1}{2} M_i \dot{\omega}_i^2
-  - \sum_{i<j} K_{ij} \cos(\theta_j - \theta_i)
-  + \sum_i P_i (\theta_i - \theta_i^*)
+V = \sum_i \frac{1}{2} M_i \dot{\omega}_i^2 -
+  \sum_{i<j} K_{ij} \cos(\theta_j - \theta_i) +
+  \sum_i P_i (\theta_i - \theta_i^*)
 $$
 
 where $\theta^*$ is the stable equilibrium. $\dot{V} \leq 0$ (energy
@@ -186,7 +189,7 @@ verify $V(t) \to V_{\min}$ numerically.
 
 ## 3. Pipeline Position
 
-```
+```text
 ┌──────────────┐     ┌──────────────────────┐     ┌──────────────┐
 │ coupling/    │────→│ InertialKuramoto    │────→│ monitor/     │
 │ knm.py       │     │ Engine              │     │ order_params │
@@ -201,6 +204,7 @@ verify $V(t) \to V_{\min}$ numerically.
 ```
 
 **Inputs:**
+
 - `theta` (N,) — rotor angles in $[0, 2\pi)$
 - `omega_dot` (N,) — angular velocity deviations
 - `power` (N,) — mechanical power input $P_i$
@@ -209,6 +213,7 @@ verify $V(t) \to V_{\min}$ numerically.
 - `damping` (N,) — damping coefficients $D_i$
 
 **Outputs:**
+
 - `(theta, omega_dot)` — updated state after RK4 step
 - `run()` also returns trajectory arrays
 
@@ -556,29 +561,29 @@ eliminates intermediate array allocation.
 ## 8. Citations
 
 1. **Filatrella G., Nielsen A.H., Pedersen N.F.** (2008). Analysis of a
-   power grid using a Kuramoto-like model. *European Physical Journal B*
+   power grid using a Kuramoto-like model. _European Physical Journal B_
    **61**(4):485–491. doi:10.1140/epjb/e2008-00098-8
 
 2. **Dörfler F., Bullo F.** (2012). Synchronization and transient stability
-   in power networks and nonuniform Kuramoto oscillators. *SIAM Journal
-   on Control and Optimization* **50**(3):1616–1642.
+   in power networks and nonuniform Kuramoto oscillators. _SIAM Journal
+   on Control and Optimization_ **50**(3):1616–1642.
    doi:10.1137/110851584
 
 3. **Rohden M., Sorge A., Timme M., Witthaut D.** (2012). Self-organized
-   synchronization in decentralized power grids. *Physical Review Letters*
+   synchronization in decentralized power grids. _Physical Review Letters_
    **109**(6):064101. doi:10.1103/PhysRevLett.109.064101
 
 4. **Dörfler F., Bullo F.** (2014). Synchronization in complex networks
-   of phase oscillators: A survey. *Automatica* **50**(6):1539–1564.
+   of phase oscillators: A survey. _Automatica_ **50**(6):1539–1564.
    doi:10.1016/j.automatica.2014.04.012
 
 5. **Park R.H.** (1929). Two-reaction theory of synchronous machines:
-   Generalized method of analysis — Part I. *Transactions of the AIEE*
+   Generalized method of analysis — Part I. _Transactions of the AIEE_
    **48**(3):716–727. doi:10.1109/T-AIEE.1929.5055275
 
 6. **Bergen A.R., Hill D.J.** (1981). A structure preserving model for
-   power system stability analysis. *IEEE Transactions on Power Apparatus
-   and Systems* **PAS-100**(1):25–35. doi:10.1109/TPAS.1981.316883
+   power system stability analysis. _IEEE Transactions on Power Apparatus
+   and Systems_ **PAS-100**(1):25–35. doi:10.1109/TPAS.1981.316883
 
 ---
 

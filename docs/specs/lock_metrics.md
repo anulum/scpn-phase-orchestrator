@@ -2,7 +2,7 @@
 
 ## Kuramoto Order Parameter (R)
 
-```
+```text
 R = |mean(exp(i * theta))|
 ```
 
@@ -12,7 +12,7 @@ Computed per layer by masking the phase vector to oscillators in that layer (`co
 
 ## Phase-Locking Value (PLV)
 
-```
+```text
 PLV = |mean(exp(i * (phi_a - phi_b)))|
 ```
 

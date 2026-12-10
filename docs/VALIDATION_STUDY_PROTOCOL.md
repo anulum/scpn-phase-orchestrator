@@ -42,6 +42,7 @@ to amplitude-matched noise control.
 **Type:** Double-blind, within-subject crossover.
 
 **Arms:**
+
 1. **Active:** Kuramoto-optimised auditory stimulation at target frequency
    (individually calibrated, typically 10 Hz alpha or 40 Hz gamma).
 2. **Control:** Amplitude-matched pink noise with no periodic structure.
@@ -61,12 +62,14 @@ unblinded only after statistical analysis is locked.
 **Sample size:** N ≥ 60 (see §7 Power Analysis).
 
 **Inclusion criteria:**
+
 - Age 18–65 years.
 - Normal hearing (pure-tone audiometry ≤25 dB HL, 250–8000 Hz).
 - No history of epilepsy or photosensitive seizures.
 - Able to provide informed consent.
 
 **Exclusion criteria:**
+
 - Current psychoactive medication affecting EEG.
 - History of neurological disorder.
 - Non-removable ferromagnetic implants (if MEG is used).
@@ -142,6 +145,7 @@ all be approved.
 ### 6.2 Informed Consent
 
 Written informed consent obtained from all participants, covering:
+
 - Purpose, procedures, and duration.
 - Risks: potential mild discomfort from earphones, fatigue, and
   (very rare) auditory-evoked dizziness.

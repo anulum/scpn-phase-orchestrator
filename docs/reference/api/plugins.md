@@ -144,7 +144,7 @@ the load hash and target hash, records argument count, keyword names, result
 type, and a deterministic execution hash. Argument payloads are intentionally
 not copied into the audit record.
 
-### Deterministic runtime execution plans (review only)
+## Deterministic runtime execution plans (review only)
 
 `build_plugin_execution_plan()` is a planning-only stage and does **not** load
 modules, resolve callables, or execute any capability implementation.
@@ -320,7 +320,7 @@ spo plugins lifecycle-policy-report SUMMARY_JSON \
   --created-by deployment_gate
 ```
 
-### Operator approval binding
+## Operator approval binding
 
 Execution approval must be held in an operator-owned artefact that binds:
 

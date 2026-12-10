@@ -12,7 +12,7 @@ making runtime accelerator status explicit for production training jobs.
 
 ## Architecture
 
-```
+```text
 nn/
 ├── runtime.py             JAX runtime and accelerator contract
 ├── functional.py          Pure JAX functions (no state)
@@ -334,7 +334,7 @@ higher harmonics, asymmetric coupling, amplitude-dependent effects.
 
 **CouplingResidual architecture:**
 
-```
+```text
 Δθ (scalar) → Linear(1, 16) → tanh → Linear(16, 16) → tanh → Linear(16, 1) → correction (scalar)
 ```
 
@@ -517,7 +517,7 @@ layer is trained. Theory: universal approximation near edge-of-bifurcation
 
 ### Pipeline
 
-```
+```text
 Input u(t) → W_in → modulate ω → Kuramoto dynamics → extract features → W_out → prediction
 ```
 
@@ -649,9 +649,9 @@ of the coherence-control reward plus penalties:
 
 $$
 \mathcal{L}
-= -\left(R_{good} - w_{bad} R_{bad}\right)
-+ w_E \|u\|_2^2
-+ w_S \|\Delta u\|_2^2
+= -\left(R_{good} - w_{bad} R_{bad}\right) +
+w_E \|u\|_2^2 +
+w_S \|\Delta u\|_2^2
 $$
 
 This is a differentiable policy-gradient surface suitable for optax updates.
@@ -800,16 +800,16 @@ the functional API.
 ## 13. References
 
 - Kuramoto, Y. (1975). Self-entrainment of a population of coupled non-linear oscillators.
-- Winfree, A.T. (1967). Biological rhythms and the behavior of populations of coupled oscillators. *J. Theor. Biol.* 16(1):15–42.
-- Ermentrout, G.B. & Kopell, N. (1986). Parabolic bursting in an excitable system coupled with a slow oscillation. *SIAM J. Appl. Math.* 46(2):233–253.
-- Pikovsky, A. (2008). Reconstruction of a scalar potential from a time series of actions. *Phys. Rev. Lett.* 100:214101.
-- Friston, K.J. et al. (2000). Nonlinear responses in fMRI: the Balloon model. *NeuroImage* 12(4):466–477.
-- Stephan, K.E. et al. (2007). Comparing hemodynamic models with DCM. *NeuroImage* 38(3):387–401.
-- Barahona, M. & Pecora, L.M. (2002). Synchronization in small-world systems. *Phys. Rev. Lett.* 89(5):054101.
-- Skardal, P.S. & Taylor, D. (2016). Optimal synchronization of directed complex networks. *SIAM J. Appl. Dyn. Syst.* 15(1):458–489.
-- Rackauckas, C. et al. (2020). Universal Differential Equations for Scientific Machine Learning. *arXiv:2001.04385*.
-- Kuramoto, Y. & Battogtokh, D. (2002). Coexistence of coherence and incoherence in nonlocally coupled phase oscillators. *Nonlinear Phenom. Complex Syst.* 5(4):380–385.
-- Gambuzza, L.V. et al. (2023). Stability of synchronization in simplicial complexes. *Nature Physics* 17(7):1093–1098.
-- Dorfler, F. & Bullo, F. (2014). Synchronization in complex networks of phase oscillators: A survey. *Automatica* 50(6):1539–1564.
-- Schulman, J. et al. (2017). Proximal Policy Optimization Algorithms. *arXiv:1707.06347*.
-- Böhm, F. & Schumacher, J. (2020). Graph coloring with physics-inspired graph neural networks. *arXiv:2009.00490*.
+- Winfree, A.T. (1967). Biological rhythms and the behavior of populations of coupled oscillators. _J. Theor. Biol._ 16(1):15–42.
+- Ermentrout, G.B. & Kopell, N. (1986). Parabolic bursting in an excitable system coupled with a slow oscillation. _SIAM J. Appl. Math._ 46(2):233–253.
+- Pikovsky, A. (2008). Reconstruction of a scalar potential from a time series of actions. _Phys. Rev. Lett._ 100:214101.
+- Friston, K.J. et al. (2000). Nonlinear responses in fMRI: the Balloon model. _NeuroImage_ 12(4):466–477.
+- Stephan, K.E. et al. (2007). Comparing hemodynamic models with DCM. _NeuroImage_ 38(3):387–401.
+- Barahona, M. & Pecora, L.M. (2002). Synchronization in small-world systems. _Phys. Rev. Lett._ 89(5):054101.
+- Skardal, P.S. & Taylor, D. (2016). Optimal synchronization of directed complex networks. _SIAM J. Appl. Dyn. Syst._ 15(1):458–489.
+- Rackauckas, C. et al. (2020). Universal Differential Equations for Scientific Machine Learning. _arXiv:2001.04385_.
+- Kuramoto, Y. & Battogtokh, D. (2002). Coexistence of coherence and incoherence in nonlocally coupled phase oscillators. _Nonlinear Phenom. Complex Syst._ 5(4):380–385.
+- Gambuzza, L.V. et al. (2023). Stability of synchronization in simplicial complexes. _Nature Physics_ 17(7):1093–1098.
+- Dorfler, F. & Bullo, F. (2014). Synchronization in complex networks of phase oscillators: A survey. _Automatica_ 50(6):1539–1564.
+- Schulman, J. et al. (2017). Proximal Policy Optimization Algorithms. _arXiv:1707.06347_.
+- Böhm, F. & Schumacher, J. (2020). Graph coloring with physics-inspired graph neural networks. _arXiv:2009.00490_.
