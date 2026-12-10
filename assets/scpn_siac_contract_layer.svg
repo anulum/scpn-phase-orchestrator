@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- SCPN Systems Integration and Control — contract layer and consumers -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 1600 1020" role="img" aria-labelledby="title desc">
+  <title id="title">Platform contracts owned by SCPN Systems Integration and Control and their consumers</title>
+  <desc id="desc">The SCPN Studio Platform contract layer: evidence bundles, nine-state claim boundaries, capability manifests, verification paths and the federation gate. SPO and SCPN Control use it through optional extras, the Studio Hub requires it and hosts the Control panel. Outside the group, projects in the agentic, neuromorphic, quantum and reactor groups use it through optional extras, and the discovery group uses the shared contracts as horizontal interfaces, with this group as client of its first experiment.</desc>
+  <defs>
+    <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b7a99"/>
+    </marker>
+    <marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6b3a"/>
+    </marker>
+    <style>
+      .title { font: 700 34px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .subtitle { font: 400 19px "DejaVu Sans", Arial, sans-serif; fill: #3a4b5c; }
+      .name { font: 700 22px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .role { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .small { font: 400 14px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .status { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #6b4e00; }
+      .gate { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #8a3b12; }
+      .legend { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .box { fill: #f4f7fb; stroke: #1f3a5f; stroke-width: 2.5; }
+      .sdk { fill: #eef6ef; stroke: #2f6b3a; stroke-width: 2.5; }
+      .hub { fill: #fbf3ea; stroke: #8a5a1f; stroke-width: 2.5; }
+      .other { fill: #f6f2fa; stroke: #5d3f80; stroke-width: 2; }
+      .none { fill: #fbeaea; stroke: #9a2f2f; stroke-width: 2; }
+      .partial { fill: #fdf5e0; stroke: #8a6a12; stroke-width: 2; }
+      .qualified { fill: #e8f4ea; stroke: #2f6b3a; stroke-width: 2; }
+      .req { stroke: #1f3a5f; stroke-width: 3; fill: none; }
+      .opt { stroke: #5b7a99; stroke-width: 2.5; fill: none; stroke-dasharray: 10 7; }
+      .data { stroke: #2f6b3a; stroke-width: 3; fill: none; }
+      .host { stroke: #8a5a1f; stroke-width: 2.5; fill: none; stroke-dasharray: 2 6; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1600" height="1020" fill="#ffffff"/>
+  <text x="60" y="70" class="title">Contracts that reach the whole platform</text>
+  <text x="60" y="104" class="subtitle">Owned in this group and consumed across groups. Dashed: optional install extra. Solid: required dependency. Green: data or record flow.</text>
+  <rect x="520" y="150" width="560" height="300" rx="16" class="sdk"/>
+  <text x="542" y="186" class="name">SCPN Studio Platform contract layer</text>
+  <text x="542" y="216" class="role">Evidence bundle: provenance graph, signed attestation,</text>
+  <text x="542" y="239" class="role">evidence level and kind, how to reproduce it</text>
+  <text x="542" y="262" class="role">Claim boundary: nine states; never upgraded downstream</text>
+  <text x="542" y="285" class="role">Capability manifest: content-addressed, per-era</text>
+  <text x="542" y="308" class="role">Verification paths and the federation gate</text>
+  <text x="542" y="331" class="role">Frozen contract units checked by a verifier</text>
+  <text x="542" y="432" class="status">Released on PyPI 0.11.3 · source not public</text>
+  <rect x="520" y="500" width="262" height="190" rx="16" class="box"/>
+  <text x="542" y="536" class="name">SPO</text>
+  <text x="542" y="566" class="role">SCPN Phase Orchestrator</text>
+  <text x="542" y="589" class="role">Phase-analysis interfaces</text>
+  <text x="542" y="612" class="role">Sealed replayable records</text>
+  <text x="542" y="672" class="status">PyPI 1.5.0</text>
+  <rect x="818" y="500" width="262" height="190" rx="16" class="box"/>
+  <text x="840" y="536" class="name">SCPN Control</text>
+  <text x="840" y="566" class="role">Control loops and</text>
+  <text x="840" y="589" class="role">fail-closed admission gates</text>
+  <text x="840" y="612" class="role">Recorded benchmark runs</text>
+  <text x="840" y="672" class="status">PyPI 0.24.0, alpha</text>
+  <rect x="520" y="740" width="560" height="150" rx="16" class="hub"/>
+  <text x="542" y="776" class="name">SCPN Studio Hub</text>
+  <text x="542" y="806" class="role">Federates the studios, audits evidence across them,</text>
+  <text x="542" y="829" class="role">renders each claim at its boundary; hosts the Control panel</text>
+  <text x="542" y="872" class="status">In development 0.1.0 · not released</text>
+  <line x1="655" y1="500" x2="655" y2="452" class="opt" marker-end="url(#dashed)"/>
+  <line x1="949" y1="500" x2="949" y2="452" class="opt" marker-end="url(#dashed)"/>
+  <line x1="800" y1="740" x2="800" y2="452" class="req" marker-end="url(#solid)"/>
+  <path d="M949,690 C949,715 900,725 880,740" class="host"/>
+  <rect x="60" y="150" width="410" height="151" rx="16" class="other"/>
+  <text x="82" y="186" class="name">Agentic Coordination,</text>
+  <text x="82" y="216" class="role">Assurance and Continuity Systems</text>
+  <text x="82" y="239" class="role">Director-AI: honesty seal battery</text>
+  <text x="82" y="262" class="role">Remanentia: signed finding envelopes</text>
+  <rect x="60" y="370" width="410" height="128" rx="16" class="other"/>
+  <text x="82" y="406" class="name">Neuromorphic Computing</text>
+  <text x="82" y="436" class="role">SC-NeuroCore: Hub federation</text>
+  <text x="82" y="459" class="role">vertical</text>
+  <rect x="60" y="560" width="410" height="128" rx="16" class="other"/>
+  <text x="82" y="596" class="name">Quantum Computing</text>
+  <text x="82" y="626" class="role">SCPN Quantum Control: studio</text>
+  <text x="82" y="649" class="role">vertical</text>
+  <rect x="1130" y="150" width="410" height="128" rx="16" class="other"/>
+  <text x="1152" y="186" class="name">Reactor Systems</text>
+  <text x="1152" y="216" class="role">SCPN Fusion Core: studio vertical</text>
+  <text x="1152" y="239" class="role">SCPN MIF Core: studio vertical</text>
+  <rect x="1130" y="370" width="410" height="151" rx="16" class="other"/>
+  <text x="1152" y="406" class="name">Scientific Discovery</text>
+  <text x="1152" y="436" class="role">and Experimentation: shared</text>
+  <text x="1152" y="459" class="role">contracts as horizontal interfaces;</text>
+  <text x="1152" y="482" class="role">first experiment, this group as client</text>
+  <line x1="472" y1="240" x2="518" y2="260" class="opt" marker-end="url(#dashed)"/>
+  <line x1="472" y1="420" x2="518" y2="380" class="opt" marker-end="url(#dashed)"/>
+  <line x1="472" y1="600" x2="518" y2="420" class="opt" marker-end="url(#dashed)"/>
+  <line x1="1128" y1="230" x2="1082" y2="250" class="opt" marker-end="url(#dashed)"/>
+  <line x1="1128" y1="430" x2="1082" y2="400" class="data" marker-end="url(#flow)"/>
+  <text x="60" y="960" class="legend">Every consumer line outside the group is an optional extra in that project&#x27;s packaging; none is installed by default.</text>
+  <text x="60" y="990" class="legend">A declared extra records a package dependency only. It does not qualify the two projects together.</text>
+</svg>

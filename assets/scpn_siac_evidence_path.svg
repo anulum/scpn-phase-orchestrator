@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- SCPN Systems Integration and Control — evidence path -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="840" viewBox="0 0 1600 840" role="img" aria-labelledby="title desc">
+  <title id="title">Evidence path from a signal to a sealed claim</title>
+  <desc id="desc">Seven steps: a signal is mapped to phase, its synchrony and drift are measured, the result is tested at a matched false-alarm operating point with a permutation test, written as a sealed replayable record, packaged as an evidence bundle and shown at one of nine claim-boundary states that are never upgraded. SPO owns steps one to five, the Studio Platform steps six and seven, the Hub renders step seven, and SCPN Control adds fail-closed admission gates. The path records what was run; it does not make a detector correct.</desc>
+  <defs>
+    <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b7a99"/>
+    </marker>
+    <marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6b3a"/>
+    </marker>
+    <style>
+      .title { font: 700 34px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .subtitle { font: 400 19px "DejaVu Sans", Arial, sans-serif; fill: #3a4b5c; }
+      .name { font: 700 22px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .role { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .small { font: 400 14px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .status { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #6b4e00; }
+      .gate { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #8a3b12; }
+      .legend { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .box { fill: #f4f7fb; stroke: #1f3a5f; stroke-width: 2.5; }
+      .sdk { fill: #eef6ef; stroke: #2f6b3a; stroke-width: 2.5; }
+      .hub { fill: #fbf3ea; stroke: #8a5a1f; stroke-width: 2.5; }
+      .other { fill: #f6f2fa; stroke: #5d3f80; stroke-width: 2; }
+      .none { fill: #fbeaea; stroke: #9a2f2f; stroke-width: 2; }
+      .partial { fill: #fdf5e0; stroke: #8a6a12; stroke-width: 2; }
+      .qualified { fill: #e8f4ea; stroke: #2f6b3a; stroke-width: 2; }
+      .req { stroke: #1f3a5f; stroke-width: 3; fill: none; }
+      .opt { stroke: #5b7a99; stroke-width: 2.5; fill: none; stroke-dasharray: 10 7; }
+      .data { stroke: #2f6b3a; stroke-width: 3; fill: none; }
+      .host { stroke: #8a5a1f; stroke-width: 2.5; fill: none; stroke-dasharray: 2 6; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1600" height="840" fill="#ffffff"/>
+  <text x="60" y="70" class="title">The evidence path: from a signal to a sealed claim</text>
+  <text x="60" y="104" class="subtitle">Each step keeps what it cannot show. A claim is rendered at its boundary and never upgraded on the way.</text>
+  <rect x="40" y="170" width="205" height="250" rx="16" class="box"/>
+  <text x="62" y="206" class="name">1 Signal</text>
+  <text x="62" y="236" class="role">Waveforms, event</text>
+  <text x="62" y="259" class="role">streams, state</text>
+  <text x="62" y="282" class="role">changes</text>
+  <line x1="247" y1="295" x2="262" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="262" y="170" width="205" height="250" rx="16" class="box"/>
+  <text x="284" y="206" class="name">2 Phase</text>
+  <text x="284" y="236" class="role">Signals mapped to</text>
+  <text x="284" y="259" class="role">phase on physical,</text>
+  <text x="284" y="282" class="role">informational and</text>
+  <text x="284" y="305" class="role">symbolic channels</text>
+  <line x1="469" y1="295" x2="484" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="484" y="170" width="205" height="250" rx="16" class="box"/>
+  <text x="506" y="206" class="name">3 Dynamics</text>
+  <text x="506" y="236" class="role">Synchrony, drift</text>
+  <text x="506" y="259" class="role">and coupling</text>
+  <text x="506" y="282" class="role">measured on the</text>
+  <text x="506" y="305" class="role">phase picture</text>
+  <line x1="691" y1="295" x2="706" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="706" y="170" width="205" height="250" rx="16" class="box"/>
+  <text x="728" y="206" class="name">4 Honest test</text>
+  <text x="728" y="236" class="role">Matched false-alarm</text>
+  <text x="728" y="259" class="role">operating point and</text>
+  <text x="728" y="282" class="role">a permutation test</text>
+  <text x="728" y="305" class="role">against a null</text>
+  <line x1="913" y1="295" x2="928" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="928" y="170" width="205" height="250" rx="16" class="box"/>
+  <text x="950" y="206" class="name">5 Record</text>
+  <text x="950" y="236" class="role">Sealed, hash-chained,</text>
+  <text x="950" y="259" class="role">replayable record</text>
+  <text x="950" y="282" class="role">of inputs, settings</text>
+  <text x="950" y="305" class="role">and results</text>
+  <line x1="1135" y1="295" x2="1150" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="1150" y="170" width="205" height="250" rx="16" class="sdk"/>
+  <text x="1172" y="206" class="name">6 Bundle</text>
+  <text x="1172" y="236" class="role">Evidence bundle:</text>
+  <text x="1172" y="259" class="role">provenance graph,</text>
+  <text x="1172" y="282" class="role">signed attestation,</text>
+  <text x="1172" y="305" class="role">level, kind, and</text>
+  <text x="1172" y="328" class="role">how to reproduce</text>
+  <line x1="1357" y1="295" x2="1372" y2="295" class="data" marker-end="url(#flow)"/>
+  <rect x="1372" y="170" width="205" height="250" rx="16" class="hub"/>
+  <text x="1394" y="206" class="name">7 Boundary</text>
+  <text x="1394" y="236" class="role">Claim boundary:</text>
+  <text x="1394" y="259" class="role">one of nine states,</text>
+  <text x="1394" y="282" class="role">shown as stated;</text>
+  <text x="1394" y="305" class="role">refuted or voided</text>
+  <text x="1394" y="328" class="role">stays so</text>
+  <rect x="40" y="500" width="700" height="230" rx="16" class="box"/>
+  <text x="62" y="536" class="name">Where the steps live</text>
+  <text x="62" y="566" class="role">Steps 1 to 5: SCPN Phase Orchestrator (analysis, detectors,</text>
+  <text x="62" y="589" class="role">the evaluation auditor and the audit trail).</text>
+  <text x="62" y="612" class="role">Steps 6 and 7: SCPN Studio Platform (evidence bundle and</text>
+  <text x="62" y="635" class="role">claim-boundary lattice); the Studio Hub renders step 7.</text>
+  <text x="62" y="658" class="role">SCPN Control adds fail-closed admission gates before step 6.</text>
+  <rect x="780" y="500" width="780" height="230" rx="16" class="partial"/>
+  <text x="802" y="536" class="name">What the path does not do</text>
+  <text x="802" y="566" class="role">It does not make a detector right: on five real modalities</text>
+  <text x="802" y="589" class="role">generic early-warning detectors perform at chance at an</text>
+  <text x="802" y="612" class="role">honest operating point, and SPO states that plainly.</text>
+  <text x="802" y="635" class="role">A sealed record proves what was run, not that it is true.</text>
+  <text x="802" y="658" class="role">Field control, hardware actuation and live use carry no evidence.</text>
+  <text x="60" y="800" class="legend">Green arrows: the order in which a result is produced and recorded. Colours of the boxes group the owning project.</text>
+</svg>
