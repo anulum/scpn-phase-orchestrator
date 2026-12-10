@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 — every CI job records its runner's network egress
+
+- Every job that runs steps, 62 more jobs across all workflows, now starts with `step-security/harden-runner`
+  (v2.24.0, pinned to its commit) in audit mode. It records each job's outbound network connections and process
+  activity without blocking anything, which gives a baseline for a later move to an egress allow-list.
+  `tests/test_harden_runner_policy.py` requires the step first in every job, in audit mode, with one pin across
+  all workflows.
+
 ### Changed — 2026-12-10 — pull requests have their dependency changes reviewed
 
 - A new `Dependency review` workflow runs `actions/dependency-review-action` (v5.0.1) on every pull request to

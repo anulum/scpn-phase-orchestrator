@@ -199,7 +199,12 @@ def test_ci_slow_tests_run_once_outside_python_matrix() -> None:
 
     slow_job = jobs["slow-tests"]
     assert slow_job["timeout-minutes"] == 20
-    assert slow_job["steps"][1]["with"]["python-version"] == "3.12"
+    setup_python = next(
+        step
+        for step in slow_job["steps"]
+        if step.get("uses", "").startswith("actions/setup-python@")
+    )
+    assert setup_python["with"]["python-version"] == "3.12"
     slow_command = slow_job["steps"][-1]["run"]
     assert "-m slow" in slow_command
 
