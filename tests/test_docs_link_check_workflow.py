@@ -62,6 +62,7 @@ def test_built_site_is_checked_offline_with_fragments_after_the_build() -> None:
     command = check["run"]
     for flag in ("--offline", "--include-fragments", "--no-progress", "--root-dir"):
         assert flag in command
+    assert "--index-files index.html" in command
     assert '"$RUNNER_TEMP/published/scpn-phase-orchestrator"' in command
     mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     site_url = re.search(r"^site_url:\s*(\S+)\s*$", mkdocs, re.MULTILINE)

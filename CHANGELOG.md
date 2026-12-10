@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The docs workflow now checks the built site with lychee (0.24.2) after the strict MkDocs build. Every local
   link and fragment must resolve, and no network request is made. The release binary is used only after its
   SHA-256 matches the published digest. The site is checked at its published path, `/scpn-phase-orchestrator/`,
-  so absolute links resolve as they do on GitHub Pages. `tests/test_docs_link_check_workflow.py` pins the
-  verified binary, the offline check with fragments, its place after the build, and the published path.
+  so absolute links resolve as they do on GitHub Pages. A link to a page directory resolves to its `index.html`,
+  as Pages serves it, so a fragment is looked up in that page. `tests/test_docs_link_check_workflow.py` pins the
+  verified binary, the offline check with fragments and index files, its place after the build, and the published
+  path.
 
 ### Fixed — 2026-12-10 — Linux CI jobs run on a pinned Ubuntu image
 

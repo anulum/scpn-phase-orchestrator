@@ -68,13 +68,16 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" lychee-x86_64-unknown-linux-gnu/lychee
       # The site is published under /scpn-phase-orchestrator/, so it is checked
       # from a root that holds it at that path; every local link and fragment
-      # must resolve, and no network request is made.
+      # must resolve, and no network request is made. A link to a page
+      # directory resolves to its index.html, as GitHub Pages serves it, so
+      # fragments are looked up in that page.
       - name: Check every local link and fragment of the built site
         run: |
           mkdir -p "$RUNNER_TEMP/published"
           cp -a site "$RUNNER_TEMP/published/scpn-phase-orchestrator"
           "$RUNNER_TEMP/lychee-x86_64-unknown-linux-gnu/lychee" --offline --include-fragments --no-progress \
-            --root-dir "$RUNNER_TEMP/published" "$RUNNER_TEMP/published/scpn-phase-orchestrator"
+            --index-files index.html --root-dir "$RUNNER_TEMP/published" \
+            "$RUNNER_TEMP/published/scpn-phase-orchestrator"
 
   deploy:
     needs: validate
