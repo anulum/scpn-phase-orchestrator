@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-10 — pull requests have their dependency changes reviewed
+
+- A new `Dependency review` workflow runs `actions/dependency-review-action` (v5.0.1) on every pull request to
+  `main` and fails it when it adds a dependency with a known vulnerability of any severity. The workflow grants
+  read access to contents only, does not comment, records the runner's network egress with
+  `step-security/harden-runner` (v2.24.0, audit mode), and pins every action to a full commit hash.
+  `tests/test_dependency_review_workflow.py` pins the trigger, the permissions, the pins and the threshold.
+
 ### Changed — 2026-12-10 — Markdown files are checked by pymarkdown, at commit and in CI
 
 - A `pymarkdown scan` hook (pymarkdownlnt 0.9.42, from the hash-locked `requirements/precommit-tools.txt`) checks
