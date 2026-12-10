@@ -56,6 +56,25 @@ jobs:
           cd spo-kernel
           wasm-pack build crates/spo-wasm --target web --out-dir ../../../docs/wasm-pkg
       - run: mkdocs build --strict
+      - name: Install the verified lychee release
+        env:
+          LYCHEE_VERSION: "0.24.2"
+          LYCHEE_SHA256: "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
+        run: |
+          archive="$RUNNER_TEMP/lychee.tar.gz"
+          curl --fail --location --proto '=https' --tlsv1.2 --max-time 300 --output "$archive" \
+            "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${LYCHEE_SHA256}  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" lychee-x86_64-unknown-linux-gnu/lychee
+      # The site is published under /scpn-phase-orchestrator/, so it is checked
+      # from a root that holds it at that path; every local link and fragment
+      # must resolve, and no network request is made.
+      - name: Check every local link and fragment of the built site
+        run: |
+          mkdir -p "$RUNNER_TEMP/published"
+          cp -a site "$RUNNER_TEMP/published/scpn-phase-orchestrator"
+          "$RUNNER_TEMP/lychee-x86_64-unknown-linux-gnu/lychee" --offline --include-fragments --no-progress \
+            --root-dir "$RUNNER_TEMP/published" "$RUNNER_TEMP/published/scpn-phase-orchestrator"
 
   deploy:
     needs: validate
