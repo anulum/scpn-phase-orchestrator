@@ -117,6 +117,37 @@ def _hashes_with_verified_values(
     return result
 
 
+def _require_string_labels(value: object) -> None:
+    """Refuse stored layer labels that are not strings, before any digest.
+
+    The constructor turns each label into a string, so a stored record with
+    integer labels would be re-hashed over different labels than its issuer
+    hashed and refused as a digest mismatch. That hides the cause: such a
+    record comes from a producer profile whose labels are ordinals, which this
+    reader does not read. The labels are therefore checked as stored.
+
+    Parameters
+    ----------
+    value : object
+        The ``layer_assignments`` member of a stored record.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` is not a list, or an element is not a string. The message
+        gives the first offending index and its type.
+    """
+    if not isinstance(value, list):
+        raise ValueError("layer_assignments must be a list of strings")
+    for index, item in enumerate(value):
+        if not isinstance(item, str):
+            raise ValueError(
+                "layer_assignments must be a list of strings; element "
+                f"{index} is {type(item).__name__}. A record with ordinal "
+                "labels uses a producer profile this reader does not read"
+            )
+
+
 def _coerce_mapping(value: object, *, field: str) -> dict[str, Any]:
     """Return ``value`` as a mapping, else raise ``ValueError``."""
     if value is None:
@@ -307,7 +338,8 @@ class QPUDataArtifact:
         Raises
         ------
         ValueError
-            If the inputs are invalid or inconsistent.
+            If the inputs are invalid or inconsistent. Stored layer labels
+            that are not strings are refused by name before the digest check.
         """
         if not isinstance(data, Mapping):
             raise ValueError("artifact payload must be a mapping")
@@ -316,6 +348,7 @@ class QPUDataArtifact:
             raise ValueError(f"artifact missing required fields: {sorted(missing)}")
         if data.get("schema_version") != SCHEMA_VERSION:
             raise ValueError("unsupported QPU data artifact schema version")
+        _require_string_labels(data["layer_assignments"])
 
         parsed = cls(
             domain=str(data["domain"]),

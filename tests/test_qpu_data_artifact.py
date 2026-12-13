@@ -16,6 +16,7 @@ from typing import Any, TypeVar
 import numpy as np
 import pytest
 
+from scpn_phase_orchestrator.artifacts import qpu_data
 from scpn_phase_orchestrator.artifacts.qpu_data import (
     SCHEMA_VERSION,
     QPUDataArtifact,
@@ -363,6 +364,41 @@ def test_emit_rejects_malformed_numeric_arrays(
 
     with pytest.raises(ValueError, match=match):
         emit_unchecked(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("labels", "message"),
+    [
+        ([0, 1], "element 0 is int"),
+        (["a", 1], "element 1 is int"),
+        ([True, "b"], "element 0 is bool"),
+        (["a", None], "element 1 is NoneType"),
+        ("ab", "must be a list of strings"),
+        ({"a": 0, "b": 1}, "must be a list of strings"),
+    ],
+)
+def test_from_dict_refuses_non_string_labels_by_name_before_the_digest(
+    labels: object, message: str
+) -> None:
+    payload = dict(_base_payload())
+    payload["layer_assignments"] = labels
+    payload.pop("artifact_sha256")
+    payload["artifact_sha256"] = qpu_data._json_sha256(payload)
+
+    with pytest.raises(ValueError, match=message) as refusal:
+        QPUDataArtifact.from_dict(payload)
+    assert "artifact_sha256" not in str(refusal.value)
+
+
+def test_from_dict_reads_string_labels_and_an_empty_label_list() -> None:
+    payload = _base_payload()
+    assert QPUDataArtifact.from_dict(payload).layer_assignments == ["a", "b"]
+
+    unlabelled = dict(payload)
+    unlabelled["layer_assignments"] = []
+    unlabelled.pop("artifact_sha256")
+    unlabelled["artifact_sha256"] = qpu_data._json_sha256(unlabelled)
+    assert QPUDataArtifact.from_dict(unlabelled).layer_assignments == []
 
 
 def test_from_dict_rejects_missing_fields_and_schema_mismatch() -> None:

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-13 — a stored QPU record with non-string layer labels is refused by name
+
+- `QPUDataArtifact.from_dict` built the record first, which turns each layer label into a string, and only then
+  compared digests. A stored record whose labels were integers was therefore refused as a digest mismatch, which
+  hid the cause. The reader now checks the stored labels first and refuses a label list that is not a list of
+  strings, naming the first offending element and its type. Records with string labels read as before, and the
+  emitter is unchanged.
+
 ### Fixed — 2026-12-13 — the Quantum extras name the release their phase paths need
 
 - The `quantum` and `scpn-all` extras allowed `scpn-quantum-control>=0.1.0`, but the bridge's phase conversion
