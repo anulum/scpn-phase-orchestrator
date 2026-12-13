@@ -49,12 +49,12 @@ server = [
     "anyio>=4.14.2,<5.0",
     "uvicorn[standard]>=0.27,<1.0",
 ]
-quantum = ["scpn-quantum-control>=0.1.0"]
+quantum = ["scpn-quantum-control>=0.9.3"]
 plasma = ["scpn-control>=0.1.0"]
 fusion = ["scpn-fusion>=4.1,<5.0"]
 scpn-all = [
     "spo-kernel>=0.5.11",
-    "scpn-quantum-control>=0.1.0",
+    "scpn-quantum-control>=0.9.3",
     "scpn-control>=0.1.0",
     "scpn-fusion>=4.1,<5.0",
 ]

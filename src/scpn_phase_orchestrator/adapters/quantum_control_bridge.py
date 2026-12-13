@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import fields
 from hashlib import sha256
 from numbers import Integral, Real
@@ -47,6 +48,10 @@ SCPN_UPDE_SCOPE_ENVELOPE = "computational-agreement"
 #: The authoritative import record: it states what was admitted and binds the
 #: compiler evidence; ``scpn-upde-import.v1`` stays as released.
 SCPN_UPDE_IMPORT_V2_SCHEMA = "spo.quantum-control.scpn-upde-import.v2"
+#: Lowest ``scpn-quantum-control`` release whose package root exports both
+#: phase conversion entry points. The ``quantum`` and ``scpn-all`` extras
+#: declare this release as their minimum.
+QUANTUM_CONTROL_PHASE_FLOOR = "0.9.3"
 #: Registers up to this size are checked by simulating the emitted program's unitary.
 OPERATOR_PARITY_MAX_QUBITS = 8
 #: Largest accepted spectral-norm distance between the emitted program and the
@@ -187,6 +192,41 @@ def _checked_digest(payload: dict[str, object], *, name: str) -> str:
         return _digest_mapping(payload)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} is not canonical JSON: {exc}") from exc
+
+
+def _quantum_phase_entry_point(name: str) -> Callable[..., Any]:
+    """Return one phase conversion entry point of the installed provider.
+
+    Parameters
+    ----------
+    name : str
+        ``orchestrator_to_quantum_phases`` or ``quantum_to_orchestrator_phases``.
+
+    Returns
+    -------
+    Callable[..., Any]
+        The entry point exported by the ``scpn-quantum-control`` package root.
+
+    Raises
+    ------
+    ModuleNotFoundError
+        If ``scpn-quantum-control`` is not installed; raised unchanged.
+    ImportError
+        If the installed release does not export ``name``. The message names
+        the entry point and the lowest release that exports it, so an
+        installed but too old provider is not mistaken for an absent one.
+    """
+    import scpn_quantum_control as provider
+
+    entry_point = getattr(provider, name, None)
+    if not callable(entry_point):
+        raise ImportError(
+            f"cannot import name {name!r} from the installed scpn-quantum-control; "
+            "the phase conversion entry points need "
+            f"scpn-quantum-control>={QUANTUM_CONTROL_PHASE_FLOOR}"
+        )
+    callable_entry_point: Callable[..., Any] = entry_point
+    return callable_entry_point
 
 
 def _manifest_body_digest(manifest: dict[str, object]) -> str:
@@ -1319,9 +1359,11 @@ class QuantumControlBridge:
                     f"binding of {oscillator_id!r} names no layer of the state"
                 )
             checked[oscillator_id] = layer
-        from scpn_quantum_control import (
-            orchestrator_to_quantum_phases,
-            quantum_to_orchestrator_phases,
+        orchestrator_to_quantum_phases = _quantum_phase_entry_point(
+            "orchestrator_to_quantum_phases"
+        )
+        quantum_to_orchestrator_phases = _quantum_phase_entry_point(
+            "quantum_to_orchestrator_phases"
         )
 
         phases = {
@@ -1366,8 +1408,8 @@ class QuantumControlBridge:
                 f"quantum_theta shape {theta.shape} does not match "
                 f"n_oscillators={self._n}"
             )
-        from scpn_quantum_control import (
-            quantum_to_orchestrator_phases,
+        quantum_to_orchestrator_phases = _quantum_phase_entry_point(
+            "quantum_to_orchestrator_phases"
         )
 
         return cast("dict[str, Any]", quantum_to_orchestrator_phases(theta.copy()))

@@ -13,6 +13,7 @@ import importlib.util
 import json
 import re
 import sys
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
@@ -1665,3 +1666,91 @@ class TestRefusalPathsOfTheReceiversAndTheParityCheck:
         assert parity["operator_error"] is None
         assert parity["operator_simulated"] is False
         assert parity["operator_parity_passed"] is False
+
+
+class TestQuantumControlProviderFloor:
+    """The phase paths name the provider floor; the extras declare it."""
+
+    @staticmethod
+    def _bilayer_state() -> UPDEState:
+        return UPDEState(
+            layers=[LayerState(R=0.5, psi=0.0), LayerState(R=0.6, psi=1.0)],
+            cross_layer_alignment=np.eye(2, dtype=np.float64),
+            stability_proxy=0.2,
+            regime_id="BILAYER",
+        )
+
+    @staticmethod
+    def _install_provider_without_phase_entry_points(
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Install a provider root shaped like a release before the floor."""
+        root = ModuleType("scpn_quantum_control")
+        bridge_pkg = ModuleType("scpn_quantum_control.bridge")
+        hamiltonian_mod = ModuleType("scpn_quantum_control.bridge.knm_hamiltonian")
+        attrs: Any = hamiltonian_mod
+        attrs.knm_to_hamiltonian = lambda knm, omegas: {"n": len(omegas)}
+        monkeypatch.setitem(sys.modules, "scpn_quantum_control", root)
+        monkeypatch.setitem(sys.modules, "scpn_quantum_control.bridge", bridge_pkg)
+        monkeypatch.setitem(
+            sys.modules,
+            "scpn_quantum_control.bridge.knm_hamiltonian",
+            hamiltonian_mod,
+        )
+
+    def test_an_older_provider_is_named_as_too_old_on_both_phase_paths(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._install_provider_without_phase_entry_points(monkeypatch)
+        floor = _BRIDGE_MODULE.QUANTUM_CONTROL_PHASE_FLOOR
+        message = re.escape(f"scpn-quantum-control>={floor}")
+        bridge = QuantumControlBridge(n_oscillators=2)
+
+        with pytest.raises(ImportError, match=message) as export_error:
+            bridge.orchestrator_to_quantum(self._bilayer_state(), binding={"a": 0})
+        assert not isinstance(export_error.value, ModuleNotFoundError)
+        with pytest.raises(ImportError, match=message) as import_error:
+            bridge.quantum_to_orchestrator(np.array([0.0, 1.0]))
+        assert not isinstance(import_error.value, ModuleNotFoundError)
+
+    def test_an_older_provider_keeps_its_hamiltonian_path(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._install_provider_without_phase_entry_points(monkeypatch)
+        bridge = QuantumControlBridge(n_oscillators=2)
+
+        hamiltonian = bridge.build_hamiltonian(
+            np.array([[0.0, 0.4], [0.4, 0.0]]), np.array([1.0, -1.0])
+        )
+
+        assert hamiltonian == {"n": 2}
+
+    def test_an_absent_provider_stays_a_module_not_found_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(sys.modules, "scpn_quantum_control", None)
+        bridge = QuantumControlBridge(n_oscillators=2)
+
+        with pytest.raises(ModuleNotFoundError):
+            bridge.orchestrator_to_quantum(self._bilayer_state(), binding={"a": 0})
+        with pytest.raises(ModuleNotFoundError):
+            bridge.quantum_to_orchestrator(np.array([0.0, 1.0]))
+
+    def test_both_extras_and_the_lock_declare_the_floor(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        floor = _BRIDGE_MODULE.QUANTUM_CONTROL_PHASE_FLOOR
+        requirement = f"scpn-quantum-control>={floor}"
+        project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+        extras = project["project"]["optional-dependencies"]
+        for extra in ("quantum", "scpn-all"):
+            declared = [
+                item for item in extras[extra] if item.startswith("scpn-quantum-")
+            ]
+            assert declared == [requirement], extra
+        lock = (root / "uv.lock").read_text(encoding="utf-8")
+        for extra in ("quantum", "scpn-all"):
+            entry = (
+                '{ name = "scpn-quantum-control", '
+                f'marker = "extra == \'{extra}\'", specifier = ">={floor}" }}'
+            )
+            assert lock.count(entry) == 1, extra

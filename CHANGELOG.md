@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-13 — the Quantum extras name the release their phase paths need
+
+- The `quantum` and `scpn-all` extras allowed `scpn-quantum-control>=0.1.0`, but the bridge's phase conversion
+  paths import two entry points that the provider exports only from 0.9.3. On an older release those paths failed
+  with a bare import error. Both extras now require `scpn-quantum-control>=0.9.3`, and `uv.lock` records it.
+- When an installed provider lacks an entry point, `orchestrator_to_quantum` and `quantum_to_orchestrator` raise an
+  `ImportError` that names the entry point and the minimum release. An absent provider still raises
+  `ModuleNotFoundError`, and the Hamiltonian path is unchanged.
+
 ### Added — 2026-12-10 — machine-readable maintainer and security metadata
 
 - `codemeta.json` restates the citation record for software harvesters: name, version, release date, concept
