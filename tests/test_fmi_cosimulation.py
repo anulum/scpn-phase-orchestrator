@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import json
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
 from xml.etree import ElementTree
 
 import numpy as np
@@ -45,8 +47,15 @@ from scpn_phase_orchestrator.runtime.dvoc_oscillation_damping import (
     underdamped_oscillator,
 )
 
+_R = TypeVar("_R")
 
-def _controller() -> KoopmanMPCController:
+
+def _call(fn: Callable[..., _R], *args: object, **kwargs: object) -> _R:
+    """Call ``fn`` with arguments mypy cannot check: invalid or dynamic values."""
+    return fn(*args, **kwargs)
+
+
+def _controller(move_limit: float | None = None) -> KoopmanMPCController:
     state_matrix, input_matrix = underdamped_oscillator(
         frequency_hz=0.5, damping_ratio=0.02, dt=0.02
     )
@@ -60,7 +69,9 @@ def _controller() -> KoopmanMPCController:
         inputs,
         dictionary=KoopmanDictionary(kind="identity", state_dim=2),
     )
-    config = KoopmanMPCConfig(horizon=15, input_lower=-50.0, input_upper=50.0)
+    config = KoopmanMPCConfig(
+        horizon=15, input_lower=-50.0, input_upper=50.0, move_limit=move_limit
+    )
     return KoopmanMPCController(predictor, config)
 
 
@@ -134,10 +145,66 @@ def test_set_rejects_an_unknown_reference() -> None:
         slave.set_float64([500], [1.0])
 
 
-def test_do_step_rejects_a_negative_step() -> None:
+@pytest.mark.parametrize("step", [-0.01, 0.0, -0.0])
+def test_do_step_refuses_a_step_that_is_not_positive(step: float) -> None:
     slave = _slave()
-    with pytest.raises(ValueError, match="must be non-negative"):
-        slave.do_step(0.0, -0.01)
+    with pytest.raises(ValueError, match="communication_step_size must be positive"):
+        slave.do_step(0.0, step)
+    assert slave.last_successful_time is None
+
+
+@pytest.mark.parametrize(
+    ("point", "step"),
+    [(np.nan, 0.02), (np.inf, 0.02), (0.0, np.nan), (0.0, np.inf)],
+)
+def test_do_step_refuses_a_point_or_step_that_is_not_finite(
+    point: float, step: float
+) -> None:
+    slave = _slave()
+    with pytest.raises(ValueError, match="must be finite"):
+        slave.do_step(point, step)
+    assert slave.last_successful_time is None
+
+
+def _slew_limited_slave() -> CoSimulationSlave:
+    """Return an initialised slave whose proposal may move 0.1 per step."""
+    slave = CoSimulationSlave(_controller(move_limit=0.1))
+    slave.enter_initialization_mode()
+    slave.set_float64([0, 1], [1.0, 0.0])
+    slave.exit_initialization_mode()
+    return slave
+
+
+def test_a_refused_step_does_not_advance_the_move_limited_proposal() -> None:
+    slave = _slew_limited_slave()
+    slave.do_step(0.0, 0.02)
+    first = slave.get_float64([1000])
+    assert abs(first[0]) == pytest.approx(0.1, abs=1.0e-6)
+    assert slave.last_successful_time == pytest.approx(0.02)
+
+    with pytest.raises(ValueError, match="must be positive"):
+        slave.do_step(0.02, 0.0)
+    with pytest.raises(ValueError, match="precedes the last successful time"):
+        slave.do_step(0.0, 0.02)
+    assert slave.get_float64([1000]) == first
+    assert slave.last_successful_time == pytest.approx(0.02)
+
+    slave.do_step(0.02, 0.02)
+    second = slave.get_float64([1000])
+    assert abs(second[0]) == pytest.approx(0.2, abs=1.0e-6)
+    assert slave.last_successful_time == pytest.approx(0.04)
+
+
+def test_initialisation_clears_the_last_successful_time() -> None:
+    slave = _slew_limited_slave()
+    slave.do_step(5.0, 0.02)
+    assert slave.last_successful_time == pytest.approx(5.02)
+    slave.enter_initialization_mode()
+    assert slave.last_successful_time is None
+    slave.set_float64([0, 1], [1.0, 0.0])
+    slave.exit_initialization_mode()
+    slave.do_step(0.0, 0.02)
+    assert abs(slave.get_float64([1000])[0]) == pytest.approx(0.1, abs=1.0e-6)
 
 
 # --------------------------------------------------------------------------- #
@@ -337,9 +404,147 @@ def test_cosimulate_rejects_a_nonpositive_step_count() -> None:
         )
 
 
-def test_cosimulate_rejects_a_negative_dt() -> None:
+@pytest.mark.parametrize("dt", [-0.1, 0.0, np.nan, np.inf])
+def test_cosimulate_refuses_a_dt_that_is_not_finite_and_positive(dt: float) -> None:
     slave = _slave()
-    with pytest.raises(ValueError, match="dt must be non-negative"):
+    with pytest.raises(ValueError, match="dt must be finite and positive"):
         cosimulate(
-            slave, lambda x, _u, _dt: x, initial_state=np.zeros(2), steps=5, dt=-0.1
+            slave, lambda x, _u, _dt: x, initial_state=np.zeros(2), steps=5, dt=dt
         )
+
+
+# --------------------------------------------------------------------------- #
+# Time discipline against binary64 rounding                                   #
+# --------------------------------------------------------------------------- #
+class _CountingSlave(CoSimulationSlave):
+    """A slave whose solve is replaced by a counter, to test time checks alone."""
+
+    def __init__(self) -> None:
+        super().__init__(_controller())
+        self.solves = 0
+
+    def _solve(self) -> None:
+        self.solves += 1
+
+
+@pytest.mark.parametrize("dt", [0.02, 0.01, 0.005, 0.001, 0.05, 0.1, 1.0e-6, 3600.0])
+@pytest.mark.parametrize("start", [0.0, -3.7, 1.0e6, -1.0e6])
+def test_a_fixed_grid_master_is_accepted_at_every_step(dt: float, start: float) -> None:
+    slave = _CountingSlave()
+    previous = None
+    for k in range(2000):
+        slave.do_step(start + k * dt, dt)
+        last = slave.last_successful_time
+        assert last is not None
+        assert previous is None or last > previous
+        previous = last
+    assert slave.solves == 2000
+
+
+def test_a_linspace_master_and_a_cumulative_master_are_accepted() -> None:
+    grid = np.linspace(0.0, 20.0, 1001)
+    slave = _CountingSlave()
+    for point in grid[:-1]:
+        slave.do_step(float(point), float(grid[1] - grid[0]))
+    cumulative = _CountingSlave()
+    time = 0.0
+    for _ in range(1000):
+        cumulative.do_step(time, 0.02)
+        time += 0.02
+    assert slave.solves == cumulative.solves == 1000
+
+
+def test_a_forward_skip_is_accepted() -> None:
+    slave = _CountingSlave()
+    slave.do_step(0.0, 0.02)
+    slave.do_step(5.0, 0.02)
+    assert slave.last_successful_time == pytest.approx(5.02)
+
+
+def test_a_step_below_binary64_resolution_cannot_move_the_proposal_twice() -> None:
+    slave = _slew_limited_slave()
+    with pytest.raises(ValueError, match="must advance current_communication_point"):
+        slave.do_step(1.0, 1.0e-17)
+    assert slave.last_successful_time is None
+
+    slave.do_step(1.0, 0.02)
+    first = slave.get_float64([1000])
+    with pytest.raises(ValueError, match="does not advance past the last successful"):
+        slave.do_step(1.02 - 2.0e-16, 2.0e-16)
+    assert slave.get_float64([1000]) == first
+    assert slave.last_successful_time == pytest.approx(1.02)
+
+
+def test_a_step_whose_end_overflows_is_refused_and_leaves_the_slave_usable() -> None:
+    slave = _slew_limited_slave()
+    with pytest.raises(ValueError, match="to a finite time"):
+        slave.do_step(1.0e308, 1.0e308)
+    assert slave.last_successful_time is None
+    slave.do_step(0.0, 0.02)
+    assert slave.last_successful_time == pytest.approx(0.02)
+
+
+@pytest.mark.parametrize(("point", "step"), [(True, 0.02), (0.0, True), ("0", 0.02)])
+def test_do_step_refuses_an_argument_that_is_not_a_real_number(
+    point: object, step: object
+) -> None:
+    slave = _CountingSlave()
+    with pytest.raises(TypeError, match="must be a real number"):
+        _call(slave.do_step, point, step)
+    assert slave.solves == 0
+
+
+def test_a_refused_set_changes_no_variable() -> None:
+    slave = _slave()
+    slave.set_float64([0, 1], [1.5, -2.5])
+    with pytest.raises(ValueError, match="is not an input"):
+        slave.set_float64([0, 1000], [9.5, 1.0])
+    with pytest.raises(ValueError, match="unknown value reference"):
+        slave.set_float64([1, 500], [9.5, 1.0])
+    assert slave.get_float64([0, 1]) == [1.5, -2.5]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "error", "message"),
+    [
+        ({"reference": np.zeros(3)}, ValueError, "reference length"),
+        (
+            {"reference": np.array([np.nan, 0.0])},
+            ValueError,
+            "reference must be finite",
+        ),
+        (
+            {"initial_state": np.array([np.nan, 0.0])},
+            ValueError,
+            "initial_state must be",
+        ),
+        (
+            {"initial_state": np.array([np.inf, 0.0])},
+            ValueError,
+            "initial_state must be",
+        ),
+        ({"steps": True}, TypeError, "steps must be an integer"),
+        ({"steps": 2.0}, TypeError, "steps must be an integer"),
+        ({"dt": True}, TypeError, "dt must be a real number"),
+    ],
+)
+def test_a_refused_cosimulation_leaves_the_controller_as_it_was(
+    overrides: dict[str, object], error: type[Exception], message: str
+) -> None:
+    slave = _slew_limited_slave()
+    slave.do_step(5.0, 0.02)
+    proposal = slave.get_float64([1000])
+    inputs = slave.get_float64([0, 1, 2, 3])
+    arguments: dict[str, object] = {
+        "initial_state": np.zeros(2),
+        "steps": 5,
+        "dt": 0.02,
+    }
+    arguments.update(overrides)
+
+    with pytest.raises(error, match=message):
+        _call(cosimulate, slave, lambda x, _u, _dt: x, **arguments)
+
+    assert slave.last_successful_time == pytest.approx(5.02)
+    assert slave.get_float64([1000]) == proposal
+    assert slave.get_float64([0, 1, 2, 3]) == inputs

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-13 — the FMI co-simulation slave refuses a step that does not advance time
+
+- `CoSimulationSlave.do_step` accepted a zero communication step and then stored the new proposal as the previous
+  input. With a move limit, two calls at one communication point therefore moved the proposal twice without any
+  time passing. `do_step` now requires a finite, positive step whose end is finite and lies past both the
+  communication point and the end of the last accepted step, so a step below binary64 resolution cannot repeat a
+  move either. A communication point before the last accepted end is refused, with a few units in the last place
+  of slack, so a master that computes its grid as `t0 + k * h` is accepted at every step. A refused call changes
+  no state.
+- The slave exposes `last_successful_time`, the end of the last accepted step, cleared by
+  `enter_initialization_mode`.
+- `set_float64` sets no variable when it refuses a reference; it used to keep the values listed before the
+  offending one.
+- `cosimulate` requires a finite, positive `dt` (it accepted zero), an integer `steps`, and a finite initial state
+  and reference of the controller's length. It checks all of them before it initialises the controller, so a
+  refused call no longer resets the controller.
+- `do_step` and `cosimulate` refuse a boolean where a number is expected.
+
 ### Fixed — 2026-12-13 — a stored QPU record with non-string layer labels is refused by name
 
 - `QPUDataArtifact.from_dict` built the record first, which turns each layer label into a string, and only then

@@ -37,9 +37,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from numbers import Integral, Real
 from pathlib import Path
 from typing import TypeAlias
 
@@ -86,6 +88,20 @@ class FMIVariable:
     start: float | None = None
 
 
+#: Rounding slack, in units in the last place of the largest time seen, by
+#: which a communication point may fall short of the accumulated end of the
+#: previous step. A fixed-grid master ``t0 + k * h`` and this slave's
+#: ``start + step`` differ by at most two such units.
+_GRID_SLACK_ULPS = 4.0
+
+
+def _real(value: object, *, name: str) -> float:
+    """Return ``value`` as a float, refusing a boolean or a non-real value."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError(f"{name} must be a real number")
+    return float(value)
+
+
 def _model_variables(state_dim: int, input_dim: int) -> tuple[FMIVariable, ...]:
     """Return the FMI model-variable definitions for the controller."""
     variables: list[FMIVariable] = []
@@ -124,7 +140,18 @@ class CoSimulationSlave:
         self._reference = np.zeros(self.state_dim, dtype=np.float64)
         self._control = np.zeros(self.input_dim, dtype=np.float64)
         self._previous_input = np.zeros(self.input_dim, dtype=np.float64)
+        self._last_successful_time: float | None = None
+        self._time_scale = 0.0
         self._by_reference = {var.value_reference: var for var in self.variables}
+
+    @property
+    def last_successful_time(self) -> float | None:
+        """The end of the last accepted communication step, or ``None``.
+
+        ``None`` until the first step after construction or after
+        :meth:`enter_initialization_mode`.
+        """
+        return self._last_successful_time
 
     def enter_initialization_mode(self) -> None:
         """Reset the slave to its start values for a fresh co-simulation run."""
@@ -132,6 +159,8 @@ class CoSimulationSlave:
         self._reference = np.zeros(self.state_dim, dtype=np.float64)
         self._control = np.zeros(self.input_dim, dtype=np.float64)
         self._previous_input = np.zeros(self.input_dim, dtype=np.float64)
+        self._last_successful_time = None
+        self._time_scale = 0.0
 
     def exit_initialization_mode(self) -> None:
         """Compute the initial control output from the start inputs."""
@@ -150,18 +179,23 @@ class CoSimulationSlave:
         Raises
         ------
         ValueError
-            If the lengths differ, a reference is unknown, or it is not an input.
+            If the lengths differ, a reference is unknown, or it is not an
+            input. A refused call sets no variable, not even those listed
+            before the offending reference.
         """
         if len(value_references) != len(values):
             raise ValueError("value_references and values must have equal length")
+        staged: list[tuple[int, float]] = []
         for reference, value in zip(value_references, values, strict=True):
             variable = self._lookup(reference)
             if variable.causality != "input":
                 raise ValueError(f"value reference {reference} is not an input")
+            staged.append((reference, float(value)))
+        for reference, value in staged:
             if reference < self.state_dim:
-                self._state[reference] = float(value)
+                self._state[reference] = value
             else:
-                self._reference[reference - self.state_dim] = float(value)
+                self._reference[reference - self.state_dim] = value
 
     def get_float64(self, value_references: list[int]) -> list[float]:
         """Get any variables addressed by their value references.
@@ -200,20 +234,54 @@ class CoSimulationSlave:
         Parameters
         ----------
         current_communication_point : float
-            The master's current time; recorded for the lifecycle contract.
+            The master's current time. It must not precede the end of the
+            last accepted step by more than rounding: a master that computes
+            its grid as ``t0 + k * h`` lands within a few units in the last
+            place of this slave's accumulated end time and is accepted.
         communication_step_size : float
-            The communication step; the controller's own sample period governs
-            the internal prediction, so the step is accepted as given.
+            The communication step, finite and positive, as FMI co-simulation
+            requires. It must move the end of the step past both the
+            communication point and the last accepted end in binary64. The
+            controller's own sample period governs the internal prediction.
 
         Raises
         ------
+        TypeError
+            If an argument is not a real number (a boolean is refused).
         ValueError
-            If the communication step size is negative.
+            If an argument is not finite, the step is not positive, the end
+            of the step is not finite or does not advance, or the
+            communication point precedes the last successful time. A refused
+            call changes no state: neither the proposal nor the previous input
+            from which the next move is limited.
         """
-        if communication_step_size < 0.0:
-            raise ValueError("communication_step_size must be non-negative")
+        start = _real(current_communication_point, name="current_communication_point")
+        step = _real(communication_step_size, name="communication_step_size")
+        if not (math.isfinite(start) and math.isfinite(step)):
+            raise ValueError("communication point and step size must be finite")
+        if step <= 0.0:
+            raise ValueError("communication_step_size must be positive")
+        end = start + step
+        if not math.isfinite(end) or end <= start:
+            raise ValueError(
+                "communication_step_size must advance current_communication_point "
+                "to a finite time"
+            )
+        last = self._last_successful_time
+        scale = max(self._time_scale, abs(start), step, abs(end))
+        if last is not None:
+            if start < last - _GRID_SLACK_ULPS * math.ulp(scale):
+                raise ValueError(
+                    "current_communication_point precedes the last successful time"
+                )
+            if end <= last:
+                raise ValueError(
+                    "communication step does not advance past the last successful time"
+                )
         self._solve()
         self._previous_input = self._control.copy()
+        self._last_successful_time = end
+        self._time_scale = scale
 
     def terminate(self) -> None:
         """End the co-simulation; the slave holds no external resources."""
@@ -423,23 +491,38 @@ def cosimulate(
 
     Raises
     ------
+    TypeError
+        If ``steps`` is not an integer or ``dt`` is not a real number (a
+        boolean is refused for both).
     ValueError
-        If the initial state length, step count, or ``dt`` are inconsistent.
+        If the initial state or reference length is inconsistent, a value in
+        either is not finite, ``steps`` is below one, or ``dt`` is not finite
+        and positive. Every check runs before the controller is initialised,
+        so a refused call leaves the controller as it was.
     """
     state_dim = controller.state_dim
     state = np.ascontiguousarray(np.asarray(initial_state, dtype=np.float64).ravel())
     if state.shape[0] != state_dim:
         raise ValueError("initial_state length must match the controller state")
+    if isinstance(steps, bool) or not isinstance(steps, Integral):
+        raise TypeError("steps must be an integer")
     if steps < 1:
         raise ValueError("steps must be at least 1")
-    if dt < 0.0:
-        raise ValueError("dt must be non-negative")
+    dt = _real(dt, name="dt")
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError("dt must be finite and positive")
+    if not np.all(np.isfinite(state)):
+        raise ValueError("initial_state must be finite")
 
     set_point = (
         np.zeros(state_dim, dtype=np.float64)
         if reference is None
         else np.asarray(reference, dtype=np.float64).ravel()
     )
+    if set_point.shape[0] != state_dim:
+        raise ValueError("reference length must match the controller state")
+    if not np.all(np.isfinite(set_point)):
+        raise ValueError("reference must be finite")
     controller.enter_initialization_mode()
     controller.set_float64(
         list(range(state_dim, 2 * state_dim)), [float(v) for v in set_point]
