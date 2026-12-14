@@ -163,7 +163,7 @@ def _package_scan() -> tuple[list[str], list[str]]:
     shell: list[str] = []
     for path in sorted(PACKAGE.rglob("*.py")):
         found = _dangerous_calls(
-            path.read_text(encoding="utf-8"), str(path.relative_to(ROOT))
+            path.read_text(encoding="utf-8"), path.relative_to(ROOT).as_posix()
         )
         unsafe.extend(found[0])
         shell.extend(found[1])
@@ -335,7 +335,7 @@ def test_stored_file_readers_behave_as_the_document_says() -> None:
 def test_the_security_payload_check_runs_only_on_request() -> None:
     """Entry points: the executable-payload check is not part of every load."""
     callers = [
-        str(path.relative_to(PACKAGE))
+        path.relative_to(PACKAGE).as_posix()
         for path in sorted(PACKAGE.rglob("*.py"))
         if "validate_binding_spec_security(" in path.read_text(encoding="utf-8")
     ]
