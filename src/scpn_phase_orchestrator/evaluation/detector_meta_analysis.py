@@ -34,6 +34,7 @@ import argparse
 import json
 import math
 import statistics
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from numbers import Integral, Real
@@ -794,7 +795,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.root.is_dir():
         print(
             f"ERROR: root directory not found: {args.root}",
-            file=__import__("sys").stderr,
+            file=sys.stderr,
         )
         return 1
 

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-14 — the threat model test resolves aliases and attribute chains
+
+- The parsed scan in `tests/test_threat_model.py` now resolves import aliases and chains of attributes to one
+  dotted name before it judges a call. It also finds `builtins.eval`, `builtins.exec` and `__import__` in every
+  import form, `_pickle`, `shelve.open`, the YAML `*_load_all` calls other than the safe one, `torch.jit.load`, any
+  `numpy` load without `allow_pickle=False`, a command given as one string, unpacked arguments on a process call
+  and `shell` given by position. Thirty-two dangerous forms must be caught and nine safe forms must pass.
+- The scan then found one `__import__("sys")` in `evaluation/detector_meta_analysis.py`. It is now a plain
+  import; behaviour is unchanged.
+
 ### Added — 2026-12-14 — every language's edition is declared in one place
 
 - `docs/reference/language_editions.md` lists, for each of the thirteen languages with source files here, the file

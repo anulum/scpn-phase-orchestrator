@@ -47,27 +47,47 @@ NAMED_PATH = re.compile(
 ROOT_PREFIXES = (".github/", "tools/", "tests/", "spo-kernel/", "docker/", "Dockerfile")
 UNSAFE_CALLS = frozenset(
     {
-        ("yaml", "load"),
-        ("yaml", "unsafe_load"),
-        ("yaml", "full_load"),
-        ("yaml", "load_all"),
-        ("pickle", "load"),
-        ("pickle", "loads"),
-        ("pickle", "Unpickler"),
-        ("marshal", "load"),
-        ("marshal", "loads"),
+        "yaml.load",
+        "yaml.load_all",
+        "yaml.unsafe_load",
+        "yaml.unsafe_load_all",
+        "yaml.full_load",
+        "yaml.full_load_all",
+        "pickle.load",
+        "pickle.loads",
+        "pickle.Unpickler",
+        "_pickle.load",
+        "_pickle.loads",
+        "_pickle.Unpickler",
+        "marshal.load",
+        "marshal.loads",
+        "shelve.open",
+        "builtins.eval",
+        "builtins.exec",
+        "builtins.__import__",
+        "torch.jit.load",
     }
 )
 SHELL_CALLS = frozenset(
     {
-        ("os", "system"),
-        ("os", "popen"),
-        ("asyncio", "create_subprocess_shell"),
-        ("subprocess", "getoutput"),
-        ("subprocess", "getstatusoutput"),
+        "os.system",
+        "os.popen",
+        "asyncio.create_subprocess_shell",
+        "subprocess.getoutput",
+        "subprocess.getstatusoutput",
     }
 )
-WATCHED_MODULES = frozenset(module for module, _ in UNSAFE_CALLS | SHELL_CALLS)
+PROCESS_CALLS = frozenset(
+    {
+        "subprocess.run",
+        "subprocess.Popen",
+        "subprocess.call",
+        "subprocess.check_call",
+        "subprocess.check_output",
+    }
+)
+UNSAFE_BUILTINS = frozenset({"eval", "exec", "__import__"})
+SHELL_POSITION = 8
 
 
 def _text() -> str:
@@ -106,54 +126,88 @@ def test_every_threat_has_an_identifier_a_rule_and_a_place() -> None:
         assert NAMED_PATH.search(place), place
 
 
-def _is_false(node: ast.expr | None) -> bool:
-    """Return whether a keyword value is the literal ``False``."""
-    return isinstance(node, ast.Constant) and node.value is False
+def _is_literal(node: ast.expr | None, value: bool) -> bool:
+    """Return whether a keyword value is the given boolean literal."""
+    return isinstance(node, ast.Constant) and node.value is value
+
+
+def _dotted(node: ast.expr) -> str | None:
+    """Return ``a.b.c`` for a chain of attribute accesses on a name."""
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    return ".".join(reversed(parts))
+
+
+def _aliases(tree: ast.AST) -> dict[str, str]:
+    """Map each imported local name to the dotted name it stands for."""
+    names: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".")[0]
+                names[local] = alias.name if alias.asname else alias.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            for alias in node.names:
+                names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return names
+
+
+def _resolved(func: ast.expr, names: dict[str, str]) -> str | None:
+    """Return the dotted name a call target stands for, after import aliases."""
+    dotted = _dotted(func)
+    if dotted is None:
+        return None
+    head, _, rest = dotted.partition(".")
+    full = names.get(head, head)
+    return f"{full}.{rest}" if rest else full
 
 
 def _dangerous_calls(source: str, label: str) -> tuple[list[str], list[str]]:
     """Return the unsafe-loader and the shell-execution calls of one module.
 
-    The module is parsed, so a string or a comment that merely mentions a
-    name is never a call, and a call cannot hide behind spacing, an alias or
-    a ``from`` import.
+    The module is parsed, so a string or a comment that merely mentions a name
+    is never a call, and a call cannot hide behind spacing, an alias, a
+    ``from`` import or a chain of attributes.
     """
     tree = ast.parse(source, filename=label)
-    module_alias: dict[str, str] = {}
-    member_alias: dict[str, tuple[str, str]] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name in WATCHED_MODULES or alias.name == "numpy":
-                    module_alias[alias.asname or alias.name] = alias.name
-        elif isinstance(node, ast.ImportFrom) and node.module is not None:
-            for alias in node.names:
-                member_alias[alias.asname or alias.name] = (node.module, alias.name)
+    names = _aliases(tree)
     unsafe: list[str] = []
     shell: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        func = node.func
-        pair: tuple[str, str] | None = None
-        if isinstance(func, ast.Name):
-            if func.id in {"eval", "exec"} and func.id not in member_alias:
-                unsafe.append(f"{label}:{node.lineno}:{func.id}")
-            pair = member_alias.get(func.id)
-        elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-            pair = (module_alias.get(func.value.id, func.value.id), func.attr)
+        target = _resolved(node.func, names)
+        if target is None:
+            continue
+        where = f"{label}:{node.lineno}"
         keywords = {kw.arg: kw.value for kw in node.keywords if kw.arg is not None}
-        if pair is not None:
-            if pair in UNSAFE_CALLS:
-                unsafe.append(f"{label}:{node.lineno}:{pair[0]}.{pair[1]}")
-            if pair in SHELL_CALLS:
-                shell.append(f"{label}:{node.lineno}:{pair[0]}.{pair[1]}")
-            if pair == ("numpy", "load") and not _is_false(
-                keywords.get("allow_pickle")
-            ):
-                unsafe.append(f"{label}:{node.lineno}:numpy.load may unpickle")
-        if "shell" in keywords and not _is_false(keywords["shell"]):
-            shell.append(f"{label}:{node.lineno}:shell keyword is not False")
+        unpacked = any(kw.arg is None for kw in node.keywords)
+        if target in UNSAFE_BUILTINS or target in UNSAFE_CALLS:
+            unsafe.append(f"{where}:{target}")
+        if target in SHELL_CALLS:
+            shell.append(f"{where}:{target}")
+        if re.fullmatch(r"numpy(\.\w+)*\.load", target) and not _is_literal(
+            keywords.get("allow_pickle"), False
+        ):
+            unsafe.append(f"{where}:{target} may unpickle")
+        if target == "torch.load" and not _is_literal(
+            keywords.get("weights_only"), True
+        ):
+            unsafe.append(f"{where}:torch.load may unpickle")
+        if target in PROCESS_CALLS:
+            if node.args and isinstance(node.args[0], ast.Constant | ast.JoinedStr):
+                shell.append(f"{where}:command given as one string")
+            if unpacked or any(isinstance(arg, ast.Starred) for arg in node.args):
+                shell.append(f"{where}:arguments unpacked, shell cannot be read")
+            if len(node.args) > SHELL_POSITION:
+                shell.append(f"{where}:shell given by position")
+        if "shell" in keywords and not _is_literal(keywords["shell"], False):
+            shell.append(f"{where}:shell keyword is not False")
     return unsafe, shell
 
 
@@ -199,11 +253,31 @@ def test_no_command_is_started_through_a_shell() -> None:
         ("exec(code)\n", "unsafe"),
         ("import numpy as np\nx = np.load(path)\n", "unsafe"),
         ("import numpy as np\nx = np.load(path, allow_pickle=flag)\n", "unsafe"),
+        ("import torch\nx = torch.load(path)\n", "unsafe"),
+        ("import torch\nx = torch.jit.load(path)\n", "unsafe"),
+        ("import numpy as np\nx = np.lib.npyio.load(path)\n", "unsafe"),
+        ("import builtins\nx = builtins.eval(text)\n", "unsafe"),
+        ("from builtins import eval\nx = eval(text)\n", "unsafe"),
+        ("from builtins import exec as run\nrun(code)\n", "unsafe"),
+        ("module = __import__(name)\n", "unsafe"),
+        ("import _pickle\nx = _pickle.loads(raw)\n", "unsafe"),
+        ("import shelve\ndb = shelve.open(path)\n", "unsafe"),
+        ("import yaml\nx = list(yaml.full_load_all(raw))\n", "unsafe"),
         ("import subprocess\nsubprocess.run(cmd, shell = True)\n", "shell"),
         ("import subprocess\nsubprocess.run(cmd, shell=flag)\n", "shell"),
         ("import os\nos.system(cmd)\n", "shell"),
         ("from os import popen\npopen(cmd)\n", "shell"),
         ("import asyncio\nasyncio.create_subprocess_shell(cmd)\n", "shell"),
+        ('import subprocess\nsubprocess.run("ls -l")\n', "shell"),
+        ('import subprocess\nsubprocess.check_output(f"tool {name}")\n', "shell"),
+        ("import os.path\nos.system(cmd)\n", "shell"),
+        ("import subprocess\nsubprocess.run(cmd, **options)\n", "shell"),
+        ("import subprocess\nsubprocess.run(*arguments)\n", "shell"),
+        (
+            "import subprocess as sp\n"
+            "sp.Popen(cmd, -1, None, None, None, None, None, True, True)\n",
+            "shell",
+        ),
     ],
 )
 def test_the_scan_catches_each_dangerous_form(source: str, kind: str) -> None:
@@ -219,6 +293,10 @@ def test_the_scan_catches_each_dangerous_form(source: str, kind: str) -> None:
         "import numpy as np\nx = np.load(path, allow_pickle=False)\n",
         "import subprocess\nsubprocess.run(cmd, shell=False)\n",
         "model.eval()\n",
+        "import yaml\nx = list(yaml.safe_load_all(raw))\n",
+        "import torch\nx = torch.load(stream, weights_only=True)\n",
+        "import importlib\nmodule = importlib.import_module(name)\n",
+        'import subprocess\nsubprocess.run(["tool", *extra], timeout=5, check=True)\n',
     ],
 )
 def test_the_scan_accepts_safe_forms(source: str) -> None:
