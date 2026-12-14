@@ -16,6 +16,7 @@ version = "1.6.0"
 description = "Domain-agnostic synchronisation-analysis and honest-evaluation toolkit built on Kuramoto/UPDE phase dynamics"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE.md", "LICENSES/AGPL-3.0-or-later.txt"]
 requires-python = ">=3.11.5,<3.14"
 authors = [
     { name = "Miroslav Sotek", email = "protoscience@anulum.li" },

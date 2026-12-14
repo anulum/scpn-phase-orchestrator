@@ -113,6 +113,30 @@ def test_licence_is_declared_identically_on_every_metadata_surface() -> None:
     assert "© Code 2020–2026 Miroslav Šotek." in notice
 
 
+def test_the_package_names_the_licence_files_it_ships() -> None:
+    """PEP 639: a licence expression and the files that carry its text.
+
+    The distributions hold no brand asset, so the brand terms are not among
+    the package's licence files; every identifier of the expression has its
+    text listed, and every listed file exists.
+    """
+    project = tomllib.loads(_read("pyproject.toml"))["project"]
+    listed = project["license-files"]
+    assert isinstance(listed, list)
+    assert listed == ["LICENSE", "NOTICE.md", f"LICENSES/{LICENCE}.txt"]
+    for name in listed:
+        assert "*" not in name and (ROOT / name).is_file(), name
+    assert project["license"] == LICENCE
+    assert not any("LicenseRef" in name for name in listed)
+    assert not any(
+        classifier.startswith("License ::") for classifier in project["classifiers"]
+    )
+    package_data = tomllib.loads(_read("pyproject.toml"))["tool"]["setuptools"][
+        "package-data"
+    ]["scpn_phase_orchestrator"]
+    assert not any("brand" in pattern or "logo" in pattern for pattern in package_data)
+
+
 def test_tracked_files_use_valid_spdx_lines_and_the_canonical_start_year() -> None:
     """Tracked files carry no piped SPDX expression and no retired 1998 start year."""
     git = shutil.which("git")

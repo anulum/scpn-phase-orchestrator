@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-14 — the package metadata names its licence files
+
+- `pyproject.toml` declares `license-files` beside the SPDX licence expression (PEP 639): `LICENSE`, `NOTICE.md`
+  and `LICENSES/AGPL-3.0-or-later.txt`. The wheel carries them under `.dist-info/licenses/` and its metadata lists
+  each as `License-File`; the sdist carries them at its root. The brand terms are not listed: neither
+  distribution contains a brand asset.
+
 ### Added — 2026-12-13 — a threat model document
 
 - `docs/THREAT_MODEL.md` states the assets, the entry points with their trust level, sixteen threats with the
