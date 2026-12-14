@@ -101,7 +101,7 @@ def test_licence_is_declared_identically_on_every_metadata_surface() -> None:
 
     assert (ROOT / "LICENSES" / f"{LICENCE}.txt").is_file()
     assert pyproject["project"]["license"] == LICENCE
-    assert ffi["project"]["license"] == {"text": LICENCE}
+    assert ffi["project"]["license"] == LICENCE
     declared = [citation["license"], zenodo["license"], studio_web["license"]]
     assert declared == [LICENCE] * 3
     assert workspace["workspace"]["package"]["license"] == LICENCE
@@ -135,6 +135,25 @@ def test_the_package_names_the_licence_files_it_ships() -> None:
         "package-data"
     ]["scpn_phase_orchestrator"]
     assert not any("brand" in pattern or "logo" in pattern for pattern in package_data)
+
+
+def test_the_kernel_package_names_and_carries_its_licence_file() -> None:
+    """PEP 639 for the kernel wheel: an expression and a file inside the crate.
+
+    A licence file must lie inside the project folder, so the crate carries a
+    byte-identical copy of the root licence, and the build backend is new
+    enough to write the expression and the file into the wheel metadata.
+    """
+    crate = ROOT / "spo-kernel" / "crates" / "spo-ffi"
+    manifest = tomllib.loads((crate / "pyproject.toml").read_text(encoding="utf-8"))
+    assert manifest["project"]["license"] == LICENCE
+    assert manifest["project"]["license-files"] == ["LICENSE"]
+    assert (crate / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    assert manifest["build-system"]["requires"] == ["maturin>=1.9,<2.0"]
+    assert not any(
+        classifier.startswith("License ::")
+        for classifier in manifest["project"].get("classifiers", [])
+    )
 
 
 def test_tracked_files_use_valid_spdx_lines_and_the_canonical_start_year() -> None:

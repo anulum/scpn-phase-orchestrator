@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-14 — the kernel package metadata names its licence file
+
+- `spo-kernel/crates/spo-ffi/pyproject.toml` declares the licence as an SPDX expression with `license-files`
+  (PEP 639) instead of a free-text table, and requires `maturin>=1.9`, the first release that writes both. The
+  crate folder carries a byte-identical copy of the root `LICENSE`, because a licence file must lie inside the
+  project folder. The built `spo-kernel` wheel lists `License-Expression: AGPL-3.0-or-later` and
+  `License-File: LICENSE`, and holds the file under `.dist-info/licenses/`.
+
 ### Changed — 2026-12-14 — the threat model test resolves aliases and attribute chains
 
 - The parsed scan in `tests/test_threat_model.py` now resolves import aliases and chains of attributes to one

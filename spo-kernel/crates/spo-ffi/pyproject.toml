@@ -7,7 +7,7 @@
 # SCPN Phase Orchestrator — SPO Kernel FFI Build Configuration
 
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = ["maturin>=1.9,<2.0"]
 build-backend = "maturin"
 
 [project]
@@ -17,7 +17,8 @@ description = "SCPN Phase Orchestrator — Rust-accelerated UPDE kernel"
 readme = "README.md"
 authors = [{ name = "Miroslav Sotek", email = "protoscience@anulum.li" }]
 requires-python = ">=3.11"
-license = { text = "AGPL-3.0-or-later" }
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 
 # abi3-py311 builds a single stable-ABI wheel that loads on CPython 3.11+, so the
 # release matrix ships one wheel per platform instead of one per Python version.
