@@ -7,7 +7,7 @@
 # SCPN Phase Orchestrator — Security Insights
 header:
   schema-version: 2.2.0
-  last-updated: "2026-12-10"
+  last-updated: "2026-12-13"
   last-reviewed: "2026-12-10"
   url: https://github.com/anulum/scpn-phase-orchestrator/blob/main/SECURITY-INSIGHTS.yml
   comment: |
@@ -85,8 +85,8 @@ repository:
     assessments:
       self:
         comment: |
-          No formal self-assessment is published yet. The threat model, the dependency policy and the supply-chain
-          provenance are in SECURITY.md.
+          No formal self-assessment is published yet. The threat model is docs/THREAT_MODEL.md; the dependency policy
+          and the supply-chain provenance are in SECURITY.md.
     tools:
       - name: CodeQL
         type: SAST

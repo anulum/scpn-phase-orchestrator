@@ -47,7 +47,9 @@ We follow [CVSS v3.1](https://www.first.org/cvss/) scoring:
 ## Threat Model
 
 SPO operates in environments ranging from research simulations to
-safety-critical control systems. The threat model covers:
+safety-critical control systems. [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+lists the assets, the entry points, each threat with the module that answers it,
+and the residual risks. The sections below give the operational detail:
 
 ### Input Validation
 

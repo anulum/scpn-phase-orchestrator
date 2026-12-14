@@ -312,6 +312,7 @@ nav:
       - "Meta-Analysis: Detector Ranking & Refinement Backlog": studies/detector_ranking_report.md
       - "V&V Report": VALIDATION_REPORT.md
       - "Safety Analysis": SAFETY_ANALYSIS.md
+      - "Threat Model": THREAT_MODEL.md
       - "Clinical Study Protocol": VALIDATION_STUDY_PROTOCOL.md
       - "Formal Kinematic Safety": formal/kinematic_safety.md
   - FAQ: faq.md

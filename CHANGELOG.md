@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-13 — a threat model document
+
+- `docs/THREAT_MODEL.md` states the assets, the entry points with their trust level, sixteen threats with the
+  rule and the module that answers each, and the residual risks. The residual risks name what this repository
+  does not remove: unauthenticated services outside production mode; the read-only routes and the stream of the
+  simulation server, which stay open in production mode; the visualisation stream, which has no authentication;
+  container images that listen on all interfaces; stored files read without a size limit or a digest; field-bus
+  and telemetry clients that do not enforce transport security; unauthenticated mesh heartbeats; the shared HMAC
+  audit key; native accelerators running with the process's privileges; one tolerated advisory; and the absence
+  of a third-party assessment. `SECURITY.md`, the site navigation and `SECURITY-INSIGHTS.yml` link it.
+- `tests/test_threat_model.py` fails when a module the document names no longer exists, and reads from the source
+  the claims that can be read there. It parses every module of the package for unsafe loaders, dynamic
+  evaluation and shell execution, and pins which routes carry the key check, the default bind addresses, the
+  outbound opener's handlers, the Modbus TLS verification and the plugin loading defaults.
+
 ### Changed — 2026-12-13 — the FMI co-simulation slave refuses a step that does not advance time
 
 - `CoSimulationSlave.do_step` accepted a zero communication step and then stored the new proposal as the previous
