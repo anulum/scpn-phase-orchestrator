@@ -7,13 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene — 2026-12-14 — threat model page header and changelog wording
+
+- `docs/THREAT_MODEL.md` carries its provenance header inside HTML comments; the rendered page opens with its
+  title.
+- Four `[Unreleased]` entries of 2026-12-14 are shortened to the changes they record.
+
 ### Changed — 2026-12-14 — the kernel package metadata names its licence file
 
 - `spo-kernel/crates/spo-ffi/pyproject.toml` declares the licence as an SPDX expression with `license-files`
-  (PEP 639) instead of a free-text table, and requires `maturin>=1.9`, the first release that writes both. The
-  crate folder carries a byte-identical copy of the root `LICENSE`, because a licence file must lie inside the
-  project folder. The built `spo-kernel` wheel lists `License-Expression: AGPL-3.0-or-later` and
-  `License-File: LICENSE`, and holds the file under `.dist-info/licenses/`.
+  (PEP 639) instead of a free-text table, and requires `maturin>=1.9,<2.0`. The crate folder carries a
+  byte-identical copy of the root `LICENSE`. The built `spo-kernel` wheel lists
+  `License-Expression: AGPL-3.0-or-later` and `License-File: LICENSE`, and holds the file under
+  `.dist-info/licenses/`.
 
 ### Changed — 2026-12-14 — the threat model test resolves aliases and attribute chains
 
@@ -22,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   import form, `_pickle`, `shelve.open`, the YAML `*_load_all` calls other than the safe one, `torch.jit.load`, any
   `numpy` load without `allow_pickle=False`, a command given as one string, unpacked arguments on a process call
   and `shell` given by position. Thirty-two dangerous forms must be caught and nine safe forms must pass.
-- The scan then found one `__import__("sys")` in `evaluation/detector_meta_analysis.py`. It is now a plain
-  import; behaviour is unchanged.
+- `evaluation/detector_meta_analysis.py` imports `sys` with a plain import instead of `__import__("sys")`;
+  behaviour is unchanged.
 
 ### Added — 2026-12-14 — every language's edition is declared in one place
 
@@ -31,18 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that declares its edition or version. `tests/test_language_editions.py` reads each declaration. It fails when a
   tracked file has a type that is neither a listed language nor a known non-source type, and when a file starts
   with an interpreter line without being a listed script.
-- Three declarations were missing and are added. The package ships `juliapkg.json` with the Julia requirement
-  `^1.10.3`, equal to the one of the pinned `juliacall` bridge, so it adds no stricter limit. The FPGA core states
-  `Verilog-2001 (IEEE 1364-2001)` in its header; it was checked with Icarus Verilog and Verilator against that
-  standard and is not accepted as IEEE 1364-1995. The three JavaScript modules of the WASM playground state
-  `ECMAScript 2022 modules` in their headers.
+- Three declarations are added. The package ships `juliapkg.json` with the Julia requirement `^1.10.3`. The FPGA
+  core states `Verilog-2001 (IEEE 1364-2001)` in its header. The three JavaScript modules of the WASM playground
+  state `ECMAScript 2022 modules` in their headers.
 
 ### Changed — 2026-12-14 — the package metadata names its licence files
 
 - `pyproject.toml` declares `license-files` beside the SPDX licence expression (PEP 639): `LICENSE`, `NOTICE.md`
   and `LICENSES/AGPL-3.0-or-later.txt`. The wheel carries them under `.dist-info/licenses/` and its metadata lists
-  each as `License-File`; the sdist carries them at its root. The brand terms are not listed: neither
-  distribution contains a brand asset.
+  each as `License-File`; the sdist carries them at its root. The brand terms are not listed.
 
 ### Added — 2026-12-13 — a threat model document
 
