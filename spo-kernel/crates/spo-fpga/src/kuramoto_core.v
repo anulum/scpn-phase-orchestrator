@@ -7,6 +7,7 @@
 
 // Kuramoto model: dθ_i/dt = ω_i + (1/N) Σ_j K_ij sin(θ_j − θ_i)
 // N=16 oscillators, Q16.16 fixed-point, 4-stage CORDIC pipeline.
+// Language: Verilog-2001 (IEEE 1364-2001).
 
 `timescale 1ns / 1ps
 

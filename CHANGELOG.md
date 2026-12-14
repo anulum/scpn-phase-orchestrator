@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-14 — every language's edition is declared in one place
+
+- `docs/reference/language_editions.md` lists, for each of the thirteen languages with source files here, the file
+  that declares its edition or version. `tests/test_language_editions.py` reads each declaration. It fails when a
+  tracked file has a type that is neither a listed language nor a known non-source type, and when a file starts
+  with an interpreter line without being a listed script.
+- Three declarations were missing and are added. The package ships `juliapkg.json` with the Julia requirement
+  `^1.10.3`, equal to the one of the pinned `juliacall` bridge, so it adds no stricter limit. The FPGA core states
+  `Verilog-2001 (IEEE 1364-2001)` in its header; it was checked with Icarus Verilog and Verilator against that
+  standard and is not accepted as IEEE 1364-1995. The three JavaScript modules of the WASM playground state
+  `ECMAScript 2022 modules` in their headers.
+
 ### Changed — 2026-12-14 — the package metadata names its licence files
 
 - `pyproject.toml` declares `license-files` beside the SPDX licence expression (PEP 639): `LICENSE`, `NOTICE.md`

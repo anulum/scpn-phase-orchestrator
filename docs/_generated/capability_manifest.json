@@ -7,12 +7,12 @@
     "integration_modules": 36,
     "optional_extras": 24,
     "public_api_exports": 29,
-    "public_documentation_pages": 247,
+    "public_documentation_pages": 248,
     "python_package_modules": 771,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1161
+    "test_files": 1162
   },
   "documentation": {
     "public_pages": [
@@ -210,6 +210,7 @@
       "docs/reference/end_to_end_wiring_audit.md",
       "docs/reference/frc_compression_mif_physical_payload_request.md",
       "docs/reference/grpc_gen_fallback_aliases.md",
+      "docs/reference/language_editions.md",
       "docs/reference/nn.md",
       "docs/reference/nn_bold_contract.md",
       "docs/reference/nn_chimera_contract.md",
@@ -383,6 +384,7 @@
     ],
     "shipped_package_data": [
       "py.typed",
+      "juliapkg.json",
       "apps/queuewaves/static/*",
       "audit/*.proto",
       "runtime/cli/_quickstart_assets/*/*.yaml",
@@ -2517,6 +2519,7 @@
       "tests/test_kuramoto_layer.py",
       "tests/test_kuramoto_synchronization_external_validation.py",
       "tests/test_kuramoto_synchronization_external_validation_evidence.py",
+      "tests/test_language_editions.py",
       "tests/test_laser_array_domainpack.py",
       "tests/test_laser_icf_fast_or_shock_ignition_physical_evidence_request.py",
       "tests/test_licence_metadata.py",

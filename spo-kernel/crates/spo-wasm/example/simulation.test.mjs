@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — WASM playground simulation helper tests
+// Language: ECMAScript 2022 modules.
 
 // Run with: node --test spo-kernel/crates/spo-wasm/example/
 

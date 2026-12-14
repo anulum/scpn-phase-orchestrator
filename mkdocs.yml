@@ -154,6 +154,7 @@ nav:
   - API Reference:
       - Overview: reference/api/index.md
       - Polyglot API Artifacts: reference/polyglot_api.md
+      - Language Editions: reference/language_editions.md
       - Python Facade: reference/api/api.md
       - Core & Exceptions: reference/api/core.md
       - Numerical Source Types: reference/api/numerical_source_types.md

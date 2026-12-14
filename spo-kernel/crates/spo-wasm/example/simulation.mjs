@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — WASM playground simulation helpers
+// Language: ECMAScript 2022 modules.
 
 // Pure, DOM-free, WASM-free helpers for the Kuramoto playground. They mirror the
 // mean-field order-parameter maths of `WasmEngine` so the page logic can be unit
