@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene — 2026-12-15 — safety analysis page header
+
+- `docs/SAFETY_ANALYSIS.md` carries its provenance header inside HTML comments; the rendered page opens with its
+  title.
+
 ### Repository hygiene — 2026-12-14 — threat model page header and changelog wording
 
 - `docs/THREAT_MODEL.md` carries its provenance header inside HTML comments; the rendered page opens with its
