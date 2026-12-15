@@ -14,5 +14,5 @@ WORKDIR "$SRC/scpn-phase-orchestrator"
 
 RUN chmod +x "$SRC/build.sh" && \
     python3 -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version' && \
-    python3 -m pip install --require-hashes --no-deps -r requirements/runtime-lock-py311.txt && \
+    python3 -m pip install --no-cache-dir --require-hashes --no-deps -r requirements/runtime-lock-py311.txt && \
     python3 -m pip check

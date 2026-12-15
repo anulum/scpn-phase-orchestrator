@@ -36,5 +36,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
       - name: Install locked pre-commit tooling
         run: python -m pip install --require-hashes -r requirements/precommit-tools.txt
+      - name: Install the pinned hadolint binary
+        # The official release binary, verified against its published SHA-256
+        # before the Dockerfile hook runs it.
+        env:
+          HADOLINT_VERSION: "2.16.1"
+          HADOLINT_SHA256: "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244"
+        run: |
+          mkdir -p "$RUNNER_TEMP/hadolint"
+          curl -sSfL -o "$RUNNER_TEMP/hadolint/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint/hadolint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/hadolint/hadolint"
+          echo "$RUNNER_TEMP/hadolint" >> "$GITHUB_PATH"
       - name: Run pre-commit hooks
         run: pre-commit run --all-files --show-diff-on-failure --color=always

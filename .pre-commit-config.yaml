@@ -69,6 +69,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: hadolint
+        name: Dockerfile lint (hadolint)
+        # The pre-commit workflow installs the pinned release binary.
+        entry: hadolint
+        language: system
+        files: (^|/)Dockerfile(\.(?!md$)[a-z]+)?$
+
       - id: cargo-fmt
         name: cargo fmt
         entry: bash -c 'cd spo-kernel && cargo fmt --check'

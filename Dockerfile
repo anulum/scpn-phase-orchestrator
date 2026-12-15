@@ -11,6 +11,9 @@
 # the same CPython minor as the runtime image so the extracted extension imports.
 FROM python:3.13-slim@sha256:6d68eb6310a906f26c7638eb6ea7557d4261662df3181af2f80f1f9a7e34c549 AS rust-builder
 
+# A pipe fails the step when any command in it fails, not only the last one.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # rustup 1.29.1 installer from its versioned archive path; the digest is the one
 # published beside it. The unversioned dist path always serves the newest rustup.
 ENV CARGO_BUILD_JOBS=1 \
@@ -19,8 +22,21 @@ ENV CARGO_BUILD_JOBS=1 \
     PATH=/usr/local/cargo/bin:$PATH \
     RUSTUP_INIT_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential ca-certificates curl && \
+# The base image records the Debian snapshot it was built from. apt reads that
+# snapshot instead of the moving archive, so the exact versions below stay
+# installable and the stage installs the same packages on every build. Moving to
+# newer packages means moving this date and the versions together.
+ARG DEBIAN_SNAPSHOT=20261123T000000Z
+RUN sed -i -E \
+        -e "s|^URIs: http://deb\.debian\.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
+        -e "s|^URIs: http://deb\.debian\.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
+        /etc/apt/sources.list.d/debian.sources && \
+    grep -c "^URIs: http://snapshot\.debian\.org/" /etc/apt/sources.list.d/debian.sources | grep -qx 2 && \
+    apt-get -o Acquire::Check-Valid-Until=false update && \
+    apt-get install -y --no-install-recommends \
+        build-essential=12.12 \
+        ca-certificates=20250419+deb13u1 \
+        curl=8.14.1-2+deb13u7 && \
     rm -rf /var/lib/apt/lists/*
 
 RUN curl --proto '=https' --tlsv1.2 -fsSL \
@@ -38,8 +54,8 @@ RUN python -m pip install --no-cache-dir \
 WORKDIR /build
 COPY spo-kernel/ spo-kernel/
 
-RUN cd spo-kernel && \
-    maturin build --release -m crates/spo-ffi/Cargo.toml --out /wheels
+WORKDIR /build/spo-kernel
+RUN maturin build --release -m crates/spo-ffi/Cargo.toml --out /wheels
 
 # ── Stage 2: Build Python package ────────────────────────────────
 FROM python:3.13-slim@sha256:6d68eb6310a906f26c7638eb6ea7557d4261662df3181af2f80f1f9a7e34c549 AS python-builder
@@ -89,7 +105,7 @@ RUN python -m pip uninstall -y pip
 COPY --chown=spo:spo domainpacks/ /app/domainpacks/
 
 WORKDIR /app
-USER spo
+USER 1000:1000
 
 # Plain HTTP is deliberate: this is an in-container loopback liveness probe; it
 # crosses no trust boundary and carries no credentials or sensitive payload.

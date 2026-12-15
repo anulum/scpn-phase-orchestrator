@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-15 — hadolint checks every Dockerfile
+
+- A `hadolint` pre-commit hook covers every tracked Dockerfile; the pre-commit workflow installs the hadolint 2.16.1
+  release binary after checking its published SHA-256. No rule is ignored, and `tests/test_dockerfile_lint_policy.py`
+  keeps it that way.
+- The Rust build stage of `Dockerfile` reads apt from the Debian snapshot its base image records (20261123T000000Z) and
+  installs exact versions (build-essential 12.12, ca-certificates 20250419+deb13u1, curl 8.14.1-2+deb13u7), so the
+  stage installs the same packages on every build. Its pipes fail on any failed command, the kernel build uses
+  `WORKDIR` instead of `cd`, and the production image runs as `USER 1000:1000` (the `spo` user).
+- The ClusterFuzzLite image installs its lock without a pip cache.
+
 ### Added — 2026-12-15 — the Julia sources declare their environment
 
 - `julia/Project.toml` declares the packages the Julia backends load (LinearAlgebra; Test and InteractiveUtils for the
