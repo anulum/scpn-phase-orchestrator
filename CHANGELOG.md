@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-15 — the Julia sources declare their environment
+
+- `julia/Project.toml` declares the packages the Julia backends load (LinearAlgebra; Test and InteractiveUtils for the
+  Julia test files) and the floor `julia = "1.10.3"`, the bound juliacall resolves from `juliapkg.json`.
+- `tests/test_julia_project.py` fails when a source imports an undeclared package or the two floors differ.
+
 ### Changed — 2026-12-15 — OpenSSF Scorecard action 2.6.0
 
 - `.github/workflows/scorecard.yml` runs `ossf/scorecard-action` v2.6.0, pinned by commit; its container image is

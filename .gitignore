@@ -279,3 +279,7 @@ mojo/twin_confidence_mojo
 node_modules/
 
 docs/internal/**
+
+# Julia resolves julia/Project.toml per installed Julia version; the manifest
+# of a local `julia --project=julia` run is not a project input.
+julia/Manifest.toml
