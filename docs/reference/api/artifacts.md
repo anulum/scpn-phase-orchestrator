@@ -23,6 +23,7 @@ for publication, replay, or downstream compilation.
 | `read_qpu_data_artifact` | function | Load a JSON artifact file and validate it. |
 | `write_qpu_data_artifact` | function | Write canonical JSON plus trailing newline. |
 | `SCHEMA_VERSION` | constant | Current schema identifier. |
+| `QPU_DATA_MAX_BYTES` | constant | Largest artifact read, in UTF-8 bytes (32 MiB). |
 | `REAL_SOURCE_MODES` | constant | Source modes allowed for real or curated evidence. |
 | `SYNTHETIC_SOURCE_MODES` | constant | Source modes treated as synthetic or replay-only evidence. |
 | `ALL_SOURCE_MODES` | constant | Complete accepted source-mode set. |
@@ -344,7 +345,8 @@ access when loading data from any untrusted or stale source.
 
 ## `from_json`
 
-`from_json()` decodes JSON and then delegates to `from_dict()`.
+`from_json()` decodes JSON and then delegates to `from_dict()`. A payload longer
+than `QPU_DATA_MAX_BYTES` in UTF-8 is refused before decoding.
 
 The JSON decoder rejects non-finite constants through `parse_constant`. Malformed
 JSON syntax raises `json.JSONDecodeError`; non-finite constants are converted to
@@ -454,9 +456,11 @@ artifact boundary.
 ## `read_qpu_data_artifact`
 
 `read_qpu_data_artifact(path)` reads UTF-8 JSON and validates it through
-`QPUDataArtifact.from_json()`.
+`QPUDataArtifact.from_json()`. It reads at most `QPU_DATA_MAX_BYTES + 1` bytes.
 
 It rejects:
+
+- a file larger than `QPU_DATA_MAX_BYTES` (32 MiB, about 1100 oscillators);
 
 - malformed JSON syntax;
 - non-mapping JSON payloads;

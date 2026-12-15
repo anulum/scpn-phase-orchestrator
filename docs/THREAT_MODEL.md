@@ -49,7 +49,7 @@ environment; third-party services an adapter connects to.
 | Files shipped beside a binding | Domainpack author | Untrusted | `binding/security_scan.py` reports dynamic evaluation, unsafe deserialisation, unsafe YAML tags and shell execution without importing or running the files |
 | Phase arrays and coupling matrices | Caller | Untrusted values | Shape, finiteness and sign checks at the public boundary and in the kernel |
 | Quantum receipts | Another producer or a file | Untrusted bytes | Byte and nesting limits before parsing, duplicate members refused, digests recomputed; see `adapters/quantum_import_receipt.py`, `adapters/quantum_program_receipt.py` |
-| QPU data artefacts | Another producer or a file | Untrusted bytes | `artifacts/qpu_data.py` checks the schema version and the label types and recomputes the digests. It sets no size limit of its own on the file it reads |
+| QPU data artefacts | Another producer or a file | Untrusted bytes | `artifacts/qpu_data.py` checks the schema version and the label types and recomputes the digests. It reads at most 32 MiB of a file and refuses a larger one |
 | Supervisor checkpoints and phase array files | A file | Untrusted bytes | `nn/supervisor/checkpoint.py` verifies the state digest of a version 2 checkpoint before deserialising it; a version 1 checkpoint carries no digest and is refused unless the caller passes `accept_unverified_v1=True`. Phase arrays are read with pickling disabled in `runtime/cli/binding.py` |
 | HTTP, WebSocket and gRPC requests | Network peer | Untrusted | `runtime/server.py`, `apps/queuewaves/server.py`, `runtime/server_grpc.py`, and the broadcast-only WebSocket of `visualization/streamer.py`; see section 4 and the residual risks |
 | UDP mesh heartbeats | Network peer | Untrusted | `adapters/gaian_mesh_bridge.py`; see the residual risks |
@@ -102,8 +102,7 @@ These are known and not removed by this repository.
   `docker/Dockerfile.queuewaves` start the service with `--host 0.0.0.0` and do
   not set production mode. Both run as an unprivileged user. Publish the port on the host's loopback address, or configure production
   mode, a key and access control in front of the container.
-- **Some stored files are read without a size limit or a digest.**
-  `artifacts/qpu_data.py` reads the whole file before it validates it. A
+- **Some stored files are read without a digest.** A
   version 1 supervisor checkpoint carries no digest; `nn/supervisor/checkpoint.py`
   refuses it unless the caller passes `accept_unverified_v1=True`, and then
   deserialises it as found. Pass it only for a file from a source you trust.

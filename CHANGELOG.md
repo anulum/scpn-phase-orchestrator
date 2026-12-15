@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-15 — QPU data artefacts are read up to a size limit
+
+- New constant `QPU_DATA_MAX_BYTES` (32 MiB) in `scpn_phase_orchestrator.artifacts`.
+- `read_qpu_data_artifact` reads at most `QPU_DATA_MAX_BYTES + 1` bytes and refuses a larger file with `ValueError`;
+  `QPUDataArtifact.from_json` refuses a payload longer than the limit in UTF-8 before decoding it.
+
 ### Security — 2026-12-15 — version 1 supervisor checkpoints are loaded only on request
 
 - `load_supervisor_ppo_checkpoint` refuses a schema version 1 checkpoint, which records no payload digest, unless

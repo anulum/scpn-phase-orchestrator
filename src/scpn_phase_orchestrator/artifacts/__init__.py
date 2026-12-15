@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from scpn_phase_orchestrator.artifacts.qpu_data import (
     ALL_SOURCE_MODES,
+    QPU_DATA_MAX_BYTES,
     REAL_SOURCE_MODES,
     SCHEMA_VERSION,
     SYNTHETIC_SOURCE_MODES,
@@ -25,6 +26,7 @@ from scpn_phase_orchestrator.artifacts.qpu_data import (
 
 __all__ = [
     "ALL_SOURCE_MODES",
+    "QPU_DATA_MAX_BYTES",
     "QPUDataArtifact",
     "REAL_SOURCE_MODES",
     "SCHEMA_VERSION",

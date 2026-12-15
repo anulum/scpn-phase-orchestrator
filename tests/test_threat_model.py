@@ -416,7 +416,9 @@ def test_stored_file_readers_behave_as_the_document_says() -> None:
     assert 'if metadata["schema_version"] == 1 and not accept_unverified_v1:' in (
         checkpoint
     )
-    assert "MAX_BYTES" not in _source("artifacts/qpu_data.py")
+    qpu = _source("artifacts/qpu_data.py")
+    assert "QPU_DATA_MAX_BYTES = " in qpu
+    assert "handle.read(QPU_DATA_MAX_BYTES + 1)" in qpu
 
 
 def test_the_security_payload_check_runs_only_on_request() -> None:

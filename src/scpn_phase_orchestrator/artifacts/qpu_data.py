@@ -58,6 +58,12 @@ _REQUIRED_FIELDS = frozenset(
 )
 
 
+#: Largest stored QPU data artefact read, in UTF-8 bytes (32 MiB). A record of
+#: 1024 oscillators written by ``write_qpu_data_artifact`` takes about 27.5 MB
+#: (about 26 bytes per coupling entry), so the limit admits about 1100.
+QPU_DATA_MAX_BYTES = 32 * 1024 * 1024
+
+
 def _array_sha256(array: FloatArray) -> str:
     """Return the SHA-256 hash of an array."""
     contiguous = np.ascontiguousarray(array, dtype=np.float64)
@@ -391,8 +397,15 @@ class QPUDataArtifact:
         Raises
         ------
         ValueError
-            If the inputs are invalid or inconsistent.
+            If the inputs are invalid or inconsistent, or the payload is longer
+            than ``QPU_DATA_MAX_BYTES`` in UTF-8.
         """
+        if len(payload) > QPU_DATA_MAX_BYTES or (
+            len(payload.encode("utf-8")) > QPU_DATA_MAX_BYTES
+        ):
+            raise ValueError(
+                f"QPU data artifact is larger than {QPU_DATA_MAX_BYTES} bytes"
+            )
         try:
             decoded = json.loads(payload, parse_constant=_reject_json_constant)
         except json.JSONDecodeError:
@@ -606,8 +619,19 @@ def read_qpu_data_artifact(path: str | Path) -> QPUDataArtifact:
     -------
     QPUDataArtifact
         Read a QPU data artifact from JSON.
+
+    Raises
+    ------
+    ValueError
+        If the file is larger than ``QPU_DATA_MAX_BYTES``, is not UTF-8, or does
+        not hold a valid artifact. At most ``QPU_DATA_MAX_BYTES + 1`` bytes are
+        read.
     """
-    return QPUDataArtifact.from_json(Path(path).read_text(encoding="utf-8"))
+    with Path(path).open("rb") as handle:
+        data = handle.read(QPU_DATA_MAX_BYTES + 1)
+    if len(data) > QPU_DATA_MAX_BYTES:
+        raise ValueError(f"QPU data artifact is larger than {QPU_DATA_MAX_BYTES} bytes")
+    return QPUDataArtifact.from_json(data.decode("utf-8"))
 
 
 def write_qpu_data_artifact(path: str | Path, artifact: QPUDataArtifact) -> None:
@@ -625,6 +649,7 @@ def write_qpu_data_artifact(path: str | Path, artifact: QPUDataArtifact) -> None
 
 __all__ = [
     "ALL_SOURCE_MODES",
+    "QPU_DATA_MAX_BYTES",
     "QPUDataArtifact",
     "REAL_SOURCE_MODES",
     "SCHEMA_VERSION",

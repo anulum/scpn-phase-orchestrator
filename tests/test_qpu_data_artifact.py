@@ -620,3 +620,68 @@ def test_emit_qpu_data_artifact_rejects_non_serialisable_metadata() -> None:
             replay_id="unit:replay:1",
             metadata={"bad": {1, 2}},
         )
+
+
+def test_a_file_larger_than_the_limit_is_refused(tmp_path: Path) -> None:
+    """The reader stops after the limit and refuses the file."""
+    path = tmp_path / "large.json"
+    with path.open("wb") as handle:
+        handle.truncate(qpu_data.QPU_DATA_MAX_BYTES + 1)
+    with pytest.raises(ValueError, match="larger than 33554432 bytes"):
+        read_qpu_data_artifact(path)
+
+
+def test_the_size_refusal_precedes_decoding(tmp_path: Path) -> None:
+    """A file cut inside a two-byte character at the limit is refused for its size.
+
+    The reader keeps ``QPU_DATA_MAX_BYTES + 1`` bytes; here that cut splits the
+    last character, so decoding first would report bad UTF-8 instead.
+    """
+    path = tmp_path / "split.json"
+    with path.open("wb") as handle:
+        handle.write(b" " * qpu_data.QPU_DATA_MAX_BYTES)
+        handle.write("\u00e9".encode())
+    with pytest.raises(ValueError, match="larger than 33554432 bytes"):
+        read_qpu_data_artifact(path)
+
+
+def test_a_file_at_the_limit_is_read_and_then_validated(tmp_path: Path) -> None:
+    """A file of exactly the limit passes the size check and reaches the parser."""
+    path = tmp_path / "at_limit.json"
+    with path.open("wb") as handle:
+        handle.write(b"{}")
+        handle.write(b" " * (qpu_data.QPU_DATA_MAX_BYTES - 2))
+    with pytest.raises(ValueError) as caught:
+        read_qpu_data_artifact(path)
+    assert "larger than" not in str(caught.value)
+
+
+def test_a_json_string_longer_than_the_limit_is_refused() -> None:
+    with pytest.raises(ValueError, match="larger than 33554432 bytes"):
+        QPUDataArtifact.from_json(" " * (qpu_data.QPU_DATA_MAX_BYTES + 1))
+
+
+def test_the_json_limit_counts_utf8_bytes_not_characters() -> None:
+    """Two-byte characters under the character count still exceed the byte limit."""
+    payload = "\u00e9" * (qpu_data.QPU_DATA_MAX_BYTES // 2 + 1)
+    assert len(payload) <= qpu_data.QPU_DATA_MAX_BYTES
+    with pytest.raises(ValueError, match="larger than 33554432 bytes"):
+        QPUDataArtifact.from_json(payload)
+
+
+def test_a_written_artifact_reads_back_under_the_limit(tmp_path: Path) -> None:
+    path = tmp_path / "small.json"
+    artifact = QPUDataArtifact.from_dict(
+        emit_qpu_data_artifact(
+            domain="d",
+            source_name="s",
+            source_mode="synthetic",
+            K_nm=[[0.0, 1.0], [1.0, 0.0]],
+            omega=[1.0, 2.0],
+            normalization="none",
+            extraction_method="m",
+        )
+    )
+    write_qpu_data_artifact(path, artifact)
+    assert path.stat().st_size < qpu_data.QPU_DATA_MAX_BYTES
+    assert read_qpu_data_artifact(path).to_dict() == artifact.to_dict()
