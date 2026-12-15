@@ -402,7 +402,7 @@ def test_modbus_tls_always_verifies_the_server() -> None:
 
 
 def test_stored_file_readers_behave_as_the_document_says() -> None:
-    """Entry points: receipts are bounded; checkpoints verify version 2 only."""
+    """Entry points: receipts are bounded; version 1 checkpoints need consent."""
     for module in (
         "adapters/quantum_import_receipt.py",
         "adapters/quantum_program_receipt.py",
@@ -413,6 +413,9 @@ def test_stored_file_readers_behave_as_the_document_says() -> None:
     checkpoint = _source("nn/supervisor/checkpoint.py")
     assert "_SUPPORTED_SCHEMA_VERSIONS = (1, 2)" in checkpoint
     assert 'if metadata["schema_version"] >= 2:' in checkpoint
+    assert 'if metadata["schema_version"] == 1 and not accept_unverified_v1:' in (
+        checkpoint
+    )
     assert "MAX_BYTES" not in _source("artifacts/qpu_data.py")
 
 

@@ -22,7 +22,7 @@ import json
 import shutil
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import TypeVar, cast
 
 import equinox as eqx
 import jax
@@ -99,6 +99,13 @@ def _rewrite_metadata(directory: Path, **changes: object) -> None:
 
 _DROP = object()
 
+_R_CALL = TypeVar("_R_CALL")
+
+
+def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CALL:
+    """Call ``fn`` with arguments mypy cannot check: deliberately invalid kwargs."""
+    return fn(*args, **kwargs)
+
 
 class TestCheckpointIntegrity:
     def test_payload_beside_older_metadata_is_refused(self, tmp_path: Path) -> None:
@@ -132,12 +139,71 @@ class TestCheckpointIntegrity:
         with pytest.raises(ValueError, match="state_sha256 must be"):
             _load(directory)
 
-    def test_schema_version_one_still_loads_unverified(self, tmp_path: Path) -> None:
+    def test_schema_version_one_is_refused_by_default(self, tmp_path: Path) -> None:
+        """A checkpoint without a payload digest is not loaded unasked."""
         directory = _save(tmp_path / "legacy", n_updates=3)
         _rewrite_metadata(
             directory, schema_version=1, state_sha256=_DROP, key_impl=_DROP
         )
-        assert _load(directory).n_updates == 3
+        with pytest.raises(ValueError, match="records no payload digest"):
+            _load(directory)
+
+    def test_schema_version_one_loads_on_request_and_saves_as_two(
+        self, tmp_path: Path
+    ) -> None:
+        """An accepted legacy checkpoint converts to a verified one on save."""
+        directory = _save(tmp_path / "legacy", n_updates=3)
+        _rewrite_metadata(
+            directory, schema_version=1, state_sha256=_DROP, key_impl=_DROP
+        )
+        legacy = load_supervisor_ppo_checkpoint(
+            directory,
+            template_policy=POLICY,
+            template_opt_state=OPT_STATE,
+            accept_unverified_v1=True,
+        )
+        assert legacy.n_updates == 3
+        converted = save_supervisor_ppo_checkpoint(
+            tmp_path / "converted",
+            policy=legacy.policy,
+            opt_state=legacy.opt_state,
+            key=legacy.key,
+            n_updates=legacy.n_updates,
+            loss_history=legacy.loss_history,
+        )
+        metadata = json.loads((converted / "metadata.json").read_text("utf-8"))
+        assert metadata["schema_version"] == 2
+        assert _load(converted).n_updates == 3
+
+    def test_the_legacy_switch_does_not_skip_the_version_two_digest(
+        self, tmp_path: Path
+    ) -> None:
+        """Accepting version 1 leaves the digest check of version 2 in force."""
+        directory = _save(tmp_path / "c")
+        payload = bytearray((directory / "state.eqx").read_bytes())
+        payload[-5] ^= 0xFF
+        (directory / "state.eqx").write_bytes(bytes(payload))
+        with pytest.raises(ValueError, match="does not match its metadata"):
+            load_supervisor_ppo_checkpoint(
+                directory,
+                template_policy=POLICY,
+                template_opt_state=OPT_STATE,
+                accept_unverified_v1=True,
+            )
+
+    @pytest.mark.parametrize("flag", [1, "yes", None])
+    def test_the_legacy_switch_must_be_a_bool(
+        self, tmp_path: Path, flag: object
+    ) -> None:
+        directory = _save(tmp_path / "c")
+        with pytest.raises(ValueError, match="accept_unverified_v1 must be a bool"):
+            _call(
+                load_supervisor_ppo_checkpoint,
+                directory,
+                template_policy=POLICY,
+                template_opt_state=OPT_STATE,
+                accept_unverified_v1=flag,
+            )
 
     def test_boolean_schema_version_is_unsupported(self, tmp_path: Path) -> None:
         directory = _save(tmp_path / "c")

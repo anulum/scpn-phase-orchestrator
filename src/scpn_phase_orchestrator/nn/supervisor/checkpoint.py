@@ -11,8 +11,10 @@
 A checkpoint is two files, ``state.eqx`` and ``metadata.json``, replaced one after
 the other, so a crash between the two replacements leaves a new payload beside the
 previous metadata. Schema version 2 records the SHA-256 of the payload in the
-metadata, and loading refuses a payload whose digest differs; version 1
-checkpoints carry no digest and are loaded unverified. Typed PRNG keys
+metadata, and loading refuses a payload whose digest differs. Version 1
+checkpoints carry no digest; loading refuses them unless the caller passes
+``accept_unverified_v1=True`` for a file from a trusted source, after which
+saving the result writes a verified version 2 checkpoint. Typed PRNG keys
 (``jax.random.key``) are stored as their raw key data with the implementation
 name and re-wrapped on load.
 """
@@ -155,6 +157,7 @@ def load_supervisor_ppo_checkpoint(
     *,
     template_policy: DifferentiableSupervisorPolicy,
     template_opt_state: Any,
+    accept_unverified_v1: bool = False,
 ) -> SupervisorPPOCheckpoint:
     """Load a PPO supervisor checkpoint against explicit policy/state templates.
 
@@ -166,6 +169,11 @@ def load_supervisor_ppo_checkpoint(
         Template policy used to reconstruct the checkpoint.
     template_opt_state : Any
         Template optimiser state used to reconstruct the checkpoint.
+    accept_unverified_v1 : bool
+        Load a schema version 1 checkpoint, which records no payload digest, so
+        its payload cannot be checked against its metadata. Pass ``True`` only
+        for a file from a trusted source; save the result to convert it to a
+        verified version 2 checkpoint.
 
     Returns
     -------
@@ -177,13 +185,22 @@ def load_supervisor_ppo_checkpoint(
     FileNotFoundError
         If the checkpoint cannot be found.
     ValueError
-        If the metadata is malformed, or (schema version 2) the payload's SHA-256
-        differs from the digest recorded in the metadata.
+        If the metadata is malformed, the payload's SHA-256 differs from the
+        digest recorded in the metadata, or the checkpoint is schema version 1
+        and ``accept_unverified_v1`` is not ``True``.
     """
+    if not isinstance(accept_unverified_v1, bool):
+        raise ValueError("accept_unverified_v1 must be a bool")
     checkpoint_path = Path(checkpoint_dir)
     metadata_path = checkpoint_path / "metadata.json"
     state_path = checkpoint_path / "state.eqx"
     metadata = _load_checkpoint_metadata(metadata_path)
+    if metadata["schema_version"] == 1 and not accept_unverified_v1:
+        raise ValueError(
+            "schema version 1 checkpoint records no payload digest; pass "
+            "accept_unverified_v1=True only for a trusted file, then save it again "
+            "to write a verified version 2 checkpoint"
+        )
     if not state_path.exists():
         raise FileNotFoundError(f"missing checkpoint payload: {state_path}")
     state_bytes = state_path.read_bytes()

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-15 — version 1 supervisor checkpoints are loaded only on request
+
+- `load_supervisor_ppo_checkpoint` refuses a schema version 1 checkpoint, which records no payload digest, unless
+  the new keyword `accept_unverified_v1=True` is passed. Saving the loaded result writes a version 2 checkpoint.
+- Breaking: resuming PPO training from a version 1 checkpoint (`resume=True`) now raises `ValueError`; load it once
+  with `accept_unverified_v1=True` and save it to convert it.
+
 ### Security — 2026-12-15 — the QueueWaves image runs as an unprivileged user
 
 - `docker/Dockerfile.queuewaves` creates the user `queuewaves` (uid and gid 1000, no home, no login shell) and runs the
