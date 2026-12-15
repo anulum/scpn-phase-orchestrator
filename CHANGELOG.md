@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 — OpenSSF Scorecard action 2.6.0
+
+- `.github/workflows/scorecard.yml` runs `ossf/scorecard-action` v2.6.0, pinned by commit; its container image is
+  now served for `linux/amd64`.
+
 ### Changed — 2026-12-15 — Dependabot version updates once a month
 
 - `.github/dependabot.yml`: every update stream proposes version updates once a month instead of weekly; GitHub
