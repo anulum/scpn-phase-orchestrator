@@ -71,6 +71,17 @@ def _bearer_matches(header: str | None, token: str) -> bool:
     )
 
 
+#: Routes the bridge calls; a redirect names one of these constants, never the raw
+#: request path, so the Location header cannot carry request bytes.
+_REDIRECT_PATHS = {
+    "/health": "/health",
+    "/status": "/status",
+    "/recall": "/recall",
+    "/consolidate": "/consolidate",
+    "/remember": "/remember",
+}
+
+
 def _handler_for(
     endpoint: _Endpoint,
     *,
@@ -89,7 +100,8 @@ def _handler_for(
                 self.rfile.read(length)
             if redirect_to is not None:
                 self.send_response(307)
-                self.send_header("Location", f"{redirect_to}{self.path}")
+                route = _REDIRECT_PATHS.get(self.path.split("?", 1)[0], "/")
+                self.send_header("Location", f"{redirect_to}{route}")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
