@@ -415,10 +415,10 @@ class RemanentiaBridge:
     ):
         self._url = _validated_remanentia_url(remanentia_url)
         self._timeout = _validated_timeout(timeout)
-        token = _resolve_api_token(api_token, api_token_file, os.environ)
-        if token is not None:
+        credential = _resolve_api_token(api_token, api_token_file, os.environ)
+        if credential is not None:
             _refuse_cleartext_token_to_remote_host(self._url)
-        self._authorization = f"Bearer {token}" if token is not None else None
+        self._authorization = f"Bearer {credential}" if credential is not None else None
         self._last_R = 0.0
         self._last_regime = "unknown"
         self._last_novelty_score = 0.5
