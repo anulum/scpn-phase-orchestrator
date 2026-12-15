@@ -65,10 +65,13 @@ checkout source in environments that hold no installed package. Anything else
 is refused.
 
 The genuine native profile also measures the Go, Julia and Mojo owners. The
-branch-coverage job builds their assets beside the installed package for every
-owner in `NATIVE_ASSET_NAMES` (`tools/branch_profile_provenance.py`). The same
-tuple binds those sources into each profile's input hashes. The job then runs
-the owner suites under the native measurement. A new owner with toolchain
+branch-polyglot job (`.github/workflows/ci-branch-native.yml`) builds their
+assets beside the installed package for every owner in `NATIVE_ASSET_NAMES`
+(`tools/branch_profile_provenance.py`), in parallel with the native shards. The
+same tuple binds those sources into each profile's input hashes. The job runs
+the owner suites under their own branch measurement, and the branch-coverage
+job appends that data to the native profile only as the exact union of both
+databases' arcs. A new owner with toolchain
 assets must be added to that tuple, and its suites to that step. Six
 experimental three-language owners (hypergraph, koopman_edmd, pac, pid,
 psychedelic, twin_confidence) are outside the tuple. Their native branches

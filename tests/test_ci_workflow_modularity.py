@@ -107,8 +107,8 @@ def test_live_inventory_is_complete_unique_and_bounded() -> None:
     policy = inventory.load_ci_workflow_policy()
     jobs = [job for category in policy["categories"] for job in category["jobs"]]
 
-    assert len(policy["categories"]) == 9
-    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 41
+    assert len(policy["categories"]) == 10
+    assert len(jobs) == len(set(jobs)) == len(policy["job_order"]) == 42
     assert set(jobs) == set(policy["job_order"])
     assert modularity.audit_ci_workflow_modularity(policy) == []
     assert modularity.main() == 0
@@ -125,6 +125,7 @@ def test_branch_profiles_start_with_the_run_and_gate_coverage_assurance() -> Non
     assurance = categories["coverage-assurance"]
     assert assurance["caller_needs"] == [
         "python-quality",
+        "branch-native",
         "integration",
         "ffi",
         "branch-profiles",
@@ -143,25 +144,68 @@ def test_branch_profiles_start_with_the_run_and_gate_coverage_assurance() -> Non
 def test_native_branch_shards_build_once_and_feed_the_profile_binder() -> None:
     """Order the shared build and timing snapshot before shards and the binder."""
     policy = inventory.load_ci_workflow_policy()
-    quality = next(c for c in policy["categories"] if c["id"] == "python-quality")
-    assert quality["jobs"] == [
+    categories = {category["id"]: category for category in policy["categories"]}
+    assert categories["python-quality"]["jobs"] == [
         "test-quality",
         "test-timing",
         "test",
         "test-timings",
         "slow-tests",
         "nn-coverage",
+    ]
+    assert categories["branch-native"]["jobs"] == [
         "branch-native-build",
         "branch-native-timing",
         "branch-native-shard",
+        "branch-polyglot",
         "branch-coverage",
         "branch-native-timings",
     ]
-    source = inventory.workflow_path_for_job("branch-coverage").read_text("utf-8")
+    path = inventory.workflow_path_for_job("branch-coverage")
+    assert path.name == "ci-branch-native.yml"
+    source = path.read_text("utf-8")
     assert "needs: [branch-native-build, branch-native-timing]" in source
-    assert "needs: [branch-native-build, branch-native-shard]" in source
+    assert (
+        "needs: [branch-native-build, branch-native-shard, branch-polyglot]" in source
+    )
     assert "verify --count 4 .ci-branch/native/shards/selection-*.json" in source
     assert "shard: [1, 2, 3, 4]" in source
+
+
+def test_polyglot_owners_run_beside_the_shards_and_join_by_exact_union() -> None:
+    """The Go, Julia and Mojo owner suites run in parallel; the binder joins them.
+
+    The polyglot job depends only on the shared build, so it runs while the
+    native shards run. The binder appends its branch data and refuses anything
+    but the exact union of the native and polyglot arcs.
+    """
+    source = inventory.workflow_path_for_job("branch-polyglot").read_text("utf-8")
+    polyglot = source[
+        source.index("  branch-polyglot:\n") : source.index("  branch-coverage:\n")
+    ]
+    binder = source[
+        source.index("  branch-coverage:\n") : source.index(
+            "  branch-native-timings:\n"
+        )
+    ]
+    assert "    needs: [branch-native-build]\n" in polyglot
+    assert "Provision original Go, Julia and Mojo branch owners" in polyglot
+    assert (
+        "Append real phase-attention, basin and chimera branch observations" in polyglot
+    )
+    assert "measurement.load()" not in polyglot
+    assert "name: branch-polyglot" in polyglot
+    assert "Provision original Go, Julia and Mojo branch owners" not in binder
+    assert "name: branch-polyglot" in binder
+    assert "coverage', 'combine', '--append'" in binder
+    assert "raw-before-polyglot" in binder
+    assert (
+        "the combined profile is not the exact union of the native and polyglot arcs"
+        in binder
+    )
+    assert binder.index("Append the polyglot observations") < binder.index(
+        "Bind the completed genuine native branch profile"
+    )
 
 
 def test_python_test_shards_select_every_module_once_per_version() -> None:
@@ -226,7 +270,10 @@ def test_ffi_lanes_build_once_shard_and_gate_each_lane() -> None:
     coordinator = (
         Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
     ).read_text("utf-8")
-    assert "needs: [python-quality, integration, ffi, branch-profiles]" in coordinator
+    assert (
+        "needs: [python-quality, branch-native, integration, ffi, branch-profiles]"
+        in coordinator
+    )
 
 
 def test_uploads_naming_a_hidden_path_include_hidden_files() -> None:

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 — the Go, Julia and Mojo branch owners run beside the native shards
+
+- The native branch-coverage jobs move from `ci-python-quality.yml` to a new reusable workflow,
+  `.github/workflows/ci-branch-native.yml` (CI category `branch-native`).
+- A new `branch-polyglot` job builds the Go, Julia and Mojo branch-owner assets, runs their owner suites under its own
+  branch measurement, and runs the resolver-order and parity comparisons. It depends only on the shared build, so it
+  runs in parallel with the four native shards.
+- `branch-coverage` appends the polyglot branch data to the native profile and refuses any result other than the exact
+  union of both databases' arcs; the profile, its inputs and every measured test are unchanged.
+
 ### Security — 2026-12-15 — QPU data artefacts are read up to a size limit
 
 - New constant `QPU_DATA_MAX_BYTES` (32 MiB) in `scpn_phase_orchestrator.artifacts`.

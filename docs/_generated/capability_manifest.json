@@ -3,7 +3,7 @@
   "counts": {
     "core_engine_modules": 365,
     "domainpacks": 36,
-    "github_workflows": 23,
+    "github_workflows": 24,
     "integration_modules": 36,
     "optional_extras": 24,
     "public_api_exports": 29,
@@ -1952,6 +1952,7 @@
   ],
   "quality_gates": {
     "github_workflows": [
+      ".github/workflows/ci-branch-native.yml",
       ".github/workflows/ci-branch-profiles.yml",
       ".github/workflows/ci-coverage-assurance.yml",
       ".github/workflows/ci-ffi.yml",

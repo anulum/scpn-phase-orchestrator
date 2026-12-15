@@ -31,10 +31,18 @@
         "test",
         "test-timings",
         "slow-tests",
-        "nn-coverage",
+        "nn-coverage"
+      ]
+    },
+    {
+      "id": "branch-native",
+      "workflow": ".github/workflows/ci-branch-native.yml",
+      "caller_needs": [],
+      "jobs": [
         "branch-native-build",
         "branch-native-timing",
         "branch-native-shard",
+        "branch-polyglot",
         "branch-coverage",
         "branch-native-timings"
       ]
@@ -80,6 +88,7 @@
       "workflow": ".github/workflows/ci-coverage-assurance.yml",
       "caller_needs": [
         "python-quality",
+        "branch-native",
         "integration",
         "ffi",
         "branch-profiles"
@@ -139,6 +148,7 @@
     "branch-native-build",
     "branch-native-timing",
     "branch-native-shard",
+    "branch-polyglot",
     "branch-coverage",
     "branch-native-timings",
     "module-linkage",

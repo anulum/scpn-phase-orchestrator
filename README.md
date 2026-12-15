@@ -375,7 +375,7 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Optional extras | 24 |
 | Python test files | 1163 |
 | Public documentation pages | 248 |
-| GitHub Actions workflows | 23 |
+| GitHub Actions workflows | 24 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artifacts.
 <!-- capability-snapshot:end -->
