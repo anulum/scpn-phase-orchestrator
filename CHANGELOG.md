@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-15 — mesh heartbeats only from configured peers, with a bounded peer table
+
+- `GaianMeshNode` accepts a heartbeat only from a configured peer address. Each peer host is resolved to its IPv4
+  addresses when the node is built; a host that does not resolve raises `ValueError`.
+- Each configured address holds at most one node id; a new id from the same address replaces the old entry, and an
+  id held by another address is ignored. The peer table has at most as many entries as there are configured peers.
+- The peer table is read and written under a lock.
+- Breaking: a node built without `peer_addresses` no longer accepts heartbeats from any sender.
+
 ### Changed — 2026-12-15 — release builds use the locked maturin; the kernel package carries the notice
 
 - Both maturin steps of `publish.yml` set `maturin-version` to the version pinned in `requirements/ci-tools.txt`

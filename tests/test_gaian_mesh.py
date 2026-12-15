@@ -289,10 +289,14 @@ class TestGaianMesh:
         invalid_payload: bytes,
     ) -> None:
         rx_port = _unused_port()
-        node = GaianMeshNode("rx", port=rx_port)
+        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.bind(("127.0.0.1", 0))
+        sender_port: int = sender.getsockname()[1]
+        node = GaianMeshNode(
+            "rx", port=rx_port, peer_addresses=[("127.0.0.1", sender_port)]
+        )
         node.start()
 
-        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sender.sendto(invalid_payload, ("127.0.0.1", rx_port))
         sender.sendto(
             json.dumps({"node_id": "tx", "R": 0.6, "psi": np.pi}).encode(),

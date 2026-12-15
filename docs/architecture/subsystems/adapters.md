@@ -17,7 +17,7 @@ import of a sibling, and only when a quantum method is called.
 | `FusionCoreBridge` | `scpn-fusion-core` | wire format only |
 | `RemanentiaBridge` | `remanentia` | HTTP client (localhost:8001), optional bearer token |
 | `Synapse*Bridge`, `NeurocoreBridge`, `SNNControllerBridge` | `sc-neurocore` | validator / HTTP |
-| `GaianMeshNode` | mesh gossip | HTTP |
+| `GaianMeshNode` | mesh gossip | UDP; heartbeats only from configured peers |
 
 ## Hardware & protocols
 

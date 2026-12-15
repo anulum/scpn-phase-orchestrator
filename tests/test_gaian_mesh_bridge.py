@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import time
 from collections.abc import Callable, Iterator
 from typing import TypeVar
@@ -329,10 +330,17 @@ class TestListenLoop:
         port = s.getsockname()[1]
         s.close()
 
-        node = GaianMeshNode(node_id="rx", host="127.0.0.1", port=port)
+        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
+        sender.bind(("127.0.0.1", 0))
+        sender_port: int = sender.getsockname()[1]
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=port,
+            peer_addresses=[("127.0.0.1", sender_port)],
+        )
         node.start()
 
-        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
         msg = json.dumps({"node_id": "tx", "R": 0.75, "psi": 1.2})
         sender.sendto(msg.encode(), ("127.0.0.1", port))
         sender.close()
@@ -351,10 +359,17 @@ class TestListenLoop:
         port = s.getsockname()[1]
         s.close()
 
-        node = GaianMeshNode(node_id="self-node", host="127.0.0.1", port=port)
+        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
+        sender.bind(("127.0.0.1", 0))
+        sender_port: int = sender.getsockname()[1]
+        node = GaianMeshNode(
+            node_id="self-node",
+            host="127.0.0.1",
+            port=port,
+            peer_addresses=[("127.0.0.1", sender_port)],
+        )
         node.start()
 
-        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
         msg = json.dumps({"node_id": "self-node", "R": 0.5, "psi": 0.0})
         sender.sendto(msg.encode(), ("127.0.0.1", port))
         sender.close()
@@ -363,3 +378,128 @@ class TestListenLoop:
         node.stop()
 
         assert "self-node" not in node._peers
+
+
+def _bound_udp_socket() -> tuple[socket.socket, int]:
+    """Return a UDP socket bound to a free loopback port, and that port."""
+    sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sender.bind(("127.0.0.1", 0))
+    port: int = sender.getsockname()[1]
+    return sender, port
+
+
+def _wait_for(condition: Callable[[], bool], timeout_s: float = 3.0) -> bool:
+    """Poll ``condition`` until it holds or ``timeout_s`` passes."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.01)
+    return condition()
+
+
+class TestHeartbeatAdmission:
+    def test_heartbeat_from_an_unconfigured_sender_is_ignored(self) -> None:
+        """Only a configured peer address feeds the peer table."""
+        configured, configured_port = _bound_udp_socket()
+        stranger, _ = _bound_udp_socket()
+        rx_sock, rx_port = _bound_udp_socket()
+        rx_sock.close()
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=rx_port,
+            peer_addresses=[("127.0.0.1", configured_port)],
+        )
+        try:
+            node.start()
+            stranger.sendto(
+                json.dumps({"node_id": "stranger", "R": 1.0, "psi": 0.0}).encode(),
+                ("127.0.0.1", rx_port),
+            )
+            configured.sendto(
+                json.dumps({"node_id": "peer", "R": 0.5, "psi": 0.0}).encode(),
+                ("127.0.0.1", rx_port),
+            )
+            assert _wait_for(lambda: "peer" in node._peers)
+        finally:
+            node.stop()
+            configured.close()
+            stranger.close()
+        assert set(node._peers) == {"peer"}
+
+    def test_one_address_holds_at_most_one_node_id(self) -> None:
+        """A configured address that changes its node id replaces its entry."""
+        sender, sender_port = _bound_udp_socket()
+        sender.close()
+        rx_sock, rx_port = _bound_udp_socket()
+        rx_sock.close()
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=rx_port,
+            peer_addresses=[("127.0.0.1", sender_port)],
+        )
+        try:
+            now = time.time()
+            for index in range(50):
+                node._admit_heartbeat(
+                    ("127.0.0.1", sender_port),
+                    PeerState(node_id=f"id-{index}", R=0.5, psi=0.0, timestamp=now),
+                )
+        finally:
+            node.stop()
+        assert list(node._peers) == ["id-49"]
+        assert node._sender_of_node == {"id-49": ("127.0.0.1", sender_port)}
+
+    def test_a_node_id_held_by_another_address_is_not_displaced(self) -> None:
+        """A second configured address cannot take over a held node id."""
+        first, first_port = _bound_udp_socket()
+        second, second_port = _bound_udp_socket()
+        first.close()
+        second.close()
+        rx_sock, rx_port = _bound_udp_socket()
+        rx_sock.close()
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=rx_port,
+            peer_addresses=[("127.0.0.1", first_port), ("127.0.0.1", second_port)],
+        )
+        try:
+            now = time.time()
+            node._admit_heartbeat(
+                ("127.0.0.1", first_port),
+                PeerState(node_id="shared", R=0.2, psi=0.0, timestamp=now),
+            )
+            node._admit_heartbeat(
+                ("127.0.0.1", second_port),
+                PeerState(node_id="shared", R=0.9, psi=1.0, timestamp=now),
+            )
+        finally:
+            node.stop()
+        assert pytest.approx(0.2) == node._peers["shared"].R
+        assert node._node_of_sender == {("127.0.0.1", first_port): "shared"}
+
+    def test_a_host_name_is_resolved_to_its_address(self) -> None:
+        """``localhost`` is accepted as the loopback address it resolves to."""
+        rx_sock, rx_port = _bound_udp_socket()
+        rx_sock.close()
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=rx_port,
+            peer_addresses=[("localhost", 12001)],
+        )
+        node.stop()
+        assert ("127.0.0.1", 12001) in node._accepted_senders
+
+    def test_an_unresolvable_peer_host_is_refused(self) -> None:
+        """A peer host that resolves to no IPv4 address fails construction."""
+        with pytest.raises(ValueError, match="does not resolve"):
+            GaianMeshNode(
+                node_id="rx",
+                host="127.0.0.1",
+                port=12002,
+                peer_addresses=[("peer.invalid", 12003)],
+            )

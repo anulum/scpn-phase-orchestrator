@@ -112,11 +112,12 @@ These are known and not removed by this repository.
   security.** See the entry points: plain Modbus TCP can write registers, and
   MQTT uses TLS only when configured. Use them on a network you control.
 - **Mesh heartbeats are not authenticated.** `adapters/gaian_mesh_bridge.py`
-  accepts a well-formed UDP heartbeat from any sender, not only from its
-  configured peers, and keeps one entry per sender-chosen node id. A sender that
-  can reach the port can bias the mesh drive proposal or grow the peer table.
-  The node exchanges only two reduced numbers per peer, binds to loopback by
-  default, and its output is a proposal. Use it only on a network you control.
+  accepts a UDP heartbeat only from a configured peer address and holds at most
+  one entry per such address, so the peer table is bounded by the configured
+  peers. UDP source addresses can be forged: a sender that can spoof a
+  configured peer's address can still bias the mesh drive proposal. The node
+  exchanges only two reduced numbers per peer, binds to loopback by default,
+  and its output is a proposal. Use it only on a network you control.
 - **The HMAC audit key is a shared secret.** Whoever can verify can also sign.
   Third-party verification needs the post-quantum seal, which needs the `pqc`
   extra and a recent OpenSSL.
