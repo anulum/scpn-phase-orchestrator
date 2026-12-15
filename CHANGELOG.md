@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-15 — an old-kernel test no longer leaves its stand-in stepper in the UPDE run caches
+
+- `test_named_rust_schedule_on_an_old_kernel_is_refused` replaces both backend caches before it installs the stand-in
+  kernel and sets the backend state. Setting the state resolves it, which loaded the stand-in's step backend into
+  the module's cache; a later run test in the same process then failed with `'OldStepper' object has no attribute
+  'run'`, depending on the shard order.
+
 ### Added — 2026-12-15 — hadolint checks every Dockerfile
 
 - A `hadolint` pre-commit hook covers every tracked Dockerfile; the pre-commit workflow installs the hadolint 2.16.1
