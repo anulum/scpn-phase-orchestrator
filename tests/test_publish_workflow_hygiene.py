@@ -343,3 +343,35 @@ def test_ffi_matrix_excludes_slow_tests() -> None:
             re.fullmatch(r"(?:tests|native-tests)/test_\w+\.py(?:::\w+)*", path)
             for path in selected
         )
+
+
+def _locked_maturin_version() -> str:
+    """Return the maturin version pinned in the hash-locked CI tool requirements."""
+    pins = [
+        match.group(1)
+        for match in re.finditer(
+            r"^maturin==([0-9][0-9.]*)\s",
+            (ROOT / "requirements" / "ci-tools.txt").read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+    ]
+    assert len(pins) == 1, pins
+    return pins[0]
+
+
+def test_release_builds_use_the_locked_maturin_version() -> None:
+    """Every maturin build of the release uses the maturin the CI lock pins.
+
+    Without ``maturin-version`` the action installs the newest maturin, so a
+    release could be built by a version no CI run has used.
+    """
+    expected = f"v{_locked_maturin_version()}"
+    steps = [
+        _as_dict(step)
+        for job in _as_dict(_publish_workflow()["jobs"]).values()
+        for step in _as_dict(job).get("steps", [])
+        if str(_as_dict(step).get("uses", "")).startswith("PyO3/maturin-action@")
+    ]
+    assert len(steps) == 2
+    for step in steps:
+        assert _as_dict(step["with"]).get("maturin-version") == expected, step

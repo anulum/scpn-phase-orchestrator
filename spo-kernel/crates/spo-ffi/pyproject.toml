@@ -18,7 +18,7 @@ readme = "README.md"
 authors = [{ name = "Miroslav Sotek", email = "protoscience@anulum.li" }]
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE.md"]
 
 # abi3-py311 builds a single stable-ABI wheel that loads on CPython 3.11+, so the
 # release matrix ships one wheel per platform instead of one per Python version.

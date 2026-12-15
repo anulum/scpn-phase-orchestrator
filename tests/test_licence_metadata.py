@@ -138,17 +138,20 @@ def test_the_package_names_the_licence_files_it_ships() -> None:
 
 
 def test_the_kernel_package_names_and_carries_its_licence_file() -> None:
-    """PEP 639 for the kernel wheel: an expression and a file inside the crate.
+    """PEP 639 for the kernel wheel: an expression and files inside the crate.
 
-    A licence file must lie inside the project folder, so the crate carries a
-    byte-identical copy of the root licence, and the build backend is new
-    enough to write the expression and the file into the wheel metadata.
+    A licence file must lie inside the project folder, so the crate carries
+    byte-identical copies of the root licence and of the notice the licence
+    text refers to ("See NOTICE.md"), and the build backend is new enough to
+    write the expression and the files into the wheel metadata.
     """
     crate = ROOT / "spo-kernel" / "crates" / "spo-ffi"
     manifest = tomllib.loads((crate / "pyproject.toml").read_text(encoding="utf-8"))
     assert manifest["project"]["license"] == LICENCE
-    assert manifest["project"]["license-files"] == ["LICENSE"]
-    assert (crate / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
+    assert manifest["project"]["license-files"] == ["LICENSE", "NOTICE.md"]
+    for name in ("LICENSE", "NOTICE.md"):
+        assert (crate / name).read_bytes() == (ROOT / name).read_bytes(), name
+    assert "See NOTICE.md" in (crate / "LICENSE").read_text(encoding="utf-8")
     assert manifest["build-system"]["requires"] == ["maturin>=1.9,<2.0"]
     assert not any(
         classifier.startswith("License ::")

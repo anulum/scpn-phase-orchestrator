@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 — release builds use the locked maturin; the kernel package carries the notice
+
+- Both maturin steps of `publish.yml` set `maturin-version` to the version pinned in `requirements/ci-tools.txt`
+  (1.16.0); a test ties the two.
+- The `spo-kernel` package lists `NOTICE.md` beside `LICENSE` in `license-files`; the crate carries a byte-identical
+  copy of the root notice.
+
 ### Security — 2026-12-15 — the Remanentia bridge authenticates with a bearer token
 
 - `RemanentiaBridge` takes a token from the new `api_token` or `api_token_file` keyword, otherwise from
