@@ -12,18 +12,18 @@ updates:
     commit-message:
       prefix: "ci"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     rebase-strategy: "disabled"
     groups:
-      codeql:
+      actions:
         patterns:
-          - "github/codeql-action/*"
+          - "*"
   - package-ecosystem: "pip"
     directory: "/"
     commit-message:
       prefix: "build(deps)"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     # Python locks span three interpreters and two cross-platform FFI targets;
     # regenerate them atomically with ``make lock-refresh`` instead.
     open-pull-requests-limit: 0
@@ -33,5 +33,12 @@ updates:
     commit-message:
       prefix: "build(deps/rust)"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     rebase-strategy: "disabled"
+    groups:
+      rust:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-15 — Dependabot version updates once a month
+
+- `.github/dependabot.yml`: every update stream proposes version updates once a month instead of weekly; GitHub
+  Actions and Rust minor and patch updates arrive as one grouped pull request per ecosystem. Security updates do not
+  follow this schedule and stay immediate.
+
 ### Changed — 2026-12-15 — the Go, Julia and Mojo branch owners run beside the native shards
 
 - The native branch-coverage jobs move from `ci-python-quality.yml` to a new reusable workflow,
