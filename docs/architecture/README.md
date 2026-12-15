@@ -128,7 +128,7 @@ for the full contract list):
 | `scpn-quantum-control` | `quantum` | `quantum_simulation` | `quantum_control_bridge` | lazy import on demand only |
 | `scpn-fusion-core` | `fusion` | `fusion_equilibrium` | `fusion_core_bridge` | wire format only (no import) |
 | `sc-neurocore` | — | `neuroscience_eeg`, `brain_connectome` | `synapse_*`, `neurocore_bridge` | HTTP / validator only |
-| `remanentia` | — | — | `remanentia_bridge` | HTTP client only |
+| `remanentia` | — | — | `remanentia_bridge` | HTTP client only; optional bearer token |
 | `scpn-studio` | `studio` | — | `studio/` surface | dataclass manifest (see below) |
 
 Published wire formats (consumed by siblings / STUDIO): K_nm handshake,

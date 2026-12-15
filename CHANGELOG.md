@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-15 — the Remanentia bridge authenticates with a bearer token
+
+- `RemanentiaBridge` takes a token from the new `api_token` or `api_token_file` keyword, otherwise from
+  `REMANENTIA_API_TOKEN` or the file named by `REMANENTIA_API_TOKEN_FILE`, and sends
+  `Authorization: Bearer <token>` on every request. The token is stripped; an empty token, a token with a space, a
+  control or a non-ASCII character, and a value given together with a file are refused. Without a token no
+  `Authorization` header is sent.
+- HTTP 401 and 403 raise the new `RemanentiaAuthenticationError` instead of returning cached counts or novelty.
+- The token is attached as an unredirected header and appears in no URL, log record, exception message or
+  representation.
+- A token is refused over plain `http://` to any host other than `localhost`, `127.0.0.0/8` or `::1`.
+
 ### Repository hygiene — 2026-12-15 — safety analysis page header
 
 - `docs/SAFETY_ANALYSIS.md` carries its provenance header inside HTML comments; the rendered page opens with its

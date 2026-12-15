@@ -15,7 +15,7 @@ import of a sibling, and only when a quantum method is called.
 | `PlasmaControlBridge` | plasma physics | wire format only; local physics thresholds |
 | `QuantumControlBridge` | `scpn-quantum-control` | `knm.scpn-upde` import is dependency-free; lazy import on live quantum methods |
 | `FusionCoreBridge` | `scpn-fusion-core` | wire format only |
-| `RemanentiaBridge` | `remanentia` | HTTP client (localhost:8001) |
+| `RemanentiaBridge` | `remanentia` | HTTP client (localhost:8001), optional bearer token |
 | `Synapse*Bridge`, `NeurocoreBridge`, `SNNControllerBridge` | `sc-neurocore` | validator / HTTP |
 | `GaianMeshNode` | mesh gossip | HTTP |
 

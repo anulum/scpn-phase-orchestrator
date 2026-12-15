@@ -19,17 +19,30 @@ Direction 2 (Remanentia -> SPO):
   Stale recall = repetitive work = decay K.
 
 Requires: Remanentia API running at http://localhost:8001
+
+Authentication: when the Remanentia API is configured with a bearer token, the
+bridge sends ``Authorization: Bearer <token>`` on every request. The token comes
+from the ``api_token`` or ``api_token_file`` argument, otherwise from the
+``REMANENTIA_API_TOKEN`` or ``REMANENTIA_API_TOKEN_FILE`` environment variable.
+It never appears in a URL, a log record, an exception message or the bridge's
+representation. The bridge refuses to send it over plain ``http://`` to any host
+but a loopback one (``localhost``, ``127.0.0.0/8`` or ``::1``); use ``https://``
+for every other host.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
+import os
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Real
+from pathlib import Path
 from typing import Any, TypeAlias
 from urllib.parse import urlparse
 
@@ -38,9 +51,181 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._http import http_opener
 
-__all__ = ["RemanentiaBridge", "CoherenceMemorySnapshot"]
+__all__ = [
+    "RemanentiaBridge",
+    "CoherenceMemorySnapshot",
+    "RemanentiaAuthenticationError",
+]
 FloatArray: TypeAlias = NDArray[np.float64]
 logger = logging.getLogger(__name__)
+
+ENV_BEARER_VALUE = "REMANENTIA_API_TOKEN"
+ENV_BEARER_FILE = "REMANENTIA_API_TOKEN_FILE"
+_AUTH_REFUSAL_CODES = frozenset({401, 403})
+
+
+class RemanentiaAuthenticationError(RuntimeError):
+    """The Remanentia API refused the request's credentials (HTTP 401 or 403).
+
+    It is not a transport error, so the bridge never falls back to cached values
+    on it: a missing or wrong token surfaces to the caller instead of hiding
+    behind stale data. The message names only the status code.
+    """
+
+
+def _is_loopback_host(host: str) -> bool:
+    """Return whether ``host`` names this machine's loopback interface.
+
+    Parameters
+    ----------
+    host : str
+        Host name or address taken from a URL; empty when the URL has none.
+
+    Returns
+    -------
+    bool
+        ``True`` for ``localhost`` in any letter case and for any loopback
+        address (``127.0.0.0/8``, ``::1``); ``False`` for every other value,
+        including one that is not an address.
+    """
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _refuse_cleartext_token_to_remote_host(url: str) -> None:
+    """Refuse a bearer token over plain HTTP to a host that is not loopback.
+
+    Parameters
+    ----------
+    url : str
+        The validated Remanentia service URL.
+
+    Raises
+    ------
+    ValueError
+        If ``url`` uses ``http://`` and its host is not ``localhost``, an
+        address in ``127.0.0.0/8`` or ``::1``.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme == "http" and not _is_loopback_host(parsed.hostname or ""):
+        raise ValueError(
+            "refusing to send the Remanentia API token over plain http to a host "
+            "that is not loopback; use https"
+        )
+
+
+def _validated_api_token(token: object, *, source: str) -> str:
+    """Return a stripped bearer token, else raise without echoing it.
+
+    Parameters
+    ----------
+    token : object
+        Candidate token value.
+    source : str
+        Human-readable name of where the token came from, used in messages.
+
+    Returns
+    -------
+    str
+        The token with surrounding whitespace removed.
+
+    Raises
+    ------
+    ValueError
+        If the token is not a string, is empty, or contains a character outside
+        printable ASCII without spaces (which could split or corrupt the header).
+    """
+    if not isinstance(token, str):
+        raise ValueError(f"the Remanentia API token from {source} must be a string")
+    value = token.strip()
+    if not value:
+        raise ValueError(f"the Remanentia API token from {source} is empty")
+    if any(not 0x21 <= ord(char) <= 0x7E for char in value):
+        raise ValueError(
+            f"the Remanentia API token from {source} contains a space, a control "
+            "character or a non-ASCII character"
+        )
+    return value
+
+
+def _token_from_file(path: str | os.PathLike[str], *, source: str) -> str:
+    """Read a bearer token file the way the Remanentia server reads its own.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        Path of a UTF-8 text file holding the token.
+    source : str
+        Human-readable name of where the path came from, used in messages.
+
+    Returns
+    -------
+    str
+        The token with surrounding whitespace removed.
+
+    Raises
+    ------
+    ValueError
+        If the file cannot be read or decoded, or holds no valid token.
+    """
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        raise ValueError(
+            f"the Remanentia API token file from {source} cannot be read"
+        ) from None
+    return _validated_api_token(text, source=f"the file named by {source}")
+
+
+def _resolve_api_token(
+    api_token: str | None,
+    api_token_file: str | os.PathLike[str] | None,
+    environ: Mapping[str, str],
+) -> str | None:
+    """Select the bearer token from the arguments, else from the environment.
+
+    Parameters
+    ----------
+    api_token : str or None
+        Token passed by the caller.
+    api_token_file : str, os.PathLike or None
+        Path of a token file passed by the caller.
+    environ : Mapping[str, str]
+        Environment to read ``REMANENTIA_API_TOKEN`` and
+        ``REMANENTIA_API_TOKEN_FILE`` from when no argument is given.
+
+    Returns
+    -------
+    str or None
+        The token, or ``None`` when no source is configured.
+
+    Raises
+    ------
+    ValueError
+        If both a value and a file are given at the same level, or the chosen
+        source holds no valid token.
+    """
+    if api_token is not None and api_token_file is not None:
+        raise ValueError("pass either api_token or api_token_file, not both")
+    if api_token is not None:
+        return _validated_api_token(api_token, source="api_token")
+    if api_token_file is not None:
+        return _token_from_file(api_token_file, source="api_token_file")
+    env_token = environ.get(ENV_BEARER_VALUE)
+    env_file = environ.get(ENV_BEARER_FILE)
+    if env_token is not None and env_file is not None:
+        raise ValueError(
+            f"set either {ENV_BEARER_VALUE} or {ENV_BEARER_FILE}, not both"
+        )
+    if env_token is not None:
+        return _validated_api_token(env_token, source=ENV_BEARER_VALUE)
+    if env_file is not None:
+        return _token_from_file(env_file, source=ENV_BEARER_FILE)
+    return None
 
 
 @dataclass
@@ -224,9 +409,16 @@ class RemanentiaBridge:
         self,
         remanentia_url: str = "http://localhost:8002",
         timeout: float = 5.0,
+        *,
+        api_token: str | None = None,
+        api_token_file: str | os.PathLike[str] | None = None,
     ):
         self._url = _validated_remanentia_url(remanentia_url)
         self._timeout = _validated_timeout(timeout)
+        token = _resolve_api_token(api_token, api_token_file, os.environ)
+        if token is not None:
+            _refuse_cleartext_token_to_remote_host(self._url)
+        self._authorization = f"Bearer {token}" if token is not None else None
         self._last_R = 0.0
         self._last_regime = "unknown"
         self._last_novelty_score = 0.5
@@ -262,9 +454,65 @@ class RemanentiaBridge:
                 name="response",
             )
 
+    def _authorised(self, req: urllib.request.Request) -> urllib.request.Request:
+        """Attach the bearer token, if any, so that it never follows a redirect.
+
+        ``urllib`` copies ordinary headers onto a redirected request, whatever
+        host the redirect names; an unredirected header stays on this request
+        only. A redirected call therefore reaches its target without the token
+        and fails closed if that target requires one.
+
+        Parameters
+        ----------
+        req : urllib.request.Request
+            Request about to be sent.
+
+        Returns
+        -------
+        urllib.request.Request
+            The same request, with the ``Authorization`` header when a token is
+            configured.
+        """
+        if self._authorization is not None:
+            req.add_unredirected_header("Authorization", self._authorization)
+        return req
+
+    def _call(self, req: urllib.request.Request) -> dict[str, Any]:
+        """Send ``req`` with the token attached; refused credentials raise.
+
+        HTTP 401 and 403 become :class:`RemanentiaAuthenticationError`, which is
+        not a transport error, so no caller falls back to cached values on it.
+        Every other failure propagates unchanged.
+
+        Parameters
+        ----------
+        req : urllib.request.Request
+            Request to send.
+
+        Returns
+        -------
+        dict[str, Any]
+            The validated JSON object of the response.
+
+        Raises
+        ------
+        RemanentiaAuthenticationError
+            If the API answers HTTP 401 or 403.
+        """
+        try:
+            return self._open(self._authorised(req))
+        except urllib.error.HTTPError as exc:
+            if exc.code not in _AUTH_REFUSAL_CODES:
+                raise
+            code = exc.code
+            exc.close()
+            raise RemanentiaAuthenticationError(
+                f"the Remanentia API refused the credentials (HTTP {code})"
+            ) from None
+
     def _get(self, path: str) -> dict[str, Any]:
         """GET request to Remanentia API."""
-        return self._open(urllib.request.Request(f"{self._url}{path}"))
+        return self._call(urllib.request.Request(f"{self._url}{path}"))
 
     def _post(self, path: str, data: dict[str, Any]) -> dict[str, Any]:
         """POST request to Remanentia API."""
@@ -274,7 +522,7 @@ class RemanentiaBridge:
             data=body,
             headers={"Content-Type": "application/json"},
         )
-        return self._open(req)
+        return self._call(req)
 
     def health_check(self) -> bool:
         """Check if Remanentia is running.
