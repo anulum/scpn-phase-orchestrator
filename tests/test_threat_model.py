@@ -329,10 +329,16 @@ def test_the_container_images_listen_on_all_interfaces_as_disclosed() -> None:
         image = (ROOT / name).read_text(encoding="utf-8")
         assert '"--host", "0.0.0.0"' in image, name
         assert "SPO_ENV" not in image, name
-    assert "\nUSER " in (ROOT / "Dockerfile").read_text(encoding="utf-8")
-    assert "\nUSER " not in (ROOT / "docker" / "Dockerfile.queuewaves").read_text(
-        encoding="utf-8"
-    )
+
+
+def test_both_container_images_run_as_an_unprivileged_user() -> None:
+    """The last ``USER`` of each image names a user other than root."""
+    for name in ("Dockerfile", "docker/Dockerfile.queuewaves"):
+        lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+        users = [line.split()[1] for line in lines if line.startswith("USER ")]
+        assert users, name
+        user = users[-1].split(":")[0]
+        assert user not in {"root", "0"}, name
 
 
 def test_production_authentication_covers_what_the_document_says() -> None:

@@ -100,8 +100,7 @@ These are known and not removed by this repository.
   key, no production mode and no limit on the number of clients.
 - **The container images listen on all interfaces.** `Dockerfile` and
   `docker/Dockerfile.queuewaves` start the service with `--host 0.0.0.0` and do
-  not set production mode. The second image also sets no unprivileged user.
-  Publish the port on the host's loopback address, or configure production
+  not set production mode. Both run as an unprivileged user. Publish the port on the host's loopback address, or configure production
   mode, a key and access control in front of the container.
 - **Some stored files are read without a size limit or a digest.**
   `artifacts/qpu_data.py` reads the whole file before it validates it. A

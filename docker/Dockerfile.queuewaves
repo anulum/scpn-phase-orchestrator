@@ -12,6 +12,9 @@ COPY --from=builder /install /usr/local
 COPY src/ /app/src/
 COPY examples/queuewaves.yaml /app/config.yaml
 ENV PYTHONPATH=/app/src
+RUN groupadd --gid 1000 queuewaves && \
+    useradd --uid 1000 --gid queuewaves --no-create-home --shell /usr/sbin/nologin queuewaves
+USER 1000:1000
 
 EXPOSE 8080
 ENTRYPOINT ["python", "-c", "from scpn_phase_orchestrator.cli import main; main()", "queuewaves", "serve", "--config", "/app/config.yaml"]

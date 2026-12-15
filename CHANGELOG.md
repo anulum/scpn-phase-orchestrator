@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-15 — the QueueWaves image runs as an unprivileged user
+
+- `docker/Dockerfile.queuewaves` creates the user `queuewaves` (uid and gid 1000, no home, no login shell) and runs the
+  service as `USER 1000:1000`.
+
 ### Security — 2026-12-15 — mesh heartbeats only from configured peers, with a bounded peer table
 
 - `GaianMeshNode` accepts a heartbeat only from a configured peer address. Each peer host is resolved to its IPv4
