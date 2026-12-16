@@ -3,7 +3,7 @@
   "counts": {
     "core_engine_modules": 365,
     "domainpacks": 36,
-    "github_workflows": 24,
+    "github_workflows": 25,
     "integration_modules": 36,
     "optional_extras": 24,
     "public_api_exports": 29,
@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1165
+    "test_files": 1166
   },
   "documentation": {
     "public_pages": [
@@ -1973,6 +1973,7 @@
       ".github/workflows/pre-commit.yml",
       ".github/workflows/publish.yml",
       ".github/workflows/pypi-downloads.yml",
+      ".github/workflows/random-order-probe.yml",
       ".github/workflows/release.yml",
       ".github/workflows/scorecard.yml",
       ".github/workflows/stale.yml"
@@ -2800,6 +2801,7 @@
       "tests/test_queuewaves_domainpack.py",
       "tests/test_queuewaves_pipeline.py",
       "tests/test_queuewaves_server.py",
+      "tests/test_random_order_probe.py",
       "tests/test_reactor_atlas_ingress.py",
       "tests/test_reactor_configuration_evidence_coverage.py",
       "tests/test_reactor_control_intent.py",

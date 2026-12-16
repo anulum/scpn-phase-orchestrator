@@ -58,7 +58,7 @@ class TestInertialStep:
     def test_zero_power_zero_coupling_no_acceleration(
         self, engine: InertialKuramotoEngine
     ) -> None:
-        theta = np.random.rand(N) * 2 * np.pi
+        theta = np.random.default_rng(61).random(N) * 2 * np.pi
         omega_dot = np.zeros(N)
         power = np.zeros(N)
         knm = np.zeros((N, N))

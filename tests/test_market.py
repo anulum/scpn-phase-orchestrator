@@ -29,7 +29,10 @@ def synced_returns() -> np.ndarray:
     """All assets move together (high R)."""
     t = np.linspace(0, 4 * np.pi, T)
     base = np.sin(t)
-    return np.column_stack([base + 0.01 * np.random.randn(T) for _ in range(N_ASSETS)])
+    rng = np.random.default_rng(32)
+    return np.column_stack(
+        [base + 0.01 * rng.standard_normal(T) for _ in range(N_ASSETS)]
+    )
 
 
 @pytest.fixture()
@@ -111,7 +114,7 @@ class TestMarketPLV:
 
 class TestDetectRegimes:
     def test_output_shape(self) -> None:
-        R = np.random.rand(100)
+        R = np.random.default_rng(100).random(100)
         regimes = detect_regimes(R)
         assert regimes.shape == (100,)
 
@@ -139,7 +142,7 @@ class TestDetectRegimes:
 
 class TestSyncWarning:
     def test_output_shape(self) -> None:
-        R = np.random.rand(100)
+        R = np.random.default_rng(100).random(100)
         w = sync_warning(R)
         assert w.shape == (100,)
 

@@ -165,6 +165,9 @@ dev = [
     "filelock>=4.2.1,<5.0",
     "pytest-benchmark>=5.0,<6.0",
     "msgpack>=1.2.1", # security floor (dev/test transitive)
+    # Random test order for the order-dependence probe lane; addopts keeps it off
+    # in every other run until the probe is quiet and the gate unit turns it on.
+    "pytest-randomly>=5.1,<6.0",
 ]
 
 [project.scripts]
@@ -384,7 +387,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v --tb=short --benchmark-disable"
+addopts = "-v --tb=short --benchmark-disable -p no:randomly"
 xfail_strict = true
 # wfdb 4.3.1 (the newest release, "cardiac" extra) still calls pandas methods with
 # inplace=, which the locked pandas 3.1.0 deprecates (Pandas4Warning, a

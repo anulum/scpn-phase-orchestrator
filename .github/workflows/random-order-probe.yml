@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — random test order probe
+
+# Finds order-dependent tests before random order becomes a gate. The suite runs
+# unsharded, so any test can follow any other, in an order drawn from a fresh
+# seed (or the seed given to a manual run). The seed is written to the job
+# summary; a failure reproduces locally with the command printed there. The
+# probe adds signal only: no other workflow depends on it.
+
+name: Random order probe
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed to replay (empty draws a new one)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: random-order-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (lockfile)
+        run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
+      - name: Choose and record the seed
+        id: seed
+        env:
+          REQUESTED_SEED: ${{ inputs.seed }}
+        run: |
+          if [ -n "$REQUESTED_SEED" ]; then
+            case "$REQUESTED_SEED" in
+              *[!0-9]*) echo "::error::seed must be a non-negative integer"; exit 1 ;;
+            esac
+            seed="$REQUESTED_SEED"
+          else
+            seed="$(python -c 'import secrets; print(secrets.randbelow(2**32))')"
+          fi
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Random order probe"
+            echo ""
+            echo "Seed: \`$seed\`"
+            echo ""
+            echo "Replay: \`python -m pytest tests -o addopts= -p randomly --randomly-seed=$seed\`"
+            echo "with the markers, deselections and ignores of this job."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Run the whole suite in random order
+        env:
+          SEED: ${{ steps.seed.outputs.seed }}
+        run: |
+          # -o addopts= drops the repository's "-p no:randomly"; -p randomly
+          # loads the plugin explicitly, and the seed fixes the order.
+          python -m pytest tests -o addopts= -v --tb=short --benchmark-disable \
+            -p randomly --randomly-seed="$SEED" \
+            --ignore tests/test_kuramoto_layer.py --ignore tests/test_stuart_landau_nn.py \
+            --ignore tests/test_bold.py --ignore tests/test_reservoir.py \
+            --ignore tests/test_ude_kuramoto.py --ignore tests/test_inverse.py \
+            --ignore tests/test_oim.py --ignore tests/test_quantum_bridge_live.py \
+            --ignore tests/test_geometry_walk.py \
+            --ignore-glob 'tests/test_nn_physics_validation*.py' \
+            -m "not slow and not performance and not native_runtime" \
+            -k "not performance"

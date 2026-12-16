@@ -237,6 +237,22 @@ ruff check src/ tests/
 ruff format --check src/ tests/
 ```
 
+### Random test order
+
+Tests must pass in any order. The development lock installs pytest-randomly, but
+the pytest configuration keeps it off (`-p no:randomly`), so every run is ordered
+unless asked otherwise. The scheduled `Random order probe` workflow runs the whole
+selection of the test shards unsharded in a random order and writes its seed to
+the job summary. To replay a reported order:
+
+```bash
+python -m pytest tests -o addopts= -p randomly --randomly-seed=<seed>
+```
+
+Draw test data from an explicit generator (`np.random.default_rng(seed)`), never
+from the global NumPy state, and give a test that replaces module state (caches,
+loaded backends) its own copy of that state before anything can fill it.
+
 ### Coverage across Python processes
 
 The development profile requires coverage 7.16.1 or newer and pytest-cov 7.1

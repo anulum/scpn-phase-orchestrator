@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-16 — the random test order probe
+
+- The development locks install pytest-randomly 5.1.0; `addopts` keeps it off (`-p no:randomly`), so every existing run
+  keeps its order.
+- New workflow `.github/workflows/random-order-probe.yml` (daily and on demand) runs the test shards' selection
+  unsharded in a random order, with a fresh seed or a given one, and records the seed and the replay command in the
+  job summary. It is a probe: no gate depends on it.
+- `tests/test_inertial.py` and `tests/test_market.py` draw from explicit seeded generators instead of the global NumPy
+  state. `tests/test_random_order_probe.py` pins the wiring.
+
 ### Fixed — 2026-12-15 — an old-kernel test no longer leaves its stand-in stepper in the UPDE run caches
 
 - `test_named_rust_schedule_on_an_old_kernel_is_refused` replaces both backend caches before it installs the stand-in
