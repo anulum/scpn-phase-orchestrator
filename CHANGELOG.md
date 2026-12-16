@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 — Koopman backend status coverage no longer depends on test order; vite 8.3.7
+
+- `monitor/koopman_edmd.py` resolves its public backend status on first read, once per process. Its first-read path
+  and the path of a reader that waited on the resolution lock were covered only when a test that reads the status
+  happened to run before any computation in its shard, so the branch-profile guard refused the file once new test
+  files moved the shard boundaries. Two tests now start from the fresh-import state and cover both paths in any order.
+- `studio-web` moves `vite` 8.3.5 → 8.3.7 (GHSA-p4f5-76q4-ffq7: a network-exposed development server permits remote
+  code execution; fixed in 8.3.7); the lock moves rolldown and its bindings with it.
+
 ### Fixed — 2026-12-16 — the spectral primitive cache is always a dict
 
 - `coupling/spectral.py` no longer has an unset (`None`) primitive cache: no source line ever set it, only tests did,

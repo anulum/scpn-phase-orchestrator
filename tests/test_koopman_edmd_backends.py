@@ -16,8 +16,11 @@ diverges from the published least-squares result.
 
 from __future__ import annotations
 
+import json
+import subprocess
 import sys
 from types import ModuleType
+from typing import Any
 
 import numpy as np
 import pytest
@@ -250,3 +253,69 @@ def test_julia_wrapper_reraises_every_other_error_unchanged(
     with pytest.raises(type(error)) as raised:
         kj.koopman_edmd_solve_julia(x_lift, inputs, y_lift, states, 0.0)
     assert raised.value is error
+
+
+def _fresh_interpreter(program: str) -> Any:
+    """Run ``program`` in a fresh interpreter and return the JSON it prints."""
+    result = subprocess.run(
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_first_public_read_resolves_and_publishes_backend_status() -> None:
+    """In a fresh interpreter the first public read resolves the status and keeps it."""
+    observed = _fresh_interpreter(
+        """
+import json
+import scpn_phase_orchestrator.monitor.koopman_edmd as ke
+assert "ACTIVE_BACKEND" not in vars(ke)
+active = ke.ACTIVE_BACKEND
+published = [vars(ke)["ACTIVE_BACKEND"], vars(ke)["AVAILABLE_BACKENDS"]]
+print(json.dumps({"active": active, "published": published}))
+"""
+    )
+    assert observed["published"][0] == observed["active"]
+    assert observed["published"][1][-1] == "python"
+    assert observed["active"] in observed["published"][1]
+
+
+def test_a_reader_waiting_on_the_lock_takes_the_published_status() -> None:
+    """A reader that waited for another reader's resolution takes its result.
+
+    In a fresh interpreter the main thread holds the resolution lock, as a first
+    reader does. A second thread then reads the public attribute, finds no state
+    and waits. The main thread publishes the really resolved state and releases
+    the lock; the waiting reader must return that state without resolving again.
+    """
+    observed = _fresh_interpreter(
+        """
+import json, threading, time
+import scpn_phase_orchestrator.monitor.koopman_edmd as ke
+assert "ACTIVE_BACKEND" not in vars(ke)
+seen = {}
+def read():
+    seen["active"] = ke.ACTIVE_BACKEND
+    seen["available"] = list(ke.AVAILABLE_BACKENDS)
+with ke._BACKEND_STATE_LOCK:
+    reader = threading.Thread(target=read)
+    reader.start()
+    time.sleep(0.5)
+    assert reader.is_alive() and not seen
+    active, available = ke._resolve_backends()
+    ke.ACTIVE_BACKEND, ke.AVAILABLE_BACKENDS = active, available
+reader.join(timeout=30)
+assert not reader.is_alive()
+print(json.dumps({"seen": seen, "published": [active, available]}))
+"""
+    )
+    assert observed["seen"] == {
+        "active": observed["published"][0],
+        "available": observed["published"][1],
+    }
+    assert observed["published"][1][-1] == "python"
