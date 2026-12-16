@@ -190,6 +190,7 @@ _LOADERS: dict[str, Callable[[], Callable[..., tuple[float, float, float, float]
     "go": _load_go_fn,
 }
 _BACKEND_CACHE: dict[str, Callable[..., tuple[float, float, float, float]]] = {}
+__spo_caches__: tuple[str, ...] = ("_BACKEND_CACHE",)
 
 
 def _load_backend(name: str) -> Callable[..., tuple[float, float, float, float]]:

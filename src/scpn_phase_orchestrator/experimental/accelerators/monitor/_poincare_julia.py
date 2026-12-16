@@ -32,6 +32,7 @@ __all__ = ["phase_poincare_julia", "poincare_section_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "poincare.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> Any:

@@ -58,6 +58,7 @@ class _DimensionJulia(Protocol):
 
 
 _JULIA_MODULE: _DimensionJulia | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> _DimensionJulia:

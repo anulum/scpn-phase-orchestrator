@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1167
+    "test_files": 1169
   },
   "documentation": {
     "public_pages": [
@@ -1996,6 +1996,7 @@
       "tests/apps/queuewaves/test_server.py",
       "tests/apps/queuewaves/test_server_async.py",
       "tests/conftest.py",
+      "tests/declared_state.py",
       "tests/fixtures/coverage_process_driver.py",
       "tests/measurement_samples.py",
       "tests/native_output_fixture/admission_contracts.py",
@@ -2240,6 +2241,7 @@
       "tests/test_cybernetic_closure_contracts.py",
       "tests/test_cybernetic_closure_validation.py",
       "tests/test_dakos_climate_evidence.py",
+      "tests/test_declared_module_state.py",
       "tests/test_degenerate_edges.py",
       "tests/test_delay.py",
       "tests/test_delay_backends.py",

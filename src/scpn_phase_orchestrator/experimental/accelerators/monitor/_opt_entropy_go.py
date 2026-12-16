@@ -34,6 +34,7 @@ __all__ = ["ordinal_pattern_sequence_go", "transition_entropy_go"]
 
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libopt_entropy.so"
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 
 
 def _load_lib() -> ctypes.CDLL:

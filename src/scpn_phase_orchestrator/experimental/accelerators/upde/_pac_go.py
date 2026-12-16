@@ -30,6 +30,7 @@ __all__ = ["modulation_index_go", "pac_matrix_go"]
 
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libpac.so"
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 
 FloatArray: TypeAlias = NDArray[np.float64]
 

@@ -33,6 +33,7 @@ __all__ = ["phase_te_go", "te_matrix_go"]
 
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libtransfer_entropy.so"
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 
 
 def _load_lib() -> ctypes.CDLL:

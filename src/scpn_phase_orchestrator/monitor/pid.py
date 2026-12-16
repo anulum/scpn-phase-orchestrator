@@ -140,6 +140,7 @@ _LOADERS: dict[str, Callable[[], PidBackend]] = {
     "go": _load_go_fn,
 }
 _BACKEND_CACHE: dict[str, PidBackend] = {}
+__spo_caches__: tuple[str, ...] = ("_BACKEND_CACHE",)
 
 
 def _load_backend(name: str) -> PidBackend:

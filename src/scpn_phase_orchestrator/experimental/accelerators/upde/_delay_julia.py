@@ -52,6 +52,7 @@ class _DelayJulia(Protocol):
 
 
 _JULIA_MODULE: _DelayJulia | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> _DelayJulia:

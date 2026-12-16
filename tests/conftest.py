@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
@@ -26,6 +27,11 @@ from scpn_phase_orchestrator.binding.types import (
     OscillatorFamily,
 )
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
+from tests.declared_state import (
+    declaring_modules,
+    import_declaring_modules,
+    restored_caches,
+)
 
 settings.register_profile(
     "ci", max_examples=500, suppress_health_check=[HealthCheck.too_slow]
@@ -34,6 +40,16 @@ settings.register_profile("dev", max_examples=50)
 settings.load_profile(os.getenv("HYPOTHESIS_PROFILE", "dev"))
 
 TWO_PI = 2.0 * np.pi
+
+# Every module that declares caches is imported once, so each test's snapshot covers
+# all of them, including caches of a module the test itself imports first.
+_DECLARED_STATE_MODULES = import_declaring_modules(declaring_modules())
+
+
+@pytest.fixture(autouse=True)
+def _restore_declared_caches() -> Iterator[None]:
+    """Restore every declared module cache after each test (tests/declared_state.py)."""
+    yield from restored_caches(_DECLARED_STATE_MODULES)
 
 
 @pytest.fixture

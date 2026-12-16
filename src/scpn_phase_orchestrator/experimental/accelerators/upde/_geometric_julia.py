@@ -29,6 +29,7 @@ __all__ = ["torus_run_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "geometric.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 FloatArray: TypeAlias = NDArray[np.float64]
 
 

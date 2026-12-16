@@ -60,6 +60,7 @@ class _JuliaAttnRes(Protocol):
 
 
 _JULIA_MODULE: _JuliaAttnRes | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure_julia_loaded() -> _JuliaAttnRes:

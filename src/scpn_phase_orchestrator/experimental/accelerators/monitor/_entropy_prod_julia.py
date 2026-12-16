@@ -31,6 +31,7 @@ __all__ = ["entropy_production_rate_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "entropy_prod.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> Any:

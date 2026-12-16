@@ -390,6 +390,7 @@ def _resolve_backends() -> tuple[str, list[str]]:
 ACTIVE_BACKEND, AVAILABLE_BACKENDS = _resolve_backends()
 
 _RUST_CACHE: dict[str, Any] | None = None
+__spo_caches__: tuple[str, ...] = ("_PRIMITIVE_CACHE", "_PRIM_CACHE", "_RUST_CACHE")
 
 
 def _rust_bundle() -> dict[str, Any]:

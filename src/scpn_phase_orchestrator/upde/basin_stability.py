@@ -139,6 +139,7 @@ _LOADERS: dict[str, Callable[[], TrialKernel]] = {
     "go": _load_go_fn,
 }
 _BACKEND_CACHE: dict[str, TrialKernel] = {}
+__spo_caches__: tuple[str, ...] = ("_BACKEND_CACHE",)
 
 
 def _load_backend(name: str) -> TrialKernel:

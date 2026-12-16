@@ -32,6 +32,7 @@ _HAS_MPL = importlib.util.find_spec("matplotlib") is not None
 # Cached module handles, populated on first plot call.
 _plt: Any = None
 _Rectangle: Any = None
+__spo_runtime_handles__: tuple[str, ...] = ("_plt", "_Rectangle")
 
 
 def _require_matplotlib() -> tuple[Any, Any]:

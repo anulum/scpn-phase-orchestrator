@@ -118,6 +118,9 @@ def _atlas_validator() -> Draft202012Validator:
     return Draft202012Validator(schema, format_checker=atlas_format_checker)
 
 
+__spo_caches__: tuple[str, ...] = ("_atlas_validator",)
+
+
 def _check_structure(data: bytes) -> None:
     """Reject excessive nesting and container cardinality before JSON allocation."""
     depth_counts: list[int] = []

@@ -285,6 +285,21 @@ before combining. Subprocess transport and line/branch collection are exercised
 by `tests/test_subprocess_coverage.py` through a real rate limiter in an isolated child
 and the same data-file rename/combine sequence used by CI.
 
+### Module state between tests
+
+A source module that keeps state between calls declares it at module level:
+
+- `__spo_caches__: tuple[str, ...]` for state a test may change and the next test must
+  not see (backend caches, memo sets, `functools.lru_cache` functions). The autouse
+  fixture in `tests/conftest.py` restores each declared cache after every test.
+- `__spo_runtime_handles__: tuple[str, ...]` for handles to a loaded foreign runtime (a
+  Go library, a Julia module, a lazily imported plotting module). These are not reset;
+  install a stand-in handle with `monkeypatch`, which undoes it.
+
+`tests/test_declared_module_state.py` refuses undeclared state: a module-level name
+containing `CACHE`, an empty `dict`/`list`/`set` bound at module level, an `lru_cache`
+or `cache` function, or a name rebound with `global`.
+
 ### nn/ Module Physics Validation (requires JAX)
 
 The nn/ module has a dedicated 194-test physics validation suite that

@@ -98,6 +98,7 @@ def require_mojo_executable(executable_path: Path) -> Path:
 
 _LOADER_PROBE_TIMEOUT_SECONDS = 10.0
 _LOADABLE_ARTEFACTS: set[tuple[str, int, int]] = set()
+__spo_caches__: tuple[str, ...] = ("_LOADABLE_ARTEFACTS",)
 
 
 def _require_loadable(executable_path: Path) -> None:

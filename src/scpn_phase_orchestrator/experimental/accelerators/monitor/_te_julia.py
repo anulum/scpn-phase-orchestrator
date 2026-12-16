@@ -35,6 +35,7 @@ __all__ = ["phase_te_julia", "te_matrix_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "transfer_entropy.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> Any:

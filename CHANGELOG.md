@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-16 — every module cache is declared and restored after each test
+
+- Each source module that keeps state between calls declares it: `__spo_caches__` names backend dispatch caches, memo
+  sets and `lru_cache` functions (38 modules), `__spo_runtime_handles__` names handles to a loaded Go library, Julia
+  module or lazily imported plotting module (68 modules), which are not reloaded per test because loading one again
+  recompiles or reopens the same runtime.
+- A shared autouse fixture snapshots every declared cache before each test and restores its binding and contents after
+  it (and clears `lru_cache` functions), so a test that leaves a stand-in backend in a cache no longer changes a later
+  test, in any order. The modules that declare caches are imported once at collection so every snapshot covers them.
+- `tests/test_declared_module_state.py` reads the whole source tree and refuses any undeclared state: a module-level
+  name containing `CACHE`, an empty `dict`/`list`/`set` bound at module level, an `lru_cache` or `cache` function, or a
+  name rebound with `global`; it also refuses a declaration that names nothing, is not a tuple of strings, repeats a
+  name or puts one name in both tuples.
+
 ### Changed — 2026-12-16 — apt steps no longer depend on the runner's Microsoft source
 
 - Each workflow step that runs `apt-get update` first removes the runner image's apt sources that name

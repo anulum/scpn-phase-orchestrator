@@ -52,6 +52,7 @@ class _JuliaBasin(Protocol):
 
 
 _JULIA_MODULE: _JuliaBasin | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> _JuliaBasin:

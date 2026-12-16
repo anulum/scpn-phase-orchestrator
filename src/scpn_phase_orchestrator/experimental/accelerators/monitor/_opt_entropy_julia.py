@@ -36,6 +36,7 @@ __all__ = ["ordinal_pattern_sequence_julia", "transition_entropy_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "opt_entropy.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 
 def _ensure() -> Any:

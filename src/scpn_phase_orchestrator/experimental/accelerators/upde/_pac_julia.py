@@ -30,6 +30,7 @@ __all__ = ["modulation_index_julia", "pac_matrix_julia"]
 
 _JULIA_FILE = Path(__file__).resolve().parents[5] / "julia" / "pac.jl"
 _JULIA_MODULE: Any | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_JULIA_MODULE",)
 
 FloatArray: TypeAlias = NDArray[np.float64]
 

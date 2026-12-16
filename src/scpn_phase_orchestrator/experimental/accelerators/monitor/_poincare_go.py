@@ -30,6 +30,7 @@ __all__ = ["phase_poincare_go", "poincare_section_go"]
 
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libpoincare.so"
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 
 
 def _load_lib() -> ctypes.CDLL:

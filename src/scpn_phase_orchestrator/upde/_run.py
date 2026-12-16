@@ -239,6 +239,7 @@ _SCHEDULE_LOADERS: dict[str, Callable[[], Callable[..., FloatArray]]] = {
 }
 _BACKEND_CACHE: dict[str, Callable[..., FloatArray]] = {}
 _SCHEDULE_BACKEND_CACHE: dict[str, Callable[..., FloatArray]] = {}
+__spo_caches__: tuple[str, ...] = ("_BACKEND_CACHE", "_SCHEDULE_BACKEND_CACHE")
 
 
 def _load_backend(name: str) -> Callable[..., FloatArray]:

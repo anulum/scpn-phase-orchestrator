@@ -294,3 +294,6 @@ def _load_hcp_connectome_cached(
         n_regions=n_regions,
         source="synthetic HCP",
     )
+
+
+__spo_caches__: tuple[str, ...] = ("_load_hcp_connectome_cached",)

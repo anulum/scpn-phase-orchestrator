@@ -35,6 +35,7 @@ __all__ = ["attnres_modulate_go"]
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libattnres.so"
 
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 FloatArray: TypeAlias = NDArray[np.float64]
 
 

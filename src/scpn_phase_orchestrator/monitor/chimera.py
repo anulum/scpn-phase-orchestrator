@@ -129,6 +129,7 @@ _LOADERS: dict[str, Callable[[], ChimeraBackendFn]] = {
     "go": _load_go_fn,
 }
 _BACKEND_CACHE: dict[str, ChimeraBackendFn] = {}
+__spo_caches__: tuple[str, ...] = ("_BACKEND_CACHE",)
 
 
 def _load_backend(name: str) -> ChimeraBackendFn:

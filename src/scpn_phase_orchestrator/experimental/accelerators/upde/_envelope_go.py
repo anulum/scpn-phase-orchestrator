@@ -31,6 +31,7 @@ FloatArray: TypeAlias = NDArray[np.float64]
 
 _LIB_PATH = Path(__file__).resolve().parents[5] / "go" / "libenvelope.so"
 _LIB: ctypes.CDLL | None = None
+__spo_runtime_handles__: tuple[str, ...] = ("_LIB",)
 
 
 def _load_lib() -> ctypes.CDLL:
