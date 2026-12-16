@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-16 — apt steps no longer depend on the runner's Microsoft source
+
+- Each workflow step that runs `apt-get update` first removes the runner image's apt sources that name
+  packages.microsoft.com. No step needs them, and their outages (HTTP 403 on 2026-12-15, twice) failed unrelated
+  installs. `tests/test_apt_source_policy.py` requires the removal before every apt update.
+
 ### Added — 2026-12-16 — the random test order probe
 
 - The development locks install pytest-randomly 5.1.0; `addopts` keeps it off (`-p no:randomly`), so every existing run

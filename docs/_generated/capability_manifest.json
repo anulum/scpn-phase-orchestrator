@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1166
+    "test_files": 1167
   },
   "documentation": {
     "public_pages": [
@@ -2022,6 +2022,7 @@
       "tests/test_afdb_af_evidence.py",
       "tests/test_analytic_phase_pipeline.py",
       "tests/test_api_docs_navigation.py",
+      "tests/test_apt_source_policy.py",
       "tests/test_architecture_studio_manifest.py",
       "tests/test_assurance_case.py",
       "tests/test_assurance_dsse.py",

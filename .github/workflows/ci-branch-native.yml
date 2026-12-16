@@ -275,6 +275,11 @@ jobs:
           echo "SPO_ATTENTION_CURRENT_KERNEL_WHEEL=$current_wheel" >> "$GITHUB_ENV"
       - name: Install Hodge LAPACK runtime
         run: |
+          # The runner image's packages.microsoft.com source is not needed here, and an
+          # outage of it must not fail this step.
+          for source in /etc/apt/sources.list.d/*; do
+            if grep -q 'packages\.microsoft\.com' "$source"; then sudo rm -f -- "$source"; fi
+          done
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y liblapack3
           test -r /usr/lib/x86_64-linux-gnu/liblapack.so.3
