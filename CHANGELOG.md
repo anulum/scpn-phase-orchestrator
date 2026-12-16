@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 — the spectral primitive cache is always a dict
+
+- `coupling/spectral.py` no longer has an unset (`None`) primitive cache: no source line ever set it, only tests did,
+  and the resolver kept a branch for it. The cache is a plain dict that resolution clears, and the tests that forced
+  the pure-Python path now clear it instead of unsetting it. This also returns the file to its 100 % branch floor,
+  which fell once the per-test cache restore ended the tests' habit of leaving the cache unset for the next test.
+
 ### Added — 2026-12-16 — every module cache is declared and restored after each test
 
 - Each source module that keeps state between calls declares it: `__spo_caches__` names backend dispatch caches, memo

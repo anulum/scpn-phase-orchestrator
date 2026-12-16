@@ -40,12 +40,12 @@ def _python(func: Callable[_P, _R]) -> Callable[_P, _R]:
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
         prev = s_mod.ACTIVE_BACKEND
         s_mod.ACTIVE_BACKEND = "python"
-        s_mod._PRIM_CACHE = None
+        s_mod._PRIM_CACHE.clear()
         try:
             return func(*args, **kwargs)
         finally:
             s_mod.ACTIVE_BACKEND = prev
-            s_mod._PRIM_CACHE = None
+            s_mod._PRIM_CACHE.clear()
 
     return wrapper
 

@@ -53,12 +53,12 @@ def _python(func: Callable[_P, _R]) -> Callable[_P, _R]:
     def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
         prev = s_mod.ACTIVE_BACKEND
         s_mod.ACTIVE_BACKEND = "python"
-        s_mod._PRIM_CACHE = None
+        s_mod._PRIM_CACHE.clear()
         try:
             return func(*args, **kwargs)
         finally:
             s_mod.ACTIVE_BACKEND = prev
-            s_mod._PRIM_CACHE = None
+            s_mod._PRIM_CACHE.clear()
 
     return wrapper
 
@@ -519,13 +519,11 @@ class TestDispatcherSurface:
 
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("owner", ["mojo", "julia", "go"])
-    def test_non_rust_non_python_primitive_is_cached(
-        self, owner: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A dropped primitive cache is rebuilt by one real load and then reused."""
+    def test_non_rust_non_python_primitive_is_cached(self, owner: str) -> None:
+        """An emptied primitive cache is refilled by one real load and then reused."""
         if owner not in s_mod.AVAILABLE_BACKENDS:
             pytest.skip(f"{owner} unavailable")
-        monkeypatch.setattr(s_mod, "_PRIM_CACHE", None)
+        s_mod._PRIM_CACHE.clear()
         first: list[object] = []
         loads = _count_calls(
             f"_load_{owner}_primitive",
@@ -716,7 +714,7 @@ class TestValidationBoundaries:
             dtype=np.float64,
         )
         monkeypatch.setattr(s_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(s_mod, "_PRIM_CACHE", None)
+        s_mod._PRIM_CACHE.clear()
 
         eigvals, fiedler = s_mod._primitive()(knm.ravel(), 3)
 

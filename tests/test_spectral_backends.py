@@ -75,13 +75,13 @@ def test__spectral_validation_helper_is_directly_linked_to_backend_tests() -> No
 def _force(name: str) -> Iterator[None]:
     prev = s_mod.ACTIVE_BACKEND
     s_mod.ACTIVE_BACKEND = name
-    s_mod._PRIM_CACHE = None
+    s_mod._PRIM_CACHE.clear()
     s_mod._RUST_CACHE = None
     try:
         yield
     finally:
         s_mod.ACTIVE_BACKEND = prev
-        s_mod._PRIM_CACHE = None
+        s_mod._PRIM_CACHE.clear()
         s_mod._RUST_CACHE = None
 
 

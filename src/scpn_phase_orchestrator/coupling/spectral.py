@@ -345,18 +345,15 @@ _LOADERS: dict[str, Callable[[], Any]] = {
 _PRIMITIVE_CACHE: dict[
     str, Callable[[FloatArray, int], tuple[FloatArray, FloatArray]]
 ] = {}
-_PRIM_CACHE: (
-    dict[str, Callable[[FloatArray, int], tuple[FloatArray, FloatArray]]] | None
-) = _PRIMITIVE_CACHE
+_PRIM_CACHE: dict[str, Callable[[FloatArray, int], tuple[FloatArray, FloatArray]]] = (
+    _PRIMITIVE_CACHE
+)
 
 
 def _load_primitive_backend(
     name: str,
 ) -> Callable[[FloatArray, int], tuple[FloatArray, FloatArray]]:
     """Load and cache the named spectral primitive backend."""
-    global _PRIM_CACHE
-    if _PRIM_CACHE is None:
-        _PRIM_CACHE = {}
     cached = _PRIM_CACHE.get(name)
     if cached is not None:
         return cached
@@ -369,10 +366,9 @@ def _load_primitive_backend(
 
 def _resolve_backends() -> tuple[str, list[str]]:
     """Resolve the active and available backends, fastest-first."""
-    global _RUST_CACHE, _PRIM_CACHE
+    global _RUST_CACHE
     _RUST_CACHE = None
-    if _PRIM_CACHE is not None:
-        _PRIM_CACHE.clear()
+    _PRIM_CACHE.clear()
     available: list[str] = []
     for name in _BACKEND_NAMES[:-1]:
         try:
