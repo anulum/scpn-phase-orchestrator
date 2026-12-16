@@ -256,7 +256,11 @@ def test_julia_wrapper_reraises_every_other_error_unchanged(
 
 
 def _fresh_interpreter(program: str) -> Any:
-    """Run ``program`` in a fresh interpreter and return the JSON it prints."""
+    """Run ``program`` in a fresh interpreter; return the JSON of its last line.
+
+    Only the last line is read: resolving the status can load a real runtime
+    that writes its own lines first (the Julia lane's ``juliapkg`` does).
+    """
     result = subprocess.run(
         [sys.executable, "-c", program],
         capture_output=True,
@@ -265,7 +269,7 @@ def _fresh_interpreter(program: str) -> Any:
         timeout=120,
     )
     assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)
+    return json.loads(result.stdout.strip().splitlines()[-1])
 
 
 def test_first_public_read_resolves_and_publishes_backend_status() -> None:

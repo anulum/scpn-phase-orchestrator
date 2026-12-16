@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-16 — the Koopman status tests read only the last line of a fresh interpreter
+
+- In the Julia lane, the first status read loads the real Julia runtime, whose package manager writes its own lines
+  to standard output before the test program's JSON. The fresh-interpreter helper now decodes only the last line.
+
 ### Fixed — 2026-12-16 — Koopman backend status coverage no longer depends on test order; vite 8.3.7
 
 - `monitor/koopman_edmd.py` resolves its public backend status on first read, once per process. Its first-read path
