@@ -28,6 +28,7 @@ from scpn_phase_orchestrator.binding.types import (
 )
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 from tests.declared_state import (
+    HANDLES,
     declaring_modules,
     import_declaring_modules,
     restored_caches,
@@ -44,12 +45,15 @@ TWO_PI = 2.0 * np.pi
 # Every module that declares caches is imported once, so each test's snapshot covers
 # all of them, including caches of a module the test itself imports first.
 _DECLARED_STATE_MODULES = import_declaring_modules(declaring_modules())
+# Modules that declare runtime handles are not imported here: loading a foreign runtime
+# is costly, and a module a test imports first holds only first loads, which are kept.
+_HANDLE_MODULE_NAMES = declaring_modules(marker=HANDLES)
 
 
 @pytest.fixture(autouse=True)
 def _restore_declared_caches() -> Iterator[None]:
     """Restore every declared module cache after each test (tests/declared_state.py)."""
-    yield from restored_caches(_DECLARED_STATE_MODULES)
+    yield from restored_caches(_DECLARED_STATE_MODULES, _HANDLE_MODULE_NAMES)
 
 
 @pytest.fixture

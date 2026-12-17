@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-17 — a rebound runtime handle is bound back after its test
+
+- The shared test fixture also snapshots the loaded runtime handles (`__spo_runtime_handles__`) of the modules already
+  imported when a test starts, and binds back any the test rebinds. A handle a test loads for the first time is kept,
+  so the Julia lane does not recompile per test, and the modules that declare handles are not imported up front.
+
 ### Fixed — 2026-12-16 — the Koopman status tests read only the last line of a fresh interpreter
 
 - In the Julia lane, the first status read loads the real Julia runtime, whose package manager writes its own lines

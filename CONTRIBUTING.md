@@ -293,8 +293,10 @@ A source module that keeps state between calls declares it at module level:
   not see (backend caches, memo sets, `functools.lru_cache` functions). The autouse
   fixture in `tests/conftest.py` restores each declared cache after every test.
 - `__spo_runtime_handles__: tuple[str, ...]` for handles to a loaded foreign runtime (a
-  Go library, a Julia module, a lazily imported plotting module). These are not reset;
-  install a stand-in handle with `monkeypatch`, which undoes it.
+  Go library, a Julia module, a lazily imported plotting module). A handle a test loads
+  for the first time is kept, because loading it again recompiles or reopens the same
+  runtime; a handle that was already loaded and that a test rebinds is bound back after
+  the test. Install a stand-in handle with `monkeypatch` all the same.
 
 `tests/test_declared_module_state.py` refuses undeclared state: a module-level name
 containing `CACHE`, an empty `dict`/`list`/`set` bound at module level, an `lru_cache`

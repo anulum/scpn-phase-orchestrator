@@ -15,6 +15,8 @@ declared fails here instead of leaking between tests in some later random order.
 from __future__ import annotations
 
 import functools
+import json
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -236,3 +238,78 @@ def test_declaring_modules_reads_a_package_init(tmp_path: Path) -> None:
     )
     (package / "plain.py").write_text("X = 1\n", encoding="utf-8")
     assert declaring_modules(tmp_path) == ("pkg",)
+
+
+def _handle_module(name: str, handle: object) -> ModuleType:
+    module = ModuleType(name)
+    module.__dict__["_LIB"] = handle
+    module.__dict__[CACHES] = ()
+    module.__dict__[HANDLES] = ("_LIB",)
+    return module
+
+
+def test_a_loaded_handle_a_test_rebinds_is_bound_back() -> None:
+    loaded = object()
+    module = _handle_module("declared_state_handle", loaded)
+    sys.modules["declared_state_handle"] = module
+    try:
+        restore = restored_caches((), ("declared_state_handle",))
+        next(restore)
+        module.__dict__["_LIB"] = object()
+        with pytest.raises(StopIteration):
+            next(restore)
+    finally:
+        del sys.modules["declared_state_handle"]
+    assert module._LIB is loaded
+
+
+def test_a_first_load_and_an_unimported_module_are_left_alone() -> None:
+    module = _handle_module("declared_state_first_load", None)
+    sys.modules["declared_state_first_load"] = module
+    try:
+        restore = restored_caches(
+            (), ("declared_state_first_load", "declared_state_absent")
+        )
+        next(restore)
+        loaded = object()
+        module.__dict__["_LIB"] = loaded
+        with pytest.raises(StopIteration):
+            next(restore)
+    finally:
+        del sys.modules["declared_state_first_load"]
+    assert module._LIB is loaded
+    assert "declared_state_absent" not in sys.modules
+
+
+def test_the_shared_fixture_keeps_a_real_first_load_of_a_runtime_handle() -> None:
+    """In a fresh interpreter, matplotlib loaded during a test stays loaded after it."""
+    program = """
+import json
+from tests.declared_state import restored_caches
+import scpn_phase_orchestrator.reporting.plots as plots
+assert plots._plt is None
+restore = restored_caches((), ("scpn_phase_orchestrator.reporting.plots",))
+next(restore)
+loaded = plots._require_matplotlib()[0]
+try:
+    next(restore)
+except StopIteration:
+    pass
+print(json.dumps({"kept": plots._plt is loaded}))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", program],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        cwd=SOURCE_ROOT.parent,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == {"kept": True}
+
+
+def test_handle_modules_are_found_by_their_marker() -> None:
+    names = declaring_modules(marker=HANDLES)
+    assert "scpn_phase_orchestrator.reporting.plots" in names
+    assert "scpn_phase_orchestrator.upde._run" not in names

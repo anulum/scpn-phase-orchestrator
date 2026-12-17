@@ -15,8 +15,11 @@ A source module that keeps state between calls declares it:
   fixture snapshots every declared cache before each test and restores it after.
 - ``__spo_runtime_handles__`` names handles to a loaded foreign runtime (a Go shared
   library, a Julia module, a lazily imported plotting module). Loading one again is
-  costly and gives the same handle, so they are not reset; a test that needs a stand-in
-  handle installs it with ``monkeypatch``, which undoes it.
+  costly and gives the same handle, so a handle a test loads for the first time is kept.
+  A handle that was already loaded when the test started and that the test rebinds is
+  bound back afterwards. Only modules already imported when the test starts are
+  snapshotted: a module a test imports first starts unloaded, so its handles are first
+  loads.
 
 :func:`contract_violations` reads a module's source and names every stateful
 module-level binding that neither tuple declares, and every declaration that names
@@ -161,11 +164,13 @@ def contract_violations(source: str) -> list[str]:
     return problems
 
 
-def declaring_modules(root: Path = SOURCE_ROOT) -> tuple[str, ...]:
-    """Return the dotted names of the source modules that declare caches."""
+def declaring_modules(
+    root: Path = SOURCE_ROOT, marker: str = CACHES
+) -> tuple[str, ...]:
+    """Return the dotted names of the source modules that declare ``marker``."""
     names = []
     for path in sorted(root.rglob("*.py")):
-        if CACHES not in path.read_text(encoding="utf-8"):
+        if marker not in path.read_text(encoding="utf-8"):
             continue
         parts = path.relative_to(root).with_suffix("").parts
         names.append(".".join(parts[:-1] if parts[-1] == "__init__" else parts))
@@ -210,6 +215,34 @@ def _restore(saved: list[_Saved]) -> None:
             cache_clear()
 
 
+@dataclass(frozen=True)
+class _Handle:
+    module: ModuleType
+    attribute: str
+    value: object
+
+
+def _snapshot_handles(names: tuple[str, ...]) -> list[_Handle]:
+    """Record the loaded handles of the named modules that are already imported."""
+    handles = []
+    for name in names:
+        module = sys.modules.get(name)
+        if module is None:
+            continue
+        for attribute in getattr(module, HANDLES):
+            value = getattr(module, attribute)
+            if value is not None:
+                handles.append(_Handle(module, attribute, value))
+    return handles
+
+
+def _restore_handles(handles: list[_Handle]) -> None:
+    """Bind back every recorded handle a test rebound; first loads are not recorded."""
+    for handle in handles:
+        if getattr(handle.module, handle.attribute) is not handle.value:
+            setattr(handle.module, handle.attribute, handle.value)
+
+
 def import_declaring_modules(names: tuple[str, ...]) -> tuple[ModuleType, ...]:
     """Import every module that declares caches, so each snapshot covers all of them."""
     return tuple(importlib.import_module(name) for name in names)
@@ -217,11 +250,15 @@ def import_declaring_modules(names: tuple[str, ...]) -> tuple[ModuleType, ...]:
 
 def restored_caches(
     modules: tuple[ModuleType, ...],
+    handle_modules: tuple[str, ...] = (),
 ) -> Generator[None, None, None]:
-    """Snapshot the declared caches of ``modules`` in ``sys.modules``, then restore."""
+    """Snapshot the declared caches of ``modules`` and the loaded handles of the
+    already imported ``handle_modules``, then restore both after the test."""
     current = tuple(sys.modules.get(module.__name__, module) for module in modules)
     saved = _snapshot(current)
+    handles = _snapshot_handles(handle_modules)
     try:
         yield
     finally:
         _restore(saved)
+        _restore_handles(handles)
