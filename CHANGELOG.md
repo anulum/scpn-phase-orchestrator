@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-17 — every lock file scanned against OSV
+
+- A new `OSV scan` workflow runs osv-scanner 2.7.1, verified against its published SHA-256, over every tracked lock
+  and requirements file and the Go module, on pushes and pull requests to `main`, weekly and on demand.
+- `osv-scanner.toml` holds its one suppression: the PyTables advisory `pip-audit` already ignores (no fixed release;
+  reached only through neurolib and pypet), lapsing on the same review date, 2027-01-15. A policy test keeps every
+  suppression dated, reasoned and matched to `pip-audit`.
+- `requirements-dev.txt` gains open-ended floors for `idna` (3.15), `py` (1.10.0) and `pygments` (2.20), beside the
+  canonical dev extra it mirrors. The scanner resolves a bounded range to the lowest release a dependency admits, so
+  the bounded `pygments` line alone did not keep it off the releases with advisories that bandit, interrogate and
+  types-jsonschema admit. The locks already hold idna 3.20, py 1.11.0 and pygments 2.21.0; no installed version moves.
+- `SECURITY.md` and `SECURITY-INSIGHTS.yml` list the scan.
+
 ### Fixed — 2026-12-17 — the prior's log-probability fails the same way on both backends
 
 - `UniversalPrior.log_probability` refuses a configuration so far from the prior that its log-probability is not

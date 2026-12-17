@@ -3,7 +3,7 @@
   "counts": {
     "core_engine_modules": 365,
     "domainpacks": 36,
-    "github_workflows": 25,
+    "github_workflows": 26,
     "integration_modules": 36,
     "optional_extras": 24,
     "public_api_exports": 29,
@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1169
+    "test_files": 1170
   },
   "documentation": {
     "public_pages": [
@@ -1970,6 +1970,7 @@
       ".github/workflows/formal-model-checkers.yml",
       ".github/workflows/kani.yml",
       ".github/workflows/lean.yml",
+      ".github/workflows/osv-scan.yml",
       ".github/workflows/pre-commit.yml",
       ".github/workflows/publish.yml",
       ".github/workflows/pypi-downloads.yml",
@@ -2649,6 +2650,7 @@
       "tests/test_oscillator_informational.py",
       "tests/test_oscillator_physical.py",
       "tests/test_oscillator_symbolic.py",
+      "tests/test_osv_scan_workflow.py",
       "tests/test_ott_antonsen.py",
       "tests/test_pac.py",
       "tests/test_pac_backends.py",

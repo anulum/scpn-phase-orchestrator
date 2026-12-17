@@ -116,6 +116,14 @@ repository:
         comment: |
           One advisory in PyTables, which has no fixed release yet, is ignored with a review date; SECURITY.md
           (Dependency Security) gives the reason and the exit condition.
+      - name: OSV-Scanner
+        type: SCA
+        rulesets: ["osv-scanner.toml"]
+        integration: {adhoc: true, ci: true, release: false}
+        results: {}
+        comment: |
+          Scans every lock and requirements file and the Go module. Its one suppression is the PyTables advisory
+          pip-audit also ignores, with the same review date.
       - name: cargo-audit
         type: SCA
         rulesets: ["default"]

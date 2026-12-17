@@ -31,5 +31,13 @@ filelock>=4.2.1,<5.0
 pytest-benchmark>=5.0,<6.0
 pytest-randomly>=5.1,<6.0
 msgpack>=1.2.1
+# Security floors for the OSV scan, outside the canonical dev extra. The
+# scanner resolves a bounded range to the lowest release a dependency admits, so
+# bandit, interrogate and types-jsonschema would pull pygments, py and idna
+# releases with advisories into its view; these open-ended floors keep it on
+# releases the locks already hold. pygments keeps its bounded line above too.
+idna>=3.15
+py>=1.10.0
+pygments>=2.20
 # Legacy Julia convenience retained outside the canonical dev extra.
 juliacall>=0.9,<0.10

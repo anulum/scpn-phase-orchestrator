@@ -32,7 +32,15 @@ def _as_dict(value: object) -> dict[str, Any]:
 
 ROOT = Path(__file__).resolve().parents[1]
 
-_REQUIREMENTS_DEV_EXTRAS = {"juliacall>=0.9,<0.10"}
+# Lines the dev mirror carries beyond the canonical dev extra: the legacy Julia
+# convenience, and open-ended floors that keep the OSV scan's resolution of the
+# mirror on releases without advisories (tests/test_osv_scan_workflow.py).
+_REQUIREMENTS_DEV_EXTRAS = {
+    "juliacall>=0.9,<0.10",
+    "idna>=3.15",
+    "py>=1.10.0",
+    "pygments>=2.20",
+}
 
 
 def _publish_workflow() -> dict[str, Any]:

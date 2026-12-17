@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — OSV scanner configuration.
+
+# The one temporary suppression, the same advisory pip-audit ignores
+# (SECURITY.md, Dependency Security), with the same review date: tables
+# (PyTables) 3.11.1, GHSA-3r7g-mq96-7hhc, auto-unpickling of HDF5 attributes on
+# read. No fixed release exists (3.11.1 is the newest on PyPI). tables reaches
+# the locks only through neurolib -> pypet; this package never opens an HDF5
+# file itself. The entry lapses on its date, and the scan then fails again;
+# remove it as soon as a fixed tables release lands in the lockfiles.
+[[IgnoredVulns]]
+id = "GHSA-3r7g-mq96-7hhc"
+ignoreUntil = 2027-01-15T00:00:00Z
+reason = "PyTables 3.11.1 auto-unpickles HDF5 attributes; no fixed release exists; reached only through neurolib -> pypet; owner-approved, review by 2027-01-15"

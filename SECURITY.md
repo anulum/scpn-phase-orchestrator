@@ -108,6 +108,11 @@ layer the post-quantum chain seal above on top.
   release lands in the lockfiles — verified by auditing
   `requirements/dev-lock.txt` and `requirements/audit-tools.txt` with no
   ignore flags.
+- **Every lock file is scanned against OSV**: the `OSV scan` workflow runs
+  osv-scanner over every tracked lock and requirements file and the Go module
+  on each push and pull request to `main` and weekly. Its only suppressions live
+  in `osv-scanner.toml`; each must be an advisory the `pip-audit` step already
+  ignores, carry a reason, and lapse no later than that step's review-by date.
 - **The Studio frontend lock is audited on every CI run**: the
   `studio-web-audit` job runs `tools/pnpm_audit_gate.py`, which runs
   `pnpm audit --json` against `studio-web/pnpm-lock.yaml` with no severity

@@ -68,6 +68,13 @@ TOOL_CARRIERS: dict[str, tuple[str, str, str, bool, bool]] = {
         True,
         False,
     ),
+    "OSV-Scanner": (
+        "osv-scan.yml",
+        'osv-scanner" scan source --config osv-scanner.toml',
+        "osv-scan.yml",
+        True,
+        False,
+    ),
     "cargo-audit": (SECURITY_WORKFLOW, "cargo audit --file", "ci.yml", True, False),
     "cargo-deny": (SECURITY_WORKFLOW, "cargo deny check", "ci.yml", True, False),
     "dependency-review-action": (
