@@ -744,7 +744,9 @@ experimental programme.
 - `estimate_Kc(omegas, n_layers) → CouplingPrior` — combines prior
   with Dörfler-Bullo K_c for a finite one-dimensional frequency vector
 - `log_probability(K_base, decay_alpha) → float` — unnormalised
-  log-probability under Gaussian prior
+  log-probability under Gaussian prior; both backends raise `ValueError` when
+  the configuration lies so far from the prior that the value is not finite
+  in float64
 
 `estimate_Kc` requires plain real frequencies in radians per second. It rejects
 text, boolean, complex and temporal aliases, including those carried inside

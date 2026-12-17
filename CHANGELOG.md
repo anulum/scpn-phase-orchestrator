@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-17 — the prior's log-probability fails the same way on both backends
+
+- `UniversalPrior.log_probability` refuses a configuration so far from the prior that its log-probability is not
+  finite in float64 with one `ValueError`, whichever backend computes it. Before, the Rust kernel's result was
+  refused, while the pure-Python fallback raised `OverflowError` (a float power overflowing, for a standard deviation
+  of 1e-200) or returned `-inf` (1e-300). The fallback now squares by multiplication, as the kernel does.
+- The tests that forced `_HAS_RUST` and replaced `_rust_log_prob` with a stand-in returning NaN are replaced: the
+  refusal is reached with real inputs, and the pure-Python backend runs in a `-S` interpreter without `spo_kernel`
+  and is compared value for value with this interpreter's backend.
+
 ### Changed — 2026-12-17 — the prior's K_c test uses the real critical coupling
 
 - `test_estimate_Kc_uses_the_distance_decay_prior` replaces a test that swapped `critical_coupling` for a stand-in to

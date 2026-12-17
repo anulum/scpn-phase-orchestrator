@@ -229,7 +229,7 @@ work across domains.
 | `default()` | MAP coupling config | `CouplingPrior` |
 | `sample(rng)` | Random draw | `CouplingPrior` |
 | `estimate_Kc(omegas, n)` | Prior + $K_c$ | `CouplingPrior` |
-| `log_probability(K, α)` | Unnormalised log-density | `float` |
+| `log_probability(K, α)` | Unnormalised log-density; `ValueError` when not finite in float64 (Rust and Python alike) | `float` |
 
 ---
 

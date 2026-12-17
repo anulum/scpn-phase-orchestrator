@@ -20,7 +20,6 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
-import scpn_phase_orchestrator.coupling.prior as prior_module
 from scpn_phase_orchestrator.coupling.prior import CouplingPrior, UniversalPrior
 
 _R_CALL = TypeVar("_R_CALL")
@@ -180,27 +179,15 @@ class TestUniversalPrior:
         lp2 = prior.log_probability(0.47 - 0.1, 0.25)
         assert abs(lp1 - lp2) < 1e-10
 
-    def test_log_probability_python_fallback(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("scale", [1e-300, 1e-200])
+    def test_log_probability_refuses_a_configuration_beyond_float64(
+        self, scale: float
     ) -> None:
-        prior = UniversalPrior()
+        """A prior so narrow that the log-probability overflows is refused, not -inf."""
+        prior = UniversalPrior(K_base_std=scale)
 
-        monkeypatch.setattr(prior_module, "_HAS_RUST", False)
-
-        assert prior.log_probability(0.47, 0.25) == pytest.approx(0.0)
-
-    def test_log_probability_rejects_non_finite_rust_result(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        prior = UniversalPrior()
-
-        monkeypatch.setattr(prior_module, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            prior_module, "_rust_log_prob", lambda *args: np.nan, raising=False
-        )
-
-        with pytest.raises(ValueError, match="Rust prior log-probability"):
-            prior.log_probability(0.47, 0.25)
+        with pytest.raises(ValueError, match="prior log-probability must be a finite"):
+            prior.log_probability(1e10, 0.25)
 
     def test_custom_prior(self) -> None:
         prior = UniversalPrior(K_base_mean=1.0, K_base_std=0.2)
@@ -272,29 +259,21 @@ def _site_without_rust_kernel(root: Path) -> Path:
     return root
 
 
-def test_prior_module_import_falls_back_when_rust_kernel_missing(
-    tmp_path: Path,
-) -> None:
-    """An interpreter without the Rust kernel imports the pure-Python prior.
+def _run_without_rust_kernel(tmp_path: Path, body: str) -> dict[str, object]:
+    """Run ``body`` in a ``-S`` interpreter without ``spo_kernel``; return its JSON.
 
-    The child runs with ``-S`` on a path that holds the installed packages except
-    ``spo_kernel``, so the kernel is genuinely absent. It runs in its own interpreter:
-    reloading the module in this process would replace its classes and break
-    ``isinstance`` for every test that imported them before, in whatever order the
-    tests run. With ``-S`` no ``.pth`` file runs, so the child starts coverage itself
-    when the parent measures child processes.
+    The child's path holds the checkout's ``src`` and links to every installed
+    package except the Rust kernel, so the kernel is genuinely absent. With ``-S``
+    no ``.pth`` file runs, so the child starts coverage itself when the parent
+    measures child processes. ``body`` must print one JSON object last.
     """
-    program = """
-import json, os
-measured = ("COVERAGE_PROCESS_START", "COVERAGE_PROCESS_CONFIG")
-if any(os.environ.get(name) for name in measured):
-    import coverage
-    coverage.process_startup()
-from importlib.util import find_spec
-absent = find_spec("spo_kernel") is None
-import scpn_phase_orchestrator.coupling.prior as prior
-print(json.dumps({"spo_kernel_absent": absent, "has_rust": prior._HAS_RUST}))
-"""
+    program = (
+        "import os\n"
+        'measured = ("COVERAGE_PROCESS_START", "COVERAGE_PROCESS_CONFIG")\n'
+        "if any(os.environ.get(name) for name in measured):\n"
+        "    import coverage\n"
+        "    coverage.process_startup()\n"
+    ) + body
     site = _site_without_rust_kernel(tmp_path / "site")
     source = Path(__file__).resolve().parents[1] / "src"
     environment = {
@@ -310,5 +289,62 @@ print(json.dumps({"spo_kernel_absent": absent, "has_rust": prior._HAS_RUST}))
         env=environment,
     )
     assert result.returncode == 0, result.stderr
-    observed = json.loads(result.stdout.strip().splitlines()[-1])
+    observed: dict[str, object] = json.loads(result.stdout.strip().splitlines()[-1])
+    return observed
+
+
+def test_prior_module_import_falls_back_when_rust_kernel_missing(
+    tmp_path: Path,
+) -> None:
+    """An interpreter without the Rust kernel imports the pure-Python prior.
+
+    It runs in its own interpreter: reloading the module in this process would
+    replace its classes and break ``isinstance`` for every test that imported them
+    before, in whatever order the tests run.
+    """
+    observed = _run_without_rust_kernel(
+        tmp_path,
+        """
+import json
+from importlib.util import find_spec
+absent = find_spec("spo_kernel") is None
+import scpn_phase_orchestrator.coupling.prior as prior
+print(json.dumps({"spo_kernel_absent": absent, "has_rust": prior._HAS_RUST}))
+""",
+    )
     assert observed == {"spo_kernel_absent": True, "has_rust": False}
+
+
+_LOG_PROBABILITY_POINTS = ((0.47, 0.25), (0.6, 0.1), (0.2, 0.4), (1.5, 0.9))
+
+
+def test_log_probability_without_rust_kernel_matches_this_interpreter(
+    tmp_path: Path,
+) -> None:
+    """The pure-Python log-probability equals this interpreter's and refuses alike.
+
+    The child has no Rust kernel; this interpreter uses whichever backend it has,
+    so where the kernel is installed the two backends are compared directly.
+    """
+    observed = _run_without_rust_kernel(
+        tmp_path,
+        f"""
+import json
+from scpn_phase_orchestrator.coupling.prior import UniversalPrior
+prior = UniversalPrior()
+values = [prior.log_probability(k, a) for k, a in {_LOG_PROBABILITY_POINTS!r}]
+try:
+    UniversalPrior(K_base_std=1e-300).log_probability(1e10, 0.25)
+    refusal = None
+except ValueError as error:
+    refusal = str(error)
+print(json.dumps({{"values": values, "refusal": refusal}}))
+""",
+    )
+    prior = UniversalPrior()
+    expected = [prior.log_probability(k, a) for k, a in _LOG_PROBABILITY_POINTS]
+    assert observed["values"] == pytest.approx(expected, rel=1e-12, abs=1e-15)
+    assert observed["values"] != [0.0] * len(expected)
+    with pytest.raises(ValueError) as refused:
+        UniversalPrior(K_base_std=1e-300).log_probability(1e10, 0.25)
+    assert observed["refusal"] == str(refused.value)

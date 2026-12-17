@@ -255,7 +255,8 @@ class UniversalPrior:
         TypeError
             If an argument has the wrong type.
         ValueError
-            If ``K_base`` or ``decay_alpha`` is out of range.
+            If ``K_base`` or ``decay_alpha`` is not finite, or the configuration lies
+            so far from the prior that its log-probability is not finite in float64.
         """
         if isinstance(K_base, bool) or not isinstance(K_base, Real):
             raise TypeError("K_base must be a finite real value")
@@ -276,13 +277,15 @@ class UniversalPrior:
                     self._decay_alpha_std,
                 )
             )
-            if not np.isfinite(log_prob):
-                raise ValueError(
-                    "Rust prior log-probability must be a finite real value"
-                )
-            return log_prob
-        lp_K = -0.5 * ((K_base - self._K_base_mean) / self._K_base_std) ** 2
-        lp_a = (
-            -0.5 * ((decay_alpha - self._decay_alpha_mean) / self._decay_alpha_std) ** 2
-        )
-        return lp_K + lp_a
+        else:
+            # Products, not powers: a float power raises OverflowError where the
+            # Rust kernel's square overflows to infinity, and both must agree.
+            z_K = (K_base - self._K_base_mean) / self._K_base_std
+            z_a = (decay_alpha - self._decay_alpha_mean) / self._decay_alpha_std
+            log_prob = -0.5 * z_K * z_K - 0.5 * z_a * z_a
+        if not np.isfinite(log_prob):
+            raise ValueError(
+                "prior log-probability must be a finite real value; the "
+                "configuration lies too far from the prior for float64"
+            )
+        return log_prob
