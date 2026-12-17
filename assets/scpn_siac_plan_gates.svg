@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- SCPN Systems Integration and Control — development plan with gates -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1028" viewBox="0 0 1600 1028" role="img" aria-labelledby="title desc">
+  <title id="title">Development plan of SCPN Systems Integration and Control with its gates</title>
+  <desc id="desc">Eight planned steps, each with the gate that admits it: one native backend for SCPN Control without advisory exceptions; SCPN Control 0.25 with deprecated surfaces removed; coverage and native parity guarded in CI; flight-simulator campaigns on a qualified equilibrium; SPO binary wheels checked on every platform; the first Studio Hub release; the first discovery experiment qualified; SCPN Control 1.0 with a stable API. These are targets without dates.</desc>
+  <defs>
+    <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b7a99"/>
+    </marker>
+    <marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6b3a"/>
+    </marker>
+    <style>
+      .title { font: 700 34px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .subtitle { font: 400 19px "DejaVu Sans", Arial, sans-serif; fill: #3a4b5c; }
+      .name { font: 700 22px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .role { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .small { font: 400 14px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .status { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #6b4e00; }
+      .gate { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #8a3b12; }
+      .legend { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .box { fill: #f4f7fb; stroke: #1f3a5f; stroke-width: 2.5; }
+      .sdk { fill: #eef6ef; stroke: #2f6b3a; stroke-width: 2.5; }
+      .hub { fill: #fbf3ea; stroke: #8a5a1f; stroke-width: 2.5; }
+      .other { fill: #f6f2fa; stroke: #5d3f80; stroke-width: 2; }
+      .none { fill: #fbeaea; stroke: #9a2f2f; stroke-width: 2; }
+      .partial { fill: #fdf5e0; stroke: #8a6a12; stroke-width: 2; }
+      .qualified { fill: #e8f4ea; stroke: #2f6b3a; stroke-width: 2; }
+      .req { stroke: #1f3a5f; stroke-width: 3; fill: none; }
+      .opt { stroke: #5b7a99; stroke-width: 2.5; fill: none; stroke-dasharray: 10 7; }
+      .data { stroke: #2f6b3a; stroke-width: 3; fill: none; }
+      .host { stroke: #8a5a1f; stroke-width: 2.5; fill: none; stroke-dasharray: 2 6; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1600" height="1028" fill="#ffffff"/>
+  <text x="60" y="70" class="title">Development plan with gates</text>
+  <text x="60" y="104" class="subtitle">Targets, not facts. No dates. A step is claimed only when its gate is passed and its evidence exists.</text>
+  <rect x="60" y="150" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="184" class="name">1. SCPN Control: one native backend without exceptions</text>
+  <text x="84" y="212" class="gate">Gate: Rust audit clean with no advisory exception; native parity and benchmarks rerun</text>
+  <line x1="800" y1="234" x2="800" y2="254" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="256" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="290" class="name">2. SCPN Control 0.25: deprecated surfaces removed</text>
+  <text x="84" y="318" class="gate">Gate: Removal of the facades announced for 0.25; contract and API tests green</text>
+  <line x1="800" y1="340" x2="800" y2="360" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="362" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="396" class="name">3. Coverage and parity guarded in CI, not only locally</text>
+  <text x="84" y="424" class="gate">Gate: CI gates for validation and tool coverage and a lane with the native extension</text>
+  <line x1="800" y1="446" x2="800" y2="466" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="468" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="502" class="name">4. Flight-simulator campaigns on a qualified equilibrium</text>
+  <text x="84" y="530" class="gate">Gate: An interior magnetic axis near the nominal one through the current ramp; measured metrics</text>
+  <line x1="800" y1="552" x2="800" y2="572" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="574" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="608" class="name">5. SPO binary wheels checked on every platform</text>
+  <text x="84" y="636" class="gate">Gate: A CI step that installs and imports each built wheel on every supported Python</text>
+  <line x1="800" y1="658" x2="800" y2="678" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="680" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="714" class="name">6. Studio Hub first release</text>
+  <text x="84" y="742" class="gate">Gate: Federation contract co-signed with the platform; independent review of the release</text>
+  <line x1="800" y1="764" x2="800" y2="784" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="786" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="820" class="name">7. First discovery experiment qualified</text>
+  <text x="84" y="848" class="gate">Gate: Frozen protocol and an admitted model oracle; this group&#x27;s verdict on the exact protocol</text>
+  <line x1="800" y1="870" x2="800" y2="890" class="req" marker-end="url(#solid)"/>
+  <rect x="60" y="892" width="1480" height="82" rx="14" class="box"/>
+  <text x="84" y="926" class="name">8. SCPN Control 1.0: a stable API</text>
+  <text x="84" y="954" class="gate">Gate: Declared stable surface and deprecation policy; facts stay separate from physics claims</text>
+</svg>
