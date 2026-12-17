@@ -69,13 +69,20 @@ class _FakeHandler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture(scope="module")
-def bridge() -> Iterator[RemanentiaBridge]:
+def remanentia_url() -> Iterator[str]:
+    """Serve the fake Remanentia API for the whole module."""
     server = HTTPServer(("127.0.0.1", 0), _FakeHandler)
     port = server.server_address[1]
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    yield RemanentiaBridge(remanentia_url=f"http://127.0.0.1:{port}", timeout=2.0)
+    yield f"http://127.0.0.1:{port}"
     server.shutdown()
+
+
+@pytest.fixture
+def bridge(remanentia_url: str) -> RemanentiaBridge:
+    """A fresh bridge per test: one test's cached values or URL never reach another."""
+    return RemanentiaBridge(remanentia_url=remanentia_url, timeout=2.0)
 
 
 class TestRemanentiaBridge:

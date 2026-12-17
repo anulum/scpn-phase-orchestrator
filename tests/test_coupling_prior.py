@@ -8,9 +8,13 @@
 
 from __future__ import annotations
 
-import builtins
-import importlib
+import json
+import os
+import subprocess
+import sys
+import sysconfig
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypeVar
 
 import numpy as np
@@ -262,26 +266,55 @@ def test_universal_prior_rejects_invalid_hyperparameters(
         prior_unchecked(**kwargs)
 
 
+def _site_without_rust_kernel(root: Path) -> Path:
+    """Link every installed top-level entry except the Rust kernel into ``root``."""
+    root.mkdir()
+    paths = sysconfig.get_paths()
+    for directory in dict.fromkeys((paths["purelib"], paths["platlib"])):
+        for entry in Path(directory).iterdir():
+            link = root / entry.name
+            if not entry.name.startswith("spo_kernel") and not link.exists():
+                link.symlink_to(entry)
+    return root
+
+
 def test_prior_module_import_falls_back_when_rust_kernel_missing(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
-    real_import = builtins.__import__
+    """An interpreter without the Rust kernel imports the pure-Python prior.
 
-    def guarded_import(
-        name: str,
-        globals: dict[str, object] | None = None,
-        locals: dict[str, object] | None = None,
-        fromlist: tuple[str, ...] = (),
-        level: int = 0,
-    ) -> object:
-        if name == "spo_kernel":
-            raise ImportError("spo_kernel unavailable for test")
-        return real_import(name, globals, locals, fromlist, level)
-
-    monkeypatch.setattr(builtins, "__import__", guarded_import)
-    try:
-        reloaded = importlib.reload(prior_module)
-        assert reloaded._HAS_RUST is False
-    finally:
-        monkeypatch.setattr(builtins, "__import__", real_import)
-        importlib.reload(prior_module)
+    The child runs with ``-S`` on a path that holds the installed packages except
+    ``spo_kernel``, so the kernel is genuinely absent. It runs in its own interpreter:
+    reloading the module in this process would replace its classes and break
+    ``isinstance`` for every test that imported them before, in whatever order the
+    tests run. With ``-S`` no ``.pth`` file runs, so the child starts coverage itself
+    when the parent measures child processes.
+    """
+    program = """
+import json, os
+measured = ("COVERAGE_PROCESS_START", "COVERAGE_PROCESS_CONFIG")
+if any(os.environ.get(name) for name in measured):
+    import coverage
+    coverage.process_startup()
+from importlib.util import find_spec
+absent = find_spec("spo_kernel") is None
+import scpn_phase_orchestrator.coupling.prior as prior
+print(json.dumps({"spo_kernel_absent": absent, "has_rust": prior._HAS_RUST}))
+"""
+    site = _site_without_rust_kernel(tmp_path / "site")
+    source = Path(__file__).resolve().parents[1] / "src"
+    environment = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join((str(source), str(site))),
+    }
+    result = subprocess.run(
+        [sys.executable, "-S", "-c", program],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        env=environment,
+    )
+    assert result.returncode == 0, result.stderr
+    observed = json.loads(result.stdout.strip().splitlines()[-1])
+    assert observed == {"spo_kernel_absent": True, "has_rust": False}

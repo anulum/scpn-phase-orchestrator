@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-17 — two order dependences the random-order probe found
+
+- The first random-order probe run (seed 4020331127) failed 6 of 30 034 tests in two groups, each a test leaking state
+  into a later one:
+  - `test_prior_module_import_falls_back_when_rust_kernel_missing` reloaded `coupling.prior` in process, replacing its
+    classes, so `isinstance(..., CouplingPrior)` failed in every test that had imported the class before. The import
+    without the Rust kernel now runs in a fresh `-S` interpreter whose path holds the installed packages except
+    `spo_kernel`, so the kernel is genuinely absent.
+  - `test_novelty_score_offline_uses_last_known_value` pointed the module-wide Remanentia bridge at a closed port, and
+    two tests wrote its cached counts, so later tests met `URLError` and stale values. The fake API server stays
+    module-wide, but every test now gets a fresh bridge.
+
 ### Documentation — 2026-12-17 — stand-in runtime handles only through monkeypatch
 
 - CONTRIBUTING and the declared-state helper state that a test installs a stand-in runtime handle only through
