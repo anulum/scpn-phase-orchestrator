@@ -75,29 +75,23 @@ class TestUniversalPrior:
         assert result.K_c_estimate > 0
         assert result.K_base == 0.47
 
-    def test_estimate_Kc_preserves_zero_diagonal_distance_prior(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_estimate_Kc_uses_the_distance_decay_prior(self) -> None:
+        """K_c is the real critical coupling of the prior's distance-decay chain."""
+        from scpn_phase_orchestrator.coupling.spectral import critical_coupling
+
+        omegas = np.array([0.0, 0.5, 1.0])
         prior = UniversalPrior()
-        captured: dict[str, np.ndarray] = {}
+        default = prior.default()
+        distance = np.abs(np.arange(3)[:, np.newaxis] - np.arange(3)[np.newaxis, :])
+        decaying = default.K_base * np.exp(-default.decay_alpha * distance)
+        np.fill_diagonal(decaying, 0.0)
+        uniform = np.full((3, 3), default.K_base)
+        np.fill_diagonal(uniform, 0.0)
 
-        def fake_critical_coupling(omegas: object, knm: object) -> float:
-            captured["omegas"] = np.asarray(omegas)
-            captured["knm"] = np.asarray(knm)
-            return 1.25
+        result = prior.estimate_Kc(omegas, 3)
 
-        import scpn_phase_orchestrator.coupling.spectral as spectral
-
-        monkeypatch.setattr(spectral, "critical_coupling", fake_critical_coupling)
-
-        result = prior.estimate_Kc(np.array([0.0, 0.5, 1.0]), 3)
-
-        assert result.K_c_estimate == 1.25
-        np.testing.assert_allclose(np.diag(captured["knm"]), 0.0, atol=1e-15)
-        np.testing.assert_allclose(captured["knm"], captured["knm"].T, atol=1e-12)
-        assert np.all(captured["knm"] >= 0.0)
-        assert captured["knm"][0, 1] > captured["knm"][0, 2]
-        np.testing.assert_allclose(captured["omegas"], [0.0, 0.5, 1.0])
+        assert result.K_c_estimate == critical_coupling(omegas, decaying)
+        assert result.K_c_estimate != critical_coupling(omegas, uniform)
 
     def test_estimate_Kc_identical_omegas(self) -> None:
         prior = UniversalPrior()

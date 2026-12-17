@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-17 — the prior's K_c test uses the real critical coupling
+
+- `test_estimate_Kc_uses_the_distance_decay_prior` replaces a test that swapped `critical_coupling` for a stand-in to
+  capture the coupling matrix: it now checks that `estimate_Kc` equals the real critical coupling of the prior's
+  distance-decay chain and differs from that of a uniform chain. The zero diagonal the old test inspected does not
+  change the Laplacian's λ₂, so the result cannot depend on it.
+
 ### Fixed — 2026-12-17 — two order dependences the random-order probe found
 
 - The first random-order probe run (seed 4020331127) failed 6 of 30 034 tests in two groups, each a test leaking state
