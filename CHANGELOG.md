@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation — 2026-12-17 — stand-in runtime handles only through monkeypatch
+
+- CONTRIBUTING and the declared-state helper state that a test installs a stand-in runtime handle only through
+  `monkeypatch`: a stand-in set over an unloaded handle looks like a first load, which the shared fixture keeps.
+
 ### Changed — 2026-12-17 — a rebound runtime handle is bound back after its test
 
 - The shared test fixture also snapshots the loaded runtime handles (`__spo_runtime_handles__`) of the modules already

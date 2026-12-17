@@ -19,7 +19,8 @@ A source module that keeps state between calls declares it:
   A handle that was already loaded when the test started and that the test rebinds is
   bound back afterwards. Only modules already imported when the test starts are
   snapshotted: a module a test imports first starts unloaded, so its handles are first
-  loads.
+  loads. A stand-in set over an unloaded handle also looks like a first load, so tests
+  install stand-in handles only through ``monkeypatch``.
 
 :func:`contract_violations` reads a module's source and names every stateful
 module-level binding that neither tuple declares, and every declaration that names

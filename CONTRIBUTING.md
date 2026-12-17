@@ -296,7 +296,9 @@ A source module that keeps state between calls declares it at module level:
   Go library, a Julia module, a lazily imported plotting module). A handle a test loads
   for the first time is kept, because loading it again recompiles or reopens the same
   runtime; a handle that was already loaded and that a test rebinds is bound back after
-  the test. Install a stand-in handle with `monkeypatch` all the same.
+  the test. A test never installs a stand-in handle except through `monkeypatch`: a
+  handle set from unloaded (`None`) to a stand-in looks like a first load, which the
+  fixture keeps, so only `monkeypatch` undoes it.
 
 `tests/test_declared_module_state.py` refuses undeclared state: a module-level name
 containing `CACHE`, an empty `dict`/`list`/`set` bound at module level, an `lru_cache`
