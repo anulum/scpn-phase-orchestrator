@@ -51,6 +51,11 @@ from scpn_phase_orchestrator.adapters.mqtt_bridge import (
     MqttTag,
 )
 from scpn_phase_orchestrator.adapters.neurocore_bridge import NeurocoreBridge
+from scpn_phase_orchestrator.adapters.neurocore_decoded import (
+    DecodedCapture,
+    DecodedCaptureError,
+    read_decoded_capture,
+)
 from scpn_phase_orchestrator.adapters.neuromorphic_ir_export import (
     NeuromorphicIRGraph,
     to_nir_graph,
@@ -182,6 +187,9 @@ __all__ = [
     "MqttPhaseBridge",
     "MqttTag",
     "NeurocoreBridge",
+    "DecodedCapture",
+    "DecodedCaptureError",
+    "read_decoded_capture",
     "NeuromorphicIRGraph",
     "OpcUaBridgeConfig",
     "OpcUaPhaseBridge",

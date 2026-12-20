@@ -159,6 +159,25 @@ before producing coupling actions.
 
 ::: scpn_phase_orchestrator.adapters.neurocore_bridge
 
+### Decoded NeuroCore captures
+
+`read_decoded_capture(packet, waveform, raster)` reads one capture that
+SC-NeuroCore wrote for the `phase_decoded_1` profile of
+`scpn_neurocore.datastream.v1`: the packet as UTF-8 JSON (no byte-order mark),
+the waveform as little-endian int16 samples and the raster as 0/1 cells, both
+`[rows, channels]`. It imports no SC-NeuroCore code and models no neuron. The
+capture must declare its clock (`tick_hz`, `timestamp_origin`,
+`ticks_per_sample`, `window_stop_tick`), its channel labels and a
+`channel_to_layer` map covering every layer; a capture that leaves any of them
+out, puts a time off the integer-nanosecond grid, repeats a JSON key, uses
+`NaN` or `Infinity`, or whose byte lengths do not match its shape is refused
+with `DecodedCaptureError`. Each component is capped at 65,536 bytes and the
+raster at 32,768 cells. The result reports the half-open window in nanoseconds
+and each layer's rate as an exact `Fraction` (spikes divided by the layer's
+monitored columns and the interval), with a float view; nothing is applied.
+
+::: scpn_phase_orchestrator.adapters.neurocore_decoded
+
 ## Observability
 
 Adapters for production monitoring and tracing.

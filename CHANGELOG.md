@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-20 — a reader of decoded SC-NeuroCore captures
+
+- `scpn_phase_orchestrator.adapters.read_decoded_capture` reads a `phase_decoded_1` capture (packet JSON, int16
+  waveform, 0/1 raster) and returns its nanosecond window and each layer's exact spike rate. It requires the capture
+  to declare its clock, channel labels and channel-to-layer map, and refuses partial maps, off-grid times, repeated
+  JSON keys, non-finite tokens, wrong byte lengths and oversized components. It imports no SC-NeuroCore code and
+  models no neuron.
+
 ### Repository hygiene — 2026-12-20 — commit trailers keep their closing order
 
 - `tools/check_commit_trailers.py` requires the message to end with one paragraph of trailers in a fixed order: any

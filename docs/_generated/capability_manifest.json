@@ -4,15 +4,15 @@
     "core_engine_modules": 365,
     "domainpacks": 36,
     "github_workflows": 26,
-    "integration_modules": 36,
+    "integration_modules": 37,
     "optional_extras": 24,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 771,
+    "python_package_modules": 772,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1171
+    "test_files": 1172
   },
   "documentation": {
     "public_pages": [
@@ -775,6 +775,7 @@
       "src/scpn_phase_orchestrator/adapters/modbus_tls.py",
       "src/scpn_phase_orchestrator/adapters/mqtt_bridge.py",
       "src/scpn_phase_orchestrator/adapters/neurocore_bridge.py",
+      "src/scpn_phase_orchestrator/adapters/neurocore_decoded.py",
       "src/scpn_phase_orchestrator/adapters/neuromorphic_ir_export.py",
       "src/scpn_phase_orchestrator/adapters/opcua_bridge.py",
       "src/scpn_phase_orchestrator/adapters/openqasm_conformance.py",
@@ -1204,6 +1205,7 @@
     "src/scpn_phase_orchestrator/adapters/modbus_tls.py",
     "src/scpn_phase_orchestrator/adapters/mqtt_bridge.py",
     "src/scpn_phase_orchestrator/adapters/neurocore_bridge.py",
+    "src/scpn_phase_orchestrator/adapters/neurocore_decoded.py",
     "src/scpn_phase_orchestrator/adapters/neuromorphic_ir_export.py",
     "src/scpn_phase_orchestrator/adapters/opcua_bridge.py",
     "src/scpn_phase_orchestrator/adapters/openqasm_conformance.py",
@@ -2594,6 +2596,7 @@
       "tests/test_network_security_topology_demo.py",
       "tests/test_neural_ode.py",
       "tests/test_neurocore_bridge.py",
+      "tests/test_neurocore_decoded.py",
       "tests/test_neuromorphic_ir_export.py",
       "tests/test_neuroscience_eeg_domainpack.py",
       "tests/test_new_domainpacks.py",
