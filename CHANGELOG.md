@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene — 2026-12-20 — commit trailers keep their closing order
+
+- `tools/check_commit_trailers.py` requires the message to end with one paragraph of trailers in a fixed order: any
+  `Work-Item:` lines (`NS-<n>` with n from 1), at most one `Hooks-Verified:` stamp, exactly one vendor-neutral
+  `Seat:`, then the authorship line. Other spellings, blank lines inside the paragraph and other orders are refused.
+- The tracked `commit-msg` hook, the `commit-trailer-order` pre-commit hook and the CI `commit-messages` range check
+  run it. Every non-Dependabot commit of the last forty already follows the order. `CONTRIBUTING.md` states it.
+
 ### Changed — 2026-12-17 — `scpn-all` composes the ecosystem extras
 
 - `scpn-all` is now `scpn-phase-orchestrator[rust,quantum,plasma,fusion]` instead of repeating their four

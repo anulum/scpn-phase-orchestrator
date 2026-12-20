@@ -121,6 +121,7 @@ jobs:
             exit 0
           fi
           python tools/check_commit_authorship.py "${message_files[@]}"
+          python tools/check_commit_trailers.py "${message_files[@]}"
           for message_file in "${message_files[@]}"; do
             python tools/check_commit_subject.py --pattern "$SUBJECT_PATTERN" "$message_file"
           done

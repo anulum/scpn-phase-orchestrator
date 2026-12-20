@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — Commit trailer closing-order check
+"""Check that a commit message ends with its trailers in the fixed closing order.
+
+The message must end with one contiguous paragraph:
+``Work-Item:`` lines (zero or more), at most one ``Hooks-Verified:`` stamp, one
+``Seat:`` line, then the authorship line. A trailer key spelled in another case,
+a malformed work-item id or stamp, a blank line inside the paragraph, or any
+other order is refused. The authorship text itself is checked by
+``tools/check_commit_authorship.py``; this check reads its position only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+AUTHORSHIP_LINE = "Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)"
+ORDER = "`Work-Item:`* -> `Hooks-Verified:`? -> `Seat:` -> authorship"
+
+_WORK_ITEM_KEY = re.compile(r"^\s*work-item\s*:", re.IGNORECASE)
+_WORK_ITEM = re.compile(r"^Work-Item: [A-Z]{2,8}-[1-9][0-9]*(?:/[A-Za-z0-9._-]+)?$")
+_STAMP_KEY = re.compile(r"^\s*hooks-verified\s*:", re.IGNORECASE)
+_STAMP = re.compile(r"^Hooks-Verified: pre-commit sha256:[0-9a-f]{16}$")
+_SEAT_KEY = re.compile(r"^\s*seat\s*:", re.IGNORECASE)
+_SEAT = re.compile(r"^Seat: [A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+_VENDOR_SEAT = re.compile(
+    r"^Seat: (?:claude|codex|grok|gemini|kimi|qwen|llama)\b", re.I
+)
+
+
+def validate_commit_trailers(message: str) -> list[str]:
+    """Return every closing-order violation of one commit message.
+
+    Parameters
+    ----------
+    message : str
+        Decoded commit text; LF or CRLF line ends, a missing final newline
+        and trailing blank lines are accepted.
+
+    Returns
+    -------
+    list[str]
+        Empty for a passing message; otherwise each malformed trailer, a
+        missing or repeated ``Seat:``, a repeated stamp, and a final
+        paragraph out of order, in that order.
+    """
+    lines = message.splitlines()
+    violations: list[str] = []
+    work = [i for i, line in enumerate(lines) if _WORK_ITEM_KEY.match(line)]
+    stamps = [i for i, line in enumerate(lines) if _STAMP_KEY.match(line)]
+    seats = [i for i, line in enumerate(lines) if _SEAT_KEY.match(line)]
+    authorship = [i for i, line in enumerate(lines) if line == AUTHORSHIP_LINE]
+
+    violations += [
+        f"malformed `Work-Item:` trailer: {lines[i].strip()!r}"
+        for i in work
+        if _WORK_ITEM.fullmatch(lines[i]) is None
+    ]
+    if len(stamps) > 1:
+        violations.append("expected at most one `Hooks-Verified:` stamp")
+    violations += [
+        f"malformed `Hooks-Verified:` stamp: {lines[i].strip()!r}"
+        for i in stamps
+        if _STAMP.fullmatch(lines[i]) is None
+    ]
+    if len(seats) != 1:
+        violations.append("expected exactly one `Seat:` trailer")
+    for i in seats:
+        if _SEAT.fullmatch(lines[i]) is None:
+            violations.append(f"malformed `Seat:` trailer: {lines[i].strip()!r}")
+        elif _VENDOR_SEAT.match(lines[i]):
+            violations.append("a `Seat:` trailer must not name a vendor")
+
+    if len(seats) == 1 and len(authorship) == 1 and len(stamps) <= 1:
+        expected = [*work, *stamps, seats[0], authorship[0]]
+        start = expected[0]
+        contiguous = expected == list(range(start, start + len(expected)))
+        last = max(i for i, line in enumerate(lines) if line.strip())
+        if not contiguous or expected[-1] != last:
+            violations.append(
+                f"trailers must end the message as one paragraph in order: {ORDER}"
+            )
+    return violations
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Check every message file given by the commit hook or the CI range check.
+
+    Parameters
+    ----------
+    argv : list of str or None
+        Message file paths; ``None`` reads the process arguments.
+
+    Returns
+    -------
+    int
+        Zero when every message passes; one when any is refused or cannot be
+        read as UTF-8. Diagnostics name the file and go to stderr.
+    """
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("message_files", nargs="+", type=Path)
+    args = parser.parse_args(argv)
+    failed = False
+    for message_file in args.message_files:
+        try:
+            violations = validate_commit_trailers(
+                message_file.read_text(encoding="utf-8")
+            )
+        except (OSError, UnicodeError) as exc:
+            violations = [f"could not read UTF-8 commit message: {exc}"]
+        for violation in violations:
+            print(f"{message_file}: {violation}", file=sys.stderr)
+        failed = failed or bool(violations)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

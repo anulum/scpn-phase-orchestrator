@@ -137,6 +137,12 @@ repos:
         language: system
         stages: [commit-msg]
 
+      - id: commit-trailer-order
+        name: commit trailer closing order
+        entry: python tools/check_commit_trailers.py
+        language: system
+        stages: [commit-msg]
+
       - id: conventional-subject
         name: Conventional commit subject
         entry: python tools/check_commit_subject.py

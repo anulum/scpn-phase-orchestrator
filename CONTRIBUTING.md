@@ -192,7 +192,7 @@ git config core.hooksPath .githooks
 git config commit.template .gitmessage
 ```
 
-The `commit-msg` hook checks the project authorship trailer. The `pre-commit`
+The `commit-msg` hook checks the project authorship trailer and the closing order of the trailers. The `pre-commit`
 hook checks the staged files (Dockerfiles with `hadolint` 2.16.1 on the path), and `pre-push` runs fast outgoing-commit and
 working-tree checks. Keep the hooks enabled. Preserve any existing managed
 hook chain when configuring a maintained checkout.
@@ -212,10 +212,16 @@ Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)
 Historical `Co-Authored-By: Arcane Sapience <protoscience@anulum.li>` trailers
 are left unchanged, but the old trailer is no longer accepted for new commits.
 
+The trailers end the message as one paragraph, in this order: any `Work-Item:`
+lines, at most one `Hooks-Verified: pre-commit sha256:<16 hex>` stamp, exactly
+one `Seat:` line, then the authorship line. Trailer keys are spelled exactly so,
+and no blank line or other text separates them.
+
 The subject line follows Conventional Commits, `type(scope): summary`, where
 the type is one of build, chore, ci, docs, feat, fix, perf, refactor, revert,
 security, style or test. A plain `pre-commit install` installs the
-`check-commit-authorship` and `conventional-subject` commit-msg hooks, and the
+`check-commit-authorship`, `commit-trailer-order` and `conventional-subject`
+commit-msg hooks, and the
 CI `commit-messages` job checks every new commit in a push or pull request the
 same way.
 

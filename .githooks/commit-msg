@@ -31,3 +31,7 @@ if grep -Eq "$OLD_TRAILER_RE" "$COMMIT_MSG_FILE"; then
     } >&2
     exit 1
 fi
+
+# The closing order of the trailers: Work-Item lines, an optional
+# Hooks-Verified stamp, Seat, then the authorship line.
+python3 "$(git rev-parse --show-toplevel)/tools/check_commit_trailers.py" "$COMMIT_MSG_FILE"
