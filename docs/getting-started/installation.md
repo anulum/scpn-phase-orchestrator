@@ -80,7 +80,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `otel` | `opentelemetry-api`, `opentelemetry-sdk` | OpenTelemetry tracing adapter |
 | `plot` | `matplotlib` | Coherence plots and reporting |
 | `notebook` | `jupyter`, `nbconvert`, `matplotlib` | Notebook demos |
-| `scpn-all` | `spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion` | All SCPN ecosystem packages |
+| `scpn-all` | the `rust`, `quantum`, `plasma` and `fusion` extras (`spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion`) | All SCPN ecosystem packages |
 
 Install multiple extras:
 

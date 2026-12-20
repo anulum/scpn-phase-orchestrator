@@ -57,10 +57,31 @@ _REQUIREMENT = re.compile(
 
 
 def _extras() -> dict[str, list[str]]:
-    """Return the optional-dependency table of ``pyproject.toml``."""
+    """Return each extra's requirements, with references to sibling extras expanded.
+
+    An extra may name the project itself with other extras
+    (``scpn-phase-orchestrator[rust,quantum]``); those resolve to the named
+    extras' own requirements, as an installer resolves them.
+    """
     data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    extras: dict[str, list[str]] = data["project"]["optional-dependencies"]
-    return extras
+    project = _normalised(data["project"]["name"])
+    declared: dict[str, list[str]] = data["project"]["optional-dependencies"]
+
+    def expand(extra: str, seen: frozenset[str]) -> list[str]:
+        requirements: list[str] = []
+        for requirement in declared[extra]:
+            if _normalised(_distribution_name(requirement)) != project:
+                requirements.append(requirement)
+                continue
+            match = re.search(r"\[([^\]]*)\]", requirement)
+            assert match is not None, requirement
+            for sibling in match.group(1).split(","):
+                name = sibling.strip()
+                assert name not in seen, f"extra {name!r} refers to itself"
+                requirements.extend(expand(name, seen | {name}))
+        return requirements
+
+    return {extra: expand(extra, frozenset({extra})) for extra in declared}
 
 
 def _extras_needing_separate_products() -> dict[str, set[str]]:

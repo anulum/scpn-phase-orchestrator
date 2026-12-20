@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-17 — `scpn-all` composes the ecosystem extras
+
+- `scpn-all` is now `scpn-phase-orchestrator[rust,quantum,plasma,fusion]` instead of repeating their four
+  requirements, so each package and its floor is declared once, in its own extra. It installs the same packages as
+  before; the installation table names the four extras.
+- `uv.lock` is refreshed for that entry and now also records `pytest-randomly`, which the dev extra gained with the
+  random-order probe but the lock had not picked up.
+- The install-profile check resolves an extra that names sibling extras to their requirements, as an installer does.
+
 ### Security — 2026-12-17 — every lock file scanned against OSV
 
 - A new `OSV scan` workflow runs osv-scanner 2.7.1, verified against its published SHA-256, over every tracked lock

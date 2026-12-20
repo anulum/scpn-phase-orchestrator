@@ -1742,15 +1742,25 @@ class TestQuantumControlProviderFloor:
         requirement = f"scpn-quantum-control>={floor}"
         project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
         extras = project["project"]["optional-dependencies"]
-        for extra in ("quantum", "scpn-all"):
-            declared = [
-                item for item in extras[extra] if item.startswith("scpn-quantum-")
-            ]
-            assert declared == [requirement], extra
+        declared = [
+            item for item in extras["quantum"] if item.startswith("scpn-quantum-")
+        ]
+        assert declared == [requirement]
+        # scpn-all composes the quantum extra, so it carries the same floor.
+        assert extras["scpn-all"] == [
+            "scpn-phase-orchestrator[rust,quantum,plasma,fusion]"
+        ]
         lock = (root / "uv.lock").read_text(encoding="utf-8")
-        for extra in ("quantum", "scpn-all"):
-            entry = (
-                '{ name = "scpn-quantum-control", '
-                f'marker = "extra == \'{extra}\'", specifier = ">={floor}" }}'
+        entry = (
+            '{ name = "scpn-quantum-control", '
+            f'marker = "extra == \'quantum\'", specifier = ">={floor}" }}'
+        )
+        assert lock.count(entry) == 1
+        assert (
+            lock.count(
+                '{ name = "scpn-phase-orchestrator", '
+                'extras = ["rust", "quantum", "plasma", "fusion"], '
+                "marker = \"extra == 'scpn-all'\" }"
             )
-            assert lock.count(entry) == 1, extra
+            == 1
+        )

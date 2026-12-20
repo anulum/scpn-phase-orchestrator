@@ -53,12 +53,9 @@ server = [
 quantum = ["scpn-quantum-control>=0.9.3"]
 plasma = ["scpn-control>=0.1.0"]
 fusion = ["scpn-fusion>=4.1,<5.0"]
-scpn-all = [
-    "spo-kernel>=0.5.11",
-    "scpn-quantum-control>=0.9.3",
-    "scpn-control>=0.1.0",
-    "scpn-fusion>=4.1,<5.0",
-]
+# The ecosystem extras together; each package and its floor is declared once,
+# in its own extra.
+scpn-all = ["scpn-phase-orchestrator[rust,quantum,plasma,fusion]"]
 queuewaves = [
     "fastapi>=0.136.1,<1.0",
     "starlette>=1.3.1,<2.0",
