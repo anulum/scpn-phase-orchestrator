@@ -279,6 +279,12 @@ LOCKS: tuple[LockSpec, ...] = (
         strip_extras=True,
     ),
     _input_lock(
+        "requirements/bench-readers-lock.txt",
+        "requirements/bench-readers.in",
+        constrained=True,
+        strip_extras=True,
+    ),
+    _input_lock(
         "requirements/studio-sdk.txt",
         "requirements/studio-sdk.in",
         constrained=True,

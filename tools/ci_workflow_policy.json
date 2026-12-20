@@ -60,7 +60,8 @@
         "hodge-native-coverage",
         "ethical-cost-runtime",
         "connectome-runtime",
-        "fusion-installed-exchange"
+        "fusion-installed-exchange",
+        "bench-readers"
       ]
     },
     {
@@ -164,6 +165,7 @@
     "ethical-cost-runtime",
     "connectome-runtime",
     "fusion-installed-exchange",
+    "bench-readers",
     "cargo-audit",
     "cargo-deny",
     "rust-miri",

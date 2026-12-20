@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — bench reader tool inputs
+
+# The bench-readers CI job: the eeg and cardiac extras that tests/bench_readers
+# needs, installed on top of dev-lock.txt. Hash-pinned into
+# bench-readers-lock.txt and constrained against dev-lock.txt so shared
+# dependencies stay aligned.
+pyedflib>=0.1.42,<0.2
+wfdb>=4.3.1,<5

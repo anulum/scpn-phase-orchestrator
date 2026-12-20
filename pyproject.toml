@@ -384,6 +384,21 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# pytest's defaults, plus tests/bench_readers: the bench readers need the eeg and
+# cardiac extras, which only the bench-readers CI job installs; that job names the
+# directory explicitly, and tools/pytest_shards.py honours this list too.
+norecursedirs = [
+    "*.egg",
+    ".*",
+    "_darcs",
+    "build",
+    "CVS",
+    "dist",
+    "node_modules",
+    "venv",
+    "{arch}",
+    "bench_readers",
+]
 addopts = "-v --tb=short --benchmark-disable -p no:randomly"
 xfail_strict = true
 # wfdb 4.3.1 (the newest release, "cardiac" extra) still calls pandas methods with

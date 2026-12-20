@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1172
+    "test_files": 1175
   },
   "documentation": {
     "public_pages": [
@@ -1998,6 +1998,10 @@
       "tests/apps/queuewaves/test_pipeline.py",
       "tests/apps/queuewaves/test_server.py",
       "tests/apps/queuewaves/test_server_async.py",
+      "tests/bench_readers/conftest.py",
+      "tests/bench_readers/test_bench_edf_readers.py",
+      "tests/bench_readers/test_early_warning_leadtime_cardiac.py",
+      "tests/bench_readers/test_early_warning_leadtime_eeg.py",
       "tests/conftest.py",
       "tests/declared_state.py",
       "tests/fixtures/coverage_process_driver.py",
@@ -2088,6 +2092,7 @@
       "tests/test_basin_stability_benchmark.py",
       "tests/test_basin_stability_stability.py",
       "tests/test_bench_compare_baseline.py",
+      "tests/test_bench_readers_lane.py",
       "tests/test_benchmark_symbolic.py",
       "tests/test_benchmarks.py",
       "tests/test_bifurcation.py",
@@ -2312,9 +2317,7 @@
       "tests/test_early_warning_domain.py",
       "tests/test_early_warning_evidence.py",
       "tests/test_early_warning_leadtime.py",
-      "tests/test_early_warning_leadtime_cardiac.py",
       "tests/test_early_warning_leadtime_climate.py",
-      "tests/test_early_warning_leadtime_eeg.py",
       "tests/test_early_warning_leadtime_grid.py",
       "tests/test_early_warning_leadtime_isone.py",
       "tests/test_early_warning_leadtime_wecc.py",

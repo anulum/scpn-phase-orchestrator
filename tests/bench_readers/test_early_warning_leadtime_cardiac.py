@@ -20,7 +20,6 @@ the end-to-end ``main`` (over synthetic records) are each exercised directly.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -47,16 +46,6 @@ from scpn_phase_orchestrator.monitor.early_warning_suite import (
 )
 
 _TWO_PI = 2.0 * np.pi
-
-# The WFDB-ingestion path needs wfdb, an optional dependency declared as the
-# ``cardiac`` extra (``pip install -e .[cardiac]``). The pipeline and adapter
-# tests never touch it; only the WFDB I/O and end-to-end orchestration tests do,
-# so they are gated on its presence — the pattern the suite uses for the other
-# optional backends.
-_requires_wfdb = pytest.mark.skipif(
-    importlib.util.find_spec("wfdb") is None,
-    reason="wfdb is an optional dependency (install the 'cardiac' extra)",
-)
 
 
 # --------------------------------------------------------------------------- #
@@ -185,7 +174,6 @@ def _write_afdb_record(
     )
 
 
-@_requires_wfdb
 def test_load_wfdb_leads_reads_two_leads(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path, "rec", leads=_two_lead_tone(n_samples=2000), transitions=[(0, "(N")]
@@ -195,7 +183,6 @@ def test_load_wfdb_leads_reads_two_leads(tmp_path: Path) -> None:
     assert np.all(np.isfinite(leads))
 
 
-@_requires_wfdb
 def test_load_wfdb_leads_zeroes_gap_samples(tmp_path: Path) -> None:
     raw = _two_lead_tone(n_samples=2000)
     raw[0, 5] = np.nan
@@ -204,7 +191,6 @@ def test_load_wfdb_leads_zeroes_gap_samples(tmp_path: Path) -> None:
     assert np.all(np.isfinite(leads))
 
 
-@_requires_wfdb
 def test_load_wfdb_leads_rejects_a_wrong_rate(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -217,7 +203,6 @@ def test_load_wfdb_leads_rejects_a_wrong_rate(tmp_path: Path) -> None:
         load_wfdb_leads(tmp_path / "slow", expected_rate_hz=250.0)
 
 
-@_requires_wfdb
 def test_load_wfdb_leads_rejects_a_single_lead(tmp_path: Path) -> None:
     import wfdb
 
@@ -235,7 +220,6 @@ def test_load_wfdb_leads_rejects_a_single_lead(tmp_path: Path) -> None:
         load_wfdb_leads(tmp_path / "mono")
 
 
-@_requires_wfdb
 def test_rhythm_transitions_reads_the_annotation_stream(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -247,7 +231,6 @@ def test_rhythm_transitions_reads_the_annotation_stream(tmp_path: Path) -> None:
     assert transitions == [(0, "(N"), (1500, "(AFIB"), (2200, "(N")]
 
 
-@_requires_wfdb
 def test_afib_onsets_keeps_only_clean_baselines(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -259,7 +242,6 @@ def test_afib_onsets_keeps_only_clean_baselines(tmp_path: Path) -> None:
     assert onsets == [2500]
 
 
-@_requires_wfdb
 def test_afib_onsets_excludes_an_early_onset(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -270,7 +252,6 @@ def test_afib_onsets_excludes_an_early_onset(tmp_path: Path) -> None:
     assert afib_onsets(tmp_path / "early", min_baseline_native=2000) == []
 
 
-@_requires_wfdb
 def test_afib_onsets_ignores_an_onset_without_a_sinus_predecessor(
     tmp_path: Path,
 ) -> None:
@@ -284,7 +265,6 @@ def test_afib_onsets_ignores_an_onset_without_a_sinus_predecessor(
     assert afib_onsets(tmp_path / "opens_af", min_baseline_native=1000) == []
 
 
-@_requires_wfdb
 def test_longest_sinus_span_finds_the_widest_normal_stretch(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -296,7 +276,6 @@ def test_longest_sinus_span_finds_the_widest_normal_stretch(tmp_path: Path) -> N
     assert longest_sinus_span(tmp_path / "spans") == (1000, 5000)
 
 
-@_requires_wfdb
 def test_longest_sinus_span_keeps_the_first_widest_stretch(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -308,7 +287,6 @@ def test_longest_sinus_span_keeps_the_first_widest_stretch(tmp_path: Path) -> No
     assert longest_sinus_span(tmp_path / "first_widest") == (0, 3000)
 
 
-@_requires_wfdb
 def test_longest_sinus_span_rejects_a_record_without_sinus(tmp_path: Path) -> None:
     _write_afdb_record(
         tmp_path,
@@ -325,7 +303,6 @@ def test_longest_sinus_span_rejects_a_record_without_sinus(tmp_path: Path) -> No
 # --------------------------------------------------------------------------- #
 
 
-@_requires_wfdb
 def test_main_writes_sealed_derived_artefacts(tmp_path: Path) -> None:
     data = tmp_path / "corpus"
     data.mkdir()

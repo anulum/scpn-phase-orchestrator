@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene — 2026-12-20 — the bench reader tests run where their extras are
+
+- The 17 EDF and WFDB tests of the EEG and cardiac capstones skipped in every CI lane, because no lane installed the
+  `eeg` or `cardiac` extra. They move to `tests/bench_readers/` without their `skipif` guards, and new tests cover
+  the five bench EDF readers that had none (CAP, both CHB-MIT readers, both Sleep-EDF readers), each on an EDF file
+  written in the test.
+- A `bench-readers` CI job installs the development lock plus `requirements/bench-readers-lock.txt` (pyedflib and
+  wfdb, hash-pinned against the development lock) and runs the directory. The directory's `conftest.py` fails the
+  run if any test is skipped, so a missing extra cannot pass as a skip.
+- The default lanes leave the directory out through `norecursedirs` in pyproject, which `tools/pytest_shards.py` now
+  honours as pytest does. A drift-guard test keeps every bench reader module out of the planner's selection and in
+  the job.
+
 ### Added — 2026-12-20 — a reader of decoded SC-NeuroCore captures
 
 - `scpn_phase_orchestrator.adapters.read_decoded_capture` reads a `phase_decoded_1` capture (packet JSON, int16

@@ -845,3 +845,31 @@ jobs:
           fixture="$GITHUB_WORKSPACE/tests/fixtures/fusion_torax_review/torax_runtime_review_envelope_v1.json"
           "$GITHUB_WORKSPACE/.exchange-producer/bin/python" -I "$tool" --fixture "$fixture" --producer required
           "$GITHUB_WORKSPACE/.exchange-receiver/bin/python" -I "$tool" --fixture "$fixture" --producer absent
+
+  bench-readers:
+    # The bench EDF and WFDB readers with the eeg and cardiac extras installed.
+    # The default lanes do not collect tests/bench_readers (pyproject
+    # norecursedirs); this job names it, and refuses any skipped test, so a
+    # missing extra cannot pass as a skip.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.15"
+          cache: pip
+      - name: Install the development lock with the bench reader extras
+        run: |
+          pip install --require-hashes --no-deps -r requirements/dev-lock.txt
+          pip install --require-hashes --no-deps -r requirements/bench-readers-lock.txt
+          pip install --no-deps -e .
+      - name: Run every bench reader test, none skipped
+        # tests/bench_readers/conftest.py fails the run on any skipped test.
+        run: python -m pytest tests/bench_readers --tb=short -p no:cacheprovider -rs

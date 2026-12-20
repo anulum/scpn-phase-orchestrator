@@ -59,6 +59,22 @@ def test_discover_follows_pytest_names_and_ignore_semantics(tmp_path: Path) -> N
     assert len(discover(tmp_path, "tests", [])) == len(_NAMES)
 
 
+def test_discover_skips_directories_named_by_norecursedirs(tmp_path: Path) -> None:
+    """A directory pytest does not recurse into holds no selected module."""
+    _tree(
+        tmp_path, ["tests/test_a.py", "tests/extra/test_b.py", "tests/deep/test_c.py"]
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\nnorecursedirs = ["ex*", "venv"]\n', "utf-8"
+    )
+    assert discover(tmp_path, "tests", []) == [
+        "tests/deep/test_c.py",
+        "tests/test_a.py",
+    ]
+    (tmp_path / "pyproject.toml").write_text("[tool.ruff]\nline-length = 88\n", "utf-8")
+    assert len(discover(tmp_path, "tests", [])) == 3
+
+
 def test_discover_lists_a_name_matching_both_patterns_once(tmp_path: Path) -> None:
     """List ``test_*_test.py`` once, as pytest collects it once."""
     _tree(tmp_path, ["tests/test_cli_hil_test.py", "tests/test_a.py"])
