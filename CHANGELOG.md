@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-20 — the branch residual disposition names the current thresholds
+
+- `tools/branch_profile_residuals.json` pins the digest of `tools/coverage_guard_branch_thresholds.json`. The
+  decoded-capture reader added its 100 % floors to the thresholds without moving that pin, so the branch profile
+  guard refused every combine. The pin now names the current file; no threshold or residual changes.
+
 ### Repository hygiene — 2026-12-20 — the bench reader tests run where their extras are
 
 - The 17 EDF and WFDB tests of the EEG and cardiac capstones skipped in every CI lane, because no lane installed the
