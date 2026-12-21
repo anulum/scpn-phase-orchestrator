@@ -215,7 +215,8 @@ are left unchanged, but the old trailer is no longer accepted for new commits.
 The trailers end the message as one paragraph, in this order: any `Work-Item:`
 lines, at most one `Hooks-Verified: pre-commit sha256:<16 hex>` stamp, exactly
 one `Seat:` line, then the authorship line. Trailer keys are spelled exactly so,
-and no blank line or other text separates them.
+and no blank line or other text separates them. A blank line sets the paragraph
+apart from the subject and body.
 
 The subject line follows Conventional Commits, `type(scope): summary`, where
 the type is one of build, chore, ci, docs, feat, fix, perf, refactor, revert,

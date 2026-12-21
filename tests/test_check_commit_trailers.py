@@ -88,6 +88,26 @@ def test_any_other_closing_is_refused(
     assert reason in result.stderr
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"{SUBJECT}\n{WORK}\n{SEAT}\n{AUTHORSHIP}\n",
+        f"{SUBJECT}\n\nBody text.\n{SEAT}\n{AUTHORSHIP}\n",
+        f"{SEAT}\n{AUTHORSHIP}\n",
+        f"{SEAT}\n{AUTHORSHIP}\n\n",
+    ],
+)
+def test_the_trailer_paragraph_needs_a_blank_line_above(
+    tmp_path: Path, text: str
+) -> None:
+    """A block under the subject, joined to the body, or alone is not a paragraph."""
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_text(text)
+    result = _tool(path)
+    assert result.returncode == 1
+    assert "a blank line must separate" in result.stderr
+
+
 def test_an_unreadable_message_is_refused(tmp_path: Path) -> None:
     """A message that is not UTF-8 fails with a named diagnostic."""
     path = tmp_path / "COMMIT_EDITMSG"

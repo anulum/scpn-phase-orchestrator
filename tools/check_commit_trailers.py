@@ -7,7 +7,8 @@
 # SCPN Phase Orchestrator — Commit trailer closing-order check
 """Check that a commit message ends with its trailers in the fixed closing order.
 
-The message must end with one contiguous paragraph:
+The message must end with one contiguous paragraph, set apart from the subject
+and body by a blank line:
 ``Work-Item:`` lines (zero or more), at most one ``Hooks-Verified:`` stamp, one
 ``Seat:`` line, then the authorship line. A trailer key spelled in another case,
 a malformed work-item id or stamp, a blank line inside the paragraph, or any
@@ -87,6 +88,10 @@ def validate_commit_trailers(message: str) -> list[str]:
         if not contiguous or expected[-1] != last:
             violations.append(
                 f"trailers must end the message as one paragraph in order: {ORDER}"
+            )
+        elif start == 0 or lines[start - 1].strip():
+            violations.append(
+                "a blank line must separate the trailer paragraph from the text above"
             )
     return violations
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Repository hygiene — 2026-12-20 — the trailer paragraph stands apart
+
+- The commit trailer check also requires a blank line between the trailer paragraph and the text above it, so a block
+  placed directly under the subject or joined to the body is refused. Git itself reads trailers only from a paragraph
+  that a blank line sets apart.
+
 ### Fixed — 2026-12-20 — the branch residual disposition names the current thresholds
 
 - `tools/branch_profile_residuals.json` pins the digest of `tools/coverage_guard_branch_thresholds.json`. The
