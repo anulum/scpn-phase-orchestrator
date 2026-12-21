@@ -218,6 +218,13 @@ one `Seat:` line, then the authorship line. Trailer keys are spelled exactly so,
 and no blank line or other text separates them. A blank line sets the paragraph
 apart from the subject and body.
 
+Git reads this paragraph as trailers only when one of its keys is configured,
+because the authorship line has no `key: value` form:
+
+```bash
+git -c trailer.seat.key=Seat log -1 --format='%(trailers:only)'
+```
+
 The subject line follows Conventional Commits, `type(scope): summary`, where
 the type is one of build, chore, ci, docs, feat, fix, perf, refactor, revert,
 security, style or test. A plain `pre-commit install` installs the

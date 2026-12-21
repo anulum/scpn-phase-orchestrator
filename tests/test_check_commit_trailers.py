@@ -59,6 +59,13 @@ def _message(tmp_path: Path, trailers: list[str]) -> Path:
     return path
 
 
+def _raw(tmp_path: Path, text: str) -> Path:
+    """Write one commit message file byte for byte."""
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_bytes(text.encode())
+    return path
+
+
 def _tool(path: Path) -> subprocess.CompletedProcess[str]:
     """Run the trailer check on one message file."""
     return subprocess.run(
@@ -93,19 +100,51 @@ def test_any_other_closing_is_refused(
     [
         f"{SUBJECT}\n{WORK}\n{SEAT}\n{AUTHORSHIP}\n",
         f"{SUBJECT}\n\nBody text.\n{SEAT}\n{AUTHORSHIP}\n",
-        f"{SEAT}\n{AUTHORSHIP}\n",
-        f"{SEAT}\n{AUTHORSHIP}\n\n",
+        f"{SUBJECT}\n\u00a0\n{SEAT}\n{AUTHORSHIP}\n",
+        f"{SUBJECT}\n\f\n{SEAT}\n{AUTHORSHIP}\n",
+        f"{SUBJECT}\n\nBody\u2028\u2028\n{SEAT}\n{AUTHORSHIP}\n",
     ],
 )
 def test_the_trailer_paragraph_needs_a_blank_line_above(
     tmp_path: Path, text: str
 ) -> None:
-    """A block under the subject, joined to the body, or alone is not a paragraph."""
-    path = tmp_path / "COMMIT_EDITMSG"
-    path.write_text(text)
-    result = _tool(path)
+    """A block that Git reads as part of the text above it is refused."""
+    result = _tool(_raw(tmp_path, text))
     assert result.returncode == 1
     assert "a blank line must separate" in result.stderr
+
+
+@pytest.mark.parametrize("above", ["", "\n", "\n\n", " \t\r\n"])
+@pytest.mark.parametrize("below", ["", "\n"])
+def test_the_trailer_paragraph_needs_a_subject_above(
+    tmp_path: Path, above: str, below: str
+) -> None:
+    """Git drops leading blank lines, so such a block would become the subject."""
+    result = _tool(_raw(tmp_path, f"{above}{SEAT}\n{AUTHORSHIP}\n{below}"))
+    assert result.returncode == 1
+    assert "needs a subject above it" in result.stderr
+
+
+@pytest.mark.parametrize("separator", ["", "  ", "\t", "\r"])
+@pytest.mark.parametrize("end", ["\n", "\r\n"])
+def test_a_line_git_reads_as_blank_separates(
+    tmp_path: Path, separator: str, end: str
+) -> None:
+    """Spaces, tabs and CRs on the separating line do not join the paragraphs."""
+    text = end.join([SUBJECT, separator, SEAT, AUTHORSHIP, separator, ""])
+    result = _tool(_raw(tmp_path, text))
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_block_with_two_faults_gets_one_paragraph_finding(tmp_path: Path) -> None:
+    """A joined block in the wrong order is reported once, as out of order."""
+    path = _raw(tmp_path, f"{SUBJECT}\n{SEAT}\n{WORK}\n{AUTHORSHIP}\n")
+    result = _tool(path)
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        f"{path}: trailers must end the message as one paragraph in order: "
+        "`Work-Item:`* -> `Hooks-Verified:`? -> `Seat:` -> authorship"
+    ]
 
 
 def test_an_unreadable_message_is_refused(tmp_path: Path) -> None:

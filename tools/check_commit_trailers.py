@@ -7,13 +7,17 @@
 # SCPN Phase Orchestrator — Commit trailer closing-order check
 """Check that a commit message ends with its trailers in the fixed closing order.
 
-The message must end with one contiguous paragraph, set apart from the subject
-and body by a blank line:
+The message must end with one contiguous paragraph, below a subject and set
+apart from the text above by a blank line:
 ``Work-Item:`` lines (zero or more), at most one ``Hooks-Verified:`` stamp, one
 ``Seat:`` line, then the authorship line. A trailer key spelled in another case,
 a malformed work-item id or stamp, a blank line inside the paragraph, or any
 other order is refused. The authorship text itself is checked by
 ``tools/check_commit_authorship.py``; this check reads its position only.
+
+Lines end at LF, with an optional CR before it, and a line is blank when it
+holds only spaces, tabs and CRs. These are Git's own rules, so a paragraph here
+is a paragraph for Git.
 """
 
 from __future__ import annotations
@@ -37,6 +41,11 @@ _VENDOR_SEAT = re.compile(
 )
 
 
+def _has_text(line: str) -> bool:
+    """Tell whether Git keeps this line as text rather than as a blank line."""
+    return bool(line.strip(" \t\r"))
+
+
 def validate_commit_trailers(message: str) -> list[str]:
     """Return every closing-order violation of one commit message.
 
@@ -50,10 +59,11 @@ def validate_commit_trailers(message: str) -> list[str]:
     -------
     list[str]
         Empty for a passing message; otherwise each malformed trailer, a
-        missing or repeated ``Seat:``, a repeated stamp, and a final
-        paragraph out of order, in that order.
+        missing or repeated ``Seat:``, a repeated stamp, and one finding on
+        the final paragraph: out of order, without a subject above it, or
+        joined to the text above it.
     """
-    lines = message.splitlines()
+    lines = [line.removesuffix("\r") for line in message.split("\n")]
     violations: list[str] = []
     work = [i for i, line in enumerate(lines) if _WORK_ITEM_KEY.match(line)]
     stamps = [i for i, line in enumerate(lines) if _STAMP_KEY.match(line)]
@@ -84,12 +94,14 @@ def validate_commit_trailers(message: str) -> list[str]:
         expected = [*work, *stamps, seats[0], authorship[0]]
         start = expected[0]
         contiguous = expected == list(range(start, start + len(expected)))
-        last = max(i for i, line in enumerate(lines) if line.strip())
+        last = max(i for i, line in enumerate(lines) if _has_text(line))
         if not contiguous or expected[-1] != last:
             violations.append(
                 f"trailers must end the message as one paragraph in order: {ORDER}"
             )
-        elif start == 0 or lines[start - 1].strip():
+        elif not any(_has_text(line) for line in lines[:start]):
+            violations.append("the trailer paragraph needs a subject above it")
+        elif _has_text(lines[start - 1]):
             violations.append(
                 "a blank line must separate the trailer paragraph from the text above"
             )
@@ -117,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     for message_file in args.message_files:
         try:
             violations = validate_commit_trailers(
-                message_file.read_text(encoding="utf-8")
+                message_file.read_bytes().decode("utf-8")
             )
         except (OSError, UnicodeError) as exc:
             violations = [f"could not read UTF-8 commit message: {exc}"]

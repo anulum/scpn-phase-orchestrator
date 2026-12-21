@@ -24,8 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Repository hygiene — 2026-12-20 — the trailer paragraph stands apart
 
 - The commit trailer check also requires a blank line between the trailer paragraph and the text above it, so a block
-  placed directly under the subject or joined to the body is refused. Git itself reads trailers only from a paragraph
-  that a blank line sets apart.
+  placed directly under the subject or joined to the body is refused, and so is a message without a subject above the
+  block. Lines and blank lines are read by Git's own rules.
+- `git interpret-trailers` and `%(trailers)` still return nothing for these messages by default, because the authorship
+  line has no `key: value` form. `CONTRIBUTING.md` gives the setting that makes Git read them.
 
 ### Fixed — 2026-12-20 — the branch residual disposition names the current thresholds
 
