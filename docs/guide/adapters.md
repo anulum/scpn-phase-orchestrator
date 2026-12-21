@@ -46,6 +46,31 @@ state = bridge.import_snapshot({"phases": phases_array, "regime": "NOMINAL"})
 omegas = bridge.import_plasma_omega(n_osc_per_layer=1)
 ```
 
+To run a scpn-control `KnmSpec` in the UPDE engine with the same phase
+velocities, import its layer matrix, lags and driver gain together with the
+natural frequencies, then pass the returned values on:
+
+```python
+imported = PlasmaControlBridge.import_layer_coupling(
+    spec.K,
+    n_osc_per_layer=[len(layer) for layer in omega_layers],
+    omega=np.concatenate(omega_layers),
+    alpha=spec.alpha,
+    zeta=spec.zeta,
+)
+phases = engine.step(
+    phases,
+    imported.omega,
+    imported.coupling.knm,
+    imported.zeta,
+    psi_driver,
+    imported.coupling.alpha,
+)
+```
+
+Use `imported.omega`, not the original frequencies: it includes the constant
+drift that a phase lag inside a layer causes.
+
 ### QuantumControlBridge
 
 Interface to [scpn-quantum-control](https://github.com/anulum/scpn-quantum-control).

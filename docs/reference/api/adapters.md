@@ -83,6 +83,24 @@ Greenwald ratios, and non-positive safety-factor minima. This keeps the
 Kronecker-expanded `K_nm` graph off-diagonal and prevents placeholder
 phase-state exports from entering downstream review paths.
 
+`PlasmaControlBridge.import_layer_coupling` imports a scpn-control `KnmSpec`
+instead. scpn-control couples layers through their order parameters, and its
+layer diagonal is the synchronising coupling inside each layer, so that diagonal
+is accepted. With source layer `n` of size `N_n` and target layer `m`, every
+oscillator `i` in `m` and `j` in `n` receive
+
+- `knm[i, j] = gain * K[n, m] / N_n`,
+- `alpha[i, j] = alpha_layer[n, m]`.
+
+This is the same phase velocity written as a sum over oscillators. The own term
+of each oscillator is the constant `-gain * K[m, m] * sin(alpha[m, m]) / N_m`.
+The engine keeps a zero coupling diagonal, so the import returns natural
+frequencies that already contain it, and reports it as `omega_offset`.
+
+The match holds for `pac_gamma = 0`, because phase-amplitude gating depends on
+the running order parameters. It also needs one driver gain for all layers; an
+import with different gains is refused.
+
 ::: scpn_phase_orchestrator.adapters.plasma_control_bridge
 
 ### Quantum Control Bridge

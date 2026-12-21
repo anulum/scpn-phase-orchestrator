@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-21 — scpn-control's layer coupling runs in the UPDE engine
+
+- `PlasmaControlBridge.import_layer_coupling` turns a scpn-control `KnmSpec` (layer matrix, lags, driver gain) and
+  the natural frequencies into an oscillator coupling with the same phase velocities, for any layer count and any
+  layer sizes. It accepts the layer diagonal, which `import_knm_spec` refuses, because there it is the coupling
+  inside a layer. The constant own term goes into the returned frequencies, so the engine's zero-diagonal rule
+  holds. Phase-amplitude gating and different driver gains per layer have no equivalent; different gains are refused.
+
 ### Repository hygiene — 2026-12-20 — the trailer paragraph stands apart
 
 - The commit trailer check also requires a blank line between the trailer paragraph and the text above it, so a block

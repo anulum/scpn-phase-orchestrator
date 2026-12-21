@@ -13,10 +13,16 @@ frequencies, Lyapunov verdicts, and proposed control action dictionaries into
 SPO-compatible data structures under strict finite-shape validation. It also
 checks local plasma invariants for review. The adapter performs no live plasma
 actuation and does not require ``scpn-control`` to be installed.
+
+``import_layer_coupling`` carries scpn-control's layer mean-field model over to
+an oscillator matrix with the same phase velocities, so the UPDE engine can run
+a ``KnmSpec`` without scpn-control.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from math import isfinite
 from numbers import Integral, Real
 from typing import Any, TypeAlias
@@ -28,7 +34,7 @@ from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator.coupling.knm import CouplingState
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
-__all__ = ["PlasmaControlBridge"]
+__all__ = ["LayerCouplingImport", "PlasmaControlBridge"]
 
 TWO_PI = 2.0 * np.pi
 
@@ -123,6 +129,53 @@ def _validate_positive_or_zero_int(value: object, *, name: str) -> int:
     return int(value)
 
 
+def _oscillators_per_layer(value: object, *, n_layers: int) -> list[int]:
+    """Return one positive oscillator count per layer, else raise."""
+    if isinstance(value, Integral):
+        return [_validate_positive_int(value, name="n_osc_per_layer")] * n_layers
+    if not isinstance(value, Sequence) or len(value) != n_layers:
+        raise ValueError(
+            "n_osc_per_layer must be a positive integer or a sequence with one "
+            f"size for each of the {n_layers} layers"
+        )
+    return [_validate_positive_int(size, name="n_osc_per_layer") for size in value]
+
+
+def _uniform_driver_gain(value: object, *, n_layers: int) -> float:
+    """Return the one driver gain shared by every layer, else raise."""
+    zeta = _finite_array(value, name="zeta")
+    if zeta.shape not in {(), (n_layers,)}:
+        raise ValueError(f"zeta must be a scalar or have shape ({n_layers},)")
+    gains = np.unique(zeta)
+    if gains.size != 1:
+        raise ValueError("zeta must be uniform: the engine drives every layer alike")
+    return _finite_non_negative_real(float(gains[0]), name="zeta")
+
+
+@dataclass(frozen=True)
+class LayerCouplingImport:
+    """A layer mean-field model expressed for the UPDE engine.
+
+    Attributes
+    ----------
+    coupling : CouplingState
+        Oscillator coupling and phase lags, both with a zero diagonal.
+    omega : FloatArray
+        Natural frequencies to pass to the engine, in oscillator order. They
+        already contain ``omega_offset``.
+    omega_offset : FloatArray
+        The constant drift each oscillator receives from its own term in the
+        layer mean field, ``omega`` minus the caller's frequencies.
+    zeta : float
+        Uniform global-driver gain to pass to the engine.
+    """
+
+    coupling: CouplingState
+    omega: FloatArray
+    omega_offset: FloatArray
+    zeta: float
+
+
 class PlasmaControlBridge:
     """Adapter between scpn-control plasma telemetry and phase-orchestrator types.
 
@@ -191,6 +244,114 @@ class PlasmaControlBridge:
             knm=knm,
             alpha=np.zeros((n_total, n_total), dtype=np.float64),
             active_template="plasma_import",
+        )
+
+    @staticmethod
+    def import_layer_coupling(
+        layer_coupling: object,
+        *,
+        n_osc_per_layer: int | Sequence[int],
+        omega: object,
+        alpha: object | None = None,
+        gain: float = 1.0,
+        zeta: object | None = None,
+    ) -> LayerCouplingImport:
+        """Express scpn-control's layer mean-field model for the UPDE engine.
+
+        scpn-control couples layers through their order parameters
+        ``R_n exp(i psi_n)``. Oscillator ``i`` of layer ``m`` moves with
+        ``omega_i + gain * sum_n K[n, m] R_n sin(psi_n - theta_i - alpha[n, m])
+        + zeta sin(Psi - theta_i)``, where ``K[n, m]`` couples source layer
+        ``n`` to target layer ``m`` and ``K[m, m]`` synchronises the layer
+        itself. An order parameter is the mean over the ``N_n`` oscillators of
+        its layer, so the same velocity is a sum over oscillators ``j`` with
+        ``knm[i, j] = gain * K[n, m] / N_n`` and lag ``alpha[n, m]``.
+
+        The term ``j = i`` is the constant
+        ``-gain * K[m, m] * sin(alpha[m, m]) / N_m``. The engine requires a zero
+        coupling diagonal, so that constant is added to the natural frequency
+        instead.
+
+        Two scpn-control options have no equivalent here. Phase-amplitude gating
+        (``pac_gamma``) makes the coupling depend on the running order
+        parameters, so the result matches a step with ``pac_gamma = 0`` only.
+        Different driver gains per layer are refused, because the engine has one
+        gain. The driver phase ``Psi`` is the engine's ``psi`` argument.
+
+        Parameters
+        ----------
+        layer_coupling : object
+            Non-negative ``(L, L)`` matrix indexed ``[source, target]``. The
+            layer count is taken from it and is not limited by ``n_layers``.
+        n_osc_per_layer : int or sequence of int
+            Oscillators in every layer, or one positive size per layer.
+        omega : object
+            Natural frequencies of all oscillators, layer after layer.
+        alpha : object, optional
+            ``(L, L)`` phase lags in radians indexed as ``layer_coupling``;
+            zero when omitted.
+        gain : float
+            Factor on every coupling term, scpn-control's ``actuation_gain``.
+        zeta : object, optional
+            Global-driver gain, a scalar or one equal value per layer; zero when
+            omitted.
+
+        Returns
+        -------
+        LayerCouplingImport
+            The oscillator coupling, adjusted frequencies and driver gain.
+
+        Raises
+        ------
+        ValueError
+            If a shape, size or value is invalid, the layers have different
+            driver gains, or the scaled coupling is not finite.
+        """
+        matrix = _finite_array(layer_coupling, name="layer coupling")
+        if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1] or not matrix.size:
+            raise ValueError(
+                f"layer coupling must be a non-empty square matrix, got {matrix.shape}"
+            )
+        if np.any(matrix < 0.0):
+            raise ValueError("layer coupling must be non-negative")
+        n_layers = matrix.shape[0]
+        sizes = _oscillators_per_layer(n_osc_per_layer, n_layers=n_layers)
+        lags = np.zeros_like(matrix)
+        if alpha is not None:
+            lags = _finite_array(alpha, name="alpha")
+            if lags.shape != matrix.shape:
+                raise ValueError(f"alpha shape {lags.shape} must be {matrix.shape}")
+        frequencies = _finite_array(omega, name="omega")
+        if frequencies.shape != (sum(sizes),):
+            raise ValueError(
+                f"omega shape {frequencies.shape} must be ({sum(sizes)},), one "
+                "frequency per oscillator"
+            )
+        driver_gain = (
+            0.0 if zeta is None else _uniform_driver_gain(zeta, n_layers=n_layers)
+        )
+
+        with np.errstate(over="ignore"):
+            per_source = _finite_real(gain, name="gain") * matrix.T / np.array(sizes)
+        if not np.all(np.isfinite(per_source)):
+            raise ValueError("gain times layer coupling must be finite")
+        layer = np.repeat(np.arange(n_layers), sizes)
+        block = np.ix_(layer, layer)
+        knm = per_source[block]
+        phase_lags = lags.T[block]
+        offset = -np.diag(knm) * np.sin(np.diag(phase_lags))
+        np.fill_diagonal(knm, 0.0)
+        np.fill_diagonal(phase_lags, 0.0)
+
+        return LayerCouplingImport(
+            coupling=CouplingState(
+                knm=knm,
+                alpha=phase_lags,
+                active_template="plasma_layer_mean_field",
+            ),
+            omega=frequencies + offset,
+            omega_offset=offset,
+            zeta=driver_gain,
         )
 
     def import_plasma_omega(self, n_osc_per_layer: int = 1) -> FloatArray:

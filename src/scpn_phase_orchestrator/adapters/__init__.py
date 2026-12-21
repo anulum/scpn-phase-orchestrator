@@ -70,7 +70,10 @@ from scpn_phase_orchestrator.adapters.openqasm_conformance import (
     OpenQasm3ConformanceReport,
     check_openqasm3,
 )
-from scpn_phase_orchestrator.adapters.plasma_control_bridge import PlasmaControlBridge
+from scpn_phase_orchestrator.adapters.plasma_control_bridge import (
+    LayerCouplingImport,
+    PlasmaControlBridge,
+)
 from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 from scpn_phase_orchestrator.adapters.quantum_control_bridge import (
     QuantumControlBridge,
@@ -197,6 +200,7 @@ __all__ = [
     "OpenQasm3ConformanceReport",
     "PhasorBinding",
     "PhasorUnit",
+    "LayerCouplingImport",
     "PlasmaControlBridge",
     "PmuConfiguration",
     "PmuMeasurement",
