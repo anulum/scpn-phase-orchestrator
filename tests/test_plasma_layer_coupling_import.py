@@ -26,6 +26,8 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator.adapters import LayerCouplingImport, PlasmaControlBridge
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 
+pytestmark = pytest.mark.filterwarnings("error")
+
 FloatArray = NDArray[np.float64]
 _R = TypeVar("_R")
 
@@ -132,8 +134,9 @@ def test_without_lags_the_frequencies_are_unchanged() -> None:
     "sizes", [[1], [5], [1, 3], [2, 2, 2], [4, 1, 7], [1 + m % 4 for m in range(16)]]
 )
 @pytest.mark.parametrize("lagged", [False, True])
+@pytest.mark.parametrize("gain", [1.3, -0.7])
 def test_one_engine_step_equals_the_layer_mean_field(
-    sizes: list[int], lagged: bool
+    sizes: list[int], lagged: bool, gain: float
 ) -> None:
     """The engine reproduces the layer equation, driver included, to 1e-12."""
     rng = np.random.default_rng(len(sizes) * 100 + sum(sizes))
@@ -147,11 +150,11 @@ def test_one_engine_step_equals_the_layer_mean_field(
         n_osc_per_layer=sizes,
         omega=omega,
         alpha=lags,
-        gain=1.3,
+        gain=gain,
         zeta=np.full(n_layers, 0.4),
     )
     expected = theta + _mean_field_velocity(
-        theta, omega, coupling, lags, sizes, gain=1.3, zeta=0.4, psi=0.8
+        theta, omega, coupling, lags, sizes, gain=gain, zeta=0.4, psi=0.8
     )
     assert _phase_error(_engine_step(imported, theta, psi=0.8), expected) <= 1e-12
 
@@ -183,17 +186,69 @@ def test_uncoupled_layers_are_a_valid_model() -> None:
     np.testing.assert_array_equal(imported.omega, OMEGA2)
 
 
-def test_an_integer_size_applies_to_every_layer() -> None:
+@pytest.mark.parametrize("each", [(2, 2, 2), np.array([2, 2, 2])])
+def test_an_integer_size_applies_to_every_layer(
+    each: tuple[int, ...] | NDArray[np.int64],
+) -> None:
     """One integer and the same size written for each layer agree."""
     omega = np.arange(6.0)
     matrix = np.full((3, 3), 0.5)
     one = PlasmaControlBridge.import_layer_coupling(
         matrix, n_osc_per_layer=2, omega=omega
     )
-    each = PlasmaControlBridge.import_layer_coupling(
-        matrix, n_osc_per_layer=(2, 2, 2), omega=omega
+    listed = PlasmaControlBridge.import_layer_coupling(
+        matrix, n_osc_per_layer=each, omega=omega
     )
-    np.testing.assert_array_equal(one.coupling.knm, each.coupling.knm)
+    np.testing.assert_array_equal(one.coupling.knm, listed.coupling.knm)
+
+
+def test_a_mean_field_driver_phase_is_recomputed_at_every_step() -> None:
+    """The documented rule follows ``global_mean_field``; a constant does not."""
+    omega = np.array([1.0, 1.4, -0.6, 0.3])
+    imported = PlasmaControlBridge.import_layer_coupling(
+        K2, n_osc_per_layer=SIZES2, omega=omega, alpha=LAG2, zeta=0.8
+    )
+    engine = UPDEEngine(4, dt=0.01, method="euler")
+    start = np.array([0.1, 1.0, 2.5, 4.0])
+
+    def mean_field(theta: FloatArray) -> float:
+        """Return the angle of the sum of the layers' order parameters."""
+        order = [np.mean(np.exp(1j * theta[:1])), np.mean(np.exp(1j * theta[1:]))]
+        return float(np.angle(sum(order)))
+
+    layered, renewed, constant = start.copy(), start.copy(), start.copy()
+    for _ in range(300):
+        layered = layered + 0.01 * _mean_field_velocity(
+            layered, omega, K2, LAG2, SIZES2, 1.0, 0.8, mean_field(layered)
+        )
+        renewed, constant = (
+            engine.step(
+                theta,
+                imported.omega,
+                imported.coupling.knm,
+                imported.zeta,
+                psi,
+                imported.coupling.alpha,
+            )
+            for theta, psi in (
+                (renewed, mean_field(renewed)),
+                (constant, mean_field(start)),
+            )
+        )
+    assert _phase_error(renewed, layered) <= 1e-11
+    assert _phase_error(constant, layered) > 0.05
+
+
+def test_imports_compare_by_identity() -> None:
+    """Comparing two imports gives an answer instead of an array error."""
+    one, other = (
+        PlasmaControlBridge.import_layer_coupling(
+            K2, n_osc_per_layer=SIZES2, omega=OMEGA2
+        )
+        for _ in range(2)
+    )
+    assert one == one
+    assert one != other
 
 
 def test_the_inputs_are_not_changed_or_shared() -> None:
@@ -233,7 +288,11 @@ def test_a_uniform_driver_gain_is_returned(zeta: object) -> None:
         ({"n_osc_per_layer": 0}, "n_osc_per_layer"),
         ({"n_osc_per_layer": True}, "n_osc_per_layer"),
         ({"n_osc_per_layer": 2.0}, "n_osc_per_layer"),
-        ({"n_osc_per_layer": "13"}, "n_osc_per_layer"),
+        ({"n_osc_per_layer": "13"}, "each of the 2 layers"),
+        ({"n_osc_per_layer": b"\x01\x03"}, "each of the 2 layers"),
+        ({"n_osc_per_layer": np.array([[1, 3]])}, "each of the 2 layers"),
+        ({"n_osc_per_layer": np.array([1.0, 3.0])}, "n_osc_per_layer"),
+        ({"n_osc_per_layer": np.array([True, True])}, "n_osc_per_layer"),
         ({"n_osc_per_layer": [4]}, "each of the 2 layers"),
         ({"n_osc_per_layer": [4, 0]}, "n_osc_per_layer"),
         ({"n_osc_per_layer": [1, 2]}, "omega shape"),
@@ -244,6 +303,15 @@ def test_a_uniform_driver_gain_is_returned(zeta: object) -> None:
         ({"gain": np.inf}, "gain"),
         ({"gain": True}, "gain"),
         ({"gain": 1e308, "layer_coupling": np.full((2, 2), 1e10)}, "gain times"),
+        (
+            {
+                "layer_coupling": [[1.7e308]],
+                "alpha": [[-np.pi / 2]],
+                "n_osc_per_layer": 1,
+                "omega": [1.7e308],
+            },
+            "omega plus the own coupling term",
+        ),
         ({"zeta": [0.1, 0.2]}, "uniform"),
         ({"zeta": [0.1, 0.1, 0.1]}, "zeta must be a scalar"),
         ({"zeta": -0.1}, "zeta must be non-negative"),

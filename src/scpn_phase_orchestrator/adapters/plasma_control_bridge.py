@@ -133,7 +133,13 @@ def _oscillators_per_layer(value: object, *, n_layers: int) -> list[int]:
     """Return one positive oscillator count per layer, else raise."""
     if isinstance(value, Integral):
         return [_validate_positive_int(value, name="n_osc_per_layer")] * n_layers
-    if not isinstance(value, Sequence) or len(value) != n_layers:
+    if isinstance(value, np.ndarray):
+        value = value.tolist()
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, (str, bytes))
+        or len(value) != n_layers
+    ):
         raise ValueError(
             "n_osc_per_layer must be a positive integer or a sequence with one "
             f"size for each of the {n_layers} layers"
@@ -152,9 +158,12 @@ def _uniform_driver_gain(value: object, *, n_layers: int) -> float:
     return _finite_non_negative_real(float(gains[0]), name="zeta")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class LayerCouplingImport:
     """A layer mean-field model expressed for the UPDE engine.
+
+    Two imports compare equal only when they are the same object; compare their
+    arrays to compare models.
 
     Attributes
     ----------
@@ -250,7 +259,7 @@ class PlasmaControlBridge:
     def import_layer_coupling(
         layer_coupling: object,
         *,
-        n_osc_per_layer: int | Sequence[int],
+        n_osc_per_layer: int | Sequence[int] | NDArray[np.integer[Any]],
         omega: object,
         alpha: object | None = None,
         gain: float = 1.0,
@@ -276,14 +285,17 @@ class PlasmaControlBridge:
         (``pac_gamma``) makes the coupling depend on the running order
         parameters, so the result matches a step with ``pac_gamma = 0`` only.
         Different driver gains per layer are refused, because the engine has one
-        gain. The driver phase ``Psi`` is the engine's ``psi`` argument.
+        gain. The driver phase ``Psi`` is the engine's ``psi`` argument. With
+        scpn-control's ``psi_mode="global_mean_field"`` it changes at every
+        step: compute ``Psi = angle(sum_n R_n exp(i psi_n))`` again from the
+        current phases before each engine step.
 
         Parameters
         ----------
         layer_coupling : object
             Non-negative ``(L, L)`` matrix indexed ``[source, target]``. The
             layer count is taken from it and is not limited by ``n_layers``.
-        n_osc_per_layer : int or sequence of int
+        n_osc_per_layer : int, sequence of int or integer array
             Oscillators in every layer, or one positive size per layer.
         omega : object
             Natural frequencies of all oscillators, layer after layer.
@@ -291,7 +303,8 @@ class PlasmaControlBridge:
             ``(L, L)`` phase lags in radians indexed as ``layer_coupling``;
             zero when omitted.
         gain : float
-            Factor on every coupling term, scpn-control's ``actuation_gain``.
+            Factor on every coupling term, scpn-control's ``actuation_gain``; it
+            may be negative.
         zeta : object, optional
             Global-driver gain, a scalar or one equal value per layer; zero when
             omitted.
@@ -305,7 +318,8 @@ class PlasmaControlBridge:
         ------
         ValueError
             If a shape, size or value is invalid, the layers have different
-            driver gains, or the scaled coupling is not finite.
+            driver gains, or the scaled coupling or an adjusted frequency is
+            not finite.
         """
         matrix = _finite_array(layer_coupling, name="layer coupling")
         if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1] or not matrix.size:
@@ -340,6 +354,10 @@ class PlasmaControlBridge:
         knm = per_source[block]
         phase_lags = lags.T[block]
         offset = -np.diag(knm) * np.sin(np.diag(phase_lags))
+        with np.errstate(over="ignore"):
+            adjusted = frequencies + offset
+        if not np.all(np.isfinite(adjusted)):
+            raise ValueError("omega plus the own coupling term must be finite")
         np.fill_diagonal(knm, 0.0)
         np.fill_diagonal(phase_lags, 0.0)
 
@@ -349,7 +367,7 @@ class PlasmaControlBridge:
                 alpha=phase_lags,
                 active_template="plasma_layer_mean_field",
             ),
-            omega=frequencies + offset,
+            omega=adjusted,
             omega_offset=offset,
             zeta=driver_gain,
         )

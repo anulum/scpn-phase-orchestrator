@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   layer sizes. It accepts the layer diagonal, which `import_knm_spec` refuses, because there it is the coupling
   inside a layer. The constant own term goes into the returned frequencies, so the engine's zero-diagonal rule
   holds. Phase-amplitude gating and different driver gains per layer have no equivalent; different gains are refused.
+  With scpn-control's `global_mean_field` driver the caller computes `psi` again before every step.
 
 ### Fixed — 2026-12-21 — commits written in an editor pass the trailer hook
 

@@ -71,6 +71,11 @@ phases = engine.step(
 Use `imported.omega`, not the original frequencies: it includes the constant
 drift that a phase lag inside a layer causes.
 
+`psi_driver` is the driver phase of scpn-control's `psi_mode="external"`. With
+`psi_mode="global_mean_field"` that phase follows the layers, so compute it
+again from the current phases before every step, as the angle of the sum of the
+layers' order parameters. A constant value drifts away from scpn-control.
+
 ### QuantumControlBridge
 
 Interface to [scpn-quantum-control](https://github.com/anulum/scpn-quantum-control).
