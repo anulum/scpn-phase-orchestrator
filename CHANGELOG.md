@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   inside a layer. The constant own term goes into the returned frequencies, so the engine's zero-diagonal rule
   holds. Phase-amplitude gating and different driver gains per layer have no equivalent; different gains are refused.
 
+### Fixed — 2026-12-21 — commits written in an editor pass the trailer hook
+
+- The `commit-msg` hook refused every message written through `git commit` with an editor, because Git's comment lines
+  still stood below the trailers. The hook now checks the text Git will keep: comment lines and the `--verbose` diff
+  are dropped when an editor ran. The CI range check still reads the stored message as it is.
+
 ### Repository hygiene — 2026-12-20 — the trailer paragraph stands apart
 
 - The commit trailer check also requires a blank line between the trailer paragraph and the text above it, so a block

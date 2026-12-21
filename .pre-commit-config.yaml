@@ -139,7 +139,7 @@ repos:
 
       - id: commit-trailer-order
         name: commit trailer closing order
-        entry: python tools/check_commit_trailers.py
+        entry: python tools/check_commit_trailers.py --commit-hook
         language: system
         stages: [commit-msg]
 

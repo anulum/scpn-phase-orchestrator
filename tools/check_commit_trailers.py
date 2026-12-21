@@ -23,7 +23,9 @@ is a paragraph for Git.
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -39,6 +41,22 @@ _SEAT = re.compile(r"^Seat: [A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _VENDOR_SEAT = re.compile(
     r"^Seat: (?:claude|codex|grok|gemini|kimi|qwen|llama)\b", re.I
 )
+_SCISSORS = re.compile(rb"^\S+ -{24} >8 -{24}$", re.MULTILINE)
+
+
+def _text_git_keeps(data: bytes) -> bytes:
+    """Clean a commit-msg hook file as Git does right after the hook.
+
+    When an editor ran, the file still holds Git's comment lines and, with
+    ``git commit --verbose``, the diff below the scissors line. Git sets
+    ``GIT_EDITOR=:`` for the hook when no editor ran; comment lines are then
+    part of the message. ``commit.cleanup`` and ``--cleanup`` are not read.
+    """
+    command = ["git", "stripspace"]
+    if os.environ.get("GIT_EDITOR") != ":":
+        data = _SCISSORS.split(data)[0]
+        command.append("--strip-comments")
+    return subprocess.run(command, input=data, capture_output=True, check=True).stdout
 
 
 def _has_text(line: str) -> bool:
@@ -114,25 +132,36 @@ def main(argv: list[str] | None = None) -> int:
     Parameters
     ----------
     argv : list of str or None
-        Message file paths; ``None`` reads the process arguments.
+        Message file paths, with ``--commit-hook`` when Git has not cleaned
+        them yet; ``None`` reads the process arguments.
 
     Returns
     -------
     int
-        Zero when every message passes; one when any is refused or cannot be
-        read as UTF-8. Diagnostics name the file and go to stderr.
+        Zero when every message passes; one when any is refused, cannot be
+        read as UTF-8 or cannot be cleaned by Git. Diagnostics name the file
+        and go to stderr.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--commit-hook",
+        action="store_true",
+        help="read the files as the commit-msg hook gets them, before Git cleans them",
+    )
     parser.add_argument("message_files", nargs="+", type=Path)
     args = parser.parse_args(argv)
     failed = False
     for message_file in args.message_files:
         try:
-            violations = validate_commit_trailers(
-                message_file.read_bytes().decode("utf-8")
-            )
+            data = message_file.read_bytes()
+            if args.commit_hook:
+                data = _text_git_keeps(data)
+            violations = validate_commit_trailers(data.decode("utf-8"))
         except (OSError, UnicodeError) as exc:
             violations = [f"could not read UTF-8 commit message: {exc}"]
+        except subprocess.CalledProcessError as exc:
+            reason = exc.stderr.decode("utf-8", "replace").strip()
+            violations = [f"git could not clean the commit message: {reason}"]
         for violation in violations:
             print(f"{message_file}: {violation}", file=sys.stderr)
         failed = failed or bool(violations)
