@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-21 — patched parse5 in the studio web lock
+
+- `studio-web` moves the transitive `parse5` 8.0.1 → 8.1.1 (GHSA-wp8c-jm64-5g84, high: denial of service through
+  low-surrogate pairing) and with it `entities` 8.0.0 → 9.0.0. Only jsdom, the test environment, uses them. A floor in
+  `pnpm-workspace.yaml` keeps the patched line.
+
 ### Added — 2026-12-21 — scpn-control's layer coupling runs in the UPDE engine
 
 - `PlasmaControlBridge.import_layer_coupling` turns a scpn-control `KnmSpec` (layer matrix, lags, driver gain) and
