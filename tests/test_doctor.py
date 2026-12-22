@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import shutil
 import sys
 import tomllib
@@ -362,10 +363,19 @@ class TestRunDiagnostics:
         report = run_environment_diagnostics()
         names = {c.name for c in report.checks}
         assert "python" in names
-        assert {"numpy", "scipy", "pyyaml", "click", "protobuf", "urllib3"} <= names
+        assert "numpy" in names
         # Backends and a representative optional extra are probed.
         assert {"rust", "julia", "go", "mojo"} <= names
         assert "jax" in names
+
+    def test_every_declared_core_dependency_is_checked_as_required(self) -> None:
+        """The core checks and the dependencies in pyproject name the same packages."""
+        path = Path(__file__).resolve().parents[1] / "pyproject.toml"
+        project = tomllib.loads(path.read_text(encoding="utf-8"))["project"]
+        declared = {re.split(r"[<>=]", line)[0] for line in project["dependencies"]}
+        report = run_environment_diagnostics()
+        required = {check.name for check in report.checks if check.required}
+        assert required == declared | {"python"}
 
     def test_core_present_in_test_env(self) -> None:
         # The test environment installs the core dependencies, so the report

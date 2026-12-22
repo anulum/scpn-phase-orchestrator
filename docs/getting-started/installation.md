@@ -19,7 +19,7 @@ pip install scpn-phase-orchestrator
 ```
 
 Requires Python 3.11–3.13. Core dependencies: `numpy`, `scipy`, `pyyaml`,
-`click`, `protobuf`, and `urllib3`.
+`click`, `jsonschema`, `protobuf`, and `urllib3`.
 
 After installing, confirm the environment is ready:
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-22 — `spo doctor` checks every required dependency
+
+- `spo doctor` did not check `jsonschema`, a required dependency, and reported an environment without it as ready.
+  Its documentation also said that SPO imports `urllib3`; SPO only declares it, as a security floor.
+
 ### Security — 2026-12-22 — patched docutils in the locks
 
 - `docutils` moves 0.23 → 0.23.2 (GHSA-c3cf-rq9c-2hg9, high: TeX injection through image addresses; GHSA-v94f-35v7-v735,

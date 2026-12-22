@@ -14,8 +14,9 @@ usable right now?* It probes three layers without importing heavy optional
 packages or touching the network:
 
 * the interpreter version against the packaged ``requires-python`` window;
-* the mandatory runtime dependencies (NumPy, SciPy, PyYAML, Click, protobuf,
-  urllib3) that the core engine imports unconditionally;
+* the mandatory runtime dependencies of the package metadata: NumPy, SciPy,
+  PyYAML, Click, jsonschema and protobuf, which the package imports, and
+  urllib3, which it declares as a security floor and does not import;
 * the optional native compute backends (Rust ``spo_kernel``, Julia
   ``juliacall``, the Go toolchain/shared libraries, the Mojo toolchain) and the
   optional feature extras (``nn``, ``studio``, ``queuewaves``, ``plot``,
@@ -327,6 +328,7 @@ _CORE_DEPS: tuple[tuple[str, str, str], ...] = (
     ("scipy", "scipy", "scipy"),
     ("pyyaml", "yaml", "PyYAML"),
     ("click", "click", "click"),
+    ("jsonschema", "jsonschema", "jsonschema"),
     ("protobuf", "google.protobuf", "protobuf"),
     ("urllib3", "urllib3", "urllib3"),
 )
