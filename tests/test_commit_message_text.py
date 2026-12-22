@@ -173,10 +173,17 @@ def test_a_verbose_submodule_diff_is_dropped(repo: Path) -> None:
     assert _stored(repo) == MESSAGE
 
 
-@pytest.mark.parametrize("comments", ["", "# note\n"])
-def test_text_below_an_own_scissors_line_is_checked(repo: Path, comments: str) -> None:
+@pytest.mark.parametrize(
+    "below",
+    [
+        "late text\n",
+        "# note\nlate text\n",
+        "late text\ndiff --git a/note.txt b/note.txt\n",
+    ],
+)
+def test_text_below_an_own_scissors_line_is_checked(repo: Path, below: str) -> None:
     """Without ``--verbose`` Git stores that text, so it ends the message."""
-    text = f"{MESSAGE}{SCISSORS}\n{comments}late text\n"
+    text = f"{MESSAGE}{SCISSORS}\n{below}"
     accepted, output = _commit(repo, text, "--quiet")
     assert not accepted
     assert "in order" in output
