@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-22 — patched docutils in the locks
+
+- `docutils` moves 0.23 → 0.23.2 (GHSA-c3cf-rq9c-2hg9, high: TeX injection through image addresses; GHSA-v94f-35v7-v735,
+  medium: script injection through image alt text; both fixed in 0.23.1). `twine` uses it to check the package
+  description before an upload.
+
 ### Fixed — 2026-12-22 — the commit message hooks read what Git will store
 
 - Text typed below a scissors line (`# --- >8 ---`) in a commit without `--verbose` passed the trailer hook, although
