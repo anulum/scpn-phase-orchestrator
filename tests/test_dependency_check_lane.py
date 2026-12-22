@@ -105,6 +105,7 @@ def _imports(source: str) -> Iterator[Import]:
     """
 
     def names(node: ast.AST) -> list[str]:
+        """Return the modules a node imports, relative imports left out."""
         if isinstance(node, ast.Import):
             return [alias.name for alias in node.names]
         if isinstance(node, ast.ImportFrom):
@@ -119,10 +120,12 @@ def _imports(source: str) -> Iterator[Import]:
         return []
 
     def handles_absence(node: ast.Try) -> bool:
+        """Return whether a ``try`` handles the absence of a module."""
         caught = [ast.unparse(h.type) for h in node.handlers if h.type is not None]
         return any(re.search(r"\b(Import|ModuleNotFound)Error\b", c) for c in caught)
 
     def walk(node: ast.AST, optional: bool) -> Iterator[Import]:
+        """Yield the imports in a node and in everything inside it."""
         for name in names(node):
             yield Import(name, optional)
         inside = optional or isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
