@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-22 — functions in `src` cannot become more complex
+
+- `tools/complexity_ratchet.py` measures cyclomatic complexity with ruff. `tools/complexity_ceiling.json` records the
+  162 functions above 10. The lint job and a commit hook refuse a new one, growth of a recorded one, and an entry
+  higher than the measurement.
+- `read_decoded_capture` is no longer above 10: its array checks are a function of their own. Its results and errors
+  are the same.
+
 ### Added — 2026-12-22 — CI compares the imports of `src` with the declared dependencies
 
 - The lint job runs `deptry src` from a hash-locked tool lock. An import without a declaration, or a declaration

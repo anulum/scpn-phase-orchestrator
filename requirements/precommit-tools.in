@@ -13,3 +13,5 @@ yamllint==1.38.0
 toml-sort==0.26.0
 # Markdown structure hook (run by pre-commit locally and in CI)
 pymarkdownlnt==0.9.42
+# Measures the complexity for the ratchet hook; the release of its ledger
+ruff==0.17.3

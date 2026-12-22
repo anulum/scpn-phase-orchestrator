@@ -58,6 +58,8 @@ make quickstart
 |------|------------|-------------|
 | Change public Python API | owning `src/` module and API page | focused `pytest`, `ruff`, `mypy`, docs build |
 | Add or change a test module | closest existing test in `tests/` | the module passes `mypy --strict`; `python tools/tests_typing_ratchet.py` holds (no new errors, `# type: ignore` comments or `typing.cast` calls; after removing old ones, `--write` lowers the ceilings) |
+| Add or change a function in `src/` | the module it belongs to | `python tools/complexity_ratchet.py`: a new function stays at a complexity of 10 or less, and a recorded one does not grow; after a simplification run it with `--write` |
+| Add an import or a dependency | `pyproject.toml`, `[tool.deptry]` | `deptry src` from `requirements/dependency-check-tools.txt`, and `tests/test_dependency_check_lane.py` for an exception |
 | Add a domainpack | `domainpacks/<name>/binding_spec.yaml` | `spo validate`, short `spo run`, README; a `run.py` must pass `mypy --strict domainpacks/` and `tests/test_domainpack_runners.py`, and takes natural frequencies from the spec's per-layer `omegas` |
 | Add a notebook | closest existing notebook | notebook matrix row and `nbconvert` when practical |
 | Add a CLI or demo path | `examples/`, `tools/`, or `cli.py` | documented command and smoke run |
