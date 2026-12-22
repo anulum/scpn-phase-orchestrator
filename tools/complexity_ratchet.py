@@ -112,6 +112,7 @@ def _qualified_names(source: bytes) -> dict[tuple[int, str], str]:
     names: dict[tuple[int, str], str] = {}
 
     def visit(node: ast.AST, prefix: str) -> None:
+        """Record the functions below a node, whose names start with a prefix."""
         for child in ast.iter_child_nodes(node):
             inner = prefix
             if isinstance(child, ast.ClassDef):
