@@ -1,14 +1,16 @@
 # QueueWaves cascade failure detector
 # Multi-stage build for minimal image size
 
-FROM python:3.12-slim@sha256:46cb7cc2877e60fbd5e21a9ae6115c30ace7a077b9f8772da879e4590c18c2e3 AS builder
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS builder
 WORKDIR /build
 COPY requirements/queuewaves-lock.txt requirements/queuewaves-lock.txt
 RUN pip install --no-cache-dir --prefix=/install --require-hashes --no-deps -r requirements/queuewaves-lock.txt
 
-FROM python:3.12-slim@sha256:46cb7cc2877e60fbd5e21a9ae6115c30ace7a077b9f8772da879e4590c18c2e3
+FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 WORKDIR /app
 COPY --from=builder /install /usr/local
+# The runtime needs no installer, and pip has advisories of its own.
+RUN python -m pip uninstall -y pip
 COPY src/ /app/src/
 COPY examples/queuewaves.yaml /app/config.yaml
 ENV PYTHONPATH=/app/src
@@ -17,5 +19,5 @@ RUN groupadd --gid 1000 queuewaves && \
 USER 1000:1000
 
 EXPOSE 8080
-ENTRYPOINT ["python", "-c", "from scpn_phase_orchestrator.cli import main; main()", "queuewaves", "serve", "--config", "/app/config.yaml"]
+ENTRYPOINT ["python", "-c", "from scpn_phase_orchestrator.runtime.cli import main; main()", "queuewaves", "serve", "--config", "/app/config.yaml"]
 CMD ["--host", "0.0.0.0", "--port", "8080"]

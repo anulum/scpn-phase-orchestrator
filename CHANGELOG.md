@@ -22,9 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stricter than 1.6.0: an FMI step must advance time. The Remanentia bridge raises an error on HTTP 401 and 403 instead
   of returning cached values. MQTT collection raises an error on a message it cannot decode. The `quantum` and `scpn-all`
   extras need `scpn-quantum-control` 0.9.3 or later.
+- The QueueWaves image built from `docker/Dockerfile.queuewaves` of releases 0.6.0 to 1.6.0 does not start. Build it
+  again from this release.
 - The semantic-versioning guarantee covers the 29 names in `scpn_phase_orchestrator.__all__`. The size limit touches one
   of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
   close security gaps and are therefore in a minor release.
+
+### Fixed — 2026-12-22 — the QueueWaves image starts again, and CI tests both images
+
+- `docker/Dockerfile.queuewaves` called a module that moved in release 0.6.0, so its container ended with
+  `ModuleNotFoundError`. It calls the current command now, runs on Python 3.13 instead of 3.12 and holds no `pip`.
+- Both images use the `python:3.13-slim` image of 2026-12-19. The build stage reads the Debian snapshot of 2026-12-18.
+- The new CI job `container-images` builds both images, asks each running container for its health and scans it with
+  the scanners and limits of the release. Dependabot reports new base images.
 
 ### Changed — 2026-12-22 — coverage floors raised to the measured coverage
 

@@ -81,6 +81,10 @@ minor has no fixable HIGH or CRITICAL scanner findings at release time. The
 Trivy and Grype gates still scan the image, but they fail the release only on
 fixable HIGH or CRITICAL findings; unfixed distribution advisories are recorded
 by the scanner output and must be revisited when fixed package versions exist.
+The CI job `container-images` builds, starts and scans the release image and the
+QueueWaves image on every change with the same scanners and limits, so a failure
+shows before a tag exists. `DEBIAN_SNAPSHOT` in `Dockerfile` is the day that the
+base image records in its history; move it together with the digest.
 The container FFI builder should use the same CPython minor as the runtime image
 and install the stable Rust toolchain used by CI, not the workspace MSRV,
 because locked transitive crates may require newer Cargo manifest support and a

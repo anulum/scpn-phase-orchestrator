@@ -102,6 +102,68 @@ jobs:
             range="$head"
           fi
           bash tools/check_push_private_paths.sh check --range "$range" --tree "$head"
+  container-images:
+    # Builds, scans and starts both images on every change. The release builds its
+    # image only after the PyPI upload, where a failure would cost the version.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the release image
+        run: |
+          docker build --build-arg "SECURITY_REFRESH_STAMP=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --tag spo-ci:release .
+      - name: Build the QueueWaves image
+        run: docker build --file docker/Dockerfile.queuewaves --tag spo-ci:queuewaves .
+      - name: Start both images and ask for their health
+        run: |
+          set -euo pipefail
+          docker run --detach --name release --publish 127.0.0.1:8000:8000 spo-ci:release
+          docker run --detach --name queuewaves --publish 127.0.0.1:8080:8080 spo-ci:queuewaves
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:8000/api/health | jq --exit-status '.status == "healthy"'
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:8080/api/v1/health | jq --exit-status '.status == "ok"'
+      - name: Show the container logs
+        if: failure()
+        run: |
+          docker logs release || true
+          docker logs queuewaves || true
+      - name: Scan the release image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: spo-ci:release
+          format: table
+          exit-code: 1
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+      - name: Scan the QueueWaves image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: spo-ci:queuewaves
+          format: table
+          exit-code: 1
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+      - name: Scan both images with Grype
+        run: |
+          for image in spo-ci:release spo-ci:queuewaves; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /tmp:/tmp \
+              anchore/grype:v0.82.0@sha256:647f6ed684917a9b6c3ae51bd15f8baf92cdc7bdcf59a4fdfb431256a8860166 \
+              "$image" \
+              --scope all-layers \
+              --only-fixed \
+              --fail-on high \
+              -o table
+          done
   cargo-audit:
     runs-on: ubuntu-24.04
     permissions:

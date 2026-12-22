@@ -10,12 +10,15 @@
 
 from __future__ import annotations
 
+import importlib
+import json
 import re
 import shlex
 import tomllib
 from pathlib import Path
 from typing import Any
 
+import click
 import yaml
 
 from tools.ci_workflow_inventory import (
@@ -41,6 +44,16 @@ _REQUIREMENTS_DEV_EXTRAS = {
     "py>=1.10.0",
     "pygments>=2.20",
 }
+
+
+# The base of both images and the Debian snapshot that it records in its own
+# history (``debian.sh ... @1797552000``). They move together.
+_BASE = (
+    "python:3.13-slim@sha256:"
+    "608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534"
+)
+_BASE_SNAPSHOT = "20261218T000000Z"
+_IMAGES = (("Dockerfile", 3), ("docker/Dockerfile.queuewaves", 2))
 
 
 def _publish_workflow() -> dict[str, Any]:
@@ -140,11 +153,12 @@ def test_pre_publish_gate_deselects_host_sensitive_tests() -> None:
 def test_dockerfile_base_digests_match_known_resolving_manifests() -> None:
     dockerfile = (ROOT / "Dockerfile").read_text()
 
-    assert (
-        "python:3.13-slim@sha256:"
-        "6d68eb6310a906f26c7638eb6ea7557d4261662df3181af2f80f1f9a7e34c549"
-    ) in dockerfile
-    assert dockerfile.count("python:3.13-slim@sha256:") == 3
+    for name, stages in _IMAGES:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert re.findall(r"^FROM (\S+)", text, re.MULTILINE) == [_BASE] * stages
+        assert "RUN python -m pip uninstall -y pip" in text.rpartition("\nFROM ")[2]
+    # apt reads the Debian snapshot that the base image was built from.
+    assert f"ARG DEBIAN_SNAPSHOT={_BASE_SNAPSHOT}\n" in dockerfile
     assert "rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init" in dockerfile
     assert "rustup/dist/" not in dockerfile
     production = dockerfile.split("AS production", 1)[1]
@@ -174,6 +188,26 @@ def test_dockerfile_base_digests_match_known_resolving_manifests() -> None:
     )
 
 
+def test_every_image_starts_an_existing_command() -> None:
+    """The entry point imports the CLI and the CLI knows the arguments."""
+    for name, _ in _IMAGES:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        (line,) = re.findall(r"^ENTRYPOINT (.+)$", text, re.MULTILINE)
+        (extra,) = re.findall(r"^CMD (\[.+\])$", text, re.MULTILINE)
+        interpreter, flag, code, *arguments = json.loads(line)
+        assert (interpreter, flag) == ("python", "-c")
+        module = re.fullmatch(r"from (\S+) import main; main\(\)", code)
+        assert module is not None, name
+        command = importlib.import_module(module[1]).main
+        words = [*arguments, *json.loads(extra)]
+        while isinstance(command, click.Group):
+            command = command.commands[words.pop(0)]
+        assert command.name == "serve"
+        options = {word for word in words if word.startswith("--")}
+        known = {option for item in command.params for option in item.opts}
+        assert options and options <= known, name
+
+
 def test_container_scans_gate_only_fixable_high_findings() -> None:
     workflow = _publish_workflow()
     steps = workflow["jobs"]["build-container"]["steps"]
@@ -191,6 +225,53 @@ def test_container_scans_gate_only_fixable_high_findings() -> None:
     grype_command = grype_step["run"]
     assert "--fail-on high" in grype_command
     assert "--only-fixed" in grype_command
+
+
+def test_ci_scans_both_images_as_the_release_scans_its_image() -> None:
+    """Every change is built, started and scanned with the release's limits."""
+    release = _publish_workflow()["jobs"]["build-container"]["steps"]
+    job = _ci_workflow()["jobs"]["container-images"]
+    assert "if" not in job and "continue-on-error" not in job
+    assert all("continue-on-error" not in step for step in job["steps"])
+
+    def trivy(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Return the Trivy steps of one job."""
+        return [s for s in steps if "trivy-action@" in str(s.get("uses", ""))]
+
+    (release_trivy,) = trivy(release)
+    limits = {k: v for k, v in release_trivy["with"].items() if k != "image-ref"}
+    images = []
+    for step in trivy(job["steps"]):
+        assert step["uses"] == release_trivy["uses"]
+        assert {k: v for k, v in step["with"].items() if k != "image-ref"} == limits
+        images.append(step["with"]["image-ref"])
+    assert images == ["spo-ci:release", "spo-ci:queuewaves"]
+
+    release_grype = next(
+        str(step["run"]) for step in release if "anchore/grype" in str(step.get("run"))
+    )
+    commands = "\n".join(str(step.get("run", "")) for step in job["steps"])
+    pinned = re.findall(r"anchore/grype:\S+@sha256:[0-9a-f]{64}", release_grype)
+    assert len(pinned) == 1
+    assert re.findall(r"anchore/grype:\S+", commands) == pinned
+    for flag in ("--scope all-layers", "--only-fixed", "--fail-on high"):
+        assert flag in release_grype and flag in commands, flag
+
+    built = commands.index("docker build")
+    started = commands.index("docker run --detach")
+    assert built < started < commands.index("anchore/grype")
+    assert "/api/health" in commands and "/api/v1/health" in commands
+
+
+def test_dependabot_watches_the_directory_of_every_base_image() -> None:
+    """A new release of a base image is reported for both Dockerfiles."""
+    config = yaml.safe_load(
+        (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
+    )
+    (docker,) = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
+    assert docker["directories"] == ["/", "/docker"]
+    for directory, name in (("", "Dockerfile"), ("docker", "Dockerfile.queuewaves")):
+        assert (ROOT / directory / name).is_file()
 
 
 def test_ci_slow_tests_run_once_outside_python_matrix() -> None:

@@ -106,6 +106,7 @@
       "jobs": [
         "security",
         "private-paths",
+        "container-images",
         "cargo-audit",
         "cargo-deny",
         "rust-miri",
@@ -156,6 +157,7 @@
     "hierarchy-transport-smoke",
     "security",
     "private-paths",
+    "container-images",
     "rust-check",
     "hodge-native-coverage",
     "ffi-build",

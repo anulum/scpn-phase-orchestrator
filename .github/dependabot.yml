@@ -18,6 +18,17 @@ updates:
       actions:
         patterns:
           - "*"
+  - package-ecosystem: "docker"
+    directories:
+      - "/"
+      - "/docker"
+    commit-message:
+      prefix: "build(container)"
+    schedule:
+      interval: "monthly"
+    # A new digest in ``Dockerfile`` also needs the Debian snapshot date that the
+    # new base image records; the CI job ``container-images`` builds both images.
+    rebase-strategy: "disabled"
   - package-ecosystem: "pip"
     directory: "/"
     commit-message:
