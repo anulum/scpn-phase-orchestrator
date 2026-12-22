@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
   close security gaps and are therefore in a minor release.
 
+### Changed — 2026-12-22 — coverage floors raised to the measured coverage
+
+- The floors follow the green CI run 50987409335: 99.10 % of lines and 98.74 % of branches in the branch profile, 99.73 %
+  of lines in the merged report. Files without a floor now have one. No floor is lower than before.
+
 ### Documentation — 2026-12-22 — the Go, Julia and Mojo backends stay experimental
 
 - The backend review that every minor release needs is recorded in `docs/guide/backend_review_gate.md`. All three pass

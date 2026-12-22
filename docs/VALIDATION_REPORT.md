@@ -30,7 +30,7 @@ them as point-in-time figures, not a live total. The continuously-enforced gates
 | Total Python tests | 3,130+ (core) + 194 (nn/ physics validation) | — |
 | Total Rust tests | 211 | — |
 | nn/ physics validation | 194 tests, 183 pass, 10 xfail, 1 skip | 0 hard failures |
-| Line / branch coverage | ≥ 99.73% merged line, ≥ 98.70% branch conditions (CI run 47539581990, 2026-12-05; see §1.1) | no-decrease per-domain ratchet |
+| Line / branch coverage | ≥ 99.73% merged line, ≥ 98.74% branch conditions (CI run 50987409335, 2026-12-22; see §1.1) | no-decrease per-domain ratchet |
 | Docstring coverage | 100% (0 missing) | — |
 | Domainpack coverage | 32/32 (100%) | — |
 | Property-based tests (hypothesis) | ~350 | — |
@@ -47,10 +47,10 @@ Cobertura XML from the CI coverage lanes:
 | Axis | CI-measured rate | Global ratchet floor | Source of truth |
 |------|------------------|----------------------|-----------------|
 | Line | ≥ 99.73% merged report | 99.73% global (≥ 99%) + per-domain and per-file floors | [`coverage_guard_thresholds.json`](https://github.com/anulum/scpn-phase-orchestrator/blob/main/tools/coverage_guard_thresholds.json) |
-| Branch | ≥ 98.70% conditions, ≥ 99.09% lines in the branch lane | 98.70% global (≥ 98%) + per-domain and per-file floors | [`coverage_guard_branch_thresholds.json`](https://github.com/anulum/scpn-phase-orchestrator/blob/main/tools/coverage_guard_branch_thresholds.json) |
+| Branch | ≥ 98.74% conditions, ≥ 99.10% lines in the branch lane | 98.74% global (≥ 98%) + per-domain and per-file floors | [`coverage_guard_branch_thresholds.json`](https://github.com/anulum/scpn-phase-orchestrator/blob/main/tools/coverage_guard_branch_thresholds.json) |
 
 The floors come from the merged and branch coverage reports of successful CI run
-47539581990 at `06a2d3c8` (2026-12-05), rounded down to two decimals from the
+50987409335 at `d6b684c2` (2026-12-22), rounded down to two decimals from the
 exact counts; the report digests are recorded in the threshold files. **Raise path:** the per-domain floors ratchet
 **upward** from each green CI run and never decrease — a new module ships at 100%
 line coverage and lifts its domain's floor. The generated `grpc_gen` domain is the
