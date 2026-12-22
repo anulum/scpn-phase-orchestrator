@@ -50,6 +50,12 @@ publishing remains disabled unless an explicit future publication step is added.
 
 Download-and-run installer steps must also be pinned to explicit tool versions.
 
+`release.yml` makes the SBOM from an environment that holds only the packages of
+`requirements/runtime-lock.txt`, with `pyproject.toml` as the root component.
+Optional extras are not part of it. `python tools/check_release_sbom.py sbom.json
+requirements/runtime-lock.txt` fails when a package is missing, extra, doubled or
+in another version, or when the root is not this release.
+
 ## Release control outcome
 
 - This page defines the operational boundary for what gets published, and it is used as a hard gate before any version movement.
