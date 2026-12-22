@@ -23,9 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security — 2026-12-22 — a JSON text cannot stop a listener or escape a reader's error
 
-- One UDP datagram from a configured peer address could end the receiving thread of `GaianMeshNode`: an integer too large
-  for a float on every Python version, and deep nesting on Python 3.11. The node then ran on without its peers. It now
-  drops such a datagram and keeps listening.
+- One UDP datagram could end the receiving thread of `GaianMeshNode`: an integer too large for a float on every Python
+  version, and deep nesting on Python 3.11. The node then ran on without its peers. All releases up to 1.6.0 are
+  affected, and because they do not check the sender, any host that reaches the port could do it. The node now drops
+  such a datagram and keeps listening.
 - Fifty-two modules read JSON from files, messages and peers. The same two kinds of text could make them raise
   `RecursionError`, `OverflowError` or a plain `ValueError` instead of the error they document, and made commands print a
   traceback. They now share one decoder. It refuses more than 100 nested levels and integers of more than 308 digits as
