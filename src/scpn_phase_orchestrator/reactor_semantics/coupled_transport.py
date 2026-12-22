@@ -18,6 +18,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TypeVar, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .contracts import (
     JsonValue,
     ObservableDescriptor,
@@ -515,7 +517,7 @@ def _validate_clock(value: object) -> Mapping[str, object]:
     if timestamp != samples[-1] or requested != samples[-1]:
         raise ValueError("FUSION clock must reach its requested final sample")
     rate = _number(clock["sample_rate_hz"], "clock.sample_rate_hz")
-    expected_rate = 1_000_000_000.0 / intervals[0]
+    expected_rate = 1_000_000_000.0 / _number(intervals[0], "clock.sample_ns interval")
     if rate <= 0.0 or not math.isclose(rate, expected_rate, rel_tol=1e-12, abs_tol=0.0):
         raise ValueError("clock.sample_rate_hz does not match every sample interval")
     if _number(clock["latency_s"], "clock.latency_s") != 0.0:
@@ -823,7 +825,7 @@ def _decode_source(
     except UnicodeDecodeError as exc:
         raise ValueError("FUSION source envelope must be strict UTF-8") from exc
     try:
-        raw = json.loads(text, object_pairs_hook=_unique_object)
+        raw = decode_json(text, object_pairs_hook=_unique_object, parse_int=int)
     except json.JSONDecodeError as exc:
         raise ValueError("FUSION source envelope JSON is invalid") from exc
     source = _object(raw, "FUSION source envelope")

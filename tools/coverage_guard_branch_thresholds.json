@@ -76,6 +76,7 @@
     "src/scpn_phase_orchestrator/__init__.py": 100.0,
     "src/scpn_phase_orchestrator/_array_types.py": 100.0,
     "src/scpn_phase_orchestrator/_compat.py": 100.0,
+    "src/scpn_phase_orchestrator/_json_input.py": 100.0,
     "src/scpn_phase_orchestrator/_validation.py": 100.0,
     "src/scpn_phase_orchestrator/actuation/__init__.py": 100.0,
     "src/scpn_phase_orchestrator/actuation/_qp.py": 64.86,
@@ -833,6 +834,7 @@
   "file_min_branch_rate": {
     "src/scpn_phase_orchestrator/__init__.py": 100.0,
     "src/scpn_phase_orchestrator/_array_types.py": 100.0,
+    "src/scpn_phase_orchestrator/_json_input.py": 100.0,
     "src/scpn_phase_orchestrator/_validation.py": 100.0,
     "src/scpn_phase_orchestrator/actuation/__init__.py": 100.0,
     "src/scpn_phase_orchestrator/actuation/_qp.py": 75.0,

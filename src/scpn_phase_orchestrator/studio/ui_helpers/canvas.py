@@ -17,6 +17,7 @@ from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import validate_binding_spec
 from scpn_phase_orchestrator.binding.loader import BindingLoadError, load_binding_spec
 from scpn_phase_orchestrator.binding.types import BindingSpec
@@ -306,7 +307,7 @@ def build_canvas_interaction_state(
     dict[str, object]
         Canvas browser controls for deterministic operator feedback.
     """
-    record = json.loads(canvas_artifact.payload)
+    record = decode_json(canvas_artifact.payload)
     changed = bool(record.get("changed"))
     rewrite_status = _require_non_empty_text(
         canvas_rewrite.get("status"),

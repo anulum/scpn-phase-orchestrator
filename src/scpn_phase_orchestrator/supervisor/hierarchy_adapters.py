@@ -21,6 +21,7 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.supervisor.hierarchy import (
     HierarchySyncEnvelope,
     HierarchySyncLedger,
@@ -238,7 +239,7 @@ def _load_jsonl_record(
     if not text:
         raise ValueError(f"JSONL line {index} must not be blank")
     try:
-        decoded = json.loads(
+        decoded = decode_json(
             text,
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,

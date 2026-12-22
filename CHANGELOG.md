@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-22 — a JSON text cannot stop a listener or escape a reader's error
+
+- One UDP datagram from a configured peer address could end the receiving thread of `GaianMeshNode`: an integer too large
+  for a float on every Python version, and deep nesting on Python 3.11. The node then ran on without its peers. It now
+  drops such a datagram and keeps listening.
+- Fifty-two modules read JSON from files, messages and peers. The same two kinds of text could make them raise
+  `RecursionError`, `OverflowError` or a plain `ValueError` instead of the error they document, and made commands print a
+  traceback. They now share one decoder. It refuses more than 100 nested levels and integers of more than 308 digits as
+  `json.JSONDecodeError`.
+- `assurance-case` and `certification-evidence` report a malformed run result, formal package or twin confidence file in
+  one line. `read_audit_chain_tip` refuses a last line that is not an object with `ValueError`, not `AttributeError`.
+- `coupled_transport_handoff_from_fusion_bytes` refuses a sample interval too large for a float with `ValueError`, not
+  `OverflowError`.
+- `read_decoded_capture` refuses a capture or channel name with a lone surrogate, which no consumer can write as UTF-8.
+
 ### Fixed — 2026-12-22 — the test shards read `norecursedirs` as pytest does
 
 - `tools/pytest_shards.py` compared `norecursedirs` only with single directory names. A pattern with a `/`, a setting

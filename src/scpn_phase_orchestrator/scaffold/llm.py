@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import load_binding_spec, validate_binding_spec
 from scpn_phase_orchestrator.binding.types import (
     VALID_EXTRACTORS,
@@ -275,7 +276,7 @@ class LocalHTTPScaffoldProvider:
                 raw = response.read().decode("utf-8")
         except (urllib.error.URLError, TimeoutError) as exc:
             raise RuntimeError(f"LLM scaffold provider request failed: {exc}") from exc
-        return _extract_completion_text(json.loads(raw))
+        return _extract_completion_text(decode_json(raw))
 
 
 def configured_llm_scaffold_provider(
@@ -435,7 +436,7 @@ def _scaffold_prompt(
 def _parse_strict_json_object(raw_response: str) -> JsonMap:
     """Parse a strict JSON object from LLM completion text, else raise."""
     try:
-        payload = json.loads(raw_response)
+        payload = decode_json(raw_response)
     except json.JSONDecodeError as exc:
         raise ValueError("LLM scaffold response must be a strict JSON object") from exc
     if not isinstance(payload, Mapping):

@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .observability_profiles import DEFAULT_REACTOR_OBSERVABILITY_PROFILE_REGISTRY
 from .regime_ontology import (
     DEFAULT_REACTOR_REGIME_MODE_ONTOLOGY,
@@ -896,7 +898,7 @@ def control_intent_from_bytes(payload: bytes) -> ReactorResearchControlIntent:
     except UnicodeDecodeError as exc:
         raise ValueError("ControlIntent bytes must be strict UTF-8") from exc
     try:
-        raw = json.loads(text, object_pairs_hook=_unique_object)
+        raw = decode_json(text, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise ValueError("ControlIntent JSON is invalid") from exc
     intent = control_intent_from_record(raw)

@@ -15,6 +15,8 @@ import json
 from dataclasses import dataclass
 from typing import Final, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .producer_binding import (
     HistoricalProducerBinding,
     review_historical_producer_binding,
@@ -124,7 +126,7 @@ def producer_bound_assessment_from_bytes(
         raise ValueError("producer-bound assessment digest mismatch")
     _require_flat_document(data)
     try:
-        raw = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_keys)
+        raw = decode_json(data.decode("utf-8"), object_pairs_hook=_unique_keys)
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("invalid producer-bound assessment JSON") from exc
     record = require_exact_keys(

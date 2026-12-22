@@ -46,6 +46,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 DEFAULT_VARIANT = "ml-dsa-65"
 SEED_BYTES = 32
 _DOMAIN = b"spo-audit-chain-seal-v1"
@@ -518,10 +520,10 @@ def read_audit_chain_tip(path: Path) -> tuple[str, int]:
     if not records:
         raise ValueError("audit stream is empty; nothing to seal")
     try:
-        last = json.loads(records[-1])
+        last = decode_json(records[-1])
     except json.JSONDecodeError as exc:
         raise ValueError("audit stream tail is not valid JSON") from exc
-    tip_hash = last.get("_hash")
+    tip_hash = last.get("_hash") if isinstance(last, dict) else None
     if not isinstance(tip_hash, str) or not tip_hash:
         raise ValueError("audit stream tail carries no '_hash' chain tip")
     return _validate_tip_hash(tip_hash), len(records)

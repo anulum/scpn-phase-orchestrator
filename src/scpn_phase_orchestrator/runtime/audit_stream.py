@@ -26,6 +26,7 @@ from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.descriptor import Descriptor, FileDescriptor
 from google.protobuf.message import Message
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.runtime.audit_signing import (
     SIGNATURE_ALGORITHM,
     audit_verification_keys,
@@ -386,7 +387,7 @@ def _message_to_event(message: Message) -> AuditStreamEvent:
     """Convert a protobuf message into an audit event."""
     envelope = cast("Any", message)
     payload_json = str(envelope.payload_json)
-    payload = json.loads(payload_json, parse_constant=_reject_json_constant)
+    payload = decode_json(payload_json, parse_constant=_reject_json_constant)
     recorded_at = envelope.recorded_at
     recorded_at_unix_ns = int(recorded_at.seconds) * 1_000_000_000 + int(
         recorded_at.nanos

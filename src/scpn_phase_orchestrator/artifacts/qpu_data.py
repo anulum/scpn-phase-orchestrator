@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding.loader import load_binding_spec
 from scpn_phase_orchestrator.binding.types import BindingSpec
 from scpn_phase_orchestrator.coupling.knm import CouplingBuilder
@@ -407,7 +408,7 @@ class QPUDataArtifact:
                 f"QPU data artifact is larger than {QPU_DATA_MAX_BYTES} bytes"
             )
         try:
-            decoded = json.loads(payload, parse_constant=_reject_json_constant)
+            decoded = decode_json(payload, parse_constant=_reject_json_constant)
         except json.JSONDecodeError:
             raise
         except ValueError as exc:

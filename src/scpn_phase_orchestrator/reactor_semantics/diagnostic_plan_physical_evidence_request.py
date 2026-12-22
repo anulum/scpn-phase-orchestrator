@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NoReturn, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .diagnostic_plan_review import (
     DeviceDiagnosticClockReview,
     DeviceDiagnosticPlanReview,
@@ -920,7 +922,7 @@ def _decode_document(data: bytes) -> dict[str, object]:
     try:
         value = cast(
             object,
-            json.loads(
+            decode_json(
                 data.decode("utf-8"),
                 object_pairs_hook=_reject_duplicates,
                 parse_constant=_reject_constant,

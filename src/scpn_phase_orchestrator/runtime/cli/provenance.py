@@ -26,6 +26,7 @@ from typing import Any
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.assurance import (
     ArtifactSubject,
     BuildDefinition,
@@ -47,7 +48,7 @@ from scpn_phase_orchestrator.runtime.cli._app import main
 def _load_spec(path: Path) -> dict[str, Any]:
     """Return the parsed provenance spec object, else raise ``ClickException``."""
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = decode_json(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise click.ClickException(f"provenance spec is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):

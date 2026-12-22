@@ -27,10 +27,12 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Any
+from typing import Any, TypeGuard
 
 import numpy as np
 from numpy.typing import NDArray
+
+from scpn_phase_orchestrator._json_input import decode_json
 
 __all__ = [
     "COMPONENT_LIMIT",
@@ -136,6 +138,19 @@ def _nanoseconds(ticks: int, tick_hz: int, name: str) -> int:
     return _integer(whole, f"{name} in nanoseconds")
 
 
+def _is_text(value: object) -> TypeGuard[str]:
+    """Return whether a JSON string holds visible text that UTF-8 can encode.
+
+    JSON may escape a lone surrogate. Such a name would fail only later, where a
+    consumer writes it.
+    """
+    return (
+        isinstance(value, str)
+        and bool(value.strip())
+        and not any("\ud800" <= character <= "\udfff" for character in value)
+    )
+
+
 def _shape(value: object, name: str) -> tuple[int, int]:
     """Return a declared ``[rows, channels]`` shape of positive integers."""
     if not isinstance(value, list) or len(value) != 2:
@@ -153,7 +168,7 @@ def _packet(data: bytes) -> dict[str, Any]:
     if text.startswith("﻿"):
         raise DecodedCaptureError("the packet must not start with a byte-order mark")
     try:
-        packet = json.loads(
+        packet = decode_json(
             text, object_pairs_hook=_unique_members, parse_constant=_refuse_constant
         )
     except json.JSONDecodeError as error:
@@ -170,8 +185,10 @@ def _layer_map(
     channels = metadata.get("channels")
     if not isinstance(channels, list) or len(channels) != columns:
         raise DecodedCaptureError("channels must list one label per column")
-    if not all(isinstance(label, str) and label.strip() for label in channels):
-        raise DecodedCaptureError("every channel label must be non-empty text")
+    if not all(_is_text(label) for label in channels):
+        raise DecodedCaptureError(
+            "every channel label must be non-empty text without lone surrogates"
+        )
     if len(set(channels)) != columns:
         raise DecodedCaptureError("channel labels must be unique")
     layer_count = _integer(metadata.get("layer_count"), "layer_count", low=1)
@@ -247,8 +264,10 @@ def read_decoded_capture(
     if not isinstance(metadata, dict) or metadata.get("profile") != PROFILE:
         raise DecodedCaptureError(f"metadata.profile must be {PROFILE!r}")
     capture_id = metadata.get("capture_id")
-    if not isinstance(capture_id, str) or not capture_id.strip():
-        raise DecodedCaptureError("capture_id must be non-empty text")
+    if not _is_text(capture_id):
+        raise DecodedCaptureError(
+            "capture_id must be non-empty text without lone surrogates"
+        )
 
     samples, cells = _arrays(document, wave_bytes, cell_bytes)
     rows, columns = cells.shape

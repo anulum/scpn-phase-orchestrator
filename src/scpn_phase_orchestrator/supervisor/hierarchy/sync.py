@@ -14,6 +14,8 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .boundary import (
     _AUDIT_SCOPE_REDUCED_SUMMARIES,
     _DEFAULT_HIERARCHY_SYNC_PROTOCOL,
@@ -412,7 +414,7 @@ def _load_mapping_record(
     """Return a validated mapping record from a payload, else raise."""
     if isinstance(record, str):
         try:
-            decoded = json.loads(
+            decoded = decode_json(
                 record,
                 object_pairs_hook=_unique_json_object,
                 parse_constant=_reject_json_constant,

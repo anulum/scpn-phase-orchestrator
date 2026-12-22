@@ -31,7 +31,6 @@ raising an error, so the tool stays safe to run as the corpus evolves.
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import statistics
 import sys
@@ -41,6 +40,7 @@ from numbers import Integral, Real
 from pathlib import Path
 from typing import Any
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.evaluation.skill import benjamini_hochberg
 
 KNOWN_AGGREGATE_NAMES: frozenset[str] = frozenset(
@@ -251,7 +251,7 @@ def extract_evidence(path: Path) -> list[EvidenceRow]:
         ``[0, 1]``, or lead-time counts that are not integers with
         ``0 <= observed_led <= n_transitions`` and at least one transition.
     """
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = decode_json(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         return []
     domain = path.parent.name

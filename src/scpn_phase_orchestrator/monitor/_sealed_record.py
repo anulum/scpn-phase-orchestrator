@@ -21,6 +21,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 __all__ = ["canonical_record_hash", "load_sealed_json"]
 
 
@@ -80,7 +82,7 @@ def load_sealed_json(path: str | Path) -> dict[str, object]:
         If the payload is not a JSON object, carries no ``content_hash``, or
         the hash does not recompute from the record.
     """
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = decode_json(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("evidence must be a JSON object; refusing to trust it")
     record = copy.deepcopy(payload)

@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NoReturn, TypeGuard, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .semantic_profiles import DEFAULT_REACTOR_SEMANTIC_PROFILE_REGISTRY
 from .vocabulary import ClockKind
 
@@ -1108,7 +1110,7 @@ def _decode_document(
         text = data.decode("utf-8")
         value = cast(
             object,
-            json.loads(
+            decode_json(
                 text,
                 object_pairs_hook=_reject_duplicates,
                 parse_constant=_reject_constant,

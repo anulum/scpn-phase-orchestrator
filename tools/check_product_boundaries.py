@@ -42,6 +42,7 @@ CORE_PACKAGES = frozenset(
         "_array_types",
         "_compat",
         "_http",
+        "_json_input",
         "_validation",
     }
 )

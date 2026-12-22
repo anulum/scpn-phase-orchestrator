@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import tempfile
 from collections.abc import Mapping, Sequence
 from math import isfinite
@@ -31,6 +30,7 @@ import numpy as np
 import yaml
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.autotune.discovery import (
     discover_time_series_structure,
     infer_sample_rate_from_time_column,
@@ -226,7 +226,7 @@ def propose_binding_from_event_log(
         A review-only binding for a JSON event log.
     """
     payload = json_text.encode("utf-8")
-    events = _event_sequence(json.loads(json_text))
+    events = _event_sequence(decode_json(json_text))
     source_names = sorted(
         {
             str(event.get("source"))
@@ -307,7 +307,7 @@ def propose_binding_from_graph(
         If the inputs are invalid or inconsistent.
     """
     payload = json_text.encode("utf-8")
-    graph = _mapping(json.loads(json_text), "graph")
+    graph = _mapping(decode_json(json_text), "graph")
     nodes = _sequence(graph.get("nodes"), "graph.nodes")
     edges = _sequence(graph.get("edges", ()), "graph.edges")
     node_ids = {_node_id(node) for node in nodes}

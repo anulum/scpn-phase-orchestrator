@@ -15,6 +15,8 @@ import json
 from collections.abc import Iterable
 from typing import TypeAlias
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .contracts import (
     ObservableDescriptor,
     PhaseRelation,
@@ -186,7 +188,7 @@ def contract_from_json(
     if not isinstance(payload, str) or not payload:
         raise ValueError("contract JSON must be a non-empty string")
     try:
-        raw = json.loads(payload, object_pairs_hook=_unique_object)
+        raw = decode_json(payload, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise ValueError("contract JSON is invalid") from exc
     return contract_from_record(raw, registry=registry)

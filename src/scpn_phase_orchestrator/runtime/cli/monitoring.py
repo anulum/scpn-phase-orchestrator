@@ -27,6 +27,7 @@ import click
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import (
     load_binding_spec,
 )
@@ -70,7 +71,7 @@ def _load_twin_confidence_ticks(
         if not raw.strip():
             continue
         try:
-            record = json.loads(raw)
+            record = decode_json(raw)
         except json.JSONDecodeError as exc:
             raise click.ClickException(f"{path}:{line_no}: malformed JSON") from exc
         if not isinstance(record, Mapping):

@@ -20,6 +20,8 @@ import hashlib
 import json
 import os
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 SIGNATURE_ALGORITHM = "HMAC-SHA256"
 
 __all__ = [
@@ -88,7 +90,7 @@ def audit_verification_keys() -> dict[str, str]:
     if keyring_json == "":
         raise ValueError("SPO_AUDIT_KEYRING must not be empty")
     try:
-        loaded = json.loads(keyring_json, parse_constant=_reject_json_constant)
+        loaded = decode_json(keyring_json, parse_constant=_reject_json_constant)
     except json.JSONDecodeError as exc:
         raise ValueError("SPO_AUDIT_KEYRING must be JSON") from exc
     except ValueError as exc:

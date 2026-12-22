@@ -28,6 +28,7 @@ from typing import Any
 
 import numpy as np
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.runtime.audit_signing import (
     SIGNATURE_ALGORITHM,
     audit_verification_keys,
@@ -65,7 +66,7 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, Any]:
 def _parse_audit_json(line: str) -> dict[str, Any]:
     """Parse an audit JSON record, else raise."""
     try:
-        decoded = json.loads(
+        decoded = decode_json(
             line,
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,

@@ -17,6 +17,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TypeVar, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .contracts import (
     ObservableDescriptor,
     PhaseRelation,
@@ -494,7 +496,7 @@ def handoff_from_json(
     if len(payload.encode("utf-8")) > MAX_HANDOFF_JSON_BYTES:
         raise ValueError("handoff JSON exceeds the maximum byte size")
     try:
-        raw = json.loads(payload, object_pairs_hook=_unique_object)
+        raw = decode_json(payload, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise ValueError("handoff JSON is invalid") from exc
     return handoff_from_record(raw, registry=registry)
@@ -593,7 +595,7 @@ def canonicalize_source_envelope(payload: str) -> str:
     if len(payload.encode("utf-8")) > MAX_SOURCE_ENVELOPE_BYTES:
         raise ValueError("source envelope JSON exceeds the maximum byte size")
     try:
-        raw = json.loads(payload, object_pairs_hook=_unique_object)
+        raw = decode_json(payload, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise ValueError("source envelope JSON is invalid") from exc
     if not isinstance(raw, dict):
@@ -620,7 +622,7 @@ def _validate_source_crosslinks(
     """Bind handoff identity fields to the embedded producer envelope."""
     source = cast(
         dict[str, object],
-        json.loads(payload, object_pairs_hook=_unique_object),
+        decode_json(payload, object_pairs_hook=_unique_object),
     )
     expected = {
         "schema": source_schema,

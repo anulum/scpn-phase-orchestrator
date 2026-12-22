@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "thresholds_sha256": "a1de64dd5dd923e2b3dec08c56cd3a5ad11410067743250a0f607971e839ee18",
+  "thresholds_sha256": "648208c99ecddd1be08bb8ef581764e5e5d32346a729ec66e9025478af82756b",
   "files": {
     "src/scpn_phase_orchestrator/coupling/ei_balance.py": {
       "source_sha256": "257d9f9b8a3f69c3761a92cb5b161fd5792fbd1627d65125999603f12f3d2893",

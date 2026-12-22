@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
 from scpn_phase_orchestrator.exceptions import AuditError
 from scpn_phase_orchestrator.runtime.audit_signing import (
@@ -576,7 +577,7 @@ def _reject_json_constant(value: str) -> None:
 def _loads_audit_json(payload: str) -> dict[str, Any]:
     """Load and validate an audit JSON payload, else raise."""
     try:
-        decoded = json.loads(payload, parse_constant=_reject_json_constant)
+        decoded = decode_json(payload, parse_constant=_reject_json_constant)
     except json.JSONDecodeError:
         raise
     except ValueError as exc:

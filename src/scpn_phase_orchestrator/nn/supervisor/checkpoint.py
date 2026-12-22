@@ -32,6 +32,8 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from ._shared import _json_object, _non_negative_int
 from ._types import SupervisorPPOCheckpoint, _SupervisorPPOCheckpointPayload
 
@@ -251,7 +253,7 @@ def _load_checkpoint_metadata(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise FileNotFoundError(f"missing checkpoint metadata: {path}")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = decode_json(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError("checkpoint metadata is not valid JSON") from exc
     if not isinstance(raw, dict):

@@ -23,6 +23,7 @@ from numbers import Real
 from pathlib import Path
 from typing import Any
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
     require_non_negative_int,
@@ -152,7 +153,7 @@ class RedisStateStore:
         if raw is None:
             return None
         try:
-            result = json.loads(raw, parse_constant=_reject_json_constant)
+            result = decode_json(raw, parse_constant=_reject_json_constant)
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise ValueError("Redis payload must be a JSON object") from exc
         if not isinstance(result, dict):

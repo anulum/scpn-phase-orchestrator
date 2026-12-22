@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NoReturn, TypeGuard
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .diagnostic_plan_depth import (
     DiagnosticPlanDepthError,
     DiagnosticPlanDepthRefusalKind,
@@ -1173,7 +1175,7 @@ def _decode_json(data: bytes, name: str, *, maximum: int) -> object:
         return result
 
     try:
-        return json.loads(
+        return decode_json(
             data.decode("utf-8"),
             parse_constant=reject_constant,
             object_pairs_hook=reject_duplicates,

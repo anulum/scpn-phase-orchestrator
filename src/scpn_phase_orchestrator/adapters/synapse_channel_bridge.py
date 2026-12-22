@@ -44,6 +44,8 @@ from urllib.parse import urlparse
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 __all__ = ["SynapseChannelBridge", "AgentState"]
 logger = logging.getLogger(__name__)
 
@@ -70,7 +72,7 @@ def _reject_duplicate_json_key(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def _loads_hub_json(payload: str) -> Any:
     """Load and validate a SYNAPSE hub JSON payload, else raise."""
     try:
-        return json.loads(
+        return decode_json(
             payload,
             parse_constant=_reject_json_constant,
             object_pairs_hook=_reject_duplicate_json_key,

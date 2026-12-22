@@ -32,6 +32,7 @@ from numbers import Real
 
 import numpy as np
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
     require_tcp_port,
@@ -402,7 +403,7 @@ class GaianMeshNode:
                 sender = (str(addr[0]), int(addr[1]))
                 if sender not in self._accepted_senders:
                     continue
-                msg = json.loads(data.decode("utf-8"))
+                msg = decode_json(data.decode("utf-8"))
                 peer_state = _decode_peer_state_payload(
                     msg,
                     local_node_id=self.node_id,

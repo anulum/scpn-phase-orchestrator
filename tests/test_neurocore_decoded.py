@@ -170,6 +170,8 @@ def _refused(packet: bytes, wave: bytes, raster: bytes, reason: str) -> None:
     [
         ({"profile": "phase_decoded_2"}, "metadata.profile"),
         ({"capture_id": " "}, "capture_id"),
+        ({"capture_id": "window \ud800"}, "capture_id"),
+        ({"capture_id": "\udfff"}, "capture_id"),
         ({"channel_to_layer": None}, "map exactly the channel labels"),
         ({"channel_to_layer": {"c0": 0, "c1": 1, "c2": 2}}, "map exactly"),
         ({"layer_count": 5}, "cover every layer"),
@@ -178,6 +180,8 @@ def _refused(packet: bytes, wave: bytes, raster: bytes, reason: str) -> None:
         ({"channels": ["c0", "c0", "c2", "c3"]}, "unique"),
         ({"channels": ["c0", "", "c2", "c3"]}, "non-empty text"),
         ({"channels": ["c0", " ", "c2", "c3"]}, "non-empty text"),
+        ({"channels": ["c0", "\ud800", "c2", "c3"]}, "non-empty text"),
+        ({"channels": ["c0", "c1 \udfff", "c2", "c3"]}, "non-empty text"),
         ({"window_stop_tick": 5001}, "window_stop_tick must equal"),
         ({"tick_hz": True}, "tick_hz must be an integer"),
         ({"tick_hz": 3}, "whole number of nanoseconds"),

@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Final, TypeVar, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .contracts import (
     JsonValue,
     ObservableDescriptor,
@@ -602,7 +604,7 @@ def mif_merge_compression_handoff_from_bytes(
         raise ValueError("MIF handoff exceeds the maximum byte size")
     try:
         text = payload.decode("utf-8", errors="strict")
-        raw = json.loads(text, object_pairs_hook=_unique_object)
+        raw = decode_json(text, object_pairs_hook=_unique_object)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("MIF handoff must be strict UTF-8 JSON") from exc
     if _handoff_json(raw) != text:
@@ -1018,7 +1020,7 @@ def _decode_source(
         raise ValueError("MIF source envelope byte digest mismatch")
     try:
         text = payload.decode("utf-8", errors="strict")
-        raw = json.loads(text, object_pairs_hook=_unique_object)
+        raw = decode_json(text, object_pairs_hook=_unique_object)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("MIF source envelope must be strict UTF-8 JSON") from exc
     source = _object(raw, "MIF source envelope")

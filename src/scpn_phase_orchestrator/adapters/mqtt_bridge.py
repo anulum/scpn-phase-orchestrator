@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
     require_tcp_port,
@@ -312,7 +313,7 @@ class MqttPhaseBridge:
         text = payload.decode("utf-8") if isinstance(payload, bytes) else payload
         if tag.payload_format == "json":
             try:
-                decoded = json.loads(text)
+                decoded = decode_json(text)
             except json.JSONDecodeError as exc:
                 raise ValueError(f"tag {tag.name!r} payload is not valid JSON") from exc
             if isinstance(decoded, Mapping):

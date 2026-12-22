@@ -26,6 +26,7 @@ import click
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.autotune import (
     AutotuneRewardReport,
     KnobPolicyCandidate,
@@ -157,7 +158,7 @@ def supervisor_candidate(scenario: str, output: str | None) -> None:
         If the scenario is missing, malformed, or describes invalid inputs.
     """
     try:
-        payload = json.loads(Path(scenario).read_text(encoding="utf-8"))
+        payload = decode_json(Path(scenario).read_text(encoding="utf-8"))
         candidate = _candidate(payload["candidate"])
         baseline = _candidate(payload["baseline"])
         incumbent = _candidate(payload["incumbent"])

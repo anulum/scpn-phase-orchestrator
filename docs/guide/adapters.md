@@ -408,8 +408,9 @@ host is resolved to its IPv4 addresses when the node is built, and a host that
 does not resolve is refused. A peer sends from the port it listens on, so its
 configured `(host, port)` is also its source address. Each configured address
 holds at most one node id: a new id from the same address replaces the old
-entry, and an id already held by another address is ignored. A node built
-without `peer_addresses` neither sends nor accepts heartbeats.
+entry, and an id already held by another address is ignored. A malformed
+datagram is dropped. A node built without `peer_addresses` neither sends nor
+accepts heartbeats.
 
 ### LSLBCIBridge
 

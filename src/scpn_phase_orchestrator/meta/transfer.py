@@ -23,6 +23,8 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 __all__ = [
     "CrossDomainMetaTransfer",
     "MetaPolicyRecord",
@@ -58,7 +60,7 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def _loads_meta_json(payload: str) -> Any:
     """Load and validate a meta-transfer payload from JSON, else raise."""
     try:
-        return json.loads(
+        return decode_json(
             payload,
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,

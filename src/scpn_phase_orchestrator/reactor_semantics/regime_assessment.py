@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .observability_profiles import DEFAULT_REACTOR_OBSERVABILITY_PROFILE_REGISTRY
 from .regime_ontology import (
     DEFAULT_REACTOR_REGIME_MODE_ONTOLOGY,
@@ -1060,7 +1062,7 @@ def regime_assessment_from_bytes(data: bytes) -> ReactorRegimeAssessment:
         raise ValueError("reactor regime assessment input size is invalid")
     try:
         text = data.decode("utf-8")
-        raw = json.loads(text, object_pairs_hook=_reject_duplicate_keys)
+        raw = decode_json(text, object_pairs_hook=_reject_duplicate_keys)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid reactor regime assessment JSON") from exc
     assessment = regime_assessment_from_record(raw)

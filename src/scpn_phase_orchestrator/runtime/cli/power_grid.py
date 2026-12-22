@@ -17,6 +17,7 @@ from typing import NoReturn
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.assurance.power_grid_prc_bundle import (
     DVOC_DAMPING_ROLE,
     IBR_RIDE_THROUGH_ROLE,
@@ -119,7 +120,7 @@ def _artifact_from_json_path(role: str, path: Path) -> PowerGridPRCInputArtifact
     """Return a bundle input artifact from a strict evidence JSON file."""
     raw = path.read_bytes()
     try:
-        parsed = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
+        parsed = decode_json(raw.decode("utf-8"), parse_constant=_reject_json_constant)
     except UnicodeDecodeError as exc:
         raise ValueError(f"{path.name} must be UTF-8 JSON") from exc
     except json.JSONDecodeError as exc:

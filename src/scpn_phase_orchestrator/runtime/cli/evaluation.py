@@ -27,6 +27,7 @@ from typing import Any
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.evaluation import (
     DEFAULT_ALPHA,
     DEFAULT_PERMUTATION_SEED,
@@ -41,7 +42,7 @@ from scpn_phase_orchestrator.runtime.cli._app import main
 def _load_scores_spec(path: Path) -> dict[str, Any]:
     """Return the parsed scores spec, or raise a ``ClickException``."""
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = decode_json(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise click.ClickException(f"{path} is not valid JSON: {exc}") from exc
     if not isinstance(payload, dict):

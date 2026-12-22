@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final, NoReturn, cast
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from .observability_profiles import (
     DEFAULT_REACTOR_OBSERVABILITY_PROFILE_REGISTRY,
     ReactorSignalCandidateProfile,
@@ -660,7 +662,7 @@ def _decode_document(data: bytes) -> dict[str, object]:
     try:
         value = cast(
             object,
-            json.loads(
+            decode_json(
                 data.decode("utf-8"),
                 object_pairs_hook=_reject_duplicates,
                 parse_constant=_reject_constant,

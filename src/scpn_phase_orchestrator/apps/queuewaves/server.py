@@ -27,6 +27,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, TypeVar
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.apps.queuewaves.alerter import WebhookAlerter
 from scpn_phase_orchestrator.apps.queuewaves.collector import PrometheusCollector
 from scpn_phase_orchestrator.apps.queuewaves.config import QueueWavesConfig, load_config
@@ -403,7 +404,7 @@ def _is_keepalive_message(msg: str) -> bool:
     if msg in {"", "ping", "pong"}:
         return True
     try:
-        payload = json.loads(
+        payload = decode_json(
             msg,
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,

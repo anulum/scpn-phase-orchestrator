@@ -50,6 +50,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._json_input import decode_json
 
 __all__ = [
     "RemanentiaBridge",
@@ -450,7 +451,7 @@ class RemanentiaBridge:
             )
         with http_opener().open(req, timeout=self._timeout) as resp:
             return _validated_response_payload(
-                json.loads(resp.read()),
+                decode_json(resp.read()),
                 name="response",
             )
 

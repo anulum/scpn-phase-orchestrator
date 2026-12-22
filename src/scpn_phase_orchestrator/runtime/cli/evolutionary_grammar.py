@@ -25,6 +25,7 @@ from pathlib import Path
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.runtime.cli._app import main
 from scpn_phase_orchestrator.runtime.cli._payloads import _load_json_file, _record_hash
 from scpn_phase_orchestrator.supervisor.evolutionary_petri_grammar import (
@@ -365,7 +366,7 @@ def _load_net_like(path: Path) -> Mapping[str, object] | Sequence[object]:
     except OSError as exc:
         raise click.ClickException(f"cannot read net file {path!s}: {exc}") from exc
     try:
-        payload: object = json.loads(text)
+        payload: object = decode_json(text)
     except json.JSONDecodeError as exc:
         raise click.ClickException(f"malformed net JSON: {exc}") from exc
     if isinstance(payload, Mapping):

@@ -428,6 +428,39 @@ class TestHeartbeatAdmission:
             stranger.close()
         assert set(node._peers) == {"peer"}
 
+    @pytest.mark.parametrize(
+        "datagram",
+        [
+            b"[" * 1024,
+            b'{"node_id": "peer", "R": 1' + b"0" * 400 + b', "psi": 0.0}',
+            b'{"node_id": "peer", "R": NaN, "psi": 0.0}',
+            b"\xff\xfe",
+        ],
+        ids=["nested", "integer too large for a float", "not finite", "not text"],
+    )
+    def test_no_datagram_ends_the_listener(self, datagram: bytes) -> None:
+        """After a malformed datagram the node still hears its peer."""
+        peer, peer_port = _bound_udp_socket()
+        rx_sock, rx_port = _bound_udp_socket()
+        rx_sock.close()
+        node = GaianMeshNode(
+            node_id="rx",
+            host="127.0.0.1",
+            port=rx_port,
+            peer_addresses=[("127.0.0.1", peer_port)],
+        )
+        try:
+            node.start()
+            peer.sendto(datagram, ("127.0.0.1", rx_port))
+            peer.sendto(
+                json.dumps({"node_id": "peer", "R": 0.5, "psi": 0.0}).encode(),
+                ("127.0.0.1", rx_port),
+            )
+            assert _wait_for(lambda: "peer" in node._peers)
+        finally:
+            node.stop()
+            peer.close()
+
     def test_one_address_holds_at_most_one_node_id(self) -> None:
         """A configured address that changes its node id replaces its entry."""
         sender, sender_port = _bound_udp_socket()

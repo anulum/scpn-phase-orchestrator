@@ -518,6 +518,18 @@ def test_adapter_refuses_clock_completion_and_validity_drift(
         coupled_transport_handoff_from_fusion_bytes(_encode(record))
 
 
+def test_adapter_refuses_a_sample_interval_too_large_for_a_float() -> None:
+    """A consistent clock of huge integers is refused by the name of its interval."""
+    record = _record()
+    clock = _path(record, "payload", "clock")
+    samples = [index * 10**400 for index in range(len(clock["sample_ns"]))]
+    clock["sample_ns"] = samples
+    clock["timestamp_ns"] = clock["requested_final_ns"] = samples[-1]
+    _path(record, "payload", "completion")["reached_final_ns"] = samples[-1]
+    with pytest.raises(ValueError, match="sample_ns interval must be a finite number"):
+        coupled_transport_handoff_from_fusion_bytes(_encode(record))
+
+
 @pytest.mark.parametrize(
     ("path", "value", "match"),
     [

@@ -29,6 +29,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._json_input import decode_json
 
 FloatArray: TypeAlias = NDArray[np.float64]
 FloatLike: TypeAlias = str | bytes | bytearray | memoryview | int | float
@@ -197,7 +198,7 @@ def _require_finite_float(value: object, field_name: str) -> float:
 def _load_response_body(raw: bytes) -> Mapping[str, Any]:
     """Return the parsed JSON body from a Prometheus response, else raise."""
     try:
-        body = json.loads(
+        body = decode_json(
             raw,
             parse_constant=_reject_json_constant,
             object_pairs_hook=_reject_duplicate_json_key,

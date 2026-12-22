@@ -21,6 +21,7 @@ from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding.types import (
     DEFAULT_VALIDATION_TIER,
     ActuatorMapping,
@@ -363,7 +364,7 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
             raise BindingLoadError(f"YAML parse error in {path.name}: {exc}") from exc
     elif path.suffix == ".json":
         try:
-            data = json.loads(raw)
+            data = decode_json(raw)
         except json.JSONDecodeError as exc:
             raise BindingLoadError(f"JSON parse error in {path.name}: {exc}") from exc
     else:

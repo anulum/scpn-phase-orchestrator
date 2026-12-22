@@ -26,6 +26,7 @@ from typing import Protocol, TypeVar, cast
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import (
     load_binding_spec,
     validate_binding_spec,
@@ -505,7 +506,7 @@ def _load_supervisor_scenario_config(path: Path | None) -> dict[str, object]:
     if path is None:
         return _supervisor_default_scenario_config()
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = decode_json(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise click.ClickException(f"invalid scenario JSON: {exc}") from exc
     if not isinstance(payload, dict):

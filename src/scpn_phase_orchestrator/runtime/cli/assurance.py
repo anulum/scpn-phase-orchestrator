@@ -22,6 +22,7 @@ from pathlib import Path
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.assurance import (
     AUDIT_LOGGING,
     EVIDENCE_CATEGORIES,
@@ -91,12 +92,17 @@ def _replay_determinism_evidence(log_path: str) -> EvidenceItem:
     )
 
 
-def _evidence_from_file(path: str) -> list[EvidenceItem]:
-    """Load assurance evidence from a file, else raise."""
+def _json_document(path: str) -> object:
+    """Return the JSON value a file holds, else raise ``ClickException``."""
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        return decode_json(Path(path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise click.ClickException(f"{path} is not valid JSON: {exc}") from exc
+
+
+def _evidence_from_file(path: str) -> list[EvidenceItem]:
+    """Load assurance evidence from a file, else raise."""
+    payload = _json_document(path)
     rows = payload if isinstance(payload, list) else [payload]
     items: list[EvidenceItem] = []
     for index, row in enumerate(rows):
@@ -134,7 +140,7 @@ def _evidence_from_file(path: str) -> list[EvidenceItem]:
 
 def _run_result_evidence(path: str) -> list[EvidenceItem]:
     """Return assurance evidence derived from a simulation run record."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = _json_document(path)
     if not isinstance(payload, dict):
         raise click.ClickException(f"{path} must be a SimulationResult JSON object")
     items = list(build_run_evidence(payload))
@@ -148,7 +154,7 @@ def _run_result_evidence(path: str) -> list[EvidenceItem]:
 
 def _formal_package_evidence(path: str) -> EvidenceItem:
     """Return formal-verification evidence from a verification-package manifest."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = _json_document(path)
     if not isinstance(payload, dict):
         raise click.ClickException(
             f"{path} must be a FormalVerificationPackage JSON manifest"
@@ -161,7 +167,7 @@ def _formal_package_evidence(path: str) -> EvidenceItem:
 
 def _twin_confidence_evidence(path: str) -> EvidenceItem:
     """Return twin-confidence evidence from a serialised confidence score."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = _json_document(path)
     if not isinstance(payload, dict):
         raise click.ClickException(f"{path} must be a TwinConfidenceScore JSON object")
     try:

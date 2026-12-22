@@ -24,6 +24,7 @@ from pathlib import Path
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.runtime.cli._app import main
 from scpn_phase_orchestrator.runtime.cli._payloads import _load_json_file, _record_hash
 from scpn_phase_orchestrator.supervisor.federated_transport import (
@@ -133,7 +134,7 @@ def _load_node_update_jsonl(path: Path) -> tuple[Mapping[str, object], ...]:
         if not line:
             continue
         try:
-            payload: object = json.loads(line)
+            payload: object = decode_json(line)
         except json.JSONDecodeError as exc:
             raise click.ClickException(
                 f"malformed node-update JSONL at line {line_number}: {exc}"

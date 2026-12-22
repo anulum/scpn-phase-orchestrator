@@ -94,7 +94,7 @@ build call from the public API. The public builder currently selects Rust when
 available; this snapshot does not establish that Rust construction is faster.
 Shared host load and different NumPy versions limit timing comparisons.
 
-The [current construction measurements](../data/coupling_builder_runtime_benchmark_2026-10-02.json)
+The [construction measurements of 2026-10-02](../data/coupling_builder_runtime_benchmark_2026-10-02.json)
 use identical scalar bits at16,64 and100 layers for actual kernel-absent Python,
 public PyO3 dispatch and standalone Rust. Generic and amplitude timings include
 public snapshot construction; direct PyO3 timing also includes conversion to
@@ -196,7 +196,7 @@ with the complete table, while its adjacency and near-neighbour penalty use the
 explicit rules above.
 
 For measured construction timings and their environment boundaries, use the
-[current construction measurements](../data/coupling_builder_runtime_benchmark_2026-10-02.json).
+[construction measurements of 2026-10-02](../data/coupling_builder_runtime_benchmark_2026-10-02.json).
 
 ::: scpn_phase_orchestrator.coupling.knm
 

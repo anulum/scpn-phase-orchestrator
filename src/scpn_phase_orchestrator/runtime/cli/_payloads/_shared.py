@@ -18,6 +18,7 @@ from pathlib import Path
 
 import click
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.plugins import (
     PluginCapability,
     PluginManifest,
@@ -106,7 +107,7 @@ def _load_json_file(path: Path, *, artifact: str = "plan") -> dict[str, object]:
         raise click.ClickException(f"cannot read plan file {path!s}: {exc}") from exc
 
     try:
-        payload = json.loads(text)
+        payload = decode_json(text)
     except json.JSONDecodeError as exc:
         raise click.ClickException(f"malformed {artifact} JSON: {exc}") from exc
 

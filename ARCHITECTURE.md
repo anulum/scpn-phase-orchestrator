@@ -194,6 +194,7 @@ self-stabilising gauge-field closure layer.
 | `api.py` | Public library API (`Orchestrator`, `evaluate_binding_spec`) |
 | `exceptions.py` | `SPOError` hierarchy |
 | `_compat.py` | Rust/Python compatibility (`HAS_RUST`, `TWO_PI`) |
+| `_json_input.py` | JSON from outside the process, with depth and digit limits |
 
 ## Rust Kernel (`spo-kernel/`)
 

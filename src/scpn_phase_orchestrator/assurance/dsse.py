@@ -44,6 +44,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.assurance.provenance import SlsaProvenanceStatement
 from scpn_phase_orchestrator.runtime.audit_pqc import (
     DEFAULT_VARIANT,
@@ -220,7 +221,7 @@ class DsseEnvelope:
             If the payload is not valid JSON object bytes.
         """
         try:
-            parsed = json.loads(self.payload_bytes())
+            parsed = decode_json(self.payload_bytes())
         except json.JSONDecodeError as exc:
             raise ValueError("payload is not valid JSON") from exc
         if not isinstance(parsed, dict):

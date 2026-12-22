@@ -15,6 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from scpn_phase_orchestrator._json_input import decode_json
+
 from ._shared import _require_non_empty
 from .contract import DigitalTwinBindingContract, DigitalTwinSyncCapability
 
@@ -223,7 +225,7 @@ def read_digital_twin_sync_jsonl(
         if not raw_line.strip():
             continue
         try:
-            raw_record = json.loads(raw_line)
+            raw_record = decode_json(raw_line)
         except json.JSONDecodeError:
             rejected.append(_jsonl_rejection(line_number, "malformed_json"))
             continue

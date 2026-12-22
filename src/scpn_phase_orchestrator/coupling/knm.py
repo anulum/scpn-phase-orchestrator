@@ -29,6 +29,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator._compat import HAS_RUST as _HAS_RUST
+from scpn_phase_orchestrator._json_input import decode_json
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -160,7 +161,7 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def _loads_knm_json(payload: str) -> Any:
     """Load and validate a coupling matrix from JSON, else raise."""
     try:
-        return json.loads(
+        return decode_json(
             payload,
             object_pairs_hook=_unique_json_object,
             parse_constant=_reject_json_constant,

@@ -136,5 +136,5 @@ your surrounding NumPy error policy is restored. See the
 controls, platform capacity and handshake JSON requirements.
 
 Use `tests/test_coupling_builder_finite.py` for construction, refused-call recovery
-and real RK4 consumption. Current [construction measurements](../reference/data/coupling_builder_runtime_benchmark_2026-10-02.json)
+and real RK4 consumption. The [construction measurements of 2026-10-02](../reference/data/coupling_builder_runtime_benchmark_2026-10-02.json)
 retain all samples and exact runtime/source identities.
