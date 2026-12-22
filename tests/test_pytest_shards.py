@@ -75,6 +75,64 @@ def test_discover_skips_directories_named_by_norecursedirs(tmp_path: Path) -> No
     assert len(discover(tmp_path, "tests", [])) == 3
 
 
+_NESTED = [
+    "tests/test_a.py",
+    "tests/slow/test_b.py",
+    "tests/slow/deep/test_c.py",
+    "tests/test_slow_d.py",
+    "tests/other/slow/test_e.py",
+    "tests/build/test_f.py",
+    "tests/x.egg/test_g.py",
+    "tests/.hidden/test_h.py",
+    "tests/venv/test_i.py",
+    "tests/_darcs/test_j.py",
+    "tests/CVS/test_k.py",
+    "tests/dist/test_l.py",
+    "tests/node_modules/test_m.py",
+    "tests/{arch}/test_n.py",
+]
+
+
+@pytest.mark.parametrize(
+    ("setting", "collected"),
+    [
+        ("", "tests"),
+        ("norecursedirs = []", "tests"),
+        ('norecursedirs = ["slow"]', "tests"),
+        ('norecursedirs = ["s*w"]', "tests"),
+        ('norecursedirs = ["test_slow*"]', "tests"),
+        ('norecursedirs = ["tests/slow"]', "tests"),
+        ('norecursedirs = ["other/slow"]', "tests"),
+        ('norecursedirs = ["ts/slow"]', "tests"),
+        ('norecursedirs = "slow build"', "tests"),
+        ('norecursedirs = ["tests"]', "tests"),
+        ('norecursedirs = ["slow"]', "tests/slow"),
+        ('norecursedirs = ["slow/deep"]', "tests/slow"),
+    ],
+)
+def test_discover_selects_the_modules_pytest_collects(
+    pytester: pytest.Pytester, setting: str, collected: str
+) -> None:
+    """The planner and pytest read ``norecursedirs`` alike, case by case.
+
+    A module that only one of them selects is a test that no shard runs, or a
+    shard that names a module pytest would not have collected.
+    """
+    for name in _NESTED:
+        module = pytester.path / name
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_bytes(b"def test_one():\n    pass\n")
+    options = (
+        f"[tool.pytest.ini_options]\naddopts = '--import-mode=importlib'\n{setting}"
+    )
+    (pytester.path / "pyproject.toml").write_bytes(options.encode())
+    result = pytester.runpytest_subprocess("--collect-only", "-q", collected)
+    assert result.ret == 0
+    by_pytest = {line.split("::")[0] for line in result.outlines if "::" in line}
+    assert by_pytest
+    assert discover(pytester.path, collected, []) == sorted(by_pytest)
+
+
 def test_discover_lists_a_name_matching_both_patterns_once(tmp_path: Path) -> None:
     """List ``test_*_test.py`` once, as pytest collects it once."""
     _tree(tmp_path, ["tests/test_cli_hil_test.py", "tests/test_a.py"])

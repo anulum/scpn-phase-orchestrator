@@ -21,6 +21,7 @@ import fnmatch
 import heapq
 import json
 import math
+import shlex
 import statistics
 import sys
 import tomllib
@@ -30,6 +31,19 @@ from typing import cast
 
 SCHEMA = 1
 """Version of the timing manifest and of the selection receipt."""
+
+PYTEST_NORECURSEDIRS = (
+    "*.egg",
+    ".*",
+    "_darcs",
+    "build",
+    "CVS",
+    "dist",
+    "node_modules",
+    "venv",
+    "{arch}",
+)
+"""The patterns pytest uses when no ``norecursedirs`` is set."""
 
 
 def discover(
@@ -53,8 +67,9 @@ def discover(
     -------
     list of str
         Every ``test_*.py`` or ``*_test.py`` module not ignored and not under a
-        directory whose name matches ``norecursedirs`` in ``root/pyproject.toml``,
-        as pytest skips such directories while it recurses.
+        directory that matches ``norecursedirs`` in ``root/pyproject.toml``. As in
+        pytest, a pattern applies to the directories below a collected one, and
+        a pattern with a ``/`` to the end of their path.
 
     Raises
     ------
@@ -64,6 +79,7 @@ def discover(
     bases = (
         [root / tests] if isinstance(tests, str) else [root / item for item in tests]
     )
+    norecurse = _norecursedirs(root)
     # A name such as test_cli_hil_test.py matches both patterns; list it once.
     found = sorted(
         {
@@ -71,19 +87,11 @@ def discover(
             for base in bases
             for pattern in ("test_*.py", "*_test.py")
             for path in base.rglob(pattern)
-            if path.is_file()
+            if path.is_file() and _reached(path, base, norecurse)
         }
     )
-    patterns = _norecursedirs(root)
     selected = [
-        name
-        for name in found
-        if not any(_ignored(name, item) for item in ignored)
-        and not any(
-            fnmatch.fnmatchcase(part, pattern)
-            for part in name.split("/")[:-1]
-            for pattern in patterns
-        )
+        name for name in found if not any(_ignored(name, item) for item in ignored)
     ]
     if not selected:
         raise ValueError(f"no test modules discovered under {tests}")
@@ -91,18 +99,29 @@ def discover(
 
 
 def _norecursedirs(root: Path) -> tuple[str, ...]:
-    """Return the ``norecursedirs`` patterns pytest reads from ``pyproject.toml``.
+    """Return the ``norecursedirs`` patterns that pytest reads under ``root``.
 
-    An absent file, table or key yields no pattern, so discovery then excludes
-    only what ``--ignore`` names.
+    Without the setting pytest uses its own patterns, and so does this.
     """
     config = root / "pyproject.toml"
-    if not config.is_file():
-        return ()
-    with config.open("rb") as handle:
-        options = tomllib.load(handle).get("tool", {}).get("pytest", {})
-    patterns = options.get("ini_options", {}).get("norecursedirs", [])
+    table = tomllib.loads(config.read_text("utf-8")) if config.is_file() else {}
+    options = table.get("tool", {}).get("pytest", {}).get("ini_options", {})
+    patterns = options.get("norecursedirs", PYTEST_NORECURSEDIRS)
+    if isinstance(patterns, str):
+        patterns = shlex.split(patterns)
     return tuple(str(pattern) for pattern in patterns)
+
+
+def _reached(module: Path, base: Path, norecurse: Sequence[str]) -> bool:
+    """Return whether pytest recurses from ``base`` down to ``module``."""
+    below = [base / item for item in module.relative_to(base).parents if item.name]
+    return not any(
+        fnmatch.fnmatch(directory.absolute().as_posix(), f"*/{pattern}")
+        if "/" in pattern
+        else fnmatch.fnmatch(directory.name, pattern)
+        for directory in below
+        for pattern in norecurse
+    )
 
 
 def _ignored(name: str, item: str) -> bool:

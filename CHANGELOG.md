@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-22 — the test shards read `norecursedirs` as pytest does
+
+- `tools/pytest_shards.py` compared `norecursedirs` only with single directory names. A pattern with a `/`, a setting
+  written as one string, a missing setting and a directory named on the command line gave another list of tests than
+  pytest collects. The shards of this repository did not change. Tests compare both lists case by case.
+
 ### Added — 2026-12-22 — functions in `src` cannot become more complex
 
 - `tools/complexity_ratchet.py` measures cyclomatic complexity with ruff. `tools/complexity_ceiling.json` records the
