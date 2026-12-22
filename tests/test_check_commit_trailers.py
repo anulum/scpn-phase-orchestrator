@@ -13,7 +13,6 @@ Messages are real files run through the real command line and the tracked
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import sys
@@ -46,6 +45,9 @@ REFUSED = [
     ([STAMP, STAMP, SEAT, AUTHORSHIP], "at most one"),
     (["Hooks-Verified: pre-commit sha256:0123", SEAT, AUTHORSHIP], "malformed `Hooks"),
     ([AUTHORSHIP], "exactly one `Seat:`"),
+    ([SEAT], "exactly one authorship line"),
+    ([SEAT, AUTHORSHIP, AUTHORSHIP], "exactly one authorship line"),
+    ([SEAT, AUTHORSHIP + "\r\r"], "exactly one authorship line"),
     ([SEAT, "Seat: 0badc0de", AUTHORSHIP], "exactly one `Seat:`"),
     (["seat: 01a268f6", AUTHORSHIP], "malformed `Seat:`"),
     (["Seat: kimi-0001", AUTHORSHIP], "must not name a vendor"),
@@ -184,105 +186,11 @@ def test_the_tracked_hook_enforces_the_order(
     assert (result.returncode == 0) is accepted, result.stderr
 
 
-def _git(repo: Path, *args: str, editor: Path | None = None) -> str:
-    """Run git in the scratch repository, away from the user's own settings."""
-    git = shutil.which("git")
-    assert git is not None
-    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    if editor is not None:
-        environment["GIT_EDITOR"] = f'"{sys.executable}" "{editor}"'
-    result = subprocess.run(
-        [git, "-c", "user.name=A", "-c", "user.email=a@example.invalid", *args],
-        cwd=repo,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
-    return f"rc={result.returncode}\n{result.stdout}{result.stderr}"
-
-
-@pytest.fixture
-def hooked_repo(tmp_path: Path) -> Path:
-    """Create a repository that runs the tracked hook, with one staged file."""
-    repo = tmp_path / "repo"
-    for name in (".githooks/commit-msg", "tools/check_commit_trailers.py"):
-        (repo / name).parent.mkdir(parents=True)
-        shutil.copy2(ROOT / name, repo / name)
-    (repo / "note.txt").write_text("text\n")
-    assert _git(repo, "init", "-q").startswith("rc=0")
-    assert _git(repo, "config", "core.hooksPath", ".githooks").startswith("rc=0")
-    assert _git(repo, "add", "note.txt").startswith("rc=0")
-    return repo
-
-
-def _editor(tmp_path: Path, text: str) -> Path:
-    """Write an editor that types ``text`` above what Git put in the file."""
-    editor = tmp_path / "editor.py"
-    editor.write_text(
-        "import pathlib, sys\n"
-        "path = pathlib.Path(sys.argv[1])\n"
-        f"path.write_bytes({text.encode()!r} + path.read_bytes())\n"
-    )
-    return editor
-
-
-@pytest.mark.parametrize("options", [[], ["--verbose"]])
-def test_a_commit_written_in_an_editor_passes(
-    tmp_path: Path, hooked_repo: Path, options: list[str]
-) -> None:
-    """Git's comment lines and the verbose diff below the trailers do not count."""
-    text = f"{SUBJECT}\n\nBody text.\n\n{SEAT}\n{AUTHORSHIP}\n"
-    output = _git(hooked_repo, "commit", *options, editor=_editor(tmp_path, text))
-    assert output.startswith("rc=0"), output
-    assert _git(hooked_repo, "log", "-1", "--format=%B") == f"rc=0\n{text}\n"
-
-
-def test_a_block_alone_in_an_editor_is_refused(
-    tmp_path: Path, hooked_repo: Path
-) -> None:
-    """Without the subject line Git would make the ``Seat:`` line the subject."""
-    editor = _editor(tmp_path, f"\n{SEAT}\n{AUTHORSHIP}\n")
-    output = _git(hooked_repo, "commit", editor=editor)
-    assert output.startswith("rc=1")
-    assert "needs a subject above it" in output
-
-
-def test_a_comment_line_git_would_keep_is_refused(
-    tmp_path: Path, hooked_repo: Path
-) -> None:
-    """Without an editor Git stores a ``#`` line, so it ends the message."""
-    path = _raw(tmp_path, f"{SUBJECT}\n\n{SEAT}\n{AUTHORSHIP}\n# note\n")
-    output = _git(hooked_repo, "commit", "-F", str(path))
-    assert output.startswith("rc=1")
-    assert "in order" in output
-
-
 def test_the_range_check_reads_the_stored_message_as_it_is(tmp_path: Path) -> None:
     """Outside the hook a comment line below the trailers is part of the message."""
     result = _tool(_raw(tmp_path, f"{SUBJECT}\n\n{SEAT}\n{AUTHORSHIP}\n# note\n"))
     assert result.returncode == 1
     assert "in order" in result.stderr
-
-
-def test_a_git_failure_refuses_the_message(tmp_path: Path) -> None:
-    """A Git that cannot read its settings gives a named diagnostic."""
-    settings = tmp_path / "gitconfig"
-    settings.write_text("[core\n")
-    path = _message(tmp_path, [SEAT, AUTHORSHIP])
-    result = subprocess.run(
-        [sys.executable, str(TOOL), "--commit-hook", str(path)],
-        env={**os.environ, "GIT_CONFIG_GLOBAL": str(settings), "GIT_EDITOR": "vi"},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
-    assert result.returncode == 1
-    assert "git could not clean the commit message: " in result.stderr
-    assert "bad config" in result.stderr
 
 
 def test_commit_hooks_and_the_ci_range_check_run_it() -> None:

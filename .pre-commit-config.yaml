@@ -133,7 +133,7 @@ repos:
 
       - id: check-commit-authorship
         name: commit authorship line
-        entry: python tools/check_commit_authorship.py
+        entry: python tools/check_commit_authorship.py --commit-hook
         language: system
         stages: [commit-msg]
 
@@ -145,7 +145,7 @@ repos:
 
       - id: conventional-subject
         name: Conventional commit subject
-        entry: python tools/check_commit_subject.py
+        entry: python tools/check_commit_subject.py --commit-hook
         language: system
         stages: [commit-msg]
         args: ['--pattern', '^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|security|style|test)(?:\([a-z0-9._/-]+\))?!?: \S']

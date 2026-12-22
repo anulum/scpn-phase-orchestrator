@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-22 — the commit message hooks read what Git will store
+
+- Text typed below a scissors line (`# --- >8 ---`) in a commit without `--verbose` passed the trailer hook, although
+  Git stores it and the CI range check then refuses the commit. The hook now drops only a diff that Git put there.
+- The three commit message checks share that reading. A `--verbose` commit through `pre-commit` no longer fails
+  because its diff shows the authorship line or exceeds the size limit.
+- The trailer check refuses a message without exactly one authorship line. It skipped the order check before.
+
 ### Security — 2026-12-21 — patched parse5 in the studio web lock
 
 - `studio-web` moves the transitive `parse5` 8.0.1 → 8.1.1 (GHSA-wp8c-jm64-5g84, high: denial of service through

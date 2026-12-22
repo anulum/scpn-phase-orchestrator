@@ -22,6 +22,11 @@ import re
 import sys
 from pathlib import Path
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.commit_message_text import CommitMessageError, text_git_keeps
+
 REQUIRED_AUTHORSHIP_LINE = (
     "Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)"
 )
@@ -98,17 +103,24 @@ def main(argv: list[str] | None = None) -> int:
     argv
         Arguments excluding the executable. None reads process arguments.
         One or more UTF-8 message paths are required and resolve against cwd.
+        ``--commit-hook`` reads them as the commit-msg hook gets them: Git's
+        comment lines and the ``--verbose`` diff do not count.
 
     Returns
     -------
     int
-        Zero when every selected message passes; one for attribution or read
-        failures. Each diagnostic includes the input path on stderr. Continue
-        after a refused file, leave every input unchanged and print nothing on
-        success. Argument errors exit two through argparse.
+        Zero when every selected message passes; one for attribution, read or
+        Git clean-up failures. Each diagnostic includes the input path on
+        stderr. Continue after a refused file, leave every input unchanged and
+        print nothing on success. Argument errors exit two through argparse.
     """
     parser = argparse.ArgumentParser(
         description="Validate SCPN-CONTROL commit authorship lines."
+    )
+    parser.add_argument(
+        "--commit-hook",
+        action="store_true",
+        help="read the files as the commit-msg hook gets them, before Git cleans them",
     )
     parser.add_argument("message_files", nargs="+", type=Path)
     args = parser.parse_args(argv)
@@ -116,9 +128,15 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
     for message_file in args.message_files:
         try:
-            violations = validate_commit_message_file(message_file)
+            if args.commit_hook:
+                text = text_git_keeps(message_file.read_bytes()).decode("utf-8")
+                violations = validate_commit_message(text)
+            else:
+                violations = validate_commit_message_file(message_file)
         except (OSError, UnicodeError) as exc:
             violations = [f"could not read UTF-8 commit message: {exc}"]
+        except CommitMessageError as exc:
+            violations = [str(exc)]
         for violation in violations:
             print(f"{message_file}: {violation}", file=sys.stderr)
         failed = failed or bool(violations)

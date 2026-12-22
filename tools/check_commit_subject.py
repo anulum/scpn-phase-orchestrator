@@ -17,6 +17,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.commit_message_text import CommitMessageError, text_git_keeps
+
 MAX_MESSAGE_BYTES = 65_536
 
 
@@ -70,7 +75,9 @@ class SubjectReport:
         }
 
 
-def check_commit_subject(message: Path, pattern: str) -> SubjectReport:
+def check_commit_subject(
+    message: Path, pattern: str, *, commit_hook: bool = False
+) -> SubjectReport:
     """Match the first line of a commit message file against ``pattern``.
 
     Parameters
@@ -79,6 +86,9 @@ def check_commit_subject(message: Path, pattern: str) -> SubjectReport:
         Commit message file as Git passes it to the commit-msg hook.
     pattern : str
         Regular expression the subject must match from its first character.
+    commit_hook : bool
+        Read the file as the commit-msg hook gets it: Git's comment lines and
+        the ``--verbose`` diff count neither as text nor towards the size.
 
     Returns
     -------
@@ -92,8 +102,12 @@ def check_commit_subject(message: Path, pattern: str) -> SubjectReport:
     try:
         with message.open("rb") as stream:
             data = stream.read(MAX_MESSAGE_BYTES + 1)
+        if commit_hook:
+            data = text_git_keeps(data)
     except OSError:
         return SubjectReport((SubjectIssue("message", "message_unavailable", 3),))
+    except CommitMessageError:
+        return SubjectReport((SubjectIssue("message", "message_not_cleaned", 3),))
     if len(data) > MAX_MESSAGE_BYTES:
         return SubjectReport((SubjectIssue("message", "message_too_large"),))
     try:
@@ -127,12 +141,19 @@ def main(argv: list[str] | None = None, *, stdout: TextIO | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pattern", required=True)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--commit-hook",
+        action="store_true",
+        help="read the file as the commit-msg hook gets it, before Git cleans it",
+    )
     parser.add_argument("message", type=Path)
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:
         return 0 if exc.code == 0 else 4
-    report = check_commit_subject(args.message, args.pattern)
+    report = check_commit_subject(
+        args.message, args.pattern, commit_hook=args.commit_hook
+    )
     document = report.as_dict()
     text = (
         json.dumps(document, indent=2)

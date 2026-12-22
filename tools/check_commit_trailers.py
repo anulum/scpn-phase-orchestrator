@@ -13,7 +13,7 @@ apart from the text above by a blank line:
 ``Seat:`` line, then the authorship line. A trailer key spelled in another case,
 a malformed work-item id or stamp, a blank line inside the paragraph, or any
 other order is refused. The authorship text itself is checked by
-``tools/check_commit_authorship.py``; this check reads its position only.
+``tools/check_commit_authorship.py``; this check needs it once, for its position.
 
 Lines end at LF, with an optional CR before it, and a line is blank when it
 holds only spaces, tabs and CRs. These are Git's own rules, so a paragraph here
@@ -23,11 +23,14 @@ is a paragraph for Git.
 from __future__ import annotations
 
 import argparse
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.commit_message_text import CommitMessageError, text_git_keeps
 
 AUTHORSHIP_LINE = "Authored by Anulum Fortis & Arcane Sapience (protoscience@anulum.li)"
 ORDER = "`Work-Item:`* -> `Hooks-Verified:`? -> `Seat:` -> authorship"
@@ -41,22 +44,6 @@ _SEAT = re.compile(r"^Seat: [A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _VENDOR_SEAT = re.compile(
     r"^Seat: (?:claude|codex|grok|gemini|kimi|qwen|llama)\b", re.I
 )
-_SCISSORS = re.compile(rb"^\S+ -{24} >8 -{24}$", re.MULTILINE)
-
-
-def _text_git_keeps(data: bytes) -> bytes:
-    """Clean a commit-msg hook file as Git does right after the hook.
-
-    When an editor ran, the file still holds Git's comment lines and, with
-    ``git commit --verbose``, the diff below the scissors line. Git sets
-    ``GIT_EDITOR=:`` for the hook when no editor ran; comment lines are then
-    part of the message. ``commit.cleanup`` and ``--cleanup`` are not read.
-    """
-    command = ["git", "stripspace"]
-    if os.environ.get("GIT_EDITOR") != ":":
-        data = _SCISSORS.split(data)[0]
-        command.append("--strip-comments")
-    return subprocess.run(command, input=data, capture_output=True, check=True).stdout
 
 
 def _has_text(line: str) -> bool:
@@ -77,9 +64,9 @@ def validate_commit_trailers(message: str) -> list[str]:
     -------
     list[str]
         Empty for a passing message; otherwise each malformed trailer, a
-        missing or repeated ``Seat:``, a repeated stamp, and one finding on
-        the final paragraph: out of order, without a subject above it, or
-        joined to the text above it.
+        missing or repeated ``Seat:`` or authorship line, a repeated stamp,
+        and one finding on the final paragraph: out of order, without a
+        subject above it, or joined to the text above it.
     """
     lines = [line.removesuffix("\r") for line in message.split("\n")]
     violations: list[str] = []
@@ -107,6 +94,8 @@ def validate_commit_trailers(message: str) -> list[str]:
             violations.append(f"malformed `Seat:` trailer: {lines[i].strip()!r}")
         elif _VENDOR_SEAT.match(lines[i]):
             violations.append("a `Seat:` trailer must not name a vendor")
+    if len(authorship) != 1:
+        violations.append("expected exactly one authorship line")
 
     if len(seats) == 1 and len(authorship) == 1 and len(stamps) <= 1:
         expected = [*work, *stamps, seats[0], authorship[0]]
@@ -155,13 +144,12 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = message_file.read_bytes()
             if args.commit_hook:
-                data = _text_git_keeps(data)
+                data = text_git_keeps(data)
             violations = validate_commit_trailers(data.decode("utf-8"))
         except (OSError, UnicodeError) as exc:
             violations = [f"could not read UTF-8 commit message: {exc}"]
-        except subprocess.CalledProcessError as exc:
-            reason = exc.stderr.decode("utf-8", "replace").strip()
-            violations = [f"git could not clean the commit message: {reason}"]
+        except CommitMessageError as exc:
+            violations = [str(exc)]
         for violation in violations:
             print(f"{message_file}: {violation}", file=sys.stderr)
         failed = failed or bool(violations)
