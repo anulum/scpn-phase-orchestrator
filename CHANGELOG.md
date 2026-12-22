@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
   close security gaps and are therefore in a minor release.
 
+### Documentation — 2026-12-22 — the Go, Julia and Mojo backends stay experimental
+
+- The backend review that every minor release needs is recorded in `docs/guide/backend_review_gate.md`. All three pass
+  their hosted parity jobs. None shows a lasting gain over Rust, so none is recommended for production.
+
 ### Security — 2026-12-22 — a dated audit exception for Pillow 13.0.0
 
 - `pip-audit` and OSV-Scanner ignore one advisory in Pillow 13.0.0 until 2027-01-05: CVE-2026-137940 /

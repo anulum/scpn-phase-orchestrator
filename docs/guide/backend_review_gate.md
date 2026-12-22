@@ -120,6 +120,38 @@ At minimum it should include:
 - dependency/toolchain burden, and
 - an explicit exception record when a backend remains experimental.
 
+## Review for release 1.7.0
+
+Reviewed on 2026-12-22. Go, Julia and Mojo are each classified as `demote`: they stay experimental, as
+[Install Profiles](install_profiles.md) already states, and none is a candidate for removal.
+
+| Input | Go | Julia | Mojo |
+| --- | --- | --- | --- |
+| Kernels with a backend | 40 | 40 | 40 |
+| Hosted job on `main`, 56 runs from 2026-10-11 to 2026-12-22 | 54 passed, 2 cancelled | 54 passed, 2 cancelled | 54 passed, 2 cancelled |
+| Mean time of the hosted job | 3.0 min | 7.2 min | 5.4 min |
+| Platform of the hosted job | Linux x86-64 | Linux x86-64 | Linux x86-64 |
+| How it runs | shared library built from `go/` | in process through `juliacall` | one process for each call |
+| Production workload that needs it | none | none | none |
+
+**Parity.** The stored comparisons for [attention residuals](../reference/data/attention_residuals_real_runtime_benchmark_2026-10-07.json),
+[basin stability](../reference/data/basin_bifurcation_real_runtime_benchmark_2026-10-07.json),
+[local order](../reference/data/chimera_real_runtime_benchmark_2026-10-07.json),
+[delay](../reference/data/delay_real_runtime_2026-10-20.json),
+[dimension](../reference/data/dimension_real_runtime_2026-10-23.json) and
+[embedding](../reference/data/embedding_real_runtime_2026-10-29.json) ran all five paths, and their native sources are
+the ones in this release. The other kernels have parity tests in the hosted jobs, but no stored comparison that is
+bound to today's sources.
+
+**Benefit.** No comparison shows a lasting gain over Rust. Go and Julia are faster than Rust in a few small cases, such
+as delay with 16 oscillators, and slower in most. Mojo is slower than Rust and than Python in every stored comparison,
+because each call starts a process. All timings come from a shared host under load. They are diagnostics and not
+performance claims.
+
+**Open point.** The fallback order puts Mojo before Julia, Go and Python. In a source checkout with built Mojo binaries
+and no Rust kernel, the slowest path is therefore used first. Published wheels carry no Mojo binaries. This release does
+not change the order.
+
 ## Related
 
 - [Backend Fallback Chain](backend_fallbacks.md)
