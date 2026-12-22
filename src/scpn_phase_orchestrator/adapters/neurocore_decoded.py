@@ -190,6 +190,28 @@ def _layer_map(
     return tuple(channels), layers, layer_count
 
 
+def _arrays(
+    document: dict[str, Any], wave_bytes: bytes, cell_bytes: bytes
+) -> tuple[NDArray[np.int16], NDArray[np.uint8]]:
+    """Return samples and raster cells in the one shape that the packet declares."""
+    rows, columns = _shape(document.get("waveform_shape"), "waveform_shape")
+    if _shape(document.get("spike_shape"), "spike_shape") != (rows, columns):
+        raise DecodedCaptureError("spike_shape must equal waveform_shape")
+    if rows * columns > CELL_LIMIT:
+        raise DecodedCaptureError(f"the capture exceeds {CELL_LIMIT} cells")
+    if len(wave_bytes) != rows * columns * 2:
+        raise DecodedCaptureError("the waveform length does not match its shape")
+    if len(cell_bytes) != rows * columns:
+        raise DecodedCaptureError("the raster length does not match its shape")
+    cells = np.frombuffer(cell_bytes, dtype=np.uint8).reshape(rows, columns)
+    if np.any(cells > 1):
+        raise DecodedCaptureError("raster cells must be 0 or 1")
+    samples = (
+        np.frombuffer(wave_bytes, dtype="<i2").astype(np.int16).reshape(rows, columns)
+    )
+    return samples, cells
+
+
 def read_decoded_capture(
     packet: bytes, waveform: bytes, raster: bytes
 ) -> DecodedCapture:
@@ -228,21 +250,8 @@ def read_decoded_capture(
     if not isinstance(capture_id, str) or not capture_id.strip():
         raise DecodedCaptureError("capture_id must be non-empty text")
 
-    rows, columns = _shape(document.get("waveform_shape"), "waveform_shape")
-    if _shape(document.get("spike_shape"), "spike_shape") != (rows, columns):
-        raise DecodedCaptureError("spike_shape must equal waveform_shape")
-    if rows * columns > CELL_LIMIT:
-        raise DecodedCaptureError(f"the capture exceeds {CELL_LIMIT} cells")
-    if len(wave_bytes) != rows * columns * 2:
-        raise DecodedCaptureError("the waveform length does not match its shape")
-    if len(cell_bytes) != rows * columns:
-        raise DecodedCaptureError("the raster length does not match its shape")
-    cells = np.frombuffer(cell_bytes, dtype=np.uint8).reshape(rows, columns)
-    if np.any(cells > 1):
-        raise DecodedCaptureError("raster cells must be 0 or 1")
-    samples = (
-        np.frombuffer(wave_bytes, dtype="<i2").astype(np.int16).reshape(rows, columns)
-    )
+    samples, cells = _arrays(document, wave_bytes, cell_bytes)
+    rows, columns = cells.shape
 
     channels, layers, layer_count = _layer_map(metadata, columns)
     tick_hz = _integer(metadata.get("tick_hz"), "tick_hz", low=1)
