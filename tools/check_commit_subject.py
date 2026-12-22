@@ -101,7 +101,7 @@ def check_commit_subject(
         return SubjectReport((SubjectIssue("pattern", "pattern_invalid", 4),))
     try:
         with message.open("rb") as stream:
-            data = stream.read(MAX_MESSAGE_BYTES + 1)
+            data = stream.read(None if commit_hook else MAX_MESSAGE_BYTES + 1)
         if commit_hook:
             data = text_git_keeps(data)
     except OSError:

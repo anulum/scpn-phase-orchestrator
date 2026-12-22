@@ -146,6 +146,23 @@ def test_the_verbose_diff_is_not_read_as_the_message(repo: Path) -> None:
     assert _stored(repo) == MESSAGE
 
 
+def test_the_size_limit_applies_to_all_the_text_git_stores(tmp_path: Path) -> None:
+    """A dropped comment line does not hide that the message is too large."""
+    message = tmp_path / "COMMIT_EDITMSG"
+    message.write_text(f"{SUBJECT}\n\n# note\n" + "word word word\n" * 5_600)
+    script = str(ROOT / "tools" / "check_commit_subject.py")
+    result = subprocess.run(
+        [sys.executable, script, "--pattern=^feat", "--json", "--commit-hook", message],
+        env={**os.environ, "GIT_EDITOR": "vi"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 2
+    assert "message_too_large" in result.stdout
+
+
 def test_a_verbose_submodule_diff_is_dropped(repo: Path) -> None:
     """With ``diff.submodule=log`` Git starts the diff with another word."""
     gitlink = f"160000,{'1' * 40},a-module"
