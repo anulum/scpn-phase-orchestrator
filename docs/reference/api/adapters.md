@@ -308,7 +308,8 @@ received `(topic, payload)` messages into per-tag sample series, and
 tag's declared waveform extractor (`hilbert`/`physical`, `wavelet`, or
 `zero_crossing`) — all with no network dependency. `collect_live` subscribes via
 the optional `paho-mqtt` dependency (`mqtt` extra) and accumulates messages; it
-accepts an injected client for testing. The bridge never publishes to the broker.
+raises `ValueError` at the first message it cannot decode. It accepts an injected
+client for testing. The bridge never publishes to the broker.
 
 ```python
 from scpn_phase_orchestrator.adapters import MqttTag, MqttPhaseBridge

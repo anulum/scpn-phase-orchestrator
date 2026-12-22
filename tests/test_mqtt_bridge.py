@@ -16,8 +16,13 @@ with an injected fake client that replays messages through the bridge callback.
 from __future__ import annotations
 
 import json
+import socket
 import sys
+import threading
+import time
 import types
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
@@ -338,6 +343,69 @@ def test_collect_live_times_out_with_partial_samples() -> None:
     fake = _FakeClient(per_topic=1)  # only 2 messages, target is 5
     samples = bridge.collect_live(samples_per_tag=5, timeout_s=0.05, client=fake)
     assert len(samples["temp"]) == 2
+
+
+def _packet(kind: int, body: bytes) -> bytes:
+    """Return one MQTT 3.1.1 control packet with a body below 128 bytes."""
+    return bytes([kind, len(body)]) + body
+
+
+@contextmanager
+def _broker(messages: list[tuple[str, bytes]]) -> Iterator[int]:
+    """Serve one client on loopback: accept, acknowledge, then publish ``messages``."""
+    server = socket.create_server(("127.0.0.1", 0))
+    server.settimeout(10)
+
+    def serve() -> None:
+        """Answer CONNECT and SUBSCRIBE and wait until the client leaves."""
+        connection, _ = server.accept()
+        with connection, connection.makefile("rb") as stream:
+            connection.settimeout(10)
+            while header := stream.read(2):
+                body = stream.read(header[1])
+                if header[0] >> 4 == 1:
+                    connection.sendall(_packet(0x20, b"\0\0"))
+                elif header[0] >> 4 == 8:
+                    connection.sendall(_packet(0x90, body[:2] + b"\0"))
+                    for topic, payload in messages:
+                        name = topic.encode()
+                        body = len(name).to_bytes(2, "big") + name + payload
+                        connection.sendall(_packet(0x30, body))
+                elif header[0] >> 4 == 14:
+                    return
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    try:
+        yield int(server.getsockname()[1])
+    finally:
+        thread.join(15)
+        server.close()
+
+
+def _live_bridge(port: int) -> MqttPhaseBridge:
+    """Return a bridge for one JSON tag on the loopback broker."""
+    tag = MqttTag(topic="t", name="temp", payload_format="json")
+    return MqttPhaseBridge(
+        MqttBridgeConfig(broker_host="127.0.0.1", tags=(tag,), broker_port=port)
+    )
+
+
+def test_collect_live_reads_a_broker() -> None:
+    """The real client receives what a broker publishes."""
+    with _broker([("t", b"1.5"), ("t", b'{"value": 2.5}')]) as port:
+        samples = _live_bridge(port).collect_live(samples_per_tag=2, timeout_s=10.0)
+    assert samples == {"temp": [1.5, 2.5]}
+
+
+@pytest.mark.parametrize("payload", [b"{", b"[]", b"\xff", b"1" + b"0" * 60 + b"x"])
+def test_collect_live_reports_a_message_it_cannot_decode(payload: bytes) -> None:
+    """The caller gets the decoder's error at once, not a short series in the end."""
+    started = time.monotonic()
+    messages = [("t", b"1.5"), ("t", payload), ("t", b"2.5")]
+    with _broker(messages) as port, pytest.raises(ValueError):
+        _live_bridge(port).collect_live(samples_per_tag=3, timeout_s=60.0)
+    assert time.monotonic() - started < 30
 
 
 def test_collect_live_rejects_bad_count() -> None:

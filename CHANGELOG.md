@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-22 — MQTT collection reports a message it cannot decode
+
+- One undecodable message ended the client's thread in `MqttPhaseBridge.collect_live`. The call then waited for its whole
+  timeout and returned a short series as if the broker had been quiet. It now stops at that message and raises the
+  decoder's `ValueError`.
+
 ### Security — 2026-12-22 — a JSON text cannot stop a listener or escape a reader's error
 
 - One UDP datagram from a configured peer address could end the receiving thread of `GaianMeshNode`: an integer too large

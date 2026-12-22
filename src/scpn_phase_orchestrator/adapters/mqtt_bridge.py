@@ -449,12 +449,14 @@ class MqttPhaseBridge:
         ------
         ValueError
             If ``samples_per_tag`` is not positive or ``timeout_s`` is not finite
-            and positive.
+            and positive, or if a received message cannot be decoded. Collection
+            then stops at that message.
         """
         count = _positive_int(samples_per_tag, field_name="samples_per_tag")
         deadline = _positive_real(timeout_s, field_name="timeout_s")
         active = client if client is not None else self.connect()
         samples: dict[str, list[float]] = {tag.name: [] for tag in self.config.tags}
+        refused: list[ValueError] = []
 
         def on_message(_client: Any, _userdata: Any, message: Any) -> None:
             """Handle an incoming MQTT message (paho client callback)."""
@@ -462,8 +464,14 @@ class MqttPhaseBridge:
             if tag is None:
                 return
             series = samples[tag.name]
-            if len(series) < count:
+            if len(series) >= count:
+                return
+            # An exception that leaves this function ends the client's thread,
+            # and the caller would wait for messages that cannot come.
+            try:
                 series.append(self.decode_payload(tag, message.payload))
+            except ValueError as exc:
+                refused.append(exc)
 
         active.on_message = on_message
         active.connect(
@@ -474,13 +482,15 @@ class MqttPhaseBridge:
         active.loop_start()
         try:
             start = time.monotonic()
-            while time.monotonic() - start < deadline:
+            while time.monotonic() - start < deadline and not refused:
                 if all(len(series) >= count for series in samples.values()):
                     break
                 time.sleep(0.01)
         finally:
             active.loop_stop()
             active.disconnect()
+        if refused:
+            raise refused[0]
         return samples
 
     def to_audit_record(self) -> dict[str, object]:
