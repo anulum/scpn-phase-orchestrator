@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-22
+
+### Upgrade notes
+
+- Security: a single UDP datagram from any sender that reached the port could end the receiving thread of
+  `GaianMeshNode` in releases 0.5.0 to 1.6.0. Update every installation that runs a mesh node.
+- Incompatible: `GaianMeshNode` accepts heartbeats only from its configured `peer_addresses`. A node built without them
+  receives nothing.
+- Incompatible: a supervisor checkpoint of schema version 1 is refused, also with `resume=True`. Load it once with
+  `accept_unverified_v1=True` and save it to convert it.
+- The semantic-versioning guarantee covers the names in `scpn_phase_orchestrator.__all__`. Neither incompatible change
+  touches one of them.
+
 ### Security — 2026-12-22 — a dated audit exception for Pillow 13.0.0
 
 - `pip-audit` and OSV-Scanner ignore one advisory in Pillow 13.0.0 until 2027-01-05: CVE-2026-137940 /
@@ -6119,7 +6132,8 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Module linkage guard (`tools/check_test_module_linkage.py`) requiring test files for all source modules
 - Rust kernel (`spo-kernel/`) with PyO3 bindings for UPDEEngine, RegimeManager, CoherenceMonitor
 
-[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.4.2...v1.4.3

@@ -102,7 +102,7 @@
   "native": {
     "path": "spo-kernel/crates/spo-engine/src/sindy.rs",
     "sha256": "a5610d72cb3592ecc403619027b6a4307ceeaf9d9cbe96c94efb73d7f10c9d96",
-    "lock_sha256": "4667e56ab78d79defaa6fdde04ecda36048ba4cc75aef20e15fb4c27d2b188d0",
+    "lock_sha256": "8958ecd4d2d0079a25b26290cb3013c8e74957d1259074db283b3b5caa8791b4",
     "nalgebra": "0.35.0",
     "residual_regions": [
       [

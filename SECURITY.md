@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.6.x   | Yes       |
-| < 1.6   | No        |
+| 1.7.x   | Yes       |
+| < 1.7   | No        |
 
 Fixes are released only on the latest minor line; there are no maintenance
 branches. [SECURITY-INSIGHTS.yml](SECURITY-INSIGHTS.yml) restates this policy,

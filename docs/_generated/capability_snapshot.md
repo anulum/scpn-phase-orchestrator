@@ -5,7 +5,7 @@
 
 | Surface | Current inventory |
 |---|---:|
-| Package version | 1.6.0 |
+| Package version | 1.7.0 |
 | Public API exports | 29 |
 | Python package modules | 773 |
 | Core Engine modules | 365 |
