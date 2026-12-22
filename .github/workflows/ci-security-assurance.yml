@@ -43,18 +43,27 @@ jobs:
             semgrep/semgrep@sha256:93963d9295a366f59e4850127b1550400ee7b388f04fe144e4a1f6325d96e01b \
             semgrep scan --config p/python --config p/security-audit \
             --error --metrics off --timeout 30 src/scpn_phase_orchestrator/
-      # One temporary suppression (SECURITY.md, Dependency Security), review by
-      # 2027-01-15: tables (PyTables) 3.11.1, CVE-2026-134019 /
+      # Two temporary suppressions (SECURITY.md, Dependency Security), one comment
+      # paragraph each. Remove the flags as soon as a fixed release lands in the
+      # lockfiles.
+      #
+      # Review by 2027-01-15: tables (PyTables) 3.11.1, CVE-2026-134019 /
       # GHSA-3r7g-mq96-7hhc, auto-unpickling of HDF5 attributes on read. No fixed
       # release exists (3.11.1 is the newest on PyPI). tables reaches the locks only
       # through neurolib -> pypet. This package never opens an HDF5 file itself; the
       # neurolib dataset loader it calls reads neurolib's bundled HCP files with
       # scipy and h5py, not PyTables, and pypet serves only neurolib's exploration
-      # tools, which this package does not call. Remove the flags as soon as a fixed
-      # tables release lands in the lockfiles.
+      # tools, which this package does not call.
+      #
+      # Review by 2027-01-05: pillow 13.0.0, CVE-2026-137940 /
+      # GHSA-rr9w-vmjp-9cg9, a crash of the process when ImageMath divides the
+      # smallest 32-bit integer by -1. No fixed release exists (13.0.0 is the newest
+      # on PyPI). pillow reaches the locks only through matplotlib and streamlit;
+      # this repository imports neither pillow nor ImageMath.
       - run: >
           python -m pip install --require-hashes --no-deps -r requirements/audit-tools.txt
           && pip-audit --ignore-vuln CVE-2026-134019 --ignore-vuln GHSA-3r7g-mq96-7hhc
+          --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Audit every installed connectome profile dependency
         run: |
           pip-audit --require-hashes -r requirements/connectome-runtime-lock.txt

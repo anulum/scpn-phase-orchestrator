@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-22 — a dated audit exception for Pillow 13.0.0
+
+- `pip-audit` and OSV-Scanner ignore one advisory in Pillow 13.0.0 until 2027-01-05: CVE-2026-137940 /
+  GHSA-rr9w-vmjp-9cg9, a crash when `ImageMath` divides the smallest 32-bit integer by -1. No fixed release exists.
+  Pillow comes in only through matplotlib and streamlit, and this repository does not use `ImageMath`.
+- Every ignored advisory now needs its own comment paragraph with a review-by date, and the tests check that date for
+  each one.
+
 ### Fixed — 2026-12-22 — MQTT collection reports a message it cannot decode
 
 - One undecodable message ended the client's thread in `MqttPhaseBridge.collect_live`. The call then waited for its whole

@@ -114,16 +114,16 @@ repository:
         integration: {adhoc: false, ci: true, release: false}
         results: {}
         comment: |
-          One advisory in PyTables, which has no fixed release yet, is ignored with a review date; SECURITY.md
-          (Dependency Security) gives the reason and the exit condition.
+          One advisory in PyTables and one in Pillow, which have no fixed release yet, are ignored with a review
+          date each; SECURITY.md (Dependency Security) gives the rule and the exit condition.
       - name: OSV-Scanner
         type: SCA
         rulesets: ["osv-scanner.toml"]
         integration: {adhoc: true, ci: true, release: false}
         results: {}
         comment: |
-          Scans every lock and requirements file and the Go module. Its one suppression is the PyTables advisory
-          pip-audit also ignores, with the same review date.
+          Scans every lock and requirements file and the Go module. Its two suppressions are the PyTables
+          and Pillow advisories pip-audit also ignores, with the same review dates.
       - name: cargo-audit
         type: SCA
         rulesets: ["default"]

@@ -27,6 +27,8 @@ from typing import Any
 
 import yaml
 
+from tests.test_pip_audit_suppressions import review_dates
+
 ROOT = Path(__file__).resolve().parents[1]
 _PINNED = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 _LOCK_NAMES = re.compile(
@@ -34,7 +36,6 @@ _LOCK_NAMES = re.compile(
     r"pnpm-lock\.yaml|package-lock\.json|yarn\.lock|uv\.lock|poetry\.lock|"
     r"Pipfile\.lock|go\.mod|Gemfile\.lock|composer\.lock)$"
 )
-_PIP_AUDIT_REVIEW = re.compile(r"review by\s*#?\s*(\d{4}-\d{2}-\d{2})")
 
 
 def _workflow() -> dict[str, Any]:
@@ -137,23 +138,22 @@ def test_scan_reads_the_repository_configuration() -> None:
 def test_every_suppression_is_dated_reasoned_and_matches_pip_audit() -> None:
     """Each ignored advisory lapses by pip-audit's review date and names a reason.
 
-    pip-audit ignores the same advisories in the security workflow, under a
-    comment with a review-by date; the scanner may suppress nothing else and may
-    not outlast that date.
+    pip-audit ignores the same advisories in the security workflow, each under
+    a comment paragraph with its review-by date; the scanner may suppress
+    nothing else and may not outlast that date.
     """
-    security = (ROOT / ".github/workflows/ci-security-assurance.yml").read_text(
-        encoding="utf-8"
+    review_by = review_dates(
+        (ROOT / ".github/workflows/ci-security-assurance.yml").read_text(
+            encoding="utf-8"
+        )
     )
-    pip_audit_ignored = set(re.findall(r"--ignore-vuln (\S+)", security))
-    review = _PIP_AUDIT_REVIEW.search(security)
-    assert review is not None
-    review_by = dt.datetime.fromisoformat(review.group(1)).replace(tzinfo=dt.UTC)
     entries = _suppressions()
     assert entries
     for entry in entries:
-        assert entry["id"] in pip_audit_ignored
+        assert entry["id"] in review_by
         assert isinstance(entry["ignoreUntil"], dt.datetime)
-        assert entry["ignoreUntil"] <= review_by
+        assert entry["ignoreUntil"].tzinfo is not None
+        assert entry["ignoreUntil"].date() <= review_by[entry["id"]]
         assert "no fixed release" in entry["reason"]
 
 

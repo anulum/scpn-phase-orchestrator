@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci-security-assurance.yml"
 
 _IGNORED = re.compile(r"--ignore-vuln\s+(\S+)")
-_REVIEW_BY = re.compile(r"review\s+by\s*(?:\n\s*#\s*)?(\d{4}-\d{2}-\d{2})")
+_REVIEW_BY = re.compile(r"[Rr]eview\s+by\s*(?:\n\s*#\s*)?(\d{4}-\d{2}-\d{2})")
 
 
 def suppressions(text: str) -> tuple[set[str], list[dt.date], str]:
@@ -38,6 +38,30 @@ def suppressions(text: str) -> tuple[set[str], list[dt.date], str]:
     )
     dates = [dt.date.fromisoformat(value) for value in _REVIEW_BY.findall(text)]
     return ignored, dates, comments
+
+
+def review_dates(text: str) -> dict[str, dt.date]:
+    """Return the review-by date of each ignored ID.
+
+    Every suppression has its own comment paragraph, which names its IDs and
+    gives one date; an empty comment line or any other line ends a paragraph.
+    An ID without such a paragraph is missing from the result.
+    """
+    paragraphs: list[list[str]] = [[]]
+    for line in text.splitlines():
+        words = line.strip()
+        if words.startswith("#") and words.strip("# "):
+            paragraphs[-1].append(words)
+        else:
+            paragraphs.append([])
+    found: dict[str, dt.date] = {}
+    ignored = set(_IGNORED.findall(text))
+    for paragraph in ("\n".join(lines) for lines in paragraphs):
+        dates = [dt.date.fromisoformat(day) for day in _REVIEW_BY.findall(paragraph)]
+        if len(dates) == 1:
+            named = ignored & set(re.findall(r"[A-Za-z0-9-]+", paragraph))
+            found.update(dict.fromkeys(named, dates[0]))
+    return found
 
 
 def expired(dates: list[dt.date], today: dt.date) -> bool:
@@ -52,6 +76,12 @@ def test_every_suppression_is_named_and_dated() -> None:
     assert dates, "a pip-audit suppression needs an inline review-by date"
     for identifier in sorted(ignored):
         assert identifier in comments, f"{identifier} is ignored but not named"
+
+
+def test_every_suppression_has_its_own_review_by_date() -> None:
+    """A second suppression cannot borrow the date of the first."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert set(review_dates(text)) == suppressions(text)[0]
 
 
 def test_no_suppression_outlives_its_review_by_date() -> None:
@@ -94,3 +124,29 @@ def test_expiry_is_strictly_after_the_review_by_date() -> None:
     assert not expired(review, dt.date(2027, 1, 15))
     assert expired(review, dt.date(2027, 1, 16))
     assert not expired([], dt.date(2099, 1, 1))
+
+
+_FLAGS = "- run: pip-audit --ignore-vuln CVE-1 --ignore-vuln CVE-2\n"
+
+
+@pytest.mark.parametrize(
+    ("comments", "expected"),
+    [
+        (
+            "# Review by 2027-01-15: a, CVE-1.\n#\n# Review by 2027-01-05: b, CVE-2.\n",
+            {"CVE-1": dt.date(2027, 1, 15), "CVE-2": dt.date(2027, 1, 5)},
+        ),
+        (
+            "# review by\n# 2027-01-15: pkg, CVE-1.\n\n# other, CVE-2.\n",
+            {"CVE-1": dt.date(2027, 1, 15)},
+        ),
+        ("# review by 2027-01-15, review by 2027-01-05: CVE-1, CVE-2.\n", {}),
+        ("# review by 2027-01-15: CVE-10 and XCVE-2.\n", {}),
+    ],
+    ids=["one-each", "second-undated", "two-dates", "longer-ids"],
+)
+def test_a_review_date_belongs_to_the_paragraph_that_names_the_advisory(
+    comments: str, expected: dict[str, dt.date]
+) -> None:
+    """Only a paragraph with one date and the exact ID dates a suppression."""
+    assert review_dates(comments + _FLAGS) == expected

@@ -6,14 +6,24 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — OSV scanner configuration.
 
-# The one temporary suppression, the same advisory pip-audit ignores
-# (SECURITY.md, Dependency Security), with the same review date: tables
-# (PyTables) 3.11.1, GHSA-3r7g-mq96-7hhc, auto-unpickling of HDF5 attributes on
-# read. No fixed release exists (3.11.1 is the newest on PyPI). tables reaches
-# the locks only through neurolib -> pypet; this package never opens an HDF5
-# file itself. The entry lapses on its date, and the scan then fails again;
-# remove it as soon as a fixed tables release lands in the lockfiles.
+# The two temporary suppressions, the same advisories pip-audit ignores
+# (SECURITY.md, Dependency Security), with the same review dates. An entry
+# lapses on its date, and the scan then fails again; remove it as soon as a
+# fixed release lands in the lockfiles.
+#
+# tables (PyTables) 3.11.1, auto-unpickling of HDF5 attributes on read. No fixed
+# release exists (3.11.1 is the newest on PyPI). tables reaches the locks only
+# through neurolib -> pypet; this package never opens an HDF5 file itself.
 [[IgnoredVulns]]
 id = "GHSA-3r7g-mq96-7hhc"
 ignoreUntil = 2027-01-15T00:00:00Z
 reason = "PyTables 3.11.1 auto-unpickles HDF5 attributes; no fixed release exists; reached only through neurolib -> pypet; owner-approved, review by 2027-01-15"
+
+# pillow 13.0.0, a crash of the process when ImageMath divides the smallest
+# 32-bit integer by -1. No fixed release exists (13.0.0 is the newest on PyPI).
+# pillow reaches the locks only through matplotlib and streamlit; this
+# repository imports neither pillow nor ImageMath.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-05T00:00:00Z
+reason = "Pillow 13.0.0 ImageMath integer division can crash the process; no fixed release exists; reached only through matplotlib and streamlit; owner-approved, review by 2027-01-05"
