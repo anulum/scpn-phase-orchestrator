@@ -60,7 +60,9 @@ def _git(
 
 def _pre_commit_commands() -> list[str]:
     """Return the commit-msg commands of the pre-commit configuration."""
-    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+    config = yaml.safe_load(
+        (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    )
     hooks = [hook for repo in config["repos"] for hook in repo["hooks"]]
     entries = [
         [*shlex.split(hook["entry"]), *hook.get("args", [])]
@@ -85,7 +87,8 @@ def repo(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
         shutil.copy2(ROOT / ".githooks" / "commit-msg", hook)
     else:
         commands = [f'{command} "$1"' for command in _pre_commit_commands()]
-        hook.write_text("\n".join(["#!/usr/bin/env bash", "set -e", *commands, ""]))
+        script = "\n".join(["#!/usr/bin/env bash", "set -e", *commands, ""])
+        hook.write_bytes(script.encode())
         hook.chmod(0o755)
     (path / "note.txt").write_text("text\n")
     for arguments in (
@@ -149,7 +152,8 @@ def test_the_verbose_diff_is_not_read_as_the_message(repo: Path) -> None:
 def test_the_size_limit_applies_to_all_the_text_git_stores(tmp_path: Path) -> None:
     """A dropped comment line does not hide that the message is too large."""
     message = tmp_path / "COMMIT_EDITMSG"
-    message.write_text(f"{SUBJECT}\n\n# note\n" + "word word word\n" * 5_600)
+    text = f"{SUBJECT}\n\n# note\n" + "word word word\n" * 5_600
+    message.write_bytes(text.encode())
     script = str(ROOT / "tools" / "check_commit_subject.py")
     result = subprocess.run(
         [sys.executable, script, "--pattern=^feat", "--json", "--commit-hook", message],
@@ -218,7 +222,7 @@ def test_a_trailer_block_alone_is_refused(repo: Path) -> None:
 def test_a_comment_line_git_would_keep_is_refused(repo: Path) -> None:
     """Without an editor Git stores a ``#`` line, so it ends the message."""
     path = repo.parent / "message"
-    path.write_text(f"{SUBJECT}\n\n{TRAILERS}# note\n")
+    path.write_bytes(f"{SUBJECT}\n\n{TRAILERS}# note\n".encode())
     result = _git(repo, "commit", "-F", str(path))
     assert result.returncode == 1
     assert "in order" in result.stderr
@@ -239,7 +243,7 @@ def test_a_git_failure_refuses_the_message(
     settings = tmp_path / "gitconfig"
     settings.write_text("[core\n")
     message = tmp_path / "COMMIT_EDITMSG"
-    message.write_text(MESSAGE)
+    message.write_bytes(MESSAGE.encode())
     script = str(ROOT / "tools" / arguments[0])
     result = subprocess.run(
         [sys.executable, script, *arguments[1:], "--commit-hook", str(message)],

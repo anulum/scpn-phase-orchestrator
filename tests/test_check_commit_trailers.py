@@ -58,9 +58,7 @@ REFUSED = [
 
 def _message(tmp_path: Path, trailers: list[str]) -> Path:
     """Write one commit message file with the given closing lines."""
-    path = tmp_path / "COMMIT_EDITMSG"
-    path.write_text(SUBJECT + "\n\nBody text.\n\n" + "\n".join(trailers) + "\n")
-    return path
+    return _raw(tmp_path, f"{SUBJECT}\n\nBody text.\n\n" + "\n".join(trailers) + "\n")
 
 
 def _raw(tmp_path: Path, text: str) -> Path:
@@ -195,7 +193,9 @@ def test_the_range_check_reads_the_stored_message_as_it_is(tmp_path: Path) -> No
 
 def test_commit_hooks_and_the_ci_range_check_run_it() -> None:
     """pre-commit's commit-msg stage and the CI range check both call the tool."""
-    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+    config = yaml.safe_load(
+        (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    )
     hooks = {
         hook["id"]: hook for repo in config["repos"] for hook in repo.get("hooks", [])
     }
@@ -204,5 +204,7 @@ def test_commit_hooks_and_the_ci_range_check_run_it() -> None:
         == "python tools/check_commit_trailers.py --commit-hook"
     )
     assert hooks["commit-trailer-order"]["stages"] == ["commit-msg"]
-    workflow = (ROOT / ".github/workflows/ci-static-analysis.yml").read_text()
+    workflow = (ROOT / ".github/workflows/ci-static-analysis.yml").read_text(
+        encoding="utf-8"
+    )
     assert 'python tools/check_commit_trailers.py "${message_files[@]}"' in workflow
