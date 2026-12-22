@@ -17,8 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   receives nothing.
 - Incompatible: a supervisor checkpoint of schema version 1 is refused, also with `resume=True`. Load it once with
   `accept_unverified_v1=True` and save it to convert it.
-- The semantic-versioning guarantee covers the names in `scpn_phase_orchestrator.__all__`. Neither incompatible change
-  touches one of them.
+- Incompatible: `QPUDataArtifact.from_json` and `read_qpu_data_artifact` refuse a record over 32 MiB, which is about 1100
+  oscillators. Release 1.6.0 read records of any size.
+- Stricter than 1.6.0: an FMI step must advance time. The Remanentia bridge raises an error on HTTP 401 and 403 instead
+  of returning cached values. MQTT collection raises an error on a message it cannot decode. The `quantum` and `scpn-all`
+  extras need `scpn-quantum-control` 0.9.3 or later.
+- The semantic-versioning guarantee covers the 29 names in `scpn_phase_orchestrator.__all__`. The size limit touches one
+  of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
+  close security gaps and are therefore in a minor release.
 
 ### Security — 2026-12-22 — a dated audit exception for Pillow 13.0.0
 
