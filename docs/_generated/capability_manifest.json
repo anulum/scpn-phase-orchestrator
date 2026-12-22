@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1177
+    "test_files": 1178
   },
   "documentation": {
     "public_pages": [
@@ -2262,6 +2262,7 @@
       "tests/test_delay_real_runtime.py",
       "tests/test_delayed_engine_workflow.py",
       "tests/test_dense_plasma_focus_diagnostic_plan_review.py",
+      "tests/test_dependency_check_lane.py",
       "tests/test_dependency_review_workflow.py",
       "tests/test_detector_meta_analysis.py",
       "tests/test_deterministic.py",

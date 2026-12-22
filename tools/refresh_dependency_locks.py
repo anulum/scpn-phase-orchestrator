@@ -295,6 +295,10 @@ LOCKS: tuple[LockSpec, ...] = (
         "requirements/workflow-lint-tools.txt", "requirements/workflow-lint-tools.in"
     ),
     _input_lock(
+        "requirements/dependency-check-tools.txt",
+        "requirements/dependency-check-tools.in",
+    ),
+    _input_lock(
         "requirements/publish-tools.txt",
         "requirements/publish-tools.in",
         strip_extras=True,

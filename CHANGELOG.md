@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-22 — CI compares the imports of `src` with the declared dependencies
+
+- The lint job runs `deptry src` from a hash-locked tool lock. An import without a declaration, or a declaration
+  without an import, fails it. The exceptions are in `[tool.deptry]`; a test holds each one to its reason.
+- The installation page lists the packages that optional adapters use and no extra installs: `brainflow`, `pylsl`,
+  `redis`, `sc_neurocore` and `lava`. Extras for the first three are due by 2027-01-31, when their exception ends.
+
 ### Fixed — 2026-12-22 — `spo doctor` checks every required dependency
 
 - `spo doctor` did not check `jsonschema`, a required dependency, and reported an environment without it as ready.

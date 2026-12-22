@@ -66,6 +66,12 @@ jobs:
         run: |
           pip install --require-hashes --no-deps -r requirements/workflow-lint-tools.txt
           zizmor --offline --min-severity medium .github/workflows
+      - name: Dependency declarations of src (deptry)
+        # Last step: its lock may move click and packaging. The settings are in
+        # pyproject.toml, [tool.deptry].
+        run: |
+          pip install --require-hashes --no-deps -r requirements/dependency-check-tools.txt
+          deptry src
 
   commit-messages:
     # Backstop for the local commit-msg hooks: every new non-merge commit in the

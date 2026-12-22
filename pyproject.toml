@@ -39,15 +39,15 @@ dependencies = [
     "click>=8.1,<9.0",
     "jsonschema>=4.26,<5.0",
     "protobuf>=7.35.1,<8.0",
-    "urllib3>=2.7,<3.0",
+    "urllib3>=2.7,<3.0", # security floor; not imported here
 ]
 
 [project.optional-dependencies]
 rust = ["spo-kernel>=0.5.11"]
 server = [
     "fastapi>=0.136.1,<1.0",
-    "starlette>=1.3.1,<2.0",
-    "anyio>=4.14.2,<5.0",
+    "starlette>=1.3.1,<2.0", # security floor under FastAPI
+    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "uvicorn[standard]>=0.27,<1.0",
 ]
 quantum = ["scpn-quantum-control>=0.9.3"]
@@ -58,7 +58,7 @@ fusion = ["scpn-fusion>=4.1,<5.0"]
 scpn-all = ["scpn-phase-orchestrator[rust,quantum,plasma,fusion]"]
 queuewaves = [
     "fastapi>=0.136.1,<1.0",
-    "starlette>=1.3.1,<2.0",
+    "starlette>=1.3.1,<2.0", # security floor under FastAPI
     "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "uvicorn[standard]>=0.27,<1.0",
     "httpx>=0.27,<1.0",
@@ -100,14 +100,14 @@ julia = ["juliacall>=0.9,<0.10"]
 notebook = [
     "jupyter>=1.0,<2.0",
     "jupyterlab>=4.6.2,<5.0",
-    "notebook>=7.6.0,<8.0",
+    "notebook>=7.6.0,<8.0", # security floor for the server Jupyter brings
     "nbconvert>=7.0,<8.0",
     "matplotlib>=3.7,<4.0",
-    # Security floors for the transitive Jupyter stack (dev/notebook scope only).
-    "jupyter-server>=2.21.1",
-    "anyio>=4.14.2,<5.0",
-    "tornado>=6.5.8",
-    "bleach>=6.4.0",
+    # The transitive Jupyter stack (dev/notebook scope only).
+    "jupyter-server>=2.21.1", # security floor
+    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
+    "tornado>=6.5.8", # security floor
+    "bleach>=6.4.0", # security floor
 ]
 full = [
     "neurolib>=0.6,<1.0",
@@ -116,10 +116,10 @@ full = [
     # the gencode version with the same major; keep these floors equal to the
     # release that generated them.
     "grpcio>=1.85.1,<2.0",
-    "grpcio-tools>=1.85.1,<2.0",
+    "grpcio-tools>=1.85.1,<2.0", # generator floor
     "pymodbus>=3.5,<4.0",
     "asyncua>=1.0,<3.0",
-    "anyio>=4.14.2,<5.0",
+    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "paho-mqtt>=2.0,<3.0",
     "jax>=0.4,<1.0",
     "diffrax>=0.5,<1.0",
@@ -461,3 +461,49 @@ fail_under = 60
 [tool.bandit]
 exclude_dirs = ["tests"]
 skips = ["B404"]
+
+# Dependency check of src: ``deptry src`` in the lint job. The dev extra holds
+# tools and floors. Every rule stays on; tests/test_dependency_check_lane.py
+# holds each name below to its reason and refuses any other setting here.
+[tool.deptry]
+pep621_dev_dependency_groups = ["dev"]
+
+[tool.deptry.per_rule_ignores]
+# Imported without a declaration; every import is optional.
+DEP001 = [
+    # External runtimes that the operator installs.
+    "lava",
+    "sc_neurocore",
+    # Until 2027-01-31: ordinary packages that still need an extra of their own.
+    "brainflow",
+    "pylsl",
+    "redis",
+]
+# Declared without an import that deptry sees.
+DEP002 = [
+    # Security floors, and the generator floor of the committed gRPC stubs.
+    "anyio",
+    "bleach",
+    "gitpython",
+    "grpcio-tools",
+    "jupyter-server",
+    "notebook",
+    "starlette",
+    "tornado",
+    "urllib3",
+    # Applications that an extra installs to be started.
+    "jupyter",
+    "jupyterlab",
+    "nbconvert",
+    "streamlit",
+    # Used by a CI job of its own outside src.
+    "pyedflib",
+    "scpn-fusion",
+    "wfdb",
+    # The provider behind opentelemetry-api, set up by the user.
+    "opentelemetry-sdk",
+    # Loaded by name through import_module.
+    "neurolib",
+    # Until 2027-01-31: the bridge has no CI job with the installed package yet.
+    "scpn-control",
+]
