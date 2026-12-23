@@ -4,7 +4,7 @@
   "name": "SCPN Phase Orchestrator",
   "description": "A domain-agnostic coherence control compiler built on Kuramoto/UPDE phase dynamics. Features a 3-channel oscillator model (Physical/Informational/Symbolic), coupling matrix management with exponential decay, regime-aware supervision, and a Rust kernel (spo-kernel) with PyO3 FFI bindings.",
   "version": "1.7.0",
-  "datePublished": "2026-12-22",
+  "datePublished": "2026-12-23",
   "identifier": "https://doi.org/10.5281/zenodo.18820849",
   "license": "https://spdx.org/licenses/AGPL-3.0-or-later",
   "codeRepository": "https://github.com/anulum/scpn-phase-orchestrator",
