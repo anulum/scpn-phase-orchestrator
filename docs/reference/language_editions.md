@@ -18,12 +18,12 @@ with an interpreter line without being listed.
 | Python | `*.py`, `*.pyi` | `pyproject.toml` | `requires-python = ">=3.11.5,<3.14"` |
 | Rust | `*.rs` | `spo-kernel/Cargo.toml` | `edition = "2021"`, `rust-version = "1.89.0"`; every crate, also the test fixture crate outside the workspace, inherits them or states its own |
 | Julia | `*.jl` | `src/scpn_phase_orchestrator/juliapkg.json` | `"julia": "^1.10.3"` |
-| Go | `*.go` | `go/go.mod` | `go 1.24.0` |
+| Go | `*.go` | `go/go.mod` | `go 1.25.9`; built with `toolchain go1.27.5` |
 | Mojo | `*.mojo` | `requirements/mojo-lock.txt` | `mojo==1.3.0`, `mojo-compiler==1.3.0` |
-| TypeScript | `*.ts`, `*.tsx` | `studio-web/tsconfig.json`, `studio-web/package.json` | `"target": "ES2022"`, `"module": "ESNext"`; built with Node `"node": ">=22.23.4 <23"` |
+| TypeScript | `*.ts`, `*.tsx` | `studio-web/tsconfig.json`, `studio-web/package.json` | `"target": "ES2022"`, `"module": "ESNext"`; built with Node `"node": ">=22.24.0 <23"` |
 | JavaScript modules | `*.mjs` | each file | header line `Language: ECMAScript 2022 modules` |
 | C | `*.c` | `tests/test_kernel_embedded_profile.py` | compiled with `-std=c11` |
-| Lean | `*.lean` | `formal/lean/lean-toolchain` | `leanprover/lean4:v4.30.0` |
+| Lean | `*.lean` | `formal/lean/lean-toolchain` | `leanprover/lean4:v4.37.1` |
 | Verilog | `*.v` | `spo-kernel/crates/spo-fpga/src/kuramoto_core.v` | header line `Language: Verilog-2001 (IEEE 1364-2001)` |
 | Protocol Buffers | `*.proto` | each file | `syntax = "proto3";` |
 | OpenQASM | `*.qasm` | each file | `OPENQASM 3.0;` |
