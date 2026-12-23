@@ -61,7 +61,7 @@ fn bench_basin_stability(c: &mut Criterion) {
             b.iter(|| {
                 let r = try_basin_stability(&omegas, &knm, &alpha, n, 0.01, 100, 50, 16, 0.5, 42)
                     .expect("finite ring basin diagnostic");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -82,7 +82,7 @@ fn bench_compute_itpc(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let r = compute_itpc(&phases, n_trials, n_tp);
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -100,7 +100,7 @@ fn bench_ei_balance(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &n| {
             b.iter(|| {
                 let r = compute_ei_balance(&knm, n, &exc, &inh).expect("finite ring coupling");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -117,7 +117,7 @@ fn bench_splitting_run(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
                 let r = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.01, 100);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -133,7 +133,7 @@ fn bench_imprint_update(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
                 model.update(&exposure, 0.01);
-                criterion::black_box(&model.m);
+                std::hint::black_box(&model.m);
             });
         });
     }
@@ -147,7 +147,7 @@ fn bench_compute_npe(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
                 let r = compute_npe(&phases, std::f64::consts::PI);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -167,7 +167,7 @@ fn bench_evs_frequency_specificity(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let r = frequency_specificity(&phases, n_trials, n_tp, 1.5, 3.0);
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -183,7 +183,7 @@ fn bench_phase_extract(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(t), &t, |b, _| {
             b.iter(|| {
                 let r = extract_phases(&signal, 1.0);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -205,7 +205,7 @@ fn bench_carrier_decode(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let r = decode(&z, &a, n);
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -225,7 +225,7 @@ fn bench_compute_ethical_cost(c: &mut Criterion) {
                 let r =
                     compute_ethical_cost(&phases, &knm, n, 1.0, 0.5, 0.1, 0.1, 1.0, 0.3, 0.1, 5.0)
                         .expect("finite benchmark fixture");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -240,7 +240,7 @@ fn bench_load_hcp_connectome(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &n| {
             b.iter(|| {
                 let r = load_hcp_connectome(n, 42);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -257,7 +257,7 @@ fn bench_oa_run(c: &mut Criterion) {
             |b, &n_steps| {
                 b.iter(|| {
                     let r = oa_run(0.5, 0.0, 1.0, 0.1, 0.5, 0.01, n_steps);
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -289,7 +289,7 @@ fn bench_attnres_modulate(c: &mut Criterion) {
                     0.5,
                 )
                 .expect("valid attnres_modulate arguments");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }

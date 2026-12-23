@@ -40,7 +40,7 @@ fn bench_twin_divergence(c: &mut Criterion) {
                     n_bins,
                 )
                 .expect("valid twin_divergence arguments");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }

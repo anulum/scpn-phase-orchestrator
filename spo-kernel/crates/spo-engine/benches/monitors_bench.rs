@@ -62,7 +62,7 @@ fn bench_fiedler_value(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &n| {
             b.iter(|| {
                 let f = fiedler_value(&knm, n);
-                criterion::black_box(f);
+                std::hint::black_box(f);
             });
         });
     }
@@ -84,7 +84,7 @@ fn bench_symmetric_eigen(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &n| {
             b.iter(|| {
                 let r = symmetric_eigen(&m, n, 50, 1e-10);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -104,7 +104,7 @@ fn bench_lyapunov_spectrum(c: &mut Criterion) {
                 let r =
                     lyapunov_spectrum(&phases_init, &omegas, &knm, &alpha, 0.01, 200, 20, 0.0, 0.0)
                         .expect("valid lyapunov_spectrum arguments");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -119,7 +119,7 @@ fn bench_transfer_entropy_pairwise(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(t), &t, |b, _| {
             b.iter(|| {
                 let te = phase_transfer_entropy(&src, &tgt, 16);
-                criterion::black_box(te);
+                std::hint::black_box(te);
             });
         });
     }
@@ -139,7 +139,7 @@ fn bench_transfer_entropy_matrix(c: &mut Criterion) {
                 b.iter(|| {
                     let m = transfer_entropy_matrix(&series, n, t, 12)
                         .expect("valid transfer_entropy_matrix arguments");
-                    criterion::black_box(m);
+                    std::hint::black_box(m);
                 });
             },
         );
@@ -157,7 +157,7 @@ fn bench_delay_embed(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let r = delay_embed(&signal, delay, dim).expect("valid delay_embed arguments");
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -174,7 +174,7 @@ fn bench_recurrence_matrix(c: &mut Criterion) {
             b.iter(|| {
                 let r = recurrence_matrix(&trajectory, t, 1, 0.2, false)
                     .expect("valid recurrence_matrix arguments");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -185,11 +185,12 @@ fn bench_rqa(c: &mut Criterion) {
     // RQA over a precomputed recurrence matrix.
     let t = 128usize;
     let trajectory = signal_sin(t, 0.1);
-    let recurrence = recurrence_matrix(&trajectory, t, 1, 0.2, false).unwrap();
+    let recurrence =
+        recurrence_matrix(&trajectory, t, 1, 0.2, false).expect("valid recurrence arguments");
     c.bench_function("rqa_t128", |b| {
         b.iter(|| {
             let r = rqa(&recurrence, t, 2, 2, true).expect("valid rqa arguments");
-            criterion::black_box(r);
+            std::hint::black_box(r);
         });
     });
 }
@@ -214,7 +215,7 @@ fn bench_hodge_decomposition(c: &mut Criterion) {
             b.iter(|| {
                 let (g, c_part, h) =
                     hodge_decomposition(&knm, &phases, n, &edges, n_edges, &tris, 0);
-                criterion::black_box((g, c_part, h));
+                std::hint::black_box((g, c_part, h));
             });
         });
     }
@@ -230,7 +231,7 @@ fn bench_entropy_production(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
                 let r = entropy_production_rate(&phases, &omegas, &knm, 0.0, 0.01);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -249,13 +250,13 @@ fn bench_pid_redundancy_synergy(c: &mut Criterion) {
             .map(|k| {
                 let step = (k / n) as f64;
                 let osc = (k % n) as f64;
-                (step * 0.05 + osc * 0.3) % 6.283
+                (step * 0.05 + osc * 0.3) % std::f64::consts::TAU
             })
             .collect();
         group.bench_with_input(BenchmarkId::new("decomposition", n), &n, |b, &n| {
             b.iter(|| {
                 let (red, syn) = pid_decomposition(&history, t, n, &group_a, &group_b, n_bins);
-                criterion::black_box((red, syn));
+                std::hint::black_box((red, syn));
             });
         });
     }

@@ -42,7 +42,7 @@ fn bench_construction(c: &mut Criterion) {
         }
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &size| {
             b.iter(|| {
-                criterion::black_box(
+                std::hint::black_box(
                     CouplingBuilder::build(size, &config).expect("valid finite parameters"),
                 )
             });

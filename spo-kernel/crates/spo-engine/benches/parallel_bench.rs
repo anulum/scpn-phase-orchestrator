@@ -79,7 +79,7 @@ fn bench_chimera_local_order(c: &mut Criterion) {
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, &n| {
             b.iter(|| {
                 let r = local_order_parameter(&phases, &knm, n);
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -116,7 +116,7 @@ fn bench_bifurcation_sweep(c: &mut Criterion) {
                         80,
                         40,
                     );
-                    criterion::black_box(result);
+                    std::hint::black_box(result);
                 });
             },
         );
@@ -145,7 +145,7 @@ fn bench_dimension_correlation_integral(c: &mut Criterion) {
             b.iter(|| {
                 let r = correlation_integral(&trajectory, t, d, &epsilons, 16, 0)
                     .expect("valid correlation_integral arguments");
-                criterion::black_box(r);
+                std::hint::black_box(r);
             });
         });
     }
@@ -159,7 +159,7 @@ fn bench_dimension_kaplan_yorke(c: &mut Criterion) {
     c.bench_function("dimension_kaplan_yorke_small_spectrum", |b| {
         b.iter(|| {
             let d = kaplan_yorke_dimension(&exponents);
-            criterion::black_box(d);
+            std::hint::black_box(d);
         });
     });
 }
@@ -177,7 +177,7 @@ fn bench_poincare_section(c: &mut Criterion) {
                 let result =
                     poincare_section(&trajectory, t, d, &normal, 0.0, CrossingDirection::Both)
                         .expect("valid poincare_section arguments");
-                criterion::black_box(result);
+                std::hint::black_box(result);
             });
         });
     }
@@ -195,7 +195,7 @@ fn bench_market_order_parameter(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let r = market_order_parameter(&phases, t, n);
-                    criterion::black_box(r);
+                    std::hint::black_box(r);
                 });
             },
         );
@@ -215,7 +215,7 @@ fn bench_market_plv(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let plv = market_plv(&phases, t, n, window);
-                    criterion::black_box(plv);
+                    std::hint::black_box(plv);
                 });
             },
         );
@@ -231,7 +231,7 @@ fn bench_market_detect_regimes(c: &mut Criterion) {
     c.bench_function("market_detect_regimes_n4096", |b| {
         b.iter(|| {
             let out = detect_regimes(&r_series, 0.8, 0.2);
-            criterion::black_box(out);
+            std::hint::black_box(out);
         });
     });
 }
@@ -249,7 +249,7 @@ fn bench_coupling_est(c: &mut Criterion) {
             |b, _| {
                 b.iter(|| {
                     let k = estimate_coupling(&phases, &omegas, n, t, dt);
-                    criterion::black_box(k);
+                    std::hint::black_box(k);
                 });
             },
         );
@@ -267,7 +267,7 @@ fn bench_sindy_fit(c: &mut Criterion) {
             b.iter(|| {
                 let result = sindy_fit(&phases, n, t, 0.01, 0.05, 10)
                     .expect("valid Phase-SINDy benchmark input");
-                criterion::black_box(result);
+                std::hint::black_box(result);
             });
         });
     }

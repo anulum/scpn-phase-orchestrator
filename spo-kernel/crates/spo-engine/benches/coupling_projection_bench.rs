@@ -35,7 +35,7 @@ fn bench_projection(c: &mut Criterion) {
                 || raw.clone(),
                 |mut matrix| {
                     project_knm(&mut matrix, size).expect("finite coupling input");
-                    criterion::black_box(matrix);
+                    std::hint::black_box(matrix);
                 },
                 BatchSize::SmallInput,
             );
