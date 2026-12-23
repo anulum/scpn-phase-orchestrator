@@ -30,6 +30,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
   close security gaps and are therefore in a minor release.
 
+### Changed — 2026-12-23 — every dependency, tool and runtime at its newest compatible version
+
+- The whole dependency chain was compared with its published releases: the Python, Rust, Go, Mojo, Lean and web locks,
+  the GitHub Actions, the CI tools, the container images and the runtimes. About 140 Python packages changed.
+- Rust: PyO3 and the `numpy` crate 0.30, criterion 0.8. The minimum supported Rust version stays 1.89.
+- Go: gonum 0.18 and `go 1.25.9` with the toolchain 1.27.5. Mojo: all 35 kernels are ported from 0.26 to 1.3. Lean:
+  4.37.1. Web client: TypeScript 7.1, Vite 8.4, pnpm 12.30 and Node 22.24.
+- Extras: `full` needs `grpcio` 1.86.1 or later, because the generated service code is made with that version. `opcua`
+  admits asyncua 3. `cardiac` needs wfdb 6, and its reader uses the new names of that release.
+- The compose files name Prometheus 3.17, Grafana 13.4.1 and Redis 8.12 by digest instead of `latest` or a movable tag.
+  Prometheus and Grafana move up one or two major versions; back up their volumes before the first start.
+- `docker/docker-compose.queuewaves.yml` mounts `examples/queuewaves.yaml` as the service's configuration. It mounted
+  the folder `docker/config` before, which does not exist and which the service never read.
+- Held back, each by a published limit of another package: `cryptography` stays at 50.0.2 (`scpn-studio-platform` 0.11.4
+  needs a version below 51), `mpmath` at 1.3 (`sympy` 1.14) and `antlr4-python3-runtime` at 4.7 (`rtamt`). `wide` stays
+  at 1.7.1, because 1.8.0 needs Rust 1.90. On Python 3.11, NumPy, SciPy, JAX, scikit-learn and five others stay at the
+  last releases that support it.
+
 ### Security — 2026-12-23 — the pre-push hook reports a secret in a large change
 
 - The secret check of `.githooks/pre-push` stopped reading at its first hit. In a change larger than a pipe holds, about

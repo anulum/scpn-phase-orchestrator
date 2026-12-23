@@ -121,9 +121,9 @@ def test_hosted_docs_demo_helper_mirrors_source_helper() -> None:
 
 def test_docs_workflow_generates_hosted_wasm_bundle() -> None:
     workflow = DOCS_WORKFLOW.read_text(encoding="utf-8")
-    assert "dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7" in workflow
+    assert "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1" in workflow
     assert "rustup target add wasm32-unknown-unknown" in workflow
-    assert "cargo install wasm-pack --version 0.15.0 --locked" in workflow
+    assert "cargo install wasm-pack --version 0.15.2 --locked" in workflow
     assert (
         "wasm-pack build crates/spo-wasm --target web --out-dir ../../../docs/wasm-pkg"
     ) in workflow

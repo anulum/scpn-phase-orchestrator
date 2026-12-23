@@ -29,7 +29,7 @@ jobs:
     env:
       HYPOTHESIS_PROFILE: dev
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -40,7 +40,7 @@ jobs:
         with:
           # One exact interpreter for every profile job: the aggregate refuses
           # profiles recorded under different patch releases.
-          python-version: "3.12.15"
+          python-version: "3.12.16"
           cache: pip
       - name: Install whole Python package with genuine kernel absence
         run: |
@@ -98,7 +98,7 @@ jobs:
     env:
       HYPOTHESIS_PROFILE: dev
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -109,9 +109,9 @@ jobs:
         with:
           # One exact interpreter for every profile job: the aggregate refuses
           # profiles recorded under different patch releases.
-          python-version: "3.12.15"
+          python-version: "3.12.16"
           cache: pip
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Build marked fixture after proving genuine kernel absence
         run: |
           python -m venv .venv

@@ -79,7 +79,7 @@ def test_the_hook_covers_every_tracked_dockerfile() -> None:
 def test_the_workflow_installs_one_verified_release() -> None:
     """The binary comes from the pinned release and is hash-checked first."""
     workflow = (ROOT / ".github/workflows/pre-commit.yml").read_text(encoding="utf-8")
-    assert _VERSION.findall(workflow) == ["2.16.1"]
+    assert _VERSION.findall(workflow) == ["2.17.0"]
     assert len(_SHA256.findall(workflow)) == 1
     install = workflow.index("Install the pinned hadolint binary")
     run_hooks = workflow.index("Run pre-commit hooks")

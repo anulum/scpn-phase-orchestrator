@@ -193,7 +193,7 @@ git config commit.template .gitmessage
 ```
 
 The `commit-msg` hook checks the project authorship trailer and the closing order of the trailers. The `pre-commit`
-hook checks the staged files (Dockerfiles with `hadolint` 2.16.1 on the path), and `pre-push` runs fast outgoing-commit and
+hook checks the staged files (Dockerfiles with `hadolint` 2.17.0 on the path), and `pre-push` runs fast outgoing-commit and
 working-tree checks. Keep the hooks enabled. Preserve any existing managed
 hook chain when configuring a maintained checkout.
 

@@ -21,6 +21,7 @@ updates:
   - package-ecosystem: "docker"
     directories:
       - "/"
+      - "/.clusterfuzzlite"
       - "/docker"
     commit-message:
       prefix: "build(container)"
@@ -28,6 +29,15 @@ updates:
       interval: "monthly"
     # A new digest in ``Dockerfile`` also needs the Debian snapshot date that the
     # new base image records; the CI job ``container-images`` builds both images.
+    rebase-strategy: "disabled"
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/deploy"
+      - "/docker"
+    commit-message:
+      prefix: "build(container)"
+    schedule:
+      interval: "monthly"
     rebase-strategy: "disabled"
   - package-ecosystem: "pip"
     directory: "/"

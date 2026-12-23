@@ -264,14 +264,19 @@ def test_ci_scans_both_images_as_the_release_scans_its_image() -> None:
 
 
 def test_dependabot_watches_the_directory_of_every_base_image() -> None:
-    """A new release of a base image is reported for both Dockerfiles."""
+    """A new image is reported for every Dockerfile and every compose file."""
     config = yaml.safe_load(
         (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
     )
-    (docker,) = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
-    assert docker["directories"] == ["/", "/docker"]
-    for directory, name in (("", "Dockerfile"), ("docker", "Dockerfile.queuewaves")):
-        assert (ROOT / directory / name).is_file()
+    watched = {u["package-ecosystem"]: u.get("directories") for u in config["updates"]}
+    for ecosystem, pattern, least in (
+        ("docker", "Dockerfile*", 3),
+        ("docker-compose", "docker-compose*.yml", 3),
+    ):
+        files = [*ROOT.glob(pattern), *ROOT.glob(f"*/{pattern}")]
+        folders = {f"/{path.parent.relative_to(ROOT)}".rstrip(".") for path in files}
+        assert len(files) >= least
+        assert set(watched[ecosystem]) == folders
 
 
 def test_ci_slow_tests_run_once_outside_python_matrix() -> None:

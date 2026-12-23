@@ -18,7 +18,7 @@ jobs:
   security:
     runs-on: ubuntu-24.04
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -33,14 +33,14 @@ jobs:
       - run: bandit -r src/ -c pyproject.toml
       - name: Run Semgrep
         # The flagship packs p/python and p/security-audit, enforcing, over the
-        # shipped package. Semgrep 1.179.0 runs from its official image pinned by
+        # shipped package. Semgrep 1.190.0 runs from its official image pinned by
         # digest, so its own dependency pins never enter the locked profiles. A
         # ruleset update that surfaces a new finding is fixed in code, not silenced.
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e SEMGREP_SEND_METRICS=off \
             -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
-            semgrep/semgrep@sha256:93963d9295a366f59e4850127b1550400ee7b388f04fe144e4a1f6325d96e01b \
+            semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402 \
             semgrep scan --config p/python --config p/security-audit \
             --error --metrics off --timeout 30 src/scpn_phase_orchestrator/
       # Two temporary suppressions (SECURITY.md, Dependency Security), one comment
@@ -73,7 +73,7 @@ jobs:
   private-paths:
     runs-on: ubuntu-24.04
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -108,7 +108,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -157,7 +157,7 @@ jobs:
             docker run --rm \
               -v /var/run/docker.sock:/var/run/docker.sock \
               -v /tmp:/tmp \
-              anchore/grype:v0.82.0@sha256:647f6ed684917a9b6c3ae51bd15f8baf92cdc7bdcf59a4fdfb431256a8860166 \
+              anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77 \
               "$image" \
               --scope all-layers \
               --only-fixed \
@@ -172,26 +172,26 @@ jobs:
       run:
         working-directory: spo-kernel
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/cargo-audit
-          key: cargo-audit-0.22.2-${{ hashFiles('spo-kernel/Cargo.lock') }}
-          restore-keys: cargo-audit-0.22.2-
+          key: cargo-audit-0.23.0-${{ hashFiles('spo-kernel/Cargo.lock') }}
+          restore-keys: cargo-audit-0.23.0-
       - name: Install cargo-audit
         run: |
-          if ! cargo audit --version | grep -q '0\.22\.2'; then
-            cargo install cargo-audit --version 0.22.2 --locked --force
+          if ! cargo audit --version | grep -q '0\.23\.0'; then
+            cargo install cargo-audit --version 0.23.0 --locked --force
           fi
       - name: Audit Cargo.lock
         run: cargo audit --file Cargo.lock
@@ -205,26 +205,27 @@ jobs:
       run:
         working-directory: spo-kernel
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/cargo-deny
-          key: cargo-deny-0.20.2-${{ hashFiles('spo-kernel/Cargo.lock', 'spo-kernel/deny.toml') }}
-          restore-keys: cargo-deny-0.20.2-
+          key: cargo-deny-0.22.3-${{ hashFiles('spo-kernel/Cargo.lock', 'spo-kernel/deny.toml') }}
+          restore-keys: |
+            cargo-deny-0.22.3-
       - name: Install cargo-deny
         run: |
-          if ! cargo deny --version | grep -q '0\.20\.2'; then
-            cargo install cargo-deny --version 0.20.2 --locked --force
+          if ! cargo deny --version | grep -q '0\.22\.3'; then
+            cargo install cargo-deny --version 0.22.3 --locked --force
           fi
       - name: Check Rust advisories, bans, and sources
         run: cargo deny check advisories bans sources
@@ -238,14 +239,14 @@ jobs:
     env:
       MIRIFLAGS: -Zmiri-strict-provenance
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # nightly with miri
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # nightly with miri
         with:
           toolchain: nightly
           components: miri
@@ -261,7 +262,7 @@ jobs:
       run:
         working-directory: spo-kernel
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -270,7 +271,7 @@ jobs:
           persist-credentials: false
       # The action is pinned by commit, so the toolchain cannot come from the
       # ref name; without this input the pinned action installs stable.
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # master
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # master
         with:
           toolchain: 1.89.0
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

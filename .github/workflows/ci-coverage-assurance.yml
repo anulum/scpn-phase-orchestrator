@@ -27,7 +27,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -120,7 +120,7 @@ jobs:
         with:
           # One exact interpreter for every profile job: the aggregate refuses
           # profiles recorded under different patch releases.
-          python-version: "3.12.15"
+          python-version: "3.12.16"
           cache: pip
       - name: Prepare the same whole package and locked coverage toolchain
         run: |

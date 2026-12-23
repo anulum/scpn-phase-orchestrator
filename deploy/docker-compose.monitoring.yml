@@ -8,7 +8,7 @@
 
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     ports:
       - "6379:6379"
     volumes:
@@ -21,7 +21,7 @@ services:
       retries: 5
 
   prometheus:
-    image: prom/prometheus:v2.51.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     ports:
       - "9090:9090"
     volumes:
@@ -32,7 +32,7 @@ services:
       - "--storage.tsdb.retention.time=30d"
 
   grafana:
-    image: grafana/grafana:11.0.0
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     ports:
       - "3000:3000"
     environment:

@@ -35,7 +35,7 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -46,13 +46,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
       - run: pip install --require-hashes --no-deps -r requirements/docs-tools.txt
       - name: Build hosted WASM demo bundle
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-pack --version 0.15.0 --locked
+          cargo install wasm-pack --version 0.15.2 --locked
           cd spo-kernel
           wasm-pack build crates/spo-wasm --target web --out-dir ../../../docs/wasm-pkg
       - run: mkdocs build --strict
@@ -86,7 +86,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
         with:
           egress-policy: audit
@@ -97,13 +97,13 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
       - run: pip install --require-hashes --no-deps -r requirements/docs-tools.txt
       - name: Build hosted WASM demo bundle
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install wasm-pack --version 0.15.0 --locked
+          cargo install wasm-pack --version 0.15.2 --locked
           cd spo-kernel
           wasm-pack build crates/spo-wasm --target web --out-dir ../../../docs/wasm-pkg
       - name: Publish the built site to gh-pages
