@@ -48,11 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   at 1.7.1, because 1.8.0 needs Rust 1.90. On Python 3.11, NumPy, SciPy, JAX, scikit-learn and five others stay at the
   last releases that support it.
 
-### Security — 2026-12-23 — the pre-push hook reports a secret in a large change
+### Security — 2026-12-23 — the pre-push hook reads every outgoing commit completely
 
 - The secret check of `.githooks/pre-push` stopped reading at its first hit. In a change larger than a pipe holds, about
-  64 KiB, the commands before it then failed, and the hook took the hit for a pass. It reads the whole change now. The
-  hook runs only on a contributor's machine; the packages are not affected.
+  64 KiB, the commands before it then failed, and the hook took the hit for a pass. It reads the whole change now.
+- The check compared only the first and the last state of the push. A secret that a later commit removes, the first push
+  of a history, a line with bytes outside UTF-8 and a range that Git cannot read all passed. It reads every outgoing
+  commit now and refuses a range that it cannot read.
+- The hook runs only on a contributor's machine; the packages are not affected.
 
 ### Fixed — 2026-12-23 — OPC UA reading works with asyncua 3
 

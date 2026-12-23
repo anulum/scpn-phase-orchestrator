@@ -94,18 +94,26 @@ for sha in "${commits[@]}"; do
     fi
 done
 
-# 2. Secret heuristic over the outgoing diff (gitleaks is not assumed present).
-#    Deliberately conservative: obvious private-key blocks and assigned
+# 2. Secret heuristic over every outgoing commit (gitleaks is not assumed present).
+#    A push publishes each commit, so a secret that a later commit removes counts
+#    too. Deliberately conservative: obvious private-key blocks and assigned
 #    credential literals. Not a substitute for CI secret scanning. The last grep
 #    reads its whole input: with -q it would stop at the first hit, the commands
 #    before it would end by SIGPIPE, and pipefail would turn the hit into a pass.
+#    Without -a, grep drops a line that holds bytes outside UTF-8.
 secret_pattern='-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|(password|passwd|secret|token)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9/+_-]{16,}'
+outgoing="$(mktemp)"
+trap 'rm -f "$outgoing"' EXIT
 for range in "${ranges[@]}"; do
-    if git diff "$range" 2>/dev/null | grep -E '^\+' \
-        | grep -Eiv -e 'x_api_key|_api_key|X-API-Key|SPO_API_KEY|SPO_AUDIT_KEY|SPO_LLM' \
-        | grep -Ei -e "$secret_pattern" >/dev/null; then
+    if ! git log --patch -m --no-ext-diff --no-textconv --format= "$range" >"$outgoing"; then
+        echo "pre-push: cannot read the outgoing commits ($range)" >&2
+        exit 1
+    fi
+    if grep -a -E '^\+' "$outgoing" \
+        | grep -a -Eiv -e 'x_api_key|_api_key|X-API-Key|SPO_API_KEY|SPO_AUDIT_KEY|SPO_LLM' \
+        | grep -a -Ei -e "$secret_pattern" >/dev/null; then
         echo "pre-push: possible secret in the outgoing diff ($range) — review before pushing" >&2
-        echo "pre-push: if this is a false positive, reword the line in an unpushed commit" >&2
+        echo "pre-push: if this is a false positive, reword the line in the unpushed commit that adds it" >&2
         exit 1
     fi
 done
