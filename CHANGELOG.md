@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   64 KiB, the commands before it then failed, and the hook took the hit for a pass. It reads the whole change now. The
   hook runs only on a contributor's machine; the packages are not affected.
 
+### Fixed — 2026-12-23 — OPC UA reading works with asyncua 3
+
+- `OpcUaPhaseBridge.read_live` passed node identifiers as text, which asyncua 3 refuses. It passes `ua.NodeId` values to
+  an asyncua client now, and text to any other client as before.
+
 ### Fixed — 2026-12-22 — the QueueWaves image starts again, and CI tests both images
 
 - `docker/Dockerfile.queuewaves` called a module that moved in release 0.6.0, so its container ended with

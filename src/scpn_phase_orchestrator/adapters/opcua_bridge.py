@@ -95,6 +95,13 @@ def _positive_int(value: object, *, field_name: str) -> int:
     return int(value)
 
 
+def _is_asyncua_client(client: object) -> bool:
+    """Return whether ``client`` is a client of the installed ``asyncua``."""
+    from asyncua import Client as AsyncuaClient
+
+    return isinstance(client, AsyncuaClient)
+
+
 @dataclass(frozen=True)
 class OpcUaTag:
     """Declares how one OPC-UA node maps to a physical oscillator.
@@ -377,6 +384,28 @@ class OpcUaPhaseBridge:
             timeout=self.config.request_timeout_s,
         )
 
+    def _node_references(self, client: object) -> dict[str, Any]:
+        """Return each tag's node identifier in the form ``client`` accepts.
+
+        Parameters
+        ----------
+        client : object
+            The client the identifiers are meant for.
+
+        Returns
+        -------
+        dict[str, Any]
+            ``ua.NodeId`` values for an ``asyncua`` client, which refuses text
+            since version 3; the configured text for any other client.
+        """
+        if HAS_ASYNCUA and _is_asyncua_client(client):
+            from asyncua import ua
+
+            return {
+                tag.name: ua.NodeId.from_string(tag.node_id) for tag in self.config.tags
+            }
+        return {tag.name: tag.node_id for tag in self.config.tags}
+
     async def read_live(
         self,
         client: Any,
@@ -389,8 +418,9 @@ class OpcUaPhaseBridge:
         Parameters
         ----------
         client : asyncua.Client
-            A connected client (or any object exposing ``get_node(node_id)``
-            with an awaitable ``read_value``).
+            A connected client. Any other object is accepted that exposes
+            ``get_node(node_id)``, called with the configured text, and whose
+            nodes have an awaitable ``read_value``.
         samples_per_tag : int
             Number of samples to read per tag.
         interval_s : float, optional
@@ -411,7 +441,8 @@ class OpcUaPhaseBridge:
         interval = _finite_real(interval_s, field_name="interval_s")
         if interval < 0.0:
             raise ValueError("interval_s must be >= 0")
-        nodes = {tag.name: client.get_node(tag.node_id) for tag in self.config.tags}
+        references = self._node_references(client)
+        nodes = {name: client.get_node(node) for name, node in references.items()}
         samples: dict[str, list[float]] = {tag.name: [] for tag in self.config.tags}
         for index in range(count):
             if index > 0 and interval > 0.0:
