@@ -33,7 +33,7 @@ from std.math import cos, sin, atan2, sqrt
 from std.collections import List
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

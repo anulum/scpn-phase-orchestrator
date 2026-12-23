@@ -22,10 +22,10 @@ Build with::
 from std.math import sin, cos, atan2, log, floor
 from std.collections import List
 
-alias TAU = 6.283185307179586
+comptime TAU = 6.283185307179586
 
 
-fn bin_angle(angle: Float64, n_bins: Int) -> Int:
+def bin_angle(angle: Float64, n_bins: Int) -> Int:
     var w = angle - floor(angle / TAU) * TAU
     var b = Int(floor(w / (TAU / Float64(n_bins))))
     if b > n_bins - 1:
@@ -33,7 +33,7 @@ fn bin_angle(angle: Float64, n_bins: Int) -> Int:
     return b
 
 
-fn group_phase(history: List[Float64], n: Int, row: Int, members: List[Int]) -> Float64:
+def group_phase(history: List[Float64], n: Int, row: Int, members: List[Int]) -> Float64:
     var sin_sum: Float64 = 0.0
     var cos_sum: Float64 = 0.0
     for k in range(len(members)):
@@ -44,7 +44,7 @@ fn group_phase(history: List[Float64], n: Int, row: Int, members: List[Int]) -> 
     return atan2(sin_sum / count, cos_sum / count)
 
 
-fn global_phase(history: List[Float64], n: Int, row: Int) -> Float64:
+def global_phase(history: List[Float64], n: Int, row: Int) -> Float64:
     var sin_sum: Float64 = 0.0
     var cos_sum: Float64 = 0.0
     for j in range(n):
@@ -55,7 +55,7 @@ fn global_phase(history: List[Float64], n: Int, row: Int) -> Float64:
     return atan2(sin_sum / count, cos_sum / count)
 
 
-fn mutual_information(
+def mutual_information(
     joint: List[Float64],
     marg_x: List[Float64],
     marg_y: List[Float64],
@@ -80,7 +80,7 @@ fn mutual_information(
     return mi
 
 
-fn i_min_redundancy(
+def i_min_redundancy(
     cay: List[Float64],
     cby: List[Float64],
     ca: List[Float64],
@@ -119,7 +119,7 @@ fn i_min_redundancy(
     return i_red
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

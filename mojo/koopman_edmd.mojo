@@ -17,13 +17,13 @@
 from std.collections import List
 
 
-fn fabsf(value: Float64) -> Float64:
+def fabsf(value: Float64) -> Float64:
     if value < 0.0:
         return -value
     return value
 
 
-fn solve_multi(
+def solve_multi(
     dim: Int, mat: List[Float64], rhs: List[Float64], n_rhs: Int
 ) -> List[Float64]:
     var width = dim + n_rhs
@@ -67,7 +67,7 @@ fn solve_multi(
     return sol^
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

@@ -24,17 +24,17 @@ Build with::
 from std.math import sin, cos
 from std.collections import List
 
-alias TWO_PI: Float64 = 6.283185307179586
+comptime TWO_PI: Float64 = 6.283185307179586
 
 
-fn _mod_two_pi(x: Float64) -> Float64:
+def _mod_two_pi(x: Float64) -> Float64:
     var v = x - Float64(Int(x / TWO_PI)) * TWO_PI
     if v < 0.0:
         v += TWO_PI
     return v
 
 
-fn _compute_coupling_deriv(
+def _compute_coupling_deriv(
     theta: List[Float64],
     knm: List[Float64],
     alpha: List[Float64],
@@ -71,7 +71,7 @@ fn _compute_coupling_deriv(
             out[i] += zs_psi * ci - zc_psi * si
 
 
-fn _rk4_coupling(
+def _rk4_coupling(
     mut p: List[Float64],
     knm: List[Float64],
     alpha: List[Float64],
@@ -106,7 +106,7 @@ fn _rk4_coupling(
         ))
 
 
-fn splitting_run(
+def splitting_run(
     phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -134,7 +134,7 @@ fn splitting_run(
             out[i] = _mod_two_pi(out[i] + half_dt * omegas[i])
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

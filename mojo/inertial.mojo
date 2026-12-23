@@ -26,7 +26,7 @@ from std.math import sin, cos
 from std.collections import List
 
 
-fn _compute_derivative(
+def _compute_derivative(
     theta: List[Float64],
     omega_dot: List[Float64],
     power: List[Float64],
@@ -54,7 +54,7 @@ fn _compute_derivative(
             / inertia[i]
 
 
-fn inertial_step(
+def inertial_step(
     theta: List[Float64],
     omega_dot: List[Float64],
     power: List[Float64],
@@ -116,7 +116,7 @@ fn inertial_step(
         )
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

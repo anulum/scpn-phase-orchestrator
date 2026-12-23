@@ -25,7 +25,7 @@ from std.ffi import OwnedDLHandle
 from std.collections import List
 
 
-fn spectral_eig(
+def spectral_eig(
     knm_flat: List[Float64],
     n: Int,
     mut out_eigvals: List[Float64],
@@ -39,7 +39,7 @@ fn spectral_eig(
     for _ in range(n * n):
         L.append(0.0)
     var degree = List[Float64](capacity=n)
-    for i in range(n):
+    for _ in range(n):
         degree.append(0.0)
     for i in range(n):
         for j in range(i + 1, n):
@@ -99,7 +99,7 @@ fn spectral_eig(
     return 0
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

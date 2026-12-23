@@ -22,7 +22,7 @@ from std.math import sin, cos, atan2, log, abs
 from std.collections import List
 
 
-fn phase_distance_matrix(
+def phase_distance_matrix(
     phases: List[Float64],
     mut out: List[Float64],
     n: Int,
@@ -36,9 +36,9 @@ fn phase_distance_matrix(
             out[i * n + j] = v
 
 
-fn find_root(parent: List[Int], x: Int) -> Int:
-    # No path compression — Mojo 0.26 aliasing rules forbid reading and
-    # writing the same list in one statement. Correctness identical to
+def find_root(parent: List[Int], x: Int) -> Int:
+    # No path compression: Mojo 0.26, which this port was written for, refused
+    # to read and write the same list in one statement. Correctness identical to
     # the other backends, just slower asymptotically (still O(α(N))
     # amortised with union-by-rank alone).
     var cur = x
@@ -47,7 +47,7 @@ fn find_root(parent: List[Int], x: Int) -> Int:
     return cur
 
 
-fn compute_npe(
+def compute_npe(
     phases: List[Float64], n: Int, max_radius: Float64
 ) -> Float64:
     if n < 2:
@@ -140,7 +140,7 @@ fn compute_npe(
     return entropy / max_entropy
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

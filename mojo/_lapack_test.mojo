@@ -7,7 +7,7 @@
 # SCPN Phase Orchestrator — Mojo LAPACK FFI sanity test
 
 """Reference pattern for calling ``liblapack.so.3 :: dgels_`` from
-Mojo 0.26.2.
+Mojo 1.3.0.
 
 Pattern summary
 ---------------
@@ -21,7 +21,7 @@ Pattern summary
   convention. Backing them with size-1 ``List[Int32]`` /
   ``List[Int8]`` and using ``.unsafe_ptr()`` avoids the
   ``UnsafePointer.alloc`` / ``address_of`` origin inference
-  problems that bite in Mojo 0.26.
+  problems that bite in Mojo 1.3.
 
 The hand-computed 4×2 least-squares problem
 
@@ -40,7 +40,7 @@ from std.ffi import OwnedDLHandle
 from std.collections import List
 
 
-fn main() raises:
+def main() raises:
     var lib = OwnedDLHandle(
         "/usr/lib/x86_64-linux-gnu/liblapack.so.3",
     )

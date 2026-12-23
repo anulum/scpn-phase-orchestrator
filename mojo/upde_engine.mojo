@@ -60,7 +60,7 @@ comptime B4_5: Float64 = 187.0 / 2100.0
 comptime B4_6: Float64 = 1.0 / 40.0
 
 
-fn compute_derivative(
+def compute_derivative(
     theta: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -83,7 +83,7 @@ fn compute_derivative(
         out[i] = omegas[i] + s + driving
 
 
-fn euler_substep(
+def euler_substep(
     mut phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -99,7 +99,7 @@ fn euler_substep(
         phases[i] = phases[i] + dt * buf[i]
 
 
-fn rk4_substep(
+def rk4_substep(
     mut phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -131,8 +131,8 @@ fn rk4_substep(
         )
 
 
-fn pow_f64(x: Float64, p: Float64) -> Float64:
-    # Mojo 0.26 stdlib `pow` is integer-only for Float64 in scalar form.
+def pow_f64(x: Float64, p: Float64) -> Float64:
+    # Written for Mojo 0.26, whose `pow` took only integer exponents for a scalar.
     # We only need x^(−0.2) and x^(−0.25) with positive x, so use
     # exp(p · log(x)). Local `ln`/`exp` via math intrinsics.
     from std.math import exp, log as log_fn
@@ -141,7 +141,7 @@ fn pow_f64(x: Float64, p: Float64) -> Float64:
     return exp(p * log_fn(x))
 
 
-fn rk45_step(
+def rk45_step(
     mut phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -232,7 +232,7 @@ fn rk45_step(
     return dt
 
 
-fn fmod_positive(x: Float64, m: Float64) -> Float64:
+def fmod_positive(x: Float64, m: Float64) -> Float64:
     """Project remainders onto [0, m), canonicalising endpoints to positive zero."""
     var r = external_call["fmod", Float64](x, m)
     if r < 0.0:
@@ -242,7 +242,7 @@ fn fmod_positive(x: Float64, m: Float64) -> Float64:
     return r
 
 
-fn upde_run(
+def upde_run(
     mut phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -297,7 +297,7 @@ fn upde_run(
             phases[i] = fmod_positive(phases[i], two_pi)
 
 
-fn upde_run_omega_schedule(
+def upde_run_omega_schedule(
     mut phases: List[Float64],
     omega_schedule: List[Float64],
     knm: List[Float64],
@@ -356,7 +356,7 @@ fn upde_run_omega_schedule(
             phases[i] = fmod_positive(phases[i], two_pi)
 
 
-fn compute_doppler_term(
+def compute_doppler_term(
     velocities: List[Float64],
     knm: List[Float64],
     strength: Float64,
@@ -383,7 +383,7 @@ fn compute_doppler_term(
             out[i] = 0.0
 
 
-fn upde_run_doppler_schedule(
+def upde_run_doppler_schedule(
     mut phases: List[Float64],
     omega_schedule: List[Float64],
     knm: List[Float64],
@@ -452,7 +452,7 @@ fn upde_run_doppler_schedule(
         for i in range(n):
             phases[i] = fmod_positive(phases[i], two_pi)
 
-fn spatial_weight(
+def spatial_weight(
     distance: Float64,
     k_base: Float64,
     decay_form: Int,
@@ -470,7 +470,7 @@ fn spatial_weight(
     return k_base / (1.0 + distance)
 
 
-fn modulate_axial_coupling(
+def modulate_axial_coupling(
     knm: List[Float64],
     positions: List[Float64],
     n: Int,
@@ -498,7 +498,7 @@ fn modulate_axial_coupling(
             )
 
 
-fn upde_run_moving_frame_schedule(
+def upde_run_moving_frame_schedule(
     mut phases: List[Float64],
     mut positions: List[Float64],
     omega_schedule: List[Float64],
@@ -589,7 +589,7 @@ fn upde_run_moving_frame_schedule(
             positions[i] = positions[i] + velocities[i] * dt
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

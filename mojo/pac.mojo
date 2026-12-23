@@ -24,7 +24,7 @@ from std.math import log, sin, cos
 from std.collections import List
 
 
-fn modulation_index(
+def modulation_index(
     theta: List[Float64],
     amp: List[Float64],
     n_bins: Int,
@@ -77,7 +77,7 @@ fn modulation_index(
     return mi
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

@@ -24,21 +24,21 @@ from std.math import log
 from std.collections import List
 
 
-fn factorial(value: Int) -> Int:
+def factorial(value: Int) -> Int:
     var result = 1
     for factor in range(2, value + 1):
         result *= factor
     return result
 
 
-fn window_count(length: Int, dimension: Int, delay: Int) -> Int:
+def window_count(length: Int, dimension: Int, delay: Int) -> Int:
     var span = (dimension - 1) * delay
     if length > span:
         return length - span
     return 0
 
 
-fn stable_argsort(window: List[Float64], dimension: Int) -> List[Int]:
+def stable_argsort(window: List[Float64], dimension: Int) -> List[Int]:
     var used = List[Int](capacity=dimension)
     for _ in range(dimension):
         used.append(0)
@@ -61,7 +61,7 @@ fn stable_argsort(window: List[Float64], dimension: Int) -> List[Int]:
     return perm^
 
 
-fn lehmer_code(perm: List[Int], dimension: Int, fact: List[Int]) -> Int:
+def lehmer_code(perm: List[Int], dimension: Int, fact: List[Int]) -> Int:
     var code = 0
     for i in range(dimension):
         var smaller = 0
@@ -72,7 +72,7 @@ fn lehmer_code(perm: List[Int], dimension: Int, fact: List[Int]) -> Int:
     return code
 
 
-fn ordinal_codes(
+def ordinal_codes(
     series: List[Float64], n: Int, dimension: Int, delay: Int
 ) -> List[Int]:
     var count = window_count(n, dimension, delay)
@@ -88,7 +88,7 @@ fn ordinal_codes(
     return codes^
 
 
-fn transition_entropy(
+def transition_entropy(
     series: List[Float64], n: Int, dimension: Int, delay: Int
 ) -> Float64:
     var codes = ordinal_codes(series, n, dimension, delay)
@@ -139,7 +139,7 @@ fn transition_entropy(
     return value
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

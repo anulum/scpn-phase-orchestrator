@@ -26,7 +26,7 @@ from std.math import sin
 from std.collections import List
 
 
-fn squared_distance(
+def squared_distance(
     a: List[Float64],
     b: List[Float64],
     ia: Int,
@@ -47,7 +47,7 @@ fn squared_distance(
     return s
 
 
-fn fill_recurrence(
+def fill_recurrence(
     a: List[Float64],
     b: List[Float64],
     t: Int,
@@ -65,7 +65,7 @@ fn fill_recurrence(
                 out[i * t + j] = 0
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

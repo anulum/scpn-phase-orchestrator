@@ -19,7 +19,7 @@ from std.math import exp, pow, sqrt
 from std.collections import List
 
 
-fn _weight(distance: Float64, k_base: Float64, form: Int, exponent: Float64, length: Float64, epsilon: Float64) -> Float64:
+def _weight(distance: Float64, k_base: Float64, form: Int, exponent: Float64, length: Float64, epsilon: Float64) -> Float64:
     if form == 0:
         return k_base / (1.0 + distance)
     if form == 1:
@@ -29,7 +29,7 @@ fn _weight(distance: Float64, k_base: Float64, form: Int, exponent: Float64, len
     return k_base / sqrt(distance * distance + epsilon)
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

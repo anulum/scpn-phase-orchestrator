@@ -25,7 +25,7 @@ from std.math import sin, cos, sqrt, atan2
 from std.collections import List
 
 
-fn torus_run(
+def torus_run(
     phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -104,7 +104,7 @@ fn torus_run(
         out[i] = v
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

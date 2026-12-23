@@ -25,7 +25,7 @@ from std.math import sin, cos, sqrt
 from std.collections import List
 
 
-fn swarmalator_step(
+def swarmalator_step(
     pos: List[Float64],
     phases: List[Float64],
     omegas: List[Float64],
@@ -73,7 +73,7 @@ fn swarmalator_step(
         new_phases[i] = v
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

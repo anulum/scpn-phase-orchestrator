@@ -26,7 +26,7 @@ from std.math import sin, cos
 from std.collections import List
 
 
-fn _compute_derivative(
+def _compute_derivative(
     theta: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -79,7 +79,7 @@ fn _compute_derivative(
             deriv[i] += zs_psi * ci - zc_psi * si
 
 
-fn simplicial_run(
+def simplicial_run(
     phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -114,7 +114,7 @@ fn simplicial_run(
             out[i] = v
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

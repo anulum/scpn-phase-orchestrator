@@ -306,8 +306,9 @@ The Rust kernel is the performance reference:
 
 ### 4.2 Mojo (`mojo/lyapunov.mojo`)
 
-Mojo 0.26 lacks both a QR decomposition and a matrix multiplication
-in its standard library. The port therefore re-implements
+Mojo 0.26, which the port was written for, has neither a QR decomposition
+nor a matrix multiplication in its standard library. The port therefore
+re-implements
 
 * `kuramoto_rhs` — O(N²) evaluation with `sin`/`cos` from
   `std.math`.

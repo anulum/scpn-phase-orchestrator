@@ -24,7 +24,7 @@ from std.math import sin, cos, sqrt
 from std.collections import List
 
 
-fn compute_itpc(
+def compute_itpc(
     phases: List[Float64],
     n_trials: Int,
     n_tp: Int,
@@ -45,7 +45,7 @@ fn compute_itpc(
         out[t] = sqrt(sr * sr + si * si)
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

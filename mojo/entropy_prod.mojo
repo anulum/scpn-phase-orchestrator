@@ -23,7 +23,7 @@ from std.math import sin
 from std.collections import List
 
 
-fn entropy_production_rate(
+def entropy_production_rate(
     phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -45,7 +45,7 @@ fn entropy_production_rate(
     return acc * dt
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

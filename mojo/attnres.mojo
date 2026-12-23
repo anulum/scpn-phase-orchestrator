@@ -21,7 +21,7 @@ from std.math import cos, exp, sqrt, abs
 from std.collections import List
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():
@@ -184,7 +184,7 @@ fn main() raises:
         for i in range(n):
             var row_logits = List[Float64](capacity=n)
             for _ in range(n):
-                row_logits.append(Float64.MIN_FINITE)
+                row_logits.append(Float64.min_finite)
             var any_unmasked = False
             for j in range(n):
                 if j == i:
@@ -207,7 +207,7 @@ fn main() raises:
                 any_unmasked = True
             if not any_unmasked:
                 continue
-            var row_max = Float64.MIN_FINITE
+            var row_max = Float64.min_finite
             for j in range(n):
                 if row_logits[j] > row_max:
                     row_max = row_logits[j]
@@ -286,12 +286,12 @@ fn main() raises:
             print(v_out)
 
 
-fn sin_fn(x: Float64) -> Float64:
+def sin_fn(x: Float64) -> Float64:
     from std.math import sin
     return sin(x)
 
 
-fn require_finite(value: Float64) raises:
+def require_finite(value: Float64) raises:
     """Refuse NaN and infinities before arithmetic or publication."""
-    if not (value <= Float64.MAX_FINITE and value >= Float64.MIN_FINITE):
+    if not (value <= Float64.max_finite and value >= Float64.min_finite):
         raise Error("AttnRes numerical values must be finite")

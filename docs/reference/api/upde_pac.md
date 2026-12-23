@@ -634,7 +634,7 @@ Rust dominates; Julia/Go converge to within 1.3× of Rust after JIT
 warm-up at ``N ≥ 1000``. NumPy fallback stays within 22× of Rust —
 usable for one-off analysis but not for a monitor loop running on
 every simulation step. Mojo's subprocess floor rules it out of the
-hot loop until Mojo 0.27+.
+hot loop as long as every call starts a process.
 
 ---
 

@@ -23,7 +23,7 @@ from std.math import log
 from std.collections import List
 
 
-fn conditional_entropy(
+def conditional_entropy(
     target: List[Int], condition: List[Int], n_cond_bins: Int
 ) -> Float64:
     var n = len(target)
@@ -66,7 +66,7 @@ fn conditional_entropy(
     return h
 
 
-fn phase_te(
+def phase_te(
     source: List[Float64],
     target: List[Float64],
     n_bins: Int,
@@ -121,7 +121,7 @@ fn phase_te(
     return te
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

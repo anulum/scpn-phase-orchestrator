@@ -23,10 +23,10 @@ Build with::
 from std.math import abs
 from std.collections import List
 from std.ffi import external_call
-from std.sys import exit
+from std.sys import exit, stderr
 
 
-fn correlation_integral(
+def correlation_integral(
     traj: List[Float64],
     t: Int,
     d: Int,
@@ -77,7 +77,7 @@ fn correlation_integral(
         out[k] = Float64(cnt) / Float64(n_p)
 
 
-fn sort_descending(mut xs: List[Float64], n: Int) -> None:
+def sort_descending(mut xs: List[Float64], n: Int) -> None:
     """Sort the private spectrum copy into descending order."""
     for i in range(1, n):
         var key = xs[i]
@@ -88,7 +88,7 @@ fn sort_descending(mut xs: List[Float64], n: Int) -> None:
         xs[j + 1] = key
 
 
-fn kaplan_yorke_dimension(lyap: List[Float64]) raises -> Float64:
+def kaplan_yorke_dimension(lyap: List[Float64]) raises -> Float64:
     """Evaluate finite spectra with scaled compensated cumulative prefixes."""
     var n = len(lyap)
     var scale: Float64 = 0.0
@@ -119,16 +119,16 @@ fn kaplan_yorke_dimension(lyap: List[Float64]) raises -> Float64:
     return Float64(n)
 
 
-fn main():
+def main():
     """Emit protocol failures on stderr with nonzero status and no result batch."""
     try:
         run_request()
     except error:
-        print(String(error), file=FileDescriptor(2))
+        print(String(error), file=stderr)
         exit(1)
 
 
-fn run_request() raises:
+def run_request() raises:
     """Read exactly one finite CI or KY request and emit only its valid result."""
     var line = input()
     var tokens = List[String]()
@@ -193,13 +193,13 @@ fn run_request() raises:
         raise Error("expected CI or KY operation")
 
 
-fn require_finite(value: Float64) raises:
+def require_finite(value: Float64) raises:
     """Refuse nonfinite controls or measurements."""
-    if not (value <= Float64.MAX_FINITE and value >= Float64.MIN_FINITE):
+    if not (value <= Float64.max_finite and value >= Float64.min_finite):
         raise Error("dimension numerical values must be finite")
 
 
-fn parse_count(token: String) raises -> Int:
+def parse_count(token: String) raises -> Int:
     """Parse a whole signed decimal count, refusing overflow and partial tokens."""
     var data = token.as_bytes()
     if len(data) == 0:
@@ -216,13 +216,13 @@ fn parse_count(token: String) raises -> Int:
         var digit = Int(data[i]) - 48
         if digit < 0 or digit > 9:
             raise Error("dimension counts must be whole decimal integers")
-        if result > (Int.MAX - digit) // 10:
+        if result > (Int.max - digit) // 10:
             raise Error("dimension count exceeds the native integer range")
         result = result * 10 + digit
     return -result if negative else result
 
 
-fn parse_real(token: String) raises -> Float64:
+def parse_real(token: String) raises -> Float64:
     """Parse a complete finite decimal/exponent value before C conversion."""
     var data = token.as_bytes()
     var mantissa_digit = False

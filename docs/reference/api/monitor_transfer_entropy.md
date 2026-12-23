@@ -434,8 +434,8 @@ separately.
 
 The Mojo backend counts unique values per condition bucket with
 a linear scan (``List[Int]`` + nested loop) rather than a hash
-map, because Mojo 0.26 does not yet ship ``dict`` in the standard
-library. At typical ``count ≤ n_bins = 16`` the linear scan is
+map. Mojo 0.26, which the port was written for, had no ``dict`` in the
+standard library; Mojo 1.3 has one. At typical ``count ≤ n_bins = 16`` the linear scan is
 faster than a hash anyway.
 
 ### 10.4 Why not use scipy.stats or pyinform

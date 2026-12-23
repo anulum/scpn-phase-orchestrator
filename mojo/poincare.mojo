@@ -25,7 +25,7 @@ from std.math import sqrt, abs, floor
 from std.collections import List
 
 
-fn unwrap(mut target: List[Float64], t: Int) -> None:
+def unwrap(mut target: List[Float64], t: Int) -> None:
     var two_pi = 6.283185307179586
     var pi_val = 3.141592653589793
     for i in range(1, t):
@@ -40,7 +40,7 @@ fn unwrap(mut target: List[Float64], t: Int) -> None:
                 target[k] = target[k] + delta
 
 
-fn poincare_section(
+def poincare_section(
     traj: List[Float64],
     t: Int,
     d: Int,
@@ -74,7 +74,7 @@ fn poincare_section(
     for i in range(t - 1):
         var d0 = signed[i]
         var d1 = signed[i + 1]
-        var is_cross = False
+        var is_cross: Bool
         if direction_id == 0:
             is_cross = d0 < 0.0 and d1 >= 0.0
         elif direction_id == 1:
@@ -97,7 +97,7 @@ fn poincare_section(
     return n_cr
 
 
-fn phase_poincare(
+def phase_poincare(
     phases: List[Float64],
     t: Int,
     n: Int,
@@ -147,7 +147,7 @@ fn phase_poincare(
     return n_cr
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

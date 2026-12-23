@@ -25,7 +25,7 @@ from std.math import sin, cos, sqrt
 from std.collections import List
 
 
-fn _kuramoto_step(
+def _kuramoto_step(
     mut phases: List[Float64],
     omegas: List[Float64],
     knm_flat: List[Float64],
@@ -56,7 +56,7 @@ fn _kuramoto_step(
         require_finite(phases[i])
 
 
-fn _order_parameter(phases: List[Float64], n: Int) -> Float64:
+def _order_parameter(phases: List[Float64], n: Int) -> Float64:
     # The admitted native trial requires n to be positive.
     var nn = Float64(n)
     var sum_cos: Float64 = 0.0
@@ -69,7 +69,7 @@ fn _order_parameter(phases: List[Float64], n: Int) -> Float64:
     return sqrt(c * c + s * s)
 
 
-fn steady_state_r(
+def steady_state_r(
     phases_init: List[Float64],
     omegas: List[Float64],
     knm_flat: List[Float64],
@@ -116,7 +116,7 @@ fn steady_state_r(
     return min(r, Float64(1.0))
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():
@@ -178,7 +178,7 @@ fn main() raises:
     print(r)
 
 
-fn require_finite(value: Float64) raises:
+def require_finite(value: Float64) raises:
     """Reject nonfinite values before numerical computation or publication."""
-    if not (value <= Float64.MAX_FINITE and value >= Float64.MIN_FINITE):
+    if not (value <= Float64.max_finite and value >= Float64.min_finite):
         raise Error("STEADY numerical values must be finite")

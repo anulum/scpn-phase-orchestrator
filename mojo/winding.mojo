@@ -23,7 +23,7 @@ from std.math import floor
 from std.collections import List
 
 
-fn wrap(delta: Float64, two_pi: Float64, pi_val: Float64) -> Float64:
+def wrap(delta: Float64, two_pi: Float64, pi_val: Float64) -> Float64:
     # Wrap to (-π, π] so an exact forward half-turn (+π) counts forward
     # rather than aliasing to -π.
     var r = pi_val - delta
@@ -33,7 +33,7 @@ fn wrap(delta: Float64, two_pi: Float64, pi_val: Float64) -> Float64:
     return pi_val - r
 
 
-fn winding_numbers(
+def winding_numbers(
     phases: List[Float64],
     t: Int,
     n: Int,
@@ -58,7 +58,7 @@ fn winding_numbers(
         out[i] = Int(floor(cumulative[i] / two_pi))
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

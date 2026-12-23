@@ -23,7 +23,7 @@ from std.math import sin, cos, sqrt
 from std.collections import List
 
 
-fn local_order_parameter(
+def local_order_parameter(
     phases: List[Float64],
     knm: List[Float64],
     n: Int,
@@ -62,7 +62,7 @@ fn local_order_parameter(
             out[i] = min(sqrt(sr * sr + si * si), Float64(1.0))
 
 
-fn main() raises:
+def main() raises:
     """Accept one exact CHI request and emit n finite scalar rows."""
     var line = input()
     var tokens = List[String]()
@@ -98,7 +98,7 @@ fn main() raises:
         print(out[i])
 
 
-fn require_finite(value: Float64) raises:
+def require_finite(value: Float64) raises:
     """Refuse nonfinite measurements before calculation or output."""
-    if not (value <= Float64.MAX_FINITE and value >= Float64.MIN_FINITE):
+    if not (value <= Float64.max_finite and value >= Float64.min_finite):
         raise Error("CHI measurements must be finite")

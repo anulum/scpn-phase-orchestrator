@@ -28,7 +28,7 @@ from std.math import floor, log
 from std.collections import List
 
 
-fn main() raises:
+def main() raises:
     var two_pi: Float64 = 6.283185307179586
     var line = input()
     var tokens = List[String]()

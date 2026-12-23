@@ -23,7 +23,7 @@ from std.math import log, floor
 from std.collections import List
 
 
-fn entropy_from_phases(
+def entropy_from_phases(
     phases: List[Float64],
     n_bins: Int,
 ) -> Float64:
@@ -54,7 +54,7 @@ fn entropy_from_phases(
     return h
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

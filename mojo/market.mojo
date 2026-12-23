@@ -25,7 +25,7 @@ from std.math import sin, cos, sqrt
 from std.collections import List
 
 
-fn order_parameter(
+def order_parameter(
     phases_flat: List[Float64],
     t: Int,
     n: Int,
@@ -45,7 +45,7 @@ fn order_parameter(
         out[row] = sqrt(mc * mc + ms * ms)
 
 
-fn plv_matrix(
+def plv_matrix(
     phases_flat: List[Float64],
     t: Int,
     n: Int,
@@ -83,7 +83,7 @@ fn plv_matrix(
                 out[mat_offset + i * n + j] = sqrt(mc * mc + ms * ms)
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

@@ -19,7 +19,7 @@ with an interpreter line without being listed.
 | Rust | `*.rs` | `spo-kernel/Cargo.toml` | `edition = "2021"`, `rust-version = "1.89.0"`; every crate, also the test fixture crate outside the workspace, inherits them or states its own |
 | Julia | `*.jl` | `src/scpn_phase_orchestrator/juliapkg.json` | `"julia": "^1.10.3"` |
 | Go | `*.go` | `go/go.mod` | `go 1.24.0` |
-| Mojo | `*.mojo` | `requirements/mojo-lock.txt` | `mojo==0.26.2.0`, `mojo-compiler==0.26.2.0` |
+| Mojo | `*.mojo` | `requirements/mojo-lock.txt` | `mojo==1.3.0`, `mojo-compiler==1.3.0` |
 | TypeScript | `*.ts`, `*.tsx` | `studio-web/tsconfig.json`, `studio-web/package.json` | `"target": "ES2022"`, `"module": "ESNext"`; built with Node `"node": ">=22.23.4 <23"` |
 | JavaScript modules | `*.mjs` | each file | header line `Language: ECMAScript 2022 modules` |
 | C | `*.c` | `tests/test_kernel_embedded_profile.py` | compiled with `-std=c11` |

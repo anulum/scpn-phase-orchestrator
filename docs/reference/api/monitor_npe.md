@@ -148,7 +148,7 @@ Return type: ``float`` (``NPE``) or ``np.ndarray`` of shape ``(N, N)``
 | Position | Backend | Build | Implementation notes |
 |---|---|---|---|
 | 1 | Rust | `maturin develop` from `spo-kernel/crates/spo-ffi` | Canonical fast path; PyO3 exports `phase_distance_matrix` and `compute_npe`. |
-| 2 | Mojo | `mojo build mojo/npe.mojo -o mojo/npe_mojo -Xlinker -lm` | Text-stdin subprocess bridge (``PDM`` / ``NPE`` dispatch). Union-find skips path compression because Mojo 0.26 aliasing forbids read+write on the same `List` in one statement; union-by-rank alone keeps amortised complexity correct. |
+| 2 | Mojo | `mojo build mojo/npe.mojo -o mojo/npe_mojo -Xlinker -lm` | Text-stdin subprocess bridge (``PDM`` / ``NPE`` dispatch). Union-find skips path compression because Mojo 0.26, which the port was written for, refused read+write on the same `List` in one statement; union-by-rank alone keeps amortised complexity correct. |
 | 3 | Julia | `juliacall` + `julia/npe.jl` | Full path-compressed union-find, 1-based indices internally. |
 | 4 | Go | `go build -buildmode=c-shared -o go/libnpe.so go/npe.go` | ctypes bridge; `PhaseDistanceMatrix` and `ComputeNPE` C-ABI exports. |
 | 5 | Python | always present | NumPy / list-based reference. The implementation every compiled backend mirrors. |
@@ -360,10 +360,10 @@ Rust wins the hot path by an order of magnitude over every pure-
 language alternative. Mojo pays the subprocess spawn at every call,
 so it is **not suitable for per-step monitoring** — the dispatcher
 places Mojo second in the canonical fastest-first order only on the
-expectation that the future ``ctypes``-shared-library variant will
-match the Rust path once Mojo 0.27+ stabilises the ``UnsafePointer``
-C-ABI. Until then, Mojo is useful as a correctness cross-check, not
-as a production backend for hot loops.
+expectation that a future ``ctypes``-shared-library variant will
+match the Rust path. That variant does not exist yet. Until then, Mojo
+is useful as a correctness cross-check, not as a production backend for
+hot loops.
 
 ---
 
@@ -536,15 +536,15 @@ consistent with the topological interpretation.
 
 ### 12.1 Mojo union-find without path compression
 
-Mojo 0.26 aliasing rules forbid reading and writing the same
-``List`` in a single expression. The canonical path-compressing
+Mojo 0.26, which the port was written for, refused to read and write the same
+``List`` in a single expression; Mojo 1.3 accepts it. The canonical path-compressing
 union-find
 
 ```mojo
 parent[cur] = parent[parent[cur]]  # two reads + one write: rejected
 ```
 
-does not compile. The Mojo port therefore walks the parent chain
+did not compile there. The Mojo port therefore walks the parent chain
 to the root without compression:
 
 ```mojo
@@ -554,7 +554,7 @@ return cur
 ```
 
 Asymptotics stay ``O(α(N))`` amortised thanks to union-by-rank,
-which *is* compatible with Mojo's aliasing rules. Measured
+which was compatible with those aliasing rules. Measured
 Mojo-kernel speed is competitive with Go at ``N ≤ 64``; the loss
 is dwarfed by the subprocess-spawn cost, so path compression would
 not change the real-world dispatcher preference anyway.

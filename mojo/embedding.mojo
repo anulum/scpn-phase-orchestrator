@@ -25,7 +25,7 @@ from std.collections import List
 from std.ffi import external_call
 
 
-fn delay_embed(
+def delay_embed(
     signal: List[Float64],
     delay: Int,
     dim: Int,
@@ -37,7 +37,7 @@ fn delay_embed(
             out[i * dim + d] = signal[i + d * delay]
 
 
-fn histogram_edges(lo: Float64, hi: Float64, n_bins: Int) -> List[Float64]:
+def histogram_edges(lo: Float64, hi: Float64, n_bins: Int) -> List[Float64]:
     """NumPy histogram edges: ``k*step + lo`` for ``k < n_bins``, then ``hi``."""
     var step = (hi - lo) / Float64(n_bins)
     var edges = List[Float64](capacity=n_bins + 1)
@@ -48,7 +48,7 @@ fn histogram_edges(lo: Float64, hi: Float64, n_bins: Int) -> List[Float64]:
     return edges^
 
 
-fn histogram_bin(edges: List[Float64], value: Float64) -> Int:
+def histogram_bin(edges: List[Float64], value: Float64) -> Int:
     """Last edge not greater than ``value``; the last edge closes the last bin."""
     var low = 0
     var high = len(edges)
@@ -66,7 +66,7 @@ fn histogram_bin(edges: List[Float64], value: Float64) -> Int:
     return bin
 
 
-fn mutual_information(
+def mutual_information(
     signal: List[Float64],
     lag: Int,
     n_bins: Int,
@@ -126,7 +126,7 @@ fn mutual_information(
     return mi
 
 
-fn nearest_neighbor_distances(
+def nearest_neighbor_distances(
     embedded: List[Float64],
     t: Int,
     m: Int,
@@ -153,7 +153,7 @@ fn nearest_neighbor_distances(
         idx[i] = best_j
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

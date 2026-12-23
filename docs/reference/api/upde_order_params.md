@@ -641,8 +641,7 @@ Output from
 
 Rust wins every row. Julia catches Go at ``N ≥ 256`` after JIT
 warm-up. Mojo's ``~100 ms`` per-call subprocess floor disqualifies
-it from the hot loop until Mojo 0.27+ stabilises the ctypes-shared-
-library path.
+it from the hot loop as long as every call starts a process.
 
 ---
 

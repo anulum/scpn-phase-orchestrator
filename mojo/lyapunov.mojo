@@ -29,7 +29,7 @@ from std.math import sin, cos, log, sqrt, abs
 from std.collections import List
 
 
-fn kuramoto_rhs(
+def kuramoto_rhs(
     phases: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -51,7 +51,7 @@ fn kuramoto_rhs(
         out[i] = omegas[i] + s + driving
 
 
-fn kuramoto_jacobian(
+def kuramoto_jacobian(
     phases: List[Float64],
     knm: List[Float64],
     alpha: List[Float64],
@@ -79,7 +79,7 @@ fn kuramoto_jacobian(
         J[i * n + i] = -(s + driver_diag)
 
 
-fn mat_mul(
+def mat_mul(
     A: List[Float64],
     B: List[Float64],
     mut out: List[Float64],
@@ -93,7 +93,7 @@ fn mat_mul(
             out[i * n + k] = s
 
 
-fn column_mgs(
+def column_mgs(
     mut Q: List[Float64], n: Int, mut diagR: List[Float64]
 ) -> None:
     """Column-oriented Modified Gram-Schmidt with two-pass reorthogonalisation.
@@ -119,7 +119,7 @@ fn column_mgs(
                 Q[i * n + j] = Q[i * n + j] * inv
 
 
-fn initialise_tangent_basis(
+def initialise_tangent_basis(
     mut Q: List[Float64], n: Int, zeta: Float64, mut diagR: List[Float64]
 ) -> None:
     for idx in range(n * n):
@@ -134,7 +134,7 @@ fn initialise_tangent_basis(
         column_mgs(Q, n, diagR)
 
 
-fn sort_descending(mut xs: List[Float64], n: Int) -> None:
+def sort_descending(mut xs: List[Float64], n: Int) -> None:
     for i in range(1, n):
         var key = xs[i]
         var j = i - 1
@@ -144,21 +144,21 @@ fn sort_descending(mut xs: List[Float64], n: Int) -> None:
         xs[j + 1] = key
 
 
-fn fmod_positive(x: Float64, m: Float64) -> Float64:
+def fmod_positive(x: Float64, m: Float64) -> Float64:
     var r = x - (Float64(Int(x / m))) * m
     if r < 0.0:
         r += m
     return r
 
 
-fn has_self_coupling(knm: List[Float64], n: Int) -> Bool:
+def has_self_coupling(knm: List[Float64], n: Int) -> Bool:
     for i in range(n):
         if abs(knm[i * n + i]) > 1e-12:
             return True
     return False
 
 
-fn lyapunov_spectrum(
+def lyapunov_spectrum(
     phases_init: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -281,7 +281,7 @@ fn lyapunov_spectrum(
     return exponents^
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

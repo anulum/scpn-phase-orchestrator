@@ -24,7 +24,7 @@ from std.math import sqrt, atan2
 from std.collections import List
 
 
-fn _oa_deriv(
+def _oa_deriv(
     re: Float64, im: Float64,
     omega_0: Float64, delta: Float64, half_k: Float64,
 ) -> Tuple[Float64, Float64]:
@@ -37,7 +37,7 @@ fn _oa_deriv(
     return (lin_re + cub_re, lin_im + cub_im)
 
 
-fn oa_run(
+def oa_run(
     z_re: Float64,
     z_im: Float64,
     omega_0: Float64,
@@ -70,7 +70,7 @@ fn oa_run(
     return (re, im, r, psi)
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

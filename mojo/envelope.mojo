@@ -22,7 +22,7 @@ from std.math import sqrt
 from std.collections import List
 
 
-fn extract_envelope(
+def extract_envelope(
     amps: List[Float64],
     window: Int,
     t: Int,
@@ -50,7 +50,7 @@ fn extract_envelope(
         out[i] = first
 
 
-fn envelope_modulation_depth(
+def envelope_modulation_depth(
     env: List[Float64], t: Int,
 ) -> Float64:
     if t == 0:
@@ -69,7 +69,7 @@ fn envelope_modulation_depth(
     return (vmax - vmin) / denom
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

@@ -28,10 +28,10 @@ from std.ffi import OwnedDLHandle
 from std.math import sin
 from std.collections import List
 
-alias PINV_RCOND = 1e-9
+comptime PINV_RCOND = 1e-9
 
 
-fn psd_pinv_apply(mat: List[Float64], dim: Int, vec: List[Float64]) raises -> List[Float64]:
+def psd_pinv_apply(mat: List[Float64], dim: Int, vec: List[Float64]) raises -> List[Float64]:
     """Apply pinv of a symmetric PSD row-major ``dim×dim`` matrix to
     ``vec`` via LAPACK ``dsyev_``."""
     var out = List[Float64](capacity=dim)
@@ -96,14 +96,14 @@ fn psd_pinv_apply(mat: List[Float64], dim: Int, vec: List[Float64]) raises -> Li
     return out^
 
 
-fn find_edge(edge_i: List[Int], edge_j: List[Int], n_edges: Int, a: Int, b: Int) -> Int:
+def find_edge(edge_i: List[Int], edge_j: List[Int], n_edges: Int, a: Int, b: Int) -> Int:
     for e in range(n_edges):
         if edge_i[e] == a and edge_j[e] == b:
             return e
     return -1
 
 
-fn hodge_decomposition(
+def hodge_decomposition(
     knm: List[Float64],
     phases: List[Float64],
     n: Int,
@@ -195,7 +195,7 @@ fn hodge_decomposition(
         harm_m[j * n + i] = -h
 
 
-fn main() raises:
+def main() raises:
     var line = input()
     var tokens = List[String]()
     for tok in line.split():

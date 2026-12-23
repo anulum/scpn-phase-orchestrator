@@ -25,12 +25,12 @@ Build with::
 from std.math import sin
 from std.collections import List
 from std.ffi import external_call
-from std.sys import exit
+from std.sys import exit, stderr
 
 comptime TWO_PI = 6.283185307179586
 
 
-fn delayed_kuramoto_run(
+def delayed_kuramoto_run(
     phases_init: List[Float64],
     omegas: List[Float64],
     knm: List[Float64],
@@ -68,7 +68,7 @@ fn delayed_kuramoto_run(
             out[j] = phases_init[j]
         return
     var effective_delay = min(delay_steps, n_steps)
-    if effective_delay == Int.MAX or effective_delay + 1 > Int.MAX // n:
+    if effective_delay == Int.max or effective_delay + 1 > Int.max // n:
         raise Error("delay history size overflow")
     var max_buf = effective_delay + 1
     var p = List[Float64](capacity=n)
@@ -121,16 +121,16 @@ fn delayed_kuramoto_run(
         out[j] = p[j]
 
 
-fn main():
+def main():
     """Keep protocol errors on stderr with a nonzero process status."""
     try:
         run_request()
     except error:
-        print(String(error), file=FileDescriptor(2))
+        print(String(error), file=stderr)
         exit(1)
 
 
-fn run_request() raises:
+def run_request() raises:
     """Read one exact DELAY request and emit only a successful numerical batch."""
     var line = input()
     var tokens = List[String]()
@@ -183,13 +183,13 @@ fn run_request() raises:
         print(out[j])
 
 
-fn require_finite(value: Float64) raises:
+def require_finite(value: Float64) raises:
     """Refuse nonfinite controls, inputs or computed phases."""
-    if not (value <= Float64.MAX_FINITE and value >= Float64.MIN_FINITE):
+    if not (value <= Float64.max_finite and value >= Float64.min_finite):
         raise Error("DELAY numerical values must be finite")
 
 
-fn parse_count(token: String) raises -> Int:
+def parse_count(token: String) raises -> Int:
     """Parse a whole signed decimal count, refusing overflow and partial tokens."""
     var data = token.as_bytes()
     if len(data) == 0:
@@ -206,13 +206,13 @@ fn parse_count(token: String) raises -> Int:
         var digit = Int(data[i]) - 48
         if digit < 0 or digit > 9:
             raise Error("DELAY counts must be whole decimal integers")
-        if result > (Int.MAX - digit) // 10:
+        if result > (Int.max - digit) // 10:
             raise Error("DELAY count exceeds the native integer range")
         result = result * 10 + digit
     return -result if negative else result
 
 
-fn parse_real(token: String) raises -> Float64:
+def parse_real(token: String) raises -> Float64:
     """Parse a complete finite decimal/exponent value before C conversion."""
     var data = token.as_bytes()
     var mantissa_digit = False
