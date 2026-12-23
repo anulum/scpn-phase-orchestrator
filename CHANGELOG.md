@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
   close security gaps and are therefore in a minor release.
 
+### Security — 2026-12-23 — the pre-push hook reports a secret in a large change
+
+- The secret check of `.githooks/pre-push` stopped reading at its first hit. In a change larger than a pipe holds, about
+  64 KiB, the commands before it then failed, and the hook took the hit for a pass. It reads the whole change now. The
+  hook runs only on a contributor's machine; the packages are not affected.
+
 ### Fixed — 2026-12-22 — the QueueWaves image starts again, and CI tests both images
 
 - `docker/Dockerfile.queuewaves` called a module that moved in release 0.6.0, so its container ended with
