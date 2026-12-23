@@ -11,4 +11,4 @@
 # bench-readers-lock.txt and constrained against dev-lock.txt so shared
 # dependencies stay aligned.
 pyedflib>=0.1.42,<0.2
-wfdb>=4.3.1,<5
+wfdb>=6.0,<7

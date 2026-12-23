@@ -229,7 +229,8 @@ def test_learned_observables_yield_a_competitive_predictor() -> None:
             (mu - radius_sq) * state[..., 0] - omega * state[..., 1] + control[..., 0]
         )
         drift_1 = (mu - radius_sq) * state[..., 1] + omega * state[..., 0]
-        return state + dt * np.stack([drift_0, drift_1], axis=-1)
+        following: np.ndarray = state + dt * np.stack([drift_0, drift_1], axis=-1)
+        return following
 
     def windows(n: int, horizon: int) -> np.ndarray:
         state = rng.uniform(-1.5, 1.5, size=(n, 2))

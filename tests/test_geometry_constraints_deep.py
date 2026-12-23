@@ -406,7 +406,8 @@ class TestGeometryConstraintABC:
 
         class ScaleConstraint(GeometryConstraint):
             def project(self, knm: np.ndarray) -> np.ndarray:
-                return knm * 0.5
+                scaled: np.ndarray = knm * 0.5
+                return scaled
 
         m = np.array([[0.0, 2.0], [2.0, 0.0]])
         result = project_knm(m, [ScaleConstraint()])

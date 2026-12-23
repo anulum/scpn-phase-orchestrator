@@ -364,12 +364,19 @@ def load_wfdb_leads(
     """
     import wfdb
 
-    record = wfdb.rdrecord(str(record_path), sampfrom=sampfrom, sampto=sampto)
-    if abs(float(record.fs) - expected_rate_hz) > 1.0e-6:
+    record = wfdb.read_record(
+        str(record_path),
+        kind="physical",
+        layout="uniform",
+        start=sampfrom,
+        stop=sampto,
+    )
+    rate = float(record.metadata.fs)
+    if abs(rate - expected_rate_hz) > 1.0e-6:
         raise ValueError(
-            f"record {record_path} is sampled at {record.fs} Hz, not {expected_rate_hz}"
+            f"record {record_path} is sampled at {rate} Hz, not {expected_rate_hz}"
         )
-    signal = np.asarray(record.p_signal, dtype=np.float64).T
+    signal = np.asarray(record.signals.values, dtype=np.float64).T
     if signal.shape[0] < 2:
         raise ValueError(f"record {record_path} carries fewer than two leads")
     return np.ascontiguousarray(np.nan_to_num(signal), dtype=np.float64)
@@ -392,10 +399,12 @@ def rhythm_transitions(record_path: str | Path) -> list[tuple[int, str]]:
     """
     import wfdb
 
-    annotation = wfdb.rdann(str(record_path), "atr")
+    annotation = wfdb.read_annotations(str(record_path), annotator="atr")
     return [
         (int(sample), str(note).strip("\x00"))
-        for sample, note in zip(annotation.sample, annotation.aux_note, strict=True)
+        for sample, note in zip(
+            annotation.sample_indices, annotation.notes, strict=True
+        )
     ]
 
 
@@ -457,8 +466,7 @@ def longest_sinus_span(record_path: str | Path) -> tuple[int, int]:
     """
     import wfdb
 
-    header = wfdb.rdheader(str(record_path))
-    end = int(header.sig_len)
+    end = int(wfdb.read_header(str(record_path)).n_frames)
     transitions = rhythm_transitions(record_path)
     best: tuple[int, int] | None = None
     for index, (sample, label) in enumerate(transitions):

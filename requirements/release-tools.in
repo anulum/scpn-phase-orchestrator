@@ -11,4 +11,4 @@
 # direct, pinned to the versions that lock already carried.
 
 build==1.6.1
-cyclonedx-bom==7.4.0
+cyclonedx-bom==9.0.2

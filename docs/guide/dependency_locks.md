@@ -85,8 +85,8 @@ make lock-refresh
 
 The target runs `tools/refresh_dependency_locks.py`, which:
 
-- runs each `pip-compile` lock with pip-tools 7.6.1 through
-  `uvx --python <version> --from pip-tools==7.6.1 pip-compile`, so the 3.11,
+- runs each `pip-compile` lock with pip-tools 7.7.0 through
+  `uvx --python <version> --from pip-tools==7.7.0 pip-compile`, so the 3.11,
   3.12 and 3.13 locks are resolved by the interpreter their headers name;
 - resolves the Windows FFI and server locks with
   `uv pip compile --python-platform windows`;
@@ -126,10 +126,8 @@ make lock-check
 ## Manual compile commands
 
 `tests/test_tools_refresh_dependency_locks.py` asserts that the command the tool
-runs for each lock equals the command recorded in that lock's committed header
-(pip-tools 7.6.1 also records `--no-index` next to `--no-emit-index-url`,
-although the tool does not pass it), and that every lock with a generator header
-is in the tool's table. Use the
+runs for each lock equals the command recorded in that lock's committed header,
+and that every lock with a generator header is in the tool's table. Use the
 target by default; call a generator by hand only when debugging resolver drift.
 
 ## CI contract

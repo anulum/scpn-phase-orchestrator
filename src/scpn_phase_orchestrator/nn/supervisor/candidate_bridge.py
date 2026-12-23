@@ -53,7 +53,8 @@ def _add_global(
     """Add a global scalar delta to a scalar or per-oscillator base knob."""
     if isinstance(base_value, (int, float)) and not isinstance(base_value, bool):
         return float(base_value) + delta
-    return np.asarray(base_value, dtype=float) + delta
+    shifted: NDArray[np.float64] = np.asarray(base_value, dtype=np.float64) + delta
+    return shifted
 
 
 def supervisor_action_to_candidate(

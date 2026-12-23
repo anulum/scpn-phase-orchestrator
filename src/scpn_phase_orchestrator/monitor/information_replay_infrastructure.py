@@ -352,7 +352,8 @@ def _power_grid_islanding_series(n_samples: int) -> FloatArray:
     group_b = np.array([0.31, 0.34, 0.37], dtype=np.float64)[:, None]
     phase_a = (group_a * t[None, :] + np.array([0.0, 0.2, 0.4])[:, None]) % 1.0
     phase_b = (group_b * t[None, :] + np.array([1.0, 1.2, 1.4])[:, None]) % 1.0
-    return (np.vstack((phase_a, phase_b)) * _TWO_PI) % _TWO_PI
+    series: FloatArray = (np.vstack((phase_a, phase_b)) * _TWO_PI) % _TWO_PI
+    return series
 
 
 def _power_grid_resynchronisation_series(n_samples: int) -> FloatArray:

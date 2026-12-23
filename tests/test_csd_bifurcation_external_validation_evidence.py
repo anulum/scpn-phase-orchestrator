@@ -40,7 +40,10 @@ def payload() -> dict[str, Any]:
 
 
 def _record(payload: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(b for b in payload["bifurcations"] if b["name"] == name)
+    record: dict[str, Any] = next(
+        b for b in payload["bifurcations"] if b["name"] == name
+    )
+    return record
 
 
 def test_content_hash_recomputes(payload: dict[str, Any]) -> None:

@@ -56,7 +56,10 @@ def _python(func: Callable[_P, _R]) -> Callable[_P, _R]:
 
 def _rotator(omegas: np.ndarray, t: int, dt: float) -> np.ndarray:
     """Build a constant-ω rotator history wrapped to [0, 2π)."""
-    return (omegas[np.newaxis, :] * np.arange(t)[:, np.newaxis] * dt) % TWO_PI
+    history: np.ndarray = (
+        omegas[np.newaxis, :] * np.arange(t)[:, np.newaxis] * dt
+    ) % TWO_PI
+    return history
 
 
 class TestAnalyticIdentity:

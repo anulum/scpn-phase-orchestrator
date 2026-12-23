@@ -197,7 +197,7 @@ def test_public_run_uses_python_when_no_listed_backend_loads(
     monkeypatch.setattr(run_mod, "ACTIVE_BACKEND", "python")
     monkeypatch.setattr(run_mod, "AVAILABLE_BACKENDS", ["python"])
     if schedule:
-        arguments = (
+        arguments: tuple[Any, ...] = (
             payload[0],
             np.array([[1.0, 1.2]], dtype=np.float64),
             *payload[2:7],

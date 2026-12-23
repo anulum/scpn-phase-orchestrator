@@ -375,8 +375,7 @@ class TestSimplicialEdgeCases:
         knm = np.ones((4, 4))
         np.fill_diagonal(knm, 0.0)
         alpha = np.zeros((4, 4))
-        expected = phases + 0.01 * omegas
-        expected = np.mod(expected, TWO_PI)
+        expected: np.ndarray = np.mod(phases + 0.01 * omegas, TWO_PI)
 
         def raising_backend(*_args: Any, **_kwargs: Any) -> np.ndarray:
             raise RuntimeError("backend unavailable")

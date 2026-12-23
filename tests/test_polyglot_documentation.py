@@ -38,7 +38,8 @@ def _workflow_jobs() -> dict[str, Any]:
 
 
 def _step(job: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(step for step in job["steps"] if step.get("name") == name)
+    step: dict[str, Any] = next(s for s in job["steps"] if s.get("name") == name)
+    return step
 
 
 def test_ci_generates_and_uploads_each_native_documentation_format() -> None:

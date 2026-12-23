@@ -71,7 +71,10 @@ def _valid_lineage() -> dict[str, object]:
 def _accepted_child(lineage: dict[str, object]) -> dict[str, object]:
     candidates = lineage["child_candidates"]
     assert isinstance(candidates, list)
-    return next(c for c in candidates if c["status"] == "accepted_for_review")
+    accepted: dict[str, object] = next(
+        c for c in candidates if c["status"] == "accepted_for_review"
+    )
+    return accepted
 
 
 def _inherit(lineage: object, child: object, **kwargs: object) -> dict[str, object]:

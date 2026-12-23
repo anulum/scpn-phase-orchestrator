@@ -164,5 +164,5 @@
     "src/scpn_phase_orchestrator/upde/sparse_engine.py::SparseUPDEEngine._validate_inputs": 13
   },
   "limit": 10,
-  "ruff": "0.17.3"
+  "ruff": "0.17.8"
 }

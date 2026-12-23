@@ -45,7 +45,8 @@ def _stuart_landau_windows(
         radius_sq = state[..., 0] ** 2 + state[..., 1] ** 2
         drift_0 = (1.0 - radius_sq) * state[..., 0] - omega * state[..., 1]
         drift_1 = (1.0 - radius_sq) * state[..., 1] + omega * state[..., 0]
-        return state + dt * np.stack([drift_0, drift_1], axis=-1)
+        following: np.ndarray = state + dt * np.stack([drift_0, drift_1], axis=-1)
+        return following
 
     state = rng.uniform(-1.5, 1.5, size=(n_traj, 2))
     for _ in range(40):

@@ -40,7 +40,8 @@ def payload() -> dict[str, Any]:
 
 
 def _system(payload: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(s for s in payload["systems"] if s["name"] == name)
+    system: dict[str, Any] = next(s for s in payload["systems"] if s["name"] == name)
+    return system
 
 
 def test_content_hash_recomputes(payload: dict[str, Any]) -> None:
