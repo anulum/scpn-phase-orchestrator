@@ -8,8 +8,8 @@
 
 """Mojo backend for ``upde/order_params.py``.
 
-Subprocess bridge — same rationale as the AttnRes Mojo path
-(Mojo 0.26 ``UnsafePointer`` C-ABI in transition).
+Subprocess bridge, like the AttnRes Mojo path: the kernel runs in its own process
+and exchanges text, so no Mojo pointer crosses into Python.
 """
 
 from __future__ import annotations
