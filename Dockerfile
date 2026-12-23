@@ -9,7 +9,7 @@
 # ── Stage 1: Build Rust FFI extension ────────────────────────────
 # Pin base images by digest for reproducible builds. Build the FFI wheel with
 # the same CPython minor as the runtime image so the extracted extension imports.
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS rust-builder
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS rust-builder
 
 # A pipe fails the step when any command in it fails, not only the last one.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -58,7 +58,7 @@ WORKDIR /build/spo-kernel
 RUN maturin build --release -m crates/spo-ffi/Cargo.toml --out /wheels
 
 # ── Stage 2: Build Python package ────────────────────────────────
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS python-builder
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS python-builder
 
 WORKDIR /build
 
@@ -83,7 +83,7 @@ RUN python -m pip install --no-cache-dir --prefix=/install \
         --no-index --no-deps /wheels/*.whl
 
 # ── Stage 3: Production image ────────────────────────────────────
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS production
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS production
 
 LABEL maintainer="Miroslav Sotek <protoscience@anulum.li>"
 LABEL org.opencontainers.image.source="https://github.com/anulum/scpn-phase-orchestrator"
