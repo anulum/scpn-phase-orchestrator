@@ -169,6 +169,8 @@ class PredictiveSupervisor:
 
     Predicts R trajectory `horizon` steps ahead. Acts preemptively when
     predicted R crosses thresholds, instead of waiting for actual degradation.
+    The model replaces the network by its mean field: the mean coupling and the
+    in-phase part of the lags, with Lorentzian frequencies.
     Falls back to reactive supervision if OA prediction diverges.
     """
 
@@ -226,9 +228,10 @@ class PredictiveSupervisor:
         omega_0 = float(np.median(omegas))
         q75, q25 = np.percentile(omegas, [75, 25])
         delta = max((q75 - q25) / 2.0, 0.01)
-        K_eff = float(np.mean(knm[knm > 0])) if np.any(knm > 0) else 0.0
 
-        oa = OttAntonsenReduction(omega_0, delta, K_eff, dt=self._dt)
+        oa = OttAntonsenReduction(
+            omega_0, delta, _mean_field_coupling(knm, alpha), dt=self._dt
+        )
         z0 = complex(R_current * np.cos(psi), R_current * np.sin(psi))
 
         trajectory = [R_current]
@@ -781,6 +784,21 @@ def _validate_child_observation(
     if not np.all(np.isfinite(omega_arr)):
         raise ValueError(f"child {name!r} omegas must be finite")
     return phase_arr, omega_arr
+
+
+def _mean_field_coupling(knm: FloatArray, alpha: FloatArray) -> float:
+    """Return the ``K`` of ``dθ_i/dt = ω_i + K·R·sin(ψ − θ_i)`` for a network.
+
+    The engine sums ``K_ij·sin(θ_j − θ_i − α_ij)`` over ``j`` without dividing by
+    the number of oscillators, so ``K`` is that number times the mean coupling of
+    a pair. A phase lag leaves ``cos α`` of it for the change of ``R``.
+    """
+    count = int(knm.shape[0])
+    if count == 1:
+        return 0.0
+    in_phase = knm * np.cos(alpha)
+    pairs = float(np.sum(in_phase) - np.trace(in_phase))
+    return pairs / (count - 1)
 
 
 def _coherence_to_parent_phases(child_rs: FloatArray) -> FloatArray:

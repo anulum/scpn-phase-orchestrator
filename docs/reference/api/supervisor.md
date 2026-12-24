@@ -1153,6 +1153,12 @@ aliases and complex/object-complex payloads are rejected before OA prediction so
 the forward model cannot silently reinterpret non-physical inputs as real
 oscillator states, frequencies, coupling, or phase-lag matrices.
 
+The forward model has one coupling strength. It is ``N`` times the mean of
+``K_ij·cos(α_ij)`` over all pairs, because the engine sums over the neighbours
+without dividing by ``N``. Negative couplings count with their sign. The
+prediction is exact for equal couplings, Lorentzian frequencies and many
+oscillators; a sparse or modular network only enters with its mean.
+
 ### Safety fallback
 
 When |R_predicted - R_measured| > `divergence_threshold`, the MPC

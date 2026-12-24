@@ -193,6 +193,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
   header.
 
+### Fixed — 2026-12-23 — the predictive supervisor uses the coupling of the whole network
+
+- `PredictiveSupervisor` gave its forward model the mean coupling of one pair. The engine adds the coupling of all
+  neighbours, so the model was too weak by the number of oscillators and predicted a loss of coherence for networks that
+  synchronise. With 200 oscillators the error of R after one second falls from up to 0.42 to at most 0.05.
+- Phase lags enter the prediction with their cosine, and negative couplings with their sign. Both were ignored.
+- The two examples of the control systems guide run.
+
 ### Fixed — 2026-12-23 — the barrier filter solves the condition of the next state
 
 - `ControlBarrierFilter.filter` solves `h(x + f + g·u) ≥ (1 − γ)·h(x)` on every linear piece of the network. It used the

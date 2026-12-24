@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1194
+    "test_files": 1195
   },
   "documentation": {
     "public_pages": [
@@ -2782,6 +2782,7 @@
       "tests/test_prediction.py",
       "tests/test_prediction_measurement_inputs.py",
       "tests/test_prediction_model_contracts.py",
+      "tests/test_predictive_mean_field.py",
       "tests/test_predictive_supervisor.py",
       "tests/test_producer_bound_assessment.py",
       "tests/test_producer_evidence_state.py",

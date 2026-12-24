@@ -11,10 +11,32 @@ reduction as a fast forward model. Acts BEFORE degradation, not after.
 Detects divergence and reverts to reactive control as fallback.
 
 ```python
-from scpn_phase_orchestrator.supervisor.predictive import PredictiveSupervisor
+import numpy as np
 
-supervisor = PredictiveSupervisor(engine, horizon=10)
-# supervisor.step() predicts future R, triggers actions preemptively
+from scpn_phase_orchestrator.monitor.boundaries import BoundaryState
+from scpn_phase_orchestrator.supervisor.predictive import PredictiveSupervisor
+from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
+
+n = 16
+rng = np.random.default_rng(0)
+phases = rng.vonmises(0.0, 1.8, n) % (2.0 * np.pi)
+omegas = rng.normal(1.0, 6.0, n)  # a wide spread drives the phases apart
+knm = np.full((n, n), 0.01)  # weak: the engine sums over the neighbours
+np.fill_diagonal(knm, 0.0)
+alpha = np.zeros((n, n))
+
+supervisor = PredictiveSupervisor(n, dt=0.01, horizon=10)
+prediction = supervisor.predict(phases, omegas, knm, alpha)
+r_now = prediction.R_predicted[0]
+state = UPDEState(
+    layers=[LayerState(R=r_now, psi=0.0)],
+    cross_layer_alignment=np.eye(1),
+    stability_proxy=r_now,
+    regime_id="nominal",
+)
+actions = supervisor.decide(phases, omegas, knm, alpha, state, BoundaryState())
+for action in actions:
+    print(action.knob, action.value, action.justification)
 ```
 
 ::: scpn_phase_orchestrator.supervisor.predictive
@@ -29,18 +51,32 @@ with configurable hysteresis bands to prevent oscillation between states.
 
 ## Petri Net State Machine
 
-Formal Petri net FSM with guard conditions, token counts, and
-priority-based transition firing. Enables formal verification of
-safety properties (deadlock freedom, liveness).
+Formal Petri net FSM with guard conditions and token counts. At most one
+transition fires per step, the first enabled one in the given order. The net can
+be exported for the model checkers PRISM and TLC.
 
 ```python
-from scpn_phase_orchestrator.supervisor.petri_net import PetriNet
+from scpn_phase_orchestrator.supervisor.petri_net import (
+    Arc,
+    Guard,
+    Marking,
+    PetriNet,
+    Place,
+    Transition,
+)
 
-net = PetriNet()
-net.add_place("nominal", tokens=1)
-net.add_place("critical", tokens=0)
-net.add_transition("degrade", inputs=["nominal"], outputs=["critical"],
-                    guard=lambda ctx: ctx["R"] < 0.3)
+net = PetriNet(
+    places=[Place("nominal"), Place("critical")],
+    transitions=[
+        Transition(
+            "degrade",
+            inputs=[Arc("nominal")],
+            outputs=[Arc("critical")],
+            guard=Guard("R", "<", 0.3),
+        )
+    ],
+)
+marking, fired = net.step(Marking(tokens={"nominal": 1}), {"R": 0.2})
 ```
 
 ::: scpn_phase_orchestrator.supervisor.petri_net
