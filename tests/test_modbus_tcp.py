@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import numpy as np
 import pytest
 
@@ -31,6 +33,21 @@ def test_registers_are_read_and_written() -> None:
         adapter.disconnect()
         assert device.registers == {5: 4711, 6: 65535}
         assert len(device.clients) == 1
+
+
+def test_registers_are_read_inside_a_running_event_loop() -> None:
+    """A server calls the adapter from a coroutine; pymodbus 3.17 has its own loop."""
+
+    async def read(port: int) -> list[float]:
+        adapter = ModbusAdapter(HOST, port)
+        adapter.connect()
+        try:
+            return adapter.read_holding_registers(5, count=2).tolist()
+        finally:
+            adapter.disconnect()
+
+    with Device() as device:
+        assert asyncio.run(read(device.port)) == [4711.0, 7.0]
 
 
 def test_refused_read_gives_an_error_and_no_values() -> None:

@@ -32,9 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed — 2026-12-23 — the Modbus/TLS adapter connects
 
-- `SecureModbusAdapter` could not open a connection with pymodbus 3.6.9 to 3.16.3, the release in the lock files. The
-  library does not name the server when it opens the TLS connection, and the adapter's check of the host name then
-  refuses it. The adapter now supplies the configured host itself; the check of name and authority stays on.
+- `SecureModbusAdapter` could not open a connection with pymodbus 3.6.9 to 3.16.3. The library does not name the server
+  when it opens the TLS connection, and the adapter's check of the host name then refuses it. The adapter now supplies
+  the configured host itself; the check of name and authority stays on.
 - A lost connection raises `ConnectionError`, as documented, and no longer an exception of pymodbus. The next call
   connects again.
 - Addresses and values outside 0 to 65535 raise `ValueError` before anything is sent.
@@ -547,6 +547,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drift moved every dominant frequency to the lowest bin. A channel set that holds only offsets and drifts is refused.
 - The calibration page removes the mean in its step-by-step example, and the subsystem page no longer says that the
   pipeline runs a Dynamic Mode Decomposition.
+
+### Changed — 2026-12-24 — pymodbus 3.17 and five smaller updates
+
+- The locks move pymodbus from 3.16.3 to 3.17.0. Its plain TCP client now runs an event loop in a thread of its own. Both
+  Modbus adapters were run against a device with it, also from inside a running event loop.
+- boto3 and botocore 1.45.7 → 1.45.8, httpx2 and httpcore2 2.18.1 → 2.18.2, chardet 7.7.0 → 7.8.0.
 
 ## [1.7.0] - 2026-12-23
 
