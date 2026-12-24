@@ -98,6 +98,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `otel` extra asks for OpenTelemetry 1.23 or later (before: 1.20). `OTelExporter` fails with 1.20 and 1.22, which
   have no gauge for direct values.
 
+### Fixed — 2026-12-23 — the neuromorphic schedule is simulated before it says so
+
+- `build_neuromorphic_schedule_manifest` compared its rate estimate with itself, so `simulator_parity_passed` was always
+  true. It now simulates one second of the exported neurons and compares the intervals between spikes.
+- The exported neuron parameters were wrong. In Lava 0.10.0 a neuron below threshold fired in every third step and one
+  above it in every step. In PyNN a layer with an estimate of 0 Hz fired with 26 Hz. Both simulators now fire with the
+  estimated rate to within 0.5 per cent; the guide has the numbers.
+- Incompatible: the manifest has `schema_version` 2, `time_step_ms` and the Lava process `LIFRefractory`. The readiness
+  audits block manifests of version 1; build them again.
+- `build_lava_process` uses its argument `n_layers` and returns one row of neurons per layer. The guide says that no
+  release of `lava-nc` installs on a Python that this package supports.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

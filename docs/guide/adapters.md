@@ -302,13 +302,15 @@ telemetry = bridge.export_state(upde_state)
 
 Spiking neural network controller with three backends: pure-numpy LIF (always
 available), Nengo-style pure-numpy schedules, and Lava schedule handoff.
-`lava-nc` is intentionally not installed by SPO extras because current
-upstream releases pin a vulnerable `asteval` range; live Lava runtimes must be
-managed by the external operator environment. Converts `UPDEState` R-values to
-LIF input currents and spike rates to `ControlAction` objects. Imported layer
-order parameters must be finite magnitudes in `[0, 1]`; current, rate, and
-cross-alignment arrays reject boolean and complex aliases before numeric
-coercion, and spike rates must remain non-negative.
+`lava-nc` is intentionally not installed by SPO extras: its releases up to
+0.10.0 run on none of the Python versions that SPO supports, and they pin a
+vulnerable `asteval` range. Export the schedule manifest and run it in an
+operator environment of its own; `build_lava_process()` raises `ImportError`
+without Lava. Converts `UPDEState` R-values to LIF input currents and spike
+rates to `ControlAction` objects. Imported layer order parameters must be finite
+magnitudes in `[0, 1]`; current, rate, and cross-alignment arrays reject boolean
+and complex aliases before numeric coercion, and spike rates must remain
+non-negative.
 
 ```python
 from scpn_phase_orchestrator.adapters import SNNControllerBridge
@@ -327,7 +329,7 @@ LIF rate estimate uses Abbott 1999, Eq. 1:
 `build_neuromorphic_schedule_manifest()` emits a deterministic review artefact
 for Lava and PyNN handoff. It records one population per UPDE layer, positive
 cross-layer projections, control-action review records, simulator parity
-evidence from the numpy LIF rate path, and a SHA-256 schedule hash. It also emits
+evidence, and a SHA-256 schedule hash. It also emits
 a portable NIR-structural graph of the populations and projections via
 `to_nir_graph()` under the manifest's `neuromorphic_ir` key (with a `nir_sha256`
 digest) — an honestly-labelled structural subset of `neuromorphs/NIR` that
@@ -335,6 +337,28 @@ carries only the LIF parameters the Abbott-rate model defines and lists the
 unmodelled NIR physical parameters rather than fabricating them. The manifest
 keeps `actuation_permitted` and `hardware_write_permitted` false; it is a
 simulator-parity handoff, not a live neuromorphic target run.
+
+The parity evidence compares the rate estimate with one simulated second of the
+exported neurons, step by step in numpy (`LIFStepModel`). The status is
+`simulator_parity_passed` only if every interval between spikes agrees within 1.5
+steps. `time_step_ms` (0.1 by default) is the length of a step; run Lava with one
+step per `time_step_ms` and PyNN with this value as `timestep`.
+
+| Input current | Estimate | Numpy steps | Lava 0.10.0 | PyNN 0.14.1 on Brian2 2.10.1 |
+|---------------|----------|-------------|-------------|-------------------------------|
+| 0.6 | 0 Hz | 0 Hz | 0 Hz | 0 Hz |
+| 0.9 | 0 Hz | 0 Hz | 0 Hz | 0 Hz |
+| 1.2 | 26.43 Hz | 26.39 Hz | 26.39 Hz | 26.46 Hz |
+| 1.8 | 54.89 Hz | 54.64 Hz | 54.64 Hz | 54.95 Hz |
+
+Measured on 2026-12-23 with the exported parameters, the default time constants
+and steps of 0.1 ms. The weights of the projections are cross-layer alignment
+values, not synaptic weights; scale them for the target before a run with
+connected populations.
+
+Manifests with `schema_version` 1 are refused by both readiness audits. They
+declared parity without a simulation and carried wrong neuron parameters; build
+them again.
 
 ### SynchrophasorFrameCodec
 

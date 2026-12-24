@@ -152,6 +152,14 @@ schedule-manifest generation.
 
 ::: scpn_phase_orchestrator.adapters.snn_bridge
 
+### LIF Step Model
+
+`LIFStepModel` is the neuron of the SNN bridge as a recurrence over time steps.
+It translates the neuron into the parameters of Lava and PyNN and compares its
+firing with the rate in closed form.
+
+::: scpn_phase_orchestrator.adapters.lif_step_model
+
 ### Neuromorphic IR Export
 
 `to_nir_graph` serialises a schedule's LIF populations and inter-population

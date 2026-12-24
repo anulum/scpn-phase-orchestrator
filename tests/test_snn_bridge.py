@@ -8,14 +8,16 @@
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar, get_type_hints
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
+from scpn_phase_orchestrator.adapters.lif_step_model import LIFStepModel
 from scpn_phase_orchestrator.adapters.snn_bridge import (
+    NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION,
     TAU_RC,
     TAU_REF,
     SNNControllerBridge,
@@ -270,34 +272,18 @@ def test_nengo_network_alias() -> None:
     assert model.ensemble.n_neurons == 50
 
 
-def test_lava_import_error() -> None:
-    bridge = SNNControllerBridge()
-    with contextlib.suppress(ImportError):
-        bridge.build_lava_process(n_layers=3)
+def test_lava_process_needs_lava() -> None:
+    """No release of lava-nc installs on a Python that this package supports."""
+    with pytest.raises(ImportError, match="lava"):
+        SNNControllerBridge().build_lava_process(n_layers=3)
 
 
 def test_lava_process_rejects_invalid_layer_count() -> None:
     bridge = SNNControllerBridge()
     with pytest.raises(ValueError, match="n_layers"):
         bridge.build_lava_process(n_layers=0)
-
-
-def test_lava_process_with_mock() -> None:
-    from unittest.mock import MagicMock, patch
-
-    mock_lif_mod = MagicMock()
-    mock_lif_cls = MagicMock()
-    mock_lif_mod.LIF = mock_lif_cls
-    modules = {
-        "lava": MagicMock(),
-        "lava.proc": MagicMock(),
-        "lava.proc.lif": MagicMock(),
-        "lava.proc.lif.process": mock_lif_mod,
-    }
-    bridge = SNNControllerBridge(n_neurons=50)
-    with patch.dict("sys.modules", modules):
-        bridge.build_lava_process(n_layers=3)
-    mock_lif_cls.assert_called_once()
+    with pytest.raises(ValueError, match="time_step_ms"):
+        bridge.build_lava_process(n_layers=1, time_step_ms=0.0)
 
 
 def test_neuromorphic_schedule_manifest_is_deterministic_and_safe() -> None:
@@ -318,14 +304,18 @@ def test_neuromorphic_schedule_manifest_is_deterministic_and_safe() -> None:
 
     assert manifest == repeated
     assert manifest["manifest_kind"] == "neuromorphic_schedule_manifest"
-    assert manifest["schema_version"] == 1
+    assert manifest["schema_version"] == NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION == 2
+    assert manifest["time_step_ms"] == 0.1
     assert manifest["status"] == "simulator_parity_passed"
     assert manifest["target_backends"] == ["lava", "pynn"]
     assert manifest["actuation_permitted"] is False
     assert manifest["hardware_write_permitted"] is False
     assert len(_text(manifest["schedule_sha256"])) == 64
     populations = _rows(manifest["populations"])
-    assert populations[0]["lava_process"] == "LIF"
+    model = LIFStepModel(TAU_RC, TAU_REF, 1e-4)
+    assert populations[0]["lava_process"] == "LIFRefractory"
+    assert populations[1]["lava_parameters"] == model.lava_parameters(1.5)
+    assert populations[1]["pynn_parameters"] == model.pynn_parameters(1.5)
     assert populations[0]["pynn_cell"] == "IF_curr_exp"
     assert populations[1]["input_current"] == 1.5
     assert manifest["projections"] == [
@@ -337,7 +327,14 @@ def test_neuromorphic_schedule_manifest_is_deterministic_and_safe() -> None:
             "receptor_type": "excitatory",
         }
     ]
-    assert _mapping(manifest["simulator_parity"])["max_abs_rate_error_hz"] == 0.0
+    parity = _mapping(manifest["simulator_parity"])
+    assert parity["engine"] == "numpy_lif_steps"
+    assert parity["passed"] is True
+    assert parity["simulated_rates_hz"][0] == 0.0
+    assert parity["simulated_rates_hz"][1] == pytest.approx(
+        populations[1]["estimated_rate_hz"], rel=0.01
+    )
+    assert 0.0 < parity["max_abs_rate_error_hz"] < 0.5
     assert manifest["operator_commands"] == [
         "review neuromorphic_schedule_manifest.json",
         "run Lava or PyNN simulator parity before hardware handoff",
@@ -388,6 +385,23 @@ def test_neuromorphic_schedule_manifest_rejects_non_real_alignment_aliases() -> 
     )
 
     with pytest.raises(ValueError, match="cross_layer_alignment"):
+        bridge.build_neuromorphic_schedule_manifest(state)
+
+
+@pytest.mark.parametrize("weight", [np.nan, np.inf, -np.inf])
+def test_neuromorphic_schedule_manifest_rejects_non_finite_alignment(
+    weight: float,
+) -> None:
+    """The conversion refuses the matrix, so the check after it is never reached."""
+    bridge = SNNControllerBridge()
+    state = UPDEState(
+        layers=[LayerState(R=0.4, psi=0.0), LayerState(R=0.6, psi=0.0)],
+        cross_layer_alignment=np.array([[0.0, weight], [0.0, 0.0]]),
+        stability_proxy=0.5,
+        regime_id="nominal",
+    )
+
+    with pytest.raises(ValueError, match="must contain only finite values"):
         bridge.build_neuromorphic_schedule_manifest(state)
 
 
@@ -533,6 +547,49 @@ def test_neuromorphic_target_readiness_rejects_aliases_in_public_inputs() -> Non
                 target_backend=target_backend,
                 hardware_site=hardware_site,
             )
+
+
+class _WithoutRefractoryTime(SNNControllerBridge):
+    """A bridge with an error in its closed form."""
+
+    def lif_rate_estimate(self, currents: NDArray[np.float64]) -> NDArray[np.float64]:
+        rates = super().lif_rate_estimate(currents)
+        fires = rates > 0.0
+        rates[fires] = 1.0 / (1.0 / rates[fires] - self.tau_ref)
+        return rates
+
+
+def test_a_wrong_rate_estimate_fails_the_parity() -> None:
+    """The estimate was compared with itself, so the parity always passed."""
+    manifest = _WithoutRefractoryTime().build_neuromorphic_schedule_manifest(
+        _make_state([0.25, 0.9]), i_scale=2.0
+    )
+
+    assert manifest["status"] == "simulator_parity_failed"
+    assert _mapping(manifest["simulator_parity"])["passed"] is False
+    record = SNNControllerBridge().audit_hardware_target_readiness(
+        manifest, target_backend="lava", hardware_site="lab"
+    )
+    assert _items(record["blocked_reasons"])[0] == "simulator_parity_not_passed"
+
+
+def test_neuromorphic_target_readiness_refuses_a_manifest_of_version_1() -> None:
+    """Its parity claim was made without a simulation."""
+    bridge = SNNControllerBridge(n_neurons=8)
+    manifest = bridge.build_neuromorphic_schedule_manifest(_make_state([0.5]))
+    manifest["schema_version"] = 1
+
+    record = bridge.audit_hardware_target_readiness(
+        manifest,
+        target_backend="pynn",
+        hardware_site="lab",
+        credentials_configured=True,
+        operator_approved=True,
+        external_simulator_parity_verified=True,
+    )
+
+    assert record["status"] == "blocked"
+    assert record["blocked_reasons"] == ["manifest_schema_version_outdated"]
 
 
 def test_neuromorphic_target_readiness_records_manifest_safety_regressions() -> None:

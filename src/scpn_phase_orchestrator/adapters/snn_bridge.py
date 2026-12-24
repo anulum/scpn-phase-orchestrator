@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from hashlib import sha256
+from importlib import import_module
 from math import isfinite
 from numbers import Integral, Real
 from types import SimpleNamespace
@@ -28,12 +29,17 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
+from scpn_phase_orchestrator.adapters.lif_step_model import LIFStepModel
 from scpn_phase_orchestrator.adapters.neuromorphic_ir_export import to_nir_graph
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
-__all__ = ["SNNControllerBridge"]
+__all__ = ["NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION", "SNNControllerBridge"]
 
 FloatArray: TypeAlias = NDArray[np.float64]
+
+# Version 1 declared simulator parity without a simulation and exported neuron
+# parameters in the wrong units; its manifests are not evidence of anything.
+NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION = 2
 
 # Abbott 1999, Eq. 1 — LIF time constants
 TAU_RC = 0.02  # s, membrane time constant
@@ -141,6 +147,20 @@ def _require_non_empty_text(value: object, *, field: str) -> str:
     if any(ord(char) < 32 for char in value):
         raise ValueError(f"{field} must not contain control characters")
     return value.strip()
+
+
+def _schedule_blocked_reasons(manifest: dict[str, object]) -> list[str]:
+    """Return what the schedule manifest itself holds against a handoff."""
+    reasons: list[str] = []
+    if manifest.get("schema_version") != NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION:
+        reasons.append("manifest_schema_version_outdated")
+    if manifest.get("status") != "simulator_parity_passed":
+        reasons.append("simulator_parity_not_passed")
+    if manifest.get("hardware_write_permitted") is not False:
+        reasons.append("hardware_write_permission_must_remain_false")
+    if manifest.get("actuation_permitted") is not False:
+        reasons.append("actuation_permission_must_remain_false")
+    return reasons
 
 
 class SNNControllerBridge:
@@ -325,31 +345,42 @@ class SNNControllerBridge:
     # Backward-compat alias
     build_nengo_network = build_numpy_network
 
-    def build_lava_process(self, n_layers: int) -> object:
-        """Build a Lava LIF process for UPDE-SNN coupling.
+    def build_lava_process(self, n_layers: int, *, time_step_ms: float = 0.1) -> object:
+        """Build a Lava process with one row of neurons per SCPN layer.
 
-        Raises ImportError if lava-nc is not installed.
+        The neurons have no input of their own. A synaptic input ``w`` raises
+        the normalised voltage by ``w`` in the step in which it arrives.
 
         Parameters
         ----------
         n_layers : int
             Number of SCPN layers.
+        time_step_ms : float
+            Time that one Lava step stands for, in milliseconds.
 
         Returns
         -------
         object
-            The Lava LIF process.
-        """
-        _require_positive_int(n_layers, field="n_layers")
-        # type ignore: lava-nc is an optional dependency without bundled stubs.
-        from lava.proc.lif.process import LIF  # type: ignore[import-not-found]
+            A ``LIFRefractory`` process of shape ``(n_layers, n_neurons)``.
 
-        return LIF(
-            shape=(self.n_neurons,),
-            du=1.0 / self.tau_rc,
-            dv=1.0 / self.tau_ref,
-            vth=1.0,
+        Raises
+        ------
+        ImportError
+            If ``lava-nc`` is not installed. Its releases up to 0.10.0 need a
+            Python older than the ones this package supports.
+        ValueError
+            If the number of layers or the step is invalid.
+        """
+        n_layers = _require_positive_int(n_layers, field="n_layers")
+        parameters = self._step_model(time_step_ms).lava_parameters(0.0)
+        return import_module("lava.proc.lif.process").LIFRefractory(
+            shape=(n_layers, self.n_neurons), **parameters
         )
+
+    def _step_model(self, time_step_ms: float) -> LIFStepModel:
+        """Return the neuron of this bridge in steps of ``time_step_ms``."""
+        step = _require_positive_real(time_step_ms, field="time_step_ms")
+        return LIFStepModel(self.tau_rc, self.tau_ref, step / 1000.0)
 
     def build_neuromorphic_schedule_manifest(
         self,
@@ -358,12 +389,14 @@ class SNNControllerBridge:
         i_scale: float = 1.0,
         threshold_hz: float = 50.0,
         projection_delay_ms: float = 1.0,
+        time_step_ms: float = 0.1,
     ) -> dict[str, object]:
         """Compile a reviewable Lava/PyNN schedule from a UPDE state.
 
-        The manifest is deterministic and contains simulator-parity evidence
-        from the pure-numpy LIF rate path. It opens no hardware handles and
-        does not permit actuation.
+        The manifest is deterministic. Its parity evidence compares the rates in
+        closed form with one second of the exported neurons, simulated step by
+        step in numpy. It opens no hardware handles and does not permit
+        actuation.
 
         Parameters
         ----------
@@ -375,6 +408,8 @@ class SNNControllerBridge:
             Firing-rate threshold in Hz for emitting actions.
         projection_delay_ms : float
             Projection delay in milliseconds.
+        time_step_ms : float
+            Length of a simulation step in milliseconds.
 
         Returns
         -------
@@ -389,8 +424,8 @@ class SNNControllerBridge:
         )
         currents = self.upde_state_to_input_current(state, i_scale=i_scale)
         rates = self.lif_rate_estimate(currents)
-        parity_rates = self.lif_rate_estimate(currents)
-        rate_error = float(np.max(np.abs(rates - parity_rates))) if rates.size else 0.0
+        model = self._step_model(time_step_ms)
+        parity = model.parity_with_rates(currents, rates)
 
         populations = [
             self._population_record(
@@ -398,6 +433,7 @@ class SNNControllerBridge:
                 layer=layer,
                 input_current=float(currents[idx]),
                 estimated_rate_hz=float(rates[idx]),
+                model=model,
             )
             for idx, layer in enumerate(state.layers)
         ]
@@ -413,10 +449,10 @@ class SNNControllerBridge:
         )
         manifest: dict[str, object] = {
             "manifest_kind": "neuromorphic_schedule_manifest",
-            "schema_version": 1,
+            "schema_version": NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION,
             "status": (
                 "simulator_parity_passed"
-                if rate_error == 0.0
+                if parity["passed"]
                 else "simulator_parity_failed"
             ),
             "target_backends": ["lava", "pynn"],
@@ -424,6 +460,7 @@ class SNNControllerBridge:
             "n_neurons_per_population": self.n_neurons,
             "tau_rc_s": self.tau_rc,
             "tau_ref_s": self.tau_ref,
+            "time_step_ms": float(time_step_ms),
             "input_scale": float(i_scale),
             "threshold_hz": float(threshold_hz),
             "actuation_permitted": False,
@@ -444,11 +481,7 @@ class SNNControllerBridge:
                     threshold_hz=threshold_hz,
                 )
             ],
-            "simulator_parity": {
-                "engine": "numpy_lif_rate_estimate",
-                "max_abs_rate_error_hz": rate_error,
-                "sample_count": len(state.layers),
-            },
+            "simulator_parity": parity,
             "operator_commands": [
                 "review neuromorphic_schedule_manifest.json",
                 "run Lava or PyNN simulator parity before hardware handoff",
@@ -526,13 +559,7 @@ class SNNControllerBridge:
         if target_backend not in target_backends:
             raise ValueError("target_backend is not declared by manifest")
 
-        blocked_reasons: list[str] = []
-        if manifest_record.get("status") != "simulator_parity_passed":
-            blocked_reasons.append("simulator_parity_not_passed")
-        if manifest_record.get("hardware_write_permitted") is not False:
-            blocked_reasons.append("hardware_write_permission_must_remain_false")
-        if manifest_record.get("actuation_permitted") is not False:
-            blocked_reasons.append("actuation_permission_must_remain_false")
+        blocked_reasons = _schedule_blocked_reasons(manifest_record)
         if not credentials_configured:
             blocked_reasons.append("credentials_not_configured")
         if not operator_approved:
@@ -596,7 +623,8 @@ class SNNControllerBridge:
                 "cross_layer_alignment shape must match layer count, "
                 f"got {alignment.shape} for {n_layers} layers"
             )
-        if not np.all(np.isfinite(alignment)):
+        # Unreachable: _require_finite_array has refused these values.
+        if not np.all(np.isfinite(alignment)):  # pragma: no cover
             raise ValueError("cross_layer_alignment must contain finite values")
         for idx, layer in enumerate(state.layers):
             _require_order_parameter(layer.R, field=f"layer {idx} R")
@@ -610,6 +638,7 @@ class SNNControllerBridge:
         layer: LayerState,
         input_current: float,
         estimated_rate_hz: float,
+        model: LIFStepModel,
     ) -> dict[str, object]:
         """Return the per-population review record."""
         return {
@@ -620,19 +649,11 @@ class SNNControllerBridge:
             "psi": float(layer.psi),
             "input_current": input_current,
             "estimated_rate_hz": estimated_rate_hz,
-            "lava_process": "LIF",
+            "lava_process": "LIFRefractory",
             "lava_shape": [self.n_neurons],
-            "lava_parameters": {
-                "du": 1.0 / self.tau_rc,
-                "dv": 1.0 / self.tau_ref,
-                "vth": 1.0,
-            },
+            "lava_parameters": model.lava_parameters(input_current),
             "pynn_cell": "IF_curr_exp",
-            "pynn_parameters": {
-                "tau_m": self.tau_rc * 1000.0,
-                "tau_refrac": self.tau_ref * 1000.0,
-                "i_offset": input_current,
-            },
+            "pynn_parameters": model.pynn_parameters(input_current),
         }
 
     def _projection_records(

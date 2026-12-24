@@ -14,6 +14,10 @@ import json
 from collections.abc import Mapping, Sequence
 from hashlib import sha256
 
+from scpn_phase_orchestrator.adapters.snn_bridge import (
+    NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION,
+)
+
 __all__ = [
     "audit_hybrid_target_readiness",
     "build_hybrid_cocompiler_manifest",
@@ -390,6 +394,11 @@ def _blocked_reasons(
     reasons: list[str] = []
     if quantum_manifest.get("status") != "co_simulation_parity_passed":
         reasons.append("quantum compiler parity must pass")
+    if (
+        neuromorphic_manifest.get("schema_version")
+        != NEUROMORPHIC_SCHEDULE_SCHEMA_VERSION
+    ):
+        reasons.append("neuromorphic manifest schema version is outdated")
     if neuromorphic_manifest.get("status") != "simulator_parity_passed":
         reasons.append("neuromorphic simulator parity must pass")
     for permission in (

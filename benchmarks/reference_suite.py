@@ -6622,46 +6622,16 @@ def _hybrid_quantum_manifest() -> dict[str, object]:
 
 
 def _hybrid_neuromorphic_manifest() -> dict[str, object]:
-    return {
-        "manifest_kind": "neuromorphic_schedule_manifest",
-        "schema_version": 1,
-        "status": "simulator_parity_passed",
-        "target_backends": ["lava", "pynn"],
-        "n_layers": 2,
-        "n_neurons_per_population": 32,
-        "tau_rc_s": 0.02,
-        "tau_ref_s": 0.002,
-        "input_scale": 2.0,
-        "threshold_hz": 20.0,
-        "actuation_permitted": False,
-        "hardware_write_permitted": False,
-        "populations": [
-            {"layer": 0, "R": 0.25, "psi": 0.1, "estimated_rate_hz": 5.0},
-            {"layer": 1, "R": 0.75, "psi": 0.3, "estimated_rate_hz": 15.0},
-        ],
-        "projections": [
-            {"source": 0, "target": 1, "weight": 0.4, "delay_ms": 1.0},
-        ],
-        "control_actions": [
-            {
-                "knob": "spike_rate_bias",
-                "scope": "layer_1",
-                "value": 15.0,
-                "ttl_s": 0.125,
-                "justification": "deterministic schedule parity",
-            },
-        ],
-        "simulator_parity": {
-            "engine": "numpy_lif_rate_estimate",
-            "max_abs_rate_error_hz": 0.0,
-            "sample_count": 2,
-        },
-        "operator_commands": [
-            "review neuromorphic_schedule_manifest.json",
-            "run Lava or PyNN simulator parity before hardware handoff",
-        ],
-        "schedule_sha256": "c" * 64,
-    }
+    """Return the schedule manifest that the bridge itself builds."""
+    state = UPDEState(
+        layers=[LayerState(R=0.25, psi=0.1), LayerState(R=0.75, psi=0.3)],
+        cross_layer_alignment=np.array([[1.0, 0.4], [0.0, 1.0]]),
+        stability_proxy=0.5,
+        regime_id="nominal",
+    )
+    return SNNControllerBridge(n_neurons=32).build_neuromorphic_schedule_manifest(
+        state, i_scale=2.0, threshold_hz=20.0
+    )
 
 
 def _hybrid_quantum_readiness_record(*, manifest_sha256: str) -> dict[str, object]:

@@ -14,7 +14,11 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pytest
+
+from scpn_phase_orchestrator.adapters.snn_bridge import SNNControllerBridge
+from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
 _COCOMPILER_PATH = (
     Path(__file__).resolve().parent.parent
@@ -83,7 +87,7 @@ def _quantum_manifest() -> dict[str, object]:
 def _neuromorphic_manifest() -> dict[str, object]:
     return {
         "manifest_kind": "neuromorphic_schedule_manifest",
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "simulator_parity_passed",
         "target_backends": ["lava", "pynn"],
         "n_layers": 2,
@@ -111,7 +115,7 @@ def _neuromorphic_manifest() -> dict[str, object]:
             },
         ],
         "simulator_parity": {
-            "engine": "numpy_lif_rate_estimate",
+            "engine": "numpy_lif_steps",
             "max_abs_rate_error_hz": 0.0,
             "sample_count": 2,
         },
@@ -288,6 +292,35 @@ def test_hybrid_cocompiler_fails_closed_for_all_component_permission_leaks() -> 
         "quantum actuation_permitted must remain false",
         "neuromorphic hardware_write_permitted must remain false",
         "neuromorphic actuation_permitted must remain false",
+    ]
+
+
+def test_hybrid_cocompiler_accepts_the_manifest_of_the_snn_bridge() -> None:
+    state = UPDEState(
+        layers=[LayerState(R=0.25, psi=0.1), LayerState(R=0.75, psi=0.3)],
+        cross_layer_alignment=np.zeros((2, 2)),
+        stability_proxy=0.5,
+        regime_id="nominal",
+    )
+    spiking = SNNControllerBridge().build_neuromorphic_schedule_manifest(
+        state, i_scale=2.0
+    )
+
+    manifest = build_hybrid_cocompiler_manifest(_quantum_manifest(), spiking)
+
+    assert manifest["blocked_reasons"] == []
+    assert manifest["co_simulation_parity"]["neuromorphic_sample_count"] == 2
+
+
+def test_hybrid_cocompiler_refuses_a_neuromorphic_manifest_of_version_1() -> None:
+    spiking = _neuromorphic_manifest()
+    spiking["schema_version"] = 1
+
+    manifest = build_hybrid_cocompiler_manifest(_quantum_manifest(), spiking)
+
+    assert manifest["status"] == "blocked"
+    assert manifest["blocked_reasons"] == [
+        "neuromorphic manifest schema version is outdated"
     ]
 
 
