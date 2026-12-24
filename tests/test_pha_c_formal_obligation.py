@@ -216,6 +216,37 @@ def test_kinematic_obligation_maps_acceptance_record_to_lean_bounds() -> None:
     assert verify_pha_c_kinematic_proof_obligation(obligation) is obligation
 
 
+@pytest.mark.parametrize("scale", [1.0e-6, 1.0e-4, 1.0e-3])
+def test_exceeded_tolerance_is_never_discharged(scale: float) -> None:
+    """Rounding to units does not certify a run outside its tolerance."""
+    dispersion = _record().max_spatial_dispersion_m
+    record = _record(spatial_tol_m=dispersion - 1.0e-7)
+    assert record.min_spatial_margin_m < 0.0
+
+    obligation = build_pha_c_kinematic_proof_obligation(
+        record, fixed_point_scale_m=scale
+    )
+
+    assert obligation.merge_window_tolerance_units * scale <= record.spatial_tol_m
+    assert obligation.gronwall_budget_margin_units < 0
+    assert not obligation.continuous_envelope_discharged
+    assert not obligation.proof_obligations_discharged
+
+
+def test_exceeded_phase_tolerance_is_never_discharged() -> None:
+    """A coarse phase unit does not hide a dispersion above the tolerance."""
+    record = _record()
+    coarse = 0.9 * record.phase_tol_rad
+    obligation = build_pha_c_kinematic_proof_obligation(
+        record, fixed_point_scale_rad=coarse, phase_drift_bound_rad=0.3 * coarse
+    )
+
+    assert obligation.phase_tolerance_units == 1
+    assert obligation.phase_budget_units == 2
+    assert not obligation.phase_budget_discharged
+    assert not obligation.proof_obligations_discharged
+
+
 def test_kinematic_obligation_supports_predictive_residual_slack() -> None:
     record = _record(spatial_tol_m=0.1)
     obligation = build_pha_c_kinematic_proof_obligation(

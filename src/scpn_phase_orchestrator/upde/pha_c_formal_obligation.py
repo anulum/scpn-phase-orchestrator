@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from math import isfinite
 from typing import Any, SupportsFloat, SupportsIndex
 
@@ -244,11 +244,21 @@ def _validate_nonnegative_scalar(value: object, *, name: str) -> float:
 
 
 def _nonnegative_units(value: object, *, scale: float, name: str) -> int:
-    """Return ``value`` as a non-negative integer unit count, else raise."""
+    """Return ``value`` in whole units, never below its physical value."""
     parsed = _validate_nonnegative_scalar(value, name=name)
     return int(
         (Decimal(str(parsed)) / Decimal(str(scale))).to_integral_value(
             rounding=ROUND_CEILING,
+        )
+    )
+
+
+def _tolerance_units(value: object, *, scale: float, name: str) -> int:
+    """Return a tolerance in whole units, never above its physical value."""
+    parsed = _validate_nonnegative_scalar(value, name=name)
+    return int(
+        (Decimal(str(parsed)) / Decimal(str(scale))).to_integral_value(
+            rounding=ROUND_FLOOR,
         )
     )
 
@@ -579,7 +589,7 @@ def build_pha_c_kinematic_proof_obligation(
         scale=scale_m,
         name="max_spatial_dispersion_m",
     )
-    merge_tolerance_units = _nonnegative_units(
+    merge_tolerance_units = _tolerance_units(
         verified_record.spatial_tol_m,
         scale=scale_m,
         name="spatial_tol_m",
@@ -607,7 +617,7 @@ def build_pha_c_kinematic_proof_obligation(
         horizon_steps=horizon_steps,
     )
     window_margin_units = gronwall_budget_margin_units
-    phase_tolerance_units = _nonnegative_units(
+    phase_tolerance_units = _tolerance_units(
         verified_record.phase_tol_rad,
         scale=scale_rad,
         name="phase_tol_rad",

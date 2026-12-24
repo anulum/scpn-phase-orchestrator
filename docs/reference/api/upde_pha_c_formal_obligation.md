@@ -77,9 +77,9 @@ runtime envelope into integer units:
 | `continuous_horizon_drive_bound_units` | sampled continuous drive over `horizon_time_units` | `ContinuousEnvelopeBounds.sampledDriveBoundAt` |
 | `continuous_linear_budget_units` | initial dispersion plus sampled horizon drive | `ContinuousEnvelopeBounds.budgetAt` |
 | `continuous_margin_units` | merge tolerance minus continuous budget | `ContinuousEnvelopeBounds.budgetCertificate` |
-| `merge_window_tolerance_units` | spatial merge tolerance | `KinematicBounds.mergeWindowTolerance` |
+| `merge_window_tolerance_units` | spatial merge tolerance, rounded down | `KinematicBounds.mergeWindowTolerance` |
 | `horizon_steps` | accepted PHA-C step count | `KinematicBounds.horizonSteps` |
-| `phase_tolerance_units` | accepted phase tolerance | phase-lock certificate input |
+| `phase_tolerance_units` | accepted phase tolerance, rounded down | phase-lock certificate input |
 | `max_phase_dispersion_units` | max observed phase dispersion | replayed phase evidence |
 | `configured_phase_drift_bound_units` | explicit predictive phase-drift slack, default `0` | phase-bound provenance |
 | `phase_budget_units` | observed dispersion plus configured phase drift | phase-lock budget |
@@ -91,6 +91,11 @@ runtime envelope into integer units:
 | `acceptance_kinematic_summary_replay_tolerance_limit_units` | fixed-point replay tolerance limit | `AcceptanceKinematicReplayBounds.summaryReplayToleranceLimit` |
 | `acceptance_replay_certificate_discharged` | equation flag plus tolerance bound | `AcceptanceKinematicReplayBounds.replayCertificate` |
 | `acceptance_certificate_discharged` | spatial budget plus phase budget plus replay certificate | `KinematicBounds.acceptanceCertificate` |
+
+Dispersions, slacks, and residuals are rounded up to whole units and tolerances
+are rounded down, so a discharged budget also holds in physical units. A scale
+coarser than the margin can therefore leave a run undischarged that is inside
+its tolerance; choose a finer scale in that case.
 
 The default is a replay certificate. The observed spatial dispersion already
 includes the accepted moving-frame trajectory, while the residual term proves

@@ -445,6 +445,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no hosted job named their modules, so these 22 cases never ran. The native branch lane runs them now, and a test
   collects every module that no job names and refuses kernel cases there, except the two modules run by hand.
 
+### Fixed — 2026-12-23 — a proof obligation no longer rounds its tolerance up
+
+- `build_pha_c_kinematic_proof_obligation` rounded dispersions and tolerances up to whole units alike, so a run outside
+  its tolerance could be reported as discharged: at a scale of 1 mm a dispersion of 1.9 mm passed a tolerance of 1.1 mm,
+  and at the default scale the excess could reach one micrometre. Tolerances are now rounded down. A tolerance that is
+  not a whole number of units gives one unit less, so the record hash of such an obligation changes.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
