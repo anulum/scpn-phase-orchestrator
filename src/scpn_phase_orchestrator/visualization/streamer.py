@@ -22,8 +22,8 @@ import json
 import logging
 import math
 import threading
-from collections.abc import Callable
-from typing import Any
+from concurrent.futures import Future
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -58,6 +58,14 @@ def _validate_port(port: int) -> int:
     return port
 
 
+class _Server(NamedTuple):
+    """The parts of a running server that other threads use."""
+
+    thread: threading.Thread
+    loop: asyncio.AbstractEventLoop
+    stopping: asyncio.Event
+
+
 class VisualizerStreamer:
     """Real-time Manifold Streamer for WebXR / Three.js visualization.
 
@@ -69,106 +77,103 @@ class VisualizerStreamer:
     def __init__(self, host: str = "127.0.0.1", port: int = 8765):
         self.host = _validate_host(host)
         self.port = _validate_port(port)
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._server: Any = None
         self._clients: set[Any] = set()
-        self._thread: threading.Thread | None = None
+        self._server: _Server | None = None
+        self._lock = threading.Lock()
 
     def start(self) -> None:
         """Start the WebSocket server in a background thread.
 
+        The call returns when the server accepts clients. It does nothing if
+        the server runs already.
+
         Raises
         ------
         RuntimeError
-            If the operation fails.
+            If ``websockets`` is not installed or the server cannot listen on
+            the configured host and port.
         """
         if not HAS_WEBSOCKETS:
             msg = "websockets required: pip install scpn-phase-orchestrator[queuewaves]"
             raise RuntimeError(msg)
-        if self._thread is not None and self._thread.is_alive():
-            return
-        self._thread = threading.Thread(target=self._run_server, daemon=True)
-        self._thread.start()
+        with self._lock:
+            if self._server is not None:
+                return
+            started: Future[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = Future()
+            thread = threading.Thread(target=self._run, args=(started,), daemon=True)
+            thread.start()
+            try:
+                self._server = _Server(thread, *started.result())
+            except Exception as exc:
+                msg = f"visualizer cannot listen on {self.host}:{self.port}"
+                raise RuntimeError(msg) from exc
 
     def stop(self) -> None:
-        """Stop the server."""
-        if self._loop:
-            self._loop.call_soon_threadsafe(self._loop.stop)
+        """Close the server and its connections and wait until they are closed.
+
+        Broadcasts made before this call are still sent. The streamer can be
+        started again. A client that does not answer the closing handshake
+        delays the return by the closing time limit of ``websockets``.
+        """
+        with self._lock:
+            server, self._server = self._server, None
+            if server is None:
+                return
+            server.loop.call_soon_threadsafe(server.stopping.set)
+        server.thread.join()
+
+    def _run(
+        self, started: Future[tuple[asyncio.AbstractEventLoop, asyncio.Event]]
+    ) -> None:
+        """Run the server in this thread; hand a failed start to the caller."""
+        try:
+            asyncio.run(self._serve(started))
+        except Exception as exc:
+            started.set_exception(exc)
+
+    async def _serve(
+        self, started: Future[tuple[asyncio.AbstractEventLoop, asyncio.Event]]
+    ) -> None:
+        """Accept clients until ``stop`` sets the event."""
+        stopping = asyncio.Event()
+        async with websockets.serve(self._handler, self.host, self.port):
+            started.set_result((asyncio.get_running_loop(), stopping))
+            await stopping.wait()
 
     async def _handler(self, websocket: Any) -> None:
-        """Handle one WebSocket client connection for manifold broadcasts."""
+        """Keep one client registered for broadcasts until it disconnects."""
         self._clients.add(websocket)
         try:
             await websocket.wait_closed()
         finally:
             self._clients.discard(websocket)
 
-    def _run_server(self) -> None:
-        """Run the WebSocket broadcast server until cancelled."""
-        self._loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(self._loop)
-
-        start_server = websockets.serve(self._handler, self.host, self.port)
-        self._server = self._loop.run_until_complete(start_server)
-        self._loop.run_forever()
-
     def broadcast(self, data: dict[str, Any]) -> None:
-        """Broadcast simulation state to all connected visualization clients.
+        """Send simulation state to all connected visualization clients.
+
+        The call does not wait for the clients. Data that JSON cannot express,
+        for example a value that is not finite, is not sent and leaves a
+        warning in the log.
 
         Parameters
         ----------
         data : dict[str, Any]
-            Arbitrary JSON-safe payload.
+            Payload of JSON values, NumPy arrays and NumPy scalars.
         """
-        if not self._clients or not self._loop:
+        if not self._clients:
             return
-
-        # Convert numpy arrays to lists for JSON serialization.
         try:
-            serializable_data = self._json_safe(data)
-            message = json.dumps(serializable_data)
-        except (TypeError, ValueError):
+            message = json.dumps(self._json_safe(data))
+        except (TypeError, ValueError) as exc:
+            logger.warning("visualizer.broadcast_refused: %s", exc)
             return
+        with self._lock:
+            if self._server is not None:
+                self._server.loop.call_soon_threadsafe(self._send, message)
 
-        for client in tuple(self._clients):
-            send_coro = client.send(message)
-            try:
-                send_task = asyncio.run_coroutine_threadsafe(send_coro, self._loop)
-            except (RuntimeError, TypeError) as exc:
-                logger.warning(
-                    "visualizer.broadcast_submission_failed: %s",
-                    type(exc).__name__,
-                )
-                if hasattr(send_coro, "close"):
-                    send_coro.close()
-                self._clients.discard(client)
-                continue
-            add_done_callback = getattr(send_task, "add_done_callback", None)
-            if callable(add_done_callback):
-                add_done_callback(self._make_send_cleanup_callback(client))
-
-    def _make_send_cleanup_callback(self, client: Any) -> Callable[[Any], None]:
-        """Return a callback that cleans up a completed send task."""
-
-        def _cleanup_send_result(send_result: Any) -> None:
-            """Discard a completed send task and surface any error."""
-            try:
-                cancelled = bool(send_result.cancelled())
-            except (AttributeError, RuntimeError, TypeError):
-                self._clients.discard(client)
-                return
-            if cancelled:
-                self._clients.discard(client)
-                return
-            try:
-                failed = send_result.exception() is not None
-            except (RuntimeError, TypeError):
-                self._clients.discard(client)
-                return
-            if failed:
-                self._clients.discard(client)
-
-        return _cleanup_send_result
+    def _send(self, message: str) -> None:
+        """Send a message to the clients connected now; runs in the event loop."""
+        websockets.broadcast(self._clients, message)
 
     def _json_safe(self, data: Any) -> Any:
         """Return ``value`` as a JSON-safe payload, else raise."""

@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   give the same single link as before. Different weights give one link per direction with `"directed": true`; the link
   runs from the oscillator that acts to the one that is moved.
 
+### Fixed — 2026-12-23 — the visualization stream starts with websockets 14 and later
+
+- `VisualizerStreamer.start` returned without an error but no client could connect with websockets 14.0, 15.0.1 or 17.4,
+  the release in the lock files. The server now starts with these and still starts with 12.0 and 13.1.
+- `start` returns when clients can connect and raises `RuntimeError` if the port is in use. `stop` closes the
+  connections, frees the port and waits for both; before, the port stayed in use.
+- A broadcast that JSON cannot express leaves a warning in the log. It used to disappear without a trace.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

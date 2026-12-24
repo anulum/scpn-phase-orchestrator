@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1182
+    "test_files": 1180
   },
   "documentation": {
     "public_pages": [
@@ -2983,8 +2983,6 @@
       "tests/test_stochastic.py",
       "tests/test_stochastic_self_consistency.py",
       "tests/test_strange_loop_supervisor.py",
-      "tests/test_streamer.py",
-      "tests/test_streamer_serialization.py",
       "tests/test_stress_scale.py",
       "tests/test_stuart_landau_binding.py",
       "tests/test_stuart_landau_cli.py",

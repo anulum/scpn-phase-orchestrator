@@ -353,16 +353,19 @@ Constructor contracts:
 
 Runtime contracts:
 
-- `start()` starts a background thread when the optional `websockets` dependency
-  is available,
-- `start()` raises `RuntimeError` when the optional dependency is unavailable,
-- repeated `start()` calls do not start duplicate live threads,
-- `stop()` asks the owned event loop to stop when a loop exists,
-- `_handler()` registers a client until it closes,
-- `broadcast()` serializes JSON-safe data and schedules sends to current
-  clients,
-- send failures discard failed clients,
-- invalid broadcast payloads are ignored rather than emitted.
+- `start()` runs the server in a background thread and returns when clients can
+  connect,
+- `start()` raises `RuntimeError` when the optional `websockets` dependency is
+  unavailable or when the server cannot listen on the host and port,
+- repeated `start()` calls keep the running server,
+- `stop()` sends what was broadcast before, closes the connections, frees the
+  port and returns when that is done; a client that does not answer the closing
+  handshake delays it by the closing time limit of `websockets`,
+- `start()` after `stop()` starts a new server,
+- a client receives broadcasts from its connection until it disconnects,
+- `broadcast()` serialises JSON-safe data and does not wait for the clients,
+- a broadcast without a JSON form is not sent and leaves the warning
+  `visualizer.broadcast_refused` in the log.
 
 ## Streamer JSON-safe conversion
 
@@ -382,8 +385,7 @@ Supported payload values are:
 - booleans,
 - `None`.
 
-Unsupported payload values raise internally during conversion and cause the
-broadcast to be skipped.
+A broadcast with any other value is not sent. The log names the reason.
 Non-finite float values are rejected.
 Non-finite floating NumPy arrays are rejected.
 
@@ -395,8 +397,9 @@ Tuples become lists because JSON has array values but no tuple type.
 
 The streamer is outbound-only from the perspective of SPO state.
 Connected clients wait for broadcasts and are not used as a command channel.
-The `_handler()` method waits for client closure; it does not parse client
-messages into solver actions.
+The server does not read what a client sends.
+Any web page that is open in a browser on the same machine can connect to the
+stream, because the server does not check the origin of a connection.
 
 Deployment security still belongs outside this module.
 If a deployment exposes the stream beyond localhost, the operator must provide
