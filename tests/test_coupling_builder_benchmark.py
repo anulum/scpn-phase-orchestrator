@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import cProfile
+import gc
 import hashlib
 import importlib.util
 import json
@@ -181,4 +182,13 @@ def test_actual_caller_profiler_restored_after_measurement_or_refusal(
             assert monitoring.get_tool(monitoring.PROFILER_ID) == tool
             assert monitoring.get_events(monitoring.PROFILER_ID) == events
 
-    profiler.runcall(exercise)
+    # Python 3.11 may collect garbage while it builds the frame of a call that the
+    # profiler has not seen yet. A Python function in gc.callbacks, and Hypothesis adds
+    # one, then breaks the call stack of profile.Profile, and Python drops the profiler.
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        profiler.runcall(exercise)
+    finally:
+        if collecting:
+            gc.enable()
