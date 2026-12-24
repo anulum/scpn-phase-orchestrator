@@ -305,6 +305,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of oscillator n. Both agree only if every layer up to n has one oscillator.
 - A layer that the binding does not have raises `ValueError` and names the known layers.
 
+### Fixed — 2026-12-23 — the multiverse engine uses every mask it is given
+
+- `topology_masks` given together with `branch_specs` was checked for its length and then ignored. The masks now act
+  as they do with `branch_action_sets`.
+- Two masks for one branch, and `branch_specs` together with `branch_action_sets`, raise `ValueError`. One of the two
+  used to be dropped without a message.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

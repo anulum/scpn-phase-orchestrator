@@ -602,6 +602,51 @@ def test_multiverse_rejects_topology_masks_misaligned_with_branch_specs() -> Non
         )
 
 
+def test_masks_of_branch_specs_act_like_those_of_action_sets() -> None:
+    mask = np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+    actions = (ControlAction("K", "global", 0.1, 1.0, "d"),)
+
+    in_spec = _run(
+        branch_specs=(_spec(actions=actions, topology_mask=mask),),
+        branch_action_sets=None,
+    )
+    beside_spec = _run(
+        branch_specs=(_spec(actions=actions),),
+        topology_masks=(mask,),
+        branch_action_sets=None,
+    )
+    beside_actions = _run(branch_action_sets=(actions,), topology_masks=(mask,))
+
+    assert beside_spec == in_spec
+    assert beside_spec.branch_records[0].topology_edge_count == 2
+    assert (
+        beside_spec.branch_records[0].final_R
+        == beside_actions.branch_records[0].final_R
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "match"),
+    [
+        (
+            {
+                "branch_specs": (_spec(topology_mask=np.zeros((3, 3))),),
+                "branch_action_sets": None,
+                "topology_masks": (np.zeros((3, 3)),),
+            },
+            r"branch\[branch_a\] has a topology_mask of its own",
+        ),
+        ({"branch_specs": (_spec(),)}, "branch_specs or branch_action_sets, not both"),
+    ],
+    ids=["two masks for one branch", "two lists of branches"],
+)
+def test_multiverse_refuses_input_it_would_have_to_drop(
+    overrides: dict[str, object], match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        _run(**overrides)
+
+
 def test_multiverse_euler_method_runs() -> None:
     manifest = _run(method="euler")
     assert manifest.branch_count == 1

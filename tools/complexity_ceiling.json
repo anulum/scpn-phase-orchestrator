@@ -142,7 +142,6 @@
     "src/scpn_phase_orchestrator/supervisor/lineage.py::_validated_inheritance_manifest": 13,
     "src/scpn_phase_orchestrator/supervisor/lineage.py::_validated_replays": 11,
     "src/scpn_phase_orchestrator/supervisor/lineage.py::_validated_review_child": 12,
-    "src/scpn_phase_orchestrator/supervisor/multiverse.py::_normalise_branch_specs": 11,
     "src/scpn_phase_orchestrator/supervisor/multiverse_examples.py::_validate_branch_candidate": 13,
     "src/scpn_phase_orchestrator/supervisor/multiverse_examples.py::_validate_scenario": 11,
     "src/scpn_phase_orchestrator/supervisor/multiverse_risk.py::_build_branch_decision": 13,

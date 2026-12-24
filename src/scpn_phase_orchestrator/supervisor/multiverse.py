@@ -298,6 +298,30 @@ def _branch_actions(index: int, actions: object) -> tuple[ControlAction, ...]:
     return tuple(validated)
 
 
+def _require_aligned_masks(
+    topology_masks: tuple[FloatArray, ...] | None, branches: int, name: str
+) -> None:
+    """Raise unless there is one mask per branch or none at all."""
+    if topology_masks is not None and len(topology_masks) != branches:
+        raise ValueError(f"topology_masks must align with {name}")
+
+
+def _branch_topology_mask(
+    index: int, spec: MultiverseBranchSpec, topology_masks: tuple[FloatArray, ...]
+) -> FloatArray | None:
+    """Return the mask of one branch, from the spec or from ``topology_masks``."""
+    own = spec.topology_mask
+    if topology_masks and own is not None:
+        raise ValueError(
+            f"branch[{spec.branch_id}] has a topology_mask of its own; "
+            "give it there or in topology_masks, not in both"
+        )
+    mask = topology_masks[index] if topology_masks else own
+    if mask is None:
+        return None
+    return _coerce_float_array(f"branch[{spec.branch_id}].topology_mask", mask)
+
+
 def _normalise_branch_specs(
     branch_specs: tuple[MultiverseBranchSpec, ...],
     branch_action_sets: tuple[Sequence[ControlAction], ...] | None,
@@ -306,27 +330,23 @@ def _normalise_branch_specs(
 ) -> tuple[MultiverseBranchSpec, ...]:
     """Return the validated branch specifications, else raise."""
     if branch_specs:
+        if branch_action_sets:
+            raise ValueError("give branch_specs or branch_action_sets, not both")
+        _require_aligned_masks(
+            topology_masks, len(branch_specs), "provided branch_specs"
+        )
         normalised = tuple(
             MultiverseBranchSpec(
                 branch_id=spec.branch_id,
                 actions=_branch_actions(index, spec.actions),
-                topology_mask=(
-                    None
-                    if spec.topology_mask is None
-                    else _coerce_float_array(
-                        f"branch[{spec.branch_id}].topology_mask", spec.topology_mask
-                    )
-                ),
+                topology_mask=_branch_topology_mask(index, spec, topology_masks or ()),
             )
             for index, spec in enumerate(branch_specs)
         )
-        if topology_masks is not None and len(topology_masks) != len(normalised):
-            raise ValueError("topology_masks must align with provided branch_specs")
     elif branch_action_sets:
-        if topology_masks is not None and len(topology_masks) != len(
-            branch_action_sets
-        ):
-            raise ValueError("topology_masks must align with branch_action_sets")
+        _require_aligned_masks(
+            topology_masks, len(branch_action_sets), "branch_action_sets"
+        )
         normalised = tuple(
             MultiverseBranchSpec(
                 branch_id=f"branch_{index:03d}",
@@ -697,9 +717,11 @@ def simulate_multiverse_counterfactual_branches(
     branch_specs : tuple[MultiverseBranchSpec, ...]
         Specifications of the counterfactual branches.
     branch_action_sets : tuple[Sequence[ControlAction], ...] | None
-        Per-branch control-action sequences, or ``None``.
+        Per-branch control-action sequences, or ``None``. An alternative to
+        ``branch_specs``; both together are refused.
     topology_masks : tuple[FloatArray, ...] | None
-        Per-branch topology masks, or ``None``.
+        Per-branch topology masks for the branches of either argument, or
+        ``None``. A branch specification with a mask of its own is refused here.
     baseline_zeta : float
         Baseline external drive strength ``ζ``.
     baseline_psi : float
