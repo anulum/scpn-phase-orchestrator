@@ -56,6 +56,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spo demo --dataset URL` used the first part of a dataset when the connection broke. It now ends with a message, also
   when the server cannot be reached or the dataset is not usable CSV.
 
+### Fixed — 2026-12-23 — the Prometheus adapter tells a wrong query from a dead server
+
+- Incompatible: a result with several series raises `ValueError`. The adapter used to return the first one, which for an
+  instant query is any of the matching targets.
+- A query that Prometheus refuses (HTTP 400 or 422) raises `ValueError`, as documented. It used to be a
+  `ConnectionError`, as if the server were unreachable.
+- `fetch_instant` accepts a scalar result, for example from `scalar(...)`.
+- The reference names the real default timeout, 10 seconds.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

@@ -10,9 +10,9 @@
 
 ``PrometheusAdapter`` validates endpoint URLs, timeouts, query text, range
 bounds, and step size before issuing standard Prometheus API requests. Network
-failures are reported as ``ConnectionError`` and malformed responses as
-``ValueError``. The adapter fetches metric values only; it does not run a server
-or mutate orchestration state.
+failures are reported as ``ConnectionError``; refused queries, results with
+several series and malformed responses as ``ValueError``. The adapter fetches
+metric values only; it does not run a server or mutate orchestration state.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from collections.abc import Mapping, Sequence
 from http.client import HTTPException
 from math import isfinite
 from typing import Any, TypeAlias, cast
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request
 
@@ -33,6 +34,9 @@ from scpn_phase_orchestrator._json_input import decode_json
 
 FloatArray: TypeAlias = NDArray[np.float64]
 FloatLike: TypeAlias = str | bytes | bytearray | memoryview | int | float
+
+# Prometheus answers 400 to a query it cannot read and 422 to one it cannot execute.
+_REFUSED_QUERY = (400, 422)
 
 
 def _reject_json_constant(value: str) -> None:
@@ -75,7 +79,8 @@ class PrometheusAdapter:
     ) -> FloatArray:
         """Query Prometheus range API, return values as 1-D float array.
 
-        Raises ConnectionError on network failure, ValueError on bad response.
+        The query must select at most one series. Without a series the array is
+        empty.
 
         Parameters
         ----------
@@ -98,7 +103,8 @@ class PrometheusAdapter:
         ConnectionError
             If the Prometheus server is unreachable or its answer is cut off.
         ValueError
-            If the query or response is invalid.
+            If Prometheus refuses the query, the result holds several series, or
+            the query or response is invalid.
         """
         query_text = _require_query_text(query)
         start_f = _require_finite_float(start, "start")
@@ -108,30 +114,19 @@ class PrometheusAdapter:
             raise ValueError("Prometheus end must be >= start")
         if step_f <= 0.0:
             raise ValueError("Prometheus step must be positive")
-        params = urlencode(
-            {"query": query_text, "start": start_f, "end": end_f, "step": step_f}
+        data = self._query(
+            "query_range",
+            {"query": query_text, "start": start_f, "end": end_f, "step": step_f},
         )
-        url = f"{self._endpoint}/api/v1/query_range?{params}"
-        req = Request(url, headers={"Accept": "application/json"})
-        try:
-            with http_opener().open(req, timeout=self._timeout) as resp:
-                body = _load_response_body(resp.read())
-        except (HTTPException, OSError):
-            raise ConnectionError("Prometheus query failed") from None
-
-        if body.get("status") != "success":
-            raise ValueError(f"Prometheus returned status={body.get('status')}")
-
-        results = _response_results(body)
-        if not results:
-            return np.array([], dtype=np.float64)
-
-        values = _range_values(results[0])
+        series = _single_series(_response_results(data))
+        values = [] if series is None else _range_values(series)
         result: FloatArray = np.array(values, dtype=np.float64)
         return result
 
     def fetch_instant(self, query: str) -> float:
         """Query Prometheus instant API, return scalar value.
+
+        The query must yield a scalar or exactly one series.
 
         Parameters
         ----------
@@ -148,26 +143,39 @@ class PrometheusAdapter:
         ConnectionError
             If the Prometheus server is unreachable or its answer is cut off.
         ValueError
-            If the query or response is invalid.
+            If Prometheus refuses the query, the result holds several series, or
+            the query or response is invalid.
         """
         query_text = _require_query_text(query)
-        params = urlencode({"query": query_text})
-        url = f"{self._endpoint}/api/v1/query?{params}"
+        data = self._query("query", {"query": query_text})
+        results = _response_results(data)
+        if data.get("resultType") == "scalar":
+            return _sample_value(results, field_name="scalar result")
+        series = _single_series(results)
+        if series is None:
+            raise ValueError("Prometheus returned empty result set")
+        return _instant_value(series)
+
+    def _query(self, path: str, params: Mapping[str, object]) -> Mapping[str, Any]:
+        """Return the ``data`` object of an accepted query, else raise."""
+        url = f"{self._endpoint}/api/v1/{path}?{urlencode(params)}"
         req = Request(url, headers={"Accept": "application/json"})
         try:
             with http_opener().open(req, timeout=self._timeout) as resp:
                 body = _load_response_body(resp.read())
+        except HTTPError as exc:
+            exc.close()
+            if exc.code in _REFUSED_QUERY:
+                raise ValueError("Prometheus refused the query") from None
+            raise ConnectionError("Prometheus query failed") from None
         except (HTTPException, OSError):
             raise ConnectionError("Prometheus query failed") from None
-
         if body.get("status") != "success":
             raise ValueError(f"Prometheus returned status={body.get('status')}")
-
-        results = _response_results(body)
-        if not results:
-            raise ValueError("Prometheus returned empty result set")
-
-        return _instant_value(results[0])
+        data = body.get("data")
+        if not isinstance(data, Mapping):
+            raise ValueError("Prometheus response data must be an object")
+        return data
 
 
 def _require_query_text(query: str) -> str:
@@ -214,15 +222,21 @@ def _load_response_body(raw: bytes) -> Mapping[str, Any]:
     return body
 
 
-def _response_results(body: Mapping[str, Any]) -> Sequence[Any]:
-    """Return the result list from a Prometheus response, else raise."""
-    data = body.get("data")
-    if not isinstance(data, Mapping):
-        raise ValueError("Prometheus response data must be an object")
+def _response_results(data: Mapping[str, Any]) -> Sequence[Any]:
+    """Return the result list of a Prometheus response, else raise."""
     results = data.get("result")
     if not isinstance(results, list):
         raise ValueError("Prometheus response result must be a list")
     return results
+
+
+def _single_series(results: Sequence[Any]) -> object | None:
+    """Return the only series, ``None`` without one, and raise for several."""
+    if len(results) > 1:
+        raise ValueError(
+            f"Prometheus returned {len(results)} series; the query must select one"
+        )
+    return results[0] if results else None
 
 
 def _require_sample_pair(sample: object, *, field_name: str) -> Sequence[Any]:
@@ -254,9 +268,7 @@ def _range_values(series: object) -> list[float]:
 
     values: list[float] = []
     for sample in samples:
-        pair = _require_sample_pair(sample, field_name="range result values")
-        _require_sample_timestamp(pair[0])
-        values.append(_require_finite_float(pair[1], "sample value"))
+        values.append(_sample_value(sample, field_name="range result values"))
     return values
 
 
@@ -264,6 +276,11 @@ def _instant_value(series: object) -> float:
     """Return the single (timestamp, value) from an instant query result."""
     if not isinstance(series, Mapping):
         raise ValueError("Prometheus result series must be an object")
-    pair = _require_sample_pair(series.get("value"), field_name="instant result value")
+    return _sample_value(series.get("value"), field_name="instant result value")
+
+
+def _sample_value(sample: object, *, field_name: str) -> float:
+    """Return the value of one [timestamp, value] pair, else raise."""
+    pair = _require_sample_pair(sample, field_name=field_name)
     _require_sample_timestamp(pair[0])
     return _require_finite_float(pair[1], "sample value")

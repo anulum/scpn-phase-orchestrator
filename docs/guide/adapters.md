@@ -518,9 +518,12 @@ downstream oscillator-control metrics.
 from scpn_phase_orchestrator.adapters import PrometheusAdapter
 
 prom = PrometheusAdapter("https://prometheus.internal", timeout=5.0)
-series = prom.fetch_metric("up", start=0.0, end=60.0, step=5.0)
-instant = prom.fetch_instant("up")
+series = prom.fetch_metric("avg(up)", start=0.0, end=60.0, step=5.0)
+instant = prom.fetch_instant("avg(up)")
 ```
+
+The query must select one series. `up` alone returns one series for every scraped
+target, and the adapter refuses such a result with a `ValueError`.
 
 ## Production Defaults (Auth + Rate Limits)
 

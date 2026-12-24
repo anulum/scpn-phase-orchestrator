@@ -233,13 +233,17 @@ timestamps, and non-finite sample values before returning arrays or scalars.
 **PrometheusAdapter API:**
 
 ```python
-PrometheusAdapter(endpoint: str, timeout: float = 5.0)
+PrometheusAdapter(endpoint: str, timeout: float = 10.0)
 ```
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `fetch_metric` | `(query, start, end, step) -> NDArray[np.float64]` | Fetch a range-vector metric as finite values |
-| `fetch_instant` | `(query) -> float` | Fetch one instant-vector scalar |
+| `fetch_metric` | `(query, start, end, step) -> NDArray[np.float64]` | Fetch the finite values of at most one series |
+| `fetch_instant` | `(query) -> float` | Fetch a scalar or the value of exactly one series |
+
+A result with several series raises `ValueError`, because the adapter cannot know
+which one is meant; aggregate or filter in the query. A query that Prometheus
+refuses raises `ValueError`, an unreachable server `ConnectionError`.
 
 ::: scpn_phase_orchestrator.adapters.prometheus
 

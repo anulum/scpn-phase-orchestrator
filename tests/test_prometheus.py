@@ -6,15 +6,21 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Prometheus adapter tests
 
+"""Tests of the Prometheus adapter against an HTTP server on a local port.
+
+The answers have the form that Prometheus 2.45.3 gives to the same queries.
+"""
+
 from __future__ import annotations
 
-import io
 import json
-from collections.abc import Callable, Iterator, Mapping
+import socket
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from typing import TypeVar, get_type_hints
-from unittest.mock import MagicMock, patch
-from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import pytest
@@ -24,21 +30,52 @@ from tests.typing_contracts import assert_precise_ndarray_hint
 
 _R = TypeVar("_R")
 
+REFUSED = {"status": "error", "errorType": "bad_data", "error": "parse error"}
+
+
+class _Prometheus(ThreadingHTTPServer):
+    """Give every request the same answer and keep what was asked."""
+
+    def __init__(self, status: int, body: bytes) -> None:
+        self.status, self.body = status, body
+        self.asked: list[tuple[str, dict[str, list[str]], str | None]] = []
+        super().__init__(("127.0.0.1", 0), _Handler)
+
+    @property
+    def url(self) -> str:
+        """Address of the server."""
+        return f"http://127.0.0.1:{self.server_port}"
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: _Prometheus
+
+    def do_GET(self) -> None:
+        """Record the request and send the answer."""
+        target = urlsplit(self.path)
+        accept = self.headers["Accept"]
+        self.server.asked.append((target.path, parse_qs(target.query), accept))
+        self.send_response(self.server.status)
+        self.send_header("Content-Length", str(len(self.server.body)))
+        self.end_headers()
+        self.wfile.write(self.server.body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        """Keep the test output free of request lines."""
+
 
 @contextmanager
-def _patched_open(**behaviour: object) -> Iterator[MagicMock]:
-    """Patch the adapter's opener so that ``open`` behaves as given.
-
-    ``behaviour`` takes the keyword arguments of :class:`unittest.mock.MagicMock`,
-    for example ``return_value`` or ``side_effect``. The yielded mock is the
-    ``open`` method, so call assertions read as they did on ``urlopen``.
-    """
-    opened = MagicMock(**behaviour)
-    with patch(
-        "scpn_phase_orchestrator.adapters.prometheus.http_opener",
-        return_value=MagicMock(open=opened),
-    ):
-        yield opened
+def _prometheus(answer: object, status: int = 200) -> Iterator[_Prometheus]:
+    """Run a server whose answer is ``answer``, encoded unless it is bytes."""
+    body = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
+    with _Prometheus(status, body) as server:
+        thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 def _call(fn: Callable[..., _R], *args: object, **kwargs: object) -> _R:
@@ -46,516 +83,212 @@ def _call(fn: Callable[..., _R], *args: object, **kwargs: object) -> _R:
     return fn(*args, **kwargs)
 
 
-class _FakeResponse(io.BytesIO):
-    """HTTP response stand-in whose read() always returns the whole body.
-
-    BytesIO already provides the context-manager protocol the adapter uses.
-    """
-
-    status: int
-
-    def __init__(self, data: bytes, status: int | None = None) -> None:
-        super().__init__(data)
-        self._data = data
-        if status is not None:
-            self.status = status
-
-    def read(self, size: int | None = -1, /) -> bytes:
-        """Return the full response body regardless of ``size``."""
-        return self._data
+def _success(kind: str, result: object) -> dict[str, object]:
+    return {"status": "success", "data": {"resultType": kind, "result": result}}
 
 
-def _mock_response(body: Mapping[str, object]) -> _FakeResponse:
-    return _FakeResponse(json.dumps(body).encode(), status=200)
+def _series(**samples: object) -> dict[str, object]:
+    return {"metric": {"__name__": "up"}, **samples}
 
 
-class TestPrometheusConfigValidation:
-    @pytest.mark.parametrize("endpoint", ["", "localhost:9090", "file:///tmp/prom"])
-    def test_endpoint_must_be_http_url(self, endpoint: str) -> None:
-        with pytest.raises(ValueError, match="endpoint"):
-            PrometheusAdapter(endpoint)
-
-    @pytest.mark.parametrize("timeout", [0.0, -1.0, float("inf"), float("nan"), True])
-    def test_timeout_must_be_finite_and_positive(self, timeout: float) -> None:
-        with pytest.raises(ValueError, match="timeout"):
-            PrometheusAdapter("http://localhost:9090", timeout=timeout)
-
-    def test_timeout_is_normalised_to_float(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090", timeout=1)
-        assert adapter._timeout == 1.0
-
-    def test_timeout_rejects_non_numeric_object(self) -> None:
-        with pytest.raises(ValueError, match="timeout"):
-            _call(PrometheusAdapter, "http://localhost:9090", timeout=object())
+def _range(answer: object, status: int = 200) -> object:
+    with _prometheus(answer, status) as server:
+        return PrometheusAdapter(server.url).fetch_metric("up", 0, 10, 1).tolist()
 
 
-class TestFetchMetric:
-    @pytest.mark.parametrize(
-        ("query", "start", "message"),
-        [(1, 0.0, "query"), ("up", object(), "start")],
-    )
-    def test_rejects_non_contract_query_inputs(
-        self, query: object, start: object, message: str
-    ) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090")
+def _instant(answer: object, status: int = 200) -> float:
+    with _prometheus(answer, status) as server:
+        return PrometheusAdapter(server.url).fetch_instant("up")
 
+
+@pytest.mark.parametrize("endpoint", ["", "localhost:9090", "file:///tmp/prom", 9090])
+def test_endpoint_must_be_an_http_url(endpoint: object) -> None:
+    """Other schemes and types are refused before anything is sent."""
+    with pytest.raises(ValueError, match="endpoint must be a non-empty http"):
+        _call(PrometheusAdapter, endpoint)
+
+
+@pytest.mark.parametrize(
+    "timeout", [0.0, -1.0, float("inf"), float("nan"), True, object()]
+)
+def test_timeout_must_be_finite_and_positive(timeout: object) -> None:
+    """A timeout that could wait for ever or not at all is refused."""
+    with pytest.raises(ValueError, match="timeout must be finite and positive"):
+        _call(PrometheusAdapter, "http://localhost:9090", timeout=timeout)
+
+
+def test_silent_server_ends_in_the_timeout() -> None:
+    """The given timeout, here a whole number, limits the wait."""
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        endpoint = f"http://127.0.0.1:{silent.getsockname()[1]}"
+        adapter = PrometheusAdapter(endpoint, timeout=1)
+        with pytest.raises(ConnectionError, match="^Prometheus query failed$"):
+            adapter.fetch_instant("up")
+
+
+def test_range_query_sends_its_bounds_and_returns_the_values() -> None:
+    """The query text arrives unchanged and the samples come back in order."""
+    query = 'sum(rate(http_requests_total{job="api"}[5m]))'
+    values = [[1000, "0.5"], [1005.5, "0.8"], [1010, "-3e-1"]]
+    with _prometheus(_success("matrix", [_series(values=values)])) as server:
+        adapter = PrometheusAdapter(f"{server.url}/")
+        result = adapter.fetch_metric(f" {query} ", 1000, 1010, 5)
+    np.testing.assert_array_equal(result, [0.5, 0.8, -0.3])
+    asked = {"query": [query], "start": ["1000.0"], "end": ["1010.0"], "step": ["5.0"]}
+    assert server.asked == [("/api/v1/query_range", asked, "application/json")]
+
+
+def test_range_query_without_a_series_is_an_empty_array() -> None:
+    """No match is a valid answer to a range query."""
+    with _prometheus(_success("matrix", [])) as server:
+        result = PrometheusAdapter(server.url).fetch_metric("missing", 0, 10, 1)
+    assert result.shape == (0,)
+    assert result.dtype == np.float64
+
+
+@pytest.mark.parametrize(
+    ("answer", "value"),
+    [
+        (_success("vector", [_series(value=[1798034562.093, "42.5"])]), 42.5),
+        (_success("scalar", [1798034562.123, "3"]), 3.0),
+    ],
+    ids=["vector", "scalar"],
+)
+def test_instant_query_returns_one_value(answer: object, value: float) -> None:
+    """A vector with one series and a scalar both hold one value."""
+    with _prometheus(answer) as server:
+        assert PrometheusAdapter(server.url).fetch_instant("up") == value
+    assert server.asked == [("/api/v1/query", {"query": ["up"]}, "application/json")]
+
+
+def test_instant_query_without_a_series_is_refused() -> None:
+    """There is no value to return."""
+    with pytest.raises(ValueError, match="empty result set"):
+        _instant(_success("vector", []))
+
+
+def test_several_series_are_refused() -> None:
+    """The adapter does not pick one of several targets."""
+    message = "Prometheus returned 2 series; the query must select one"
+    with pytest.raises(ValueError, match=f"^{message}$"):
+        _instant(_success("vector", [_series(value=[1, "1"]), _series(value=[1, "0"])]))
+    with pytest.raises(ValueError, match=f"^{message}$"):
+        _range(_success("matrix", [_series(values=[[1, "1"]]), _series(values=[])]))
+
+
+@pytest.mark.parametrize("fetch", [_range, _instant])
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (400, ValueError("Prometheus refused the query")),
+        (422, ValueError("Prometheus refused the query")),
+        (200, ValueError("Prometheus returned status=error")),
+        (401, ConnectionError("Prometheus query failed")),
+        (503, ConnectionError("Prometheus query failed")),
+    ],
+)
+def test_refused_query_differs_from_a_server_that_fails(
+    fetch: Callable[[object, int], object], status: int, error: Exception
+) -> None:
+    """Neither message carries the text of the server or the address."""
+    with pytest.raises(type(error)) as raised:
+        fetch(REFUSED, status)
+    assert str(raised.value) == str(error)
+    assert raised.value.__cause__ is None
+
+
+def test_unreachable_server_is_a_connection_error() -> None:
+    """The message names neither the endpoint nor the query."""
+    with _prometheus({}) as server:
+        adapter = PrometheusAdapter(f"{server.url}/private")
+    with pytest.raises(ConnectionError, match="^Prometheus query failed$") as raised:
+        adapter.fetch_metric("tenant_secret", 0, 10, 1)
+    assert raised.value.__cause__ is None
+    with pytest.raises(ConnectionError, match="^Prometheus query failed$"):
+        adapter.fetch_instant("tenant_secret")
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ((1, 0, 10, 1), "query must be a non-empty string"),
+        (("  ", 0, 10, 1), "query must be a non-empty string"),
+        (("up", object(), 10, 1), "start must be finite"),
+        (("up", 0, True, 1), "end must be finite"),
+        (("up", 0, float("inf"), 1), "end must be finite"),
+        (("up", 0, 10, "soon"), "step must be finite"),
+        (("up", 10, 0, 1), "end must be >= start"),
+        (("up", 0, 10, 0), "step must be positive"),
+    ],
+)
+def test_unusable_arguments_are_refused_before_sending(
+    arguments: tuple[object, ...], message: str
+) -> None:
+    """The server never sees such a query."""
+    with _prometheus({}) as server:
+        adapter = PrometheusAdapter(server.url)
         with pytest.raises(ValueError, match=message):
-            _call(adapter.fetch_metric, query, start, 1.0, 0.1)
-
-    def test_rejects_malformed_range_series_through_http_boundary(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090")
-        body = {"status": "success", "data": {"result": [[]]}}
-
-        with (
-            _patched_open(
-                return_value=_mock_response(body),
-            ),
-            pytest.raises(ValueError, match="series"),
-        ):
-            adapter.fetch_metric("up", 0.0, 1.0, 0.1)
-
-    def test_public_array_contracts_are_parameterised(self) -> None:
-        hint = get_type_hints(PrometheusAdapter.fetch_metric)["return"]
-        assert_precise_ndarray_hint(hint)
-        assert "float64" in str(hint)
-
-    def test_returns_values(self) -> None:
-        body = {
-            "status": "success",
-            "data": {"result": [{"values": [[1, "0.5"], [2, "0.7"], [3, "0.9"]]}]},
-        }
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open(
-            return_value=_mock_response(body),
-        ):
-            result = adapter.fetch_metric("up", 0, 100, 15)
-        np.testing.assert_array_almost_equal(result, [0.5, 0.7, 0.9])
-
-    def test_empty_result(self) -> None:
-        body = {"status": "success", "data": {"result": []}}
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open(
-            return_value=_mock_response(body),
-        ):
-            result = adapter.fetch_metric("missing", 0, 100, 15)
-        assert len(result) == 0
-
-    def test_error_status(self) -> None:
-        body = {"status": "error", "errorType": "bad_data"}
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                return_value=_mock_response(body),
-            ),
-            pytest.raises(ValueError, match="status="),
-        ):
-            adapter.fetch_metric("bad", 0, 100, 15)
-
-    def test_connection_error(self) -> None:
-        from urllib.error import URLError
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                side_effect=URLError("refused"),
-            ),
-            pytest.raises(ConnectionError),
-        ):
-            adapter.fetch_metric("up", 0, 100, 15)
-
-
-class TestFetchInstant:
-    def test_rejects_malformed_instant_series_through_http_boundary(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090")
-        body = {"status": "success", "data": {"result": [[]]}}
-
-        with (
-            _patched_open(
-                return_value=_mock_response(body),
-            ),
-            pytest.raises(ValueError, match="series"),
-        ):
-            adapter.fetch_instant("up")
-
-    def test_returns_scalar(self) -> None:
-        body = {
-            "status": "success",
-            "data": {"result": [{"value": [1234, "42.5"]}]},
-        }
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open(
-            return_value=_mock_response(body),
-        ):
-            result = adapter.fetch_instant("up")
-        assert result == 42.5
-
-    def test_empty_result_raises(self) -> None:
-        body = {"status": "success", "data": {"result": []}}
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                return_value=_mock_response(body),
-            ),
-            pytest.raises(ValueError, match="empty"),
-        ):
-            adapter.fetch_instant("missing")
-
-    def test_strips_trailing_slash(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090/")
-        assert adapter._endpoint == "http://localhost:9090"
-
-
-# Pipeline wiring: PrometheusAdapter is an input adapter — tests above verify
-# fetch_metric/fetch_instant that feed monitoring data into SPO.
-
-
-# Salvaged module-specific behavioural contracts from deleted broad tests.
-class TestPrometheusAdapter:
-    def test_fetch_metric_rejects_invalid_query_and_range(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with pytest.raises(ValueError, match="non-empty string"):
-            adapter.fetch_metric("  ", 0, 10, 1)
-        with pytest.raises(ValueError, match="end must be >= start"):
-            adapter.fetch_metric("up", 10, 0, 1)
-        with pytest.raises(ValueError, match="step must be positive"):
-            adapter.fetch_metric("up", 0, 10, 0)
-
-    def test_fetch_instant_rejects_invalid_query(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with pytest.raises(ValueError, match="non-empty string"):
+            _call(adapter.fetch_metric, *arguments)
+        with pytest.raises(ValueError, match="query must be a non-empty string"):
             adapter.fetch_instant("")
-
-    def test_fetch_metric_url_encodes_query_text(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        mock_response = json.dumps(
-            {
-                "status": "success",
-                "data": {"resultType": "matrix", "result": []},
-            }
-        ).encode()
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = mock_response
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            adapter.fetch_metric(
-                'sum(rate(http_requests_total{job="api"}[5m]))',
-                0,
-                60,
-                5,
-            )
-
-            request_arg = mock_urlopen.call_args.args[0]
-            encoded = (
-                "query=sum%28rate%28http_requests_total%7Bjob%3D%22api%22%7D"
-                "%5B5m%5D%29%29"
-            )
-            assert encoded in request_arg.full_url
-
-    def test_fetch_metric_success(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        mock_response = json.dumps(
-            {
-                "status": "success",
-                "data": {
-                    "resultType": "matrix",
-                    "result": [{"values": [[1, "0.5"], [2, "0.8"], [3, "0.3"]]}],
-                },
-            }
-        ).encode()
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = mock_response
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            result = adapter.fetch_metric("up", 0, 10, 1)
-            assert len(result) == 3
-            np.testing.assert_allclose(result, [0.5, 0.8, 0.3])
-
-    def test_fetch_metric_empty(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        mock_response = json.dumps(
-            {"status": "success", "data": {"resultType": "matrix", "result": []}}
-        ).encode()
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = mock_response
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            result = adapter.fetch_metric("up", 0, 10, 1)
-            np.testing.assert_array_equal(result, np.array([], dtype=np.float64))
-            request_arg = mock_urlopen.call_args.args[0]
-            assert request_arg.full_url == (
-                "http://localhost:9090/api/v1/query_range?"
-                "query=up&start=0.0&end=10.0&step=1.0"
-            )
-            assert request_arg.headers["Accept"] == "application/json"
-
-    def test_fetch_metric_network_error(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                side_effect=URLError("connection refused"),
-            ),
-            pytest.raises(ConnectionError),
-        ):
-            adapter.fetch_metric("up", 0, 10, 1)
-
-    def test_fetch_metric_network_error_does_not_leak_endpoint_or_query(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://metrics.internal:9090/private")
-        with (
-            _patched_open(
-                side_effect=URLError(
-                    "http://metrics.internal:9090/private/api/v1/query_range"
-                    "?query=tenant_secret"
-                ),
-            ),
-            pytest.raises(ConnectionError) as excinfo,
-        ):
-            adapter.fetch_metric("tenant_secret", 0, 10, 1)
-        msg = str(excinfo.value)
-        assert msg == "Prometheus query failed"
-        assert "metrics.internal" not in msg
-        assert "tenant_secret" not in msg
-        assert excinfo.value.__cause__ is None
-
-    def test_fetch_instant_network_error_does_not_leak_endpoint_or_query(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://metrics.internal:9090/private")
-        with (
-            _patched_open(
-                side_effect=URLError(
-                    "http://metrics.internal:9090/private/api/v1/query"
-                    "?query=tenant_secret"
-                ),
-            ),
-            pytest.raises(ConnectionError) as excinfo,
-        ):
-            adapter.fetch_instant("tenant_secret")
-        msg = str(excinfo.value)
-        assert msg == "Prometheus query failed"
-        assert "metrics.internal" not in msg
-        assert "tenant_secret" not in msg
-        assert excinfo.value.__cause__ is None
-
-    def test_fetch_metric_bad_json(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = b"not json"
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError):
-                adapter.fetch_metric("up", 0, 10, 1)
-
-    def test_fetch_metric_rejects_non_finite_json_constants(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        raw = b'{"status":"success","data":{"result":[{"values":[[1,NaN]]}]}}'
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = raw
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="finite JSON"):
-                adapter.fetch_metric("up", 0, 10, 1)
-
-    def test_fetch_metric_rejects_duplicate_json_object_keys(self) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        adapter = PrometheusAdapter("http://localhost:9090")
-        raw = (
-            b'{"status":"error","status":"success",'
-            b'"data":{"result":[{"values":[[1,"0.5"]]}]}}'
-        )
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = raw
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="unique object keys"):
-                adapter.fetch_metric("up", 0, 10, 1)
-
-    @pytest.mark.parametrize("timestamp", [True, -1, "not-a-timestamp"])
-    def test_fetch_metric_rejects_malformed_sample_timestamps(
-        self, timestamp: object
-    ) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        body = {
-            "status": "success",
-            "data": {"result": [{"values": [[timestamp, "0.5"]]}]},
-        }
-        encoded = json.dumps(body).encode()
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = encoded
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="sample timestamp"):
-                adapter.fetch_metric("up", 0, 10, 1)
-
-    @pytest.mark.parametrize("timestamp", [False, -1, "not-a-timestamp"])
-    def test_fetch_instant_rejects_malformed_sample_timestamps(
-        self, timestamp: object
-    ) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        body = {
-            "status": "success",
-            "data": {"result": [{"value": [timestamp, "0.5"]}]},
-        }
-        encoded = json.dumps(body).encode()
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = encoded
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="sample timestamp"):
-                adapter.fetch_instant("up")
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            [],
-            {"status": "success"},
-            {"status": "success", "data": []},
-            {"status": "success", "data": {"result": {}}},
-            {"status": "success", "data": {"result": [{}]}},
-            {"status": "success", "data": {"result": [{"values": [["bad"]]}]}},
-            {
-                "status": "success",
-                "data": {"result": [{"values": [[1, "nan"]]}]},
-            },
-        ],
-    )
-    def test_fetch_metric_rejects_malformed_response_shape(self, body: object) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        encoded = json.dumps(body).encode()
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = encoded
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="Prometheus"):
-                adapter.fetch_metric("up", 0, 10, 1)
-
-    @pytest.mark.parametrize(
-        "body",
-        [
-            {"status": "success", "data": {"result": [{}]}},
-            {"status": "success", "data": {"result": [{"value": ["bad"]}]}},
-            {"status": "success", "data": {"result": [{"value": [1, "inf"]}]}},
-        ],
-    )
-    def test_fetch_instant_rejects_malformed_response_shape(self, body: object) -> None:
-        from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
-
-        encoded = json.dumps(body).encode()
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with _patched_open() as mock_urlopen:
-            mock_resp = MagicMock()
-            mock_resp.read.return_value = encoded
-            mock_resp.__enter__ = MagicMock(return_value=mock_resp)
-            mock_resp.__exit__ = MagicMock(return_value=False)
-            mock_urlopen.return_value = mock_resp
-
-            with pytest.raises(ValueError, match="Prometheus"):
-                adapter.fetch_instant("up")
+    assert server.asked == []
 
 
-# Salvaged module-specific behavioural contracts from deleted sprint file.
+@pytest.mark.parametrize("fetch", [_range, _instant])
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        (b"not json", "malformed JSON"),
+        (b'{"status":"success","data":{"result":[NaN]}}', "finite JSON numbers"),
+        (b'{"status":"error","status":"success"}', "unique object keys"),
+        ([], "response must be a JSON object"),
+        ({"status": "success"}, "data must be an object"),
+        ({"status": "success", "data": []}, "data must be an object"),
+        (_success("vector", {}), "result must be a list"),
+        (_success("vector", [[]]), "series must be an object"),
+    ],
+)
+def test_malformed_answers_are_refused(
+    fetch: Callable[[object], object], answer: object, message: str
+) -> None:
+    """Both queries read the envelope of an answer in the same way."""
+    with pytest.raises(ValueError, match=message):
+        fetch(answer)
 
 
-def _mock_resp(body: Mapping[str, object]) -> _FakeResponse:
-    return _FakeResponse(json.dumps(body).encode())
+@pytest.mark.parametrize(
+    ("sample", "message"),
+    [
+        (["bad"], "sample pairs"),
+        ("12", "sample pairs"),
+        ([True, "0.5"], "sample timestamp must be finite"),
+        (["noon", "0.5"], "sample timestamp must be finite"),
+        ([-1, "0.5"], "sample timestamp must be non-negative"),
+        ([1, "NaN"], "sample value must be finite"),
+        ([1, "+Inf"], "sample value must be finite"),
+        ([1, None], "sample value must be finite"),
+    ],
+)
+def test_malformed_samples_are_refused(sample: object, message: str) -> None:
+    """No unusable sample becomes a value, whatever the query was."""
+    with pytest.raises(ValueError, match=message):
+        _range(_success("matrix", [_series(values=[[0, "1"], sample])]))
+    with pytest.raises(ValueError, match=message):
+        _instant(_success("vector", [_series(value=sample)]))
 
 
-# ---------------------------------------------------------------------------
-# Prometheus adapter: error handling
-# ---------------------------------------------------------------------------
+def test_series_without_values_is_refused() -> None:
+    """A range answer needs a list of samples, an instant answer one sample."""
+    with pytest.raises(ValueError, match="values must be a list"):
+        _range(_success("matrix", [_series()]))
+    with pytest.raises(ValueError, match="sample pairs"):
+        _instant(_success("vector", [_series()]))
+    with pytest.raises(ValueError, match="sample value must be finite"):
+        _instant(_success("scalar", [1, "NaN"]))
 
 
-class TestPrometheusErrorHandling:
-    """Verify that PrometheusAdapter raises correct exceptions
-    for connection failures and API errors."""
-
-    def test_connection_refused_raises_connection_error(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                side_effect=URLError("refused"),
-            ),
-            pytest.raises(ConnectionError),
-        ):
-            adapter.fetch_instant("up")
-
-    def test_api_error_status_raises_value_error(self) -> None:
-        adapter = PrometheusAdapter("http://localhost:9090")
-        with (
-            _patched_open(
-                return_value=_mock_resp({"status": "error"}),
-            ),
-            pytest.raises(ValueError, match="status="),
-        ):
-            adapter.fetch_instant("up")
-
-    def test_successful_response_returns_data(self) -> None:
-        """Valid Prometheus response must be parsed correctly."""
-        adapter = PrometheusAdapter("http://localhost:9090")
-        body = {
-            "status": "success",
-            "data": {"resultType": "vector", "result": [{"value": [1234, "0.5"]}]},
-        }
-        with _patched_open(
-            return_value=_mock_resp(body),
-        ):
-            result = adapter.fetch_instant("up")
-        assert result is not None
-
-
-# ---------------------------------------------------------------------------
-# NPE: normalised phase entropy
-# ---------------------------------------------------------------------------
+def test_public_array_contracts_are_parameterised() -> None:
+    """The return type names the element type of the array."""
+    hint = get_type_hints(PrometheusAdapter.fetch_metric)["return"]
+    assert_precise_ndarray_hint(hint)
+    assert "float64" in str(hint)
