@@ -970,7 +970,9 @@ records, externally reviewed checker result records, and finite runtime bounds
 into a deterministic `FormalRuntimeCertificate`. The certificate is the runtime
 handoff contract for verifiable control: every required property must have a
 matching available checker and a passed result bound to the exact package hash.
-Missing, failed, stale, or unavailable evidence produces `status="blocked"`.
+Missing, failed, stale, or unavailable evidence produces `status="blocked"`, and
+so does a package without a required property. The runtime bounds are recorded
+as given; they are not compared with the model.
 Even `status="verified_non_actuating"` keeps `actuation_permitted=false`; it is
 an auditable precondition for operator review or a separate runtime monitor,
 not permission to execute hardware controls.

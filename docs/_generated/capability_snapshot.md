@@ -15,7 +15,7 @@
 | Domainpack files | 36 |
 | Rust kernel files | 132 |
 | Optional extras | 27 |
-| Python test files | 1197 |
+| Python test files | 1198 |
 | Public documentation pages | 248 |
 | GitHub Actions workflows | 26 |
 

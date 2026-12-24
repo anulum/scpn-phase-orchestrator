@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.exceptions import PolicyError
 
 from .verification_package import (
     _SUPPORTED_CHECKERS,
+    FormalSafetyProperty,
     FormalVerificationPackage,
     _require_package_identifier,
 )
@@ -238,6 +239,7 @@ class FormalRuntimeCertificate:
             or self.failed_required_properties
             or self.unavailable_checker_properties
             or self.passed_required_count != self.required_property_count
+            or self.required_property_count == 0
         ):
             raise PolicyError("verified certificate must have complete passed evidence")
         _require_sha256(self.certificate_hash, "certificate_hash")
@@ -369,6 +371,32 @@ def audit_formal_checker_availability(
     return tuple(records)
 
 
+def _availability_by_property(
+    package: FormalVerificationPackage,
+    property_by_name: Mapping[str, FormalSafetyProperty],
+    checker_availability: Sequence[FormalCheckerAvailability],
+) -> dict[str, FormalCheckerAvailability]:
+    """Return the readiness records by property, each for the package command."""
+    commands = {item.property_name: item.command for item in package.checker_commands}
+    availability_by_property: dict[str, FormalCheckerAvailability] = {}
+    for record in checker_availability:
+        if not isinstance(record, FormalCheckerAvailability):
+            raise PolicyError("checker availability records are required")
+        if record.property_name not in property_by_name:
+            raise PolicyError("checker availability references unknown property")
+        if record.property_name in availability_by_property:
+            raise PolicyError("duplicate checker availability property")
+        expected = property_by_name[record.property_name]
+        if record.checker != expected.checker or record.artifact_name != (
+            expected.artifact_name
+        ):
+            raise PolicyError("checker availability does not match package property")
+        if record.command != commands[record.property_name]:
+            raise PolicyError("checker availability does not match package command")
+        availability_by_property[record.property_name] = record
+    return availability_by_property
+
+
 def build_runtime_control_certificate(
     package: FormalVerificationPackage,
     checker_availability: Sequence[FormalCheckerAvailability],
@@ -379,10 +407,12 @@ def build_runtime_control_certificate(
 ) -> FormalRuntimeCertificate:
     """Build a fail-closed runtime certificate from formal evidence.
 
-    The certificate is verified only when every required package property has a
-    matching available checker and a passed external result bound to the current
-    package hash. Missing, failed, stale, or unavailable evidence produces a
-    blocked certificate. The returned record never permits actuation.
+    The certificate is verified only when the package requires at least one
+    property and every required property has a matching available checker and a
+    passed external result bound to the current package hash. Missing, failed,
+    stale, or unavailable evidence produces a blocked certificate. The returned
+    record never permits actuation. The runtime bounds are recorded as given; they
+    are not compared with the model.
 
     Parameters
     ----------
@@ -413,21 +443,9 @@ def build_runtime_control_certificate(
     parsed_bounds = _validate_runtime_bounds(runtime_bounds)
 
     property_by_name = {property_.name: property_ for property_ in package.properties}
-    availability_by_property: dict[str, FormalCheckerAvailability] = {}
-    for record in checker_availability:
-        if not isinstance(record, FormalCheckerAvailability):
-            raise PolicyError("checker availability records are required")
-        if record.property_name not in property_by_name:
-            raise PolicyError("checker availability references unknown property")
-        if record.property_name in availability_by_property:
-            raise PolicyError("duplicate checker availability property")
-        expected = property_by_name[record.property_name]
-        if record.checker != expected.checker or record.artifact_name != (
-            expected.artifact_name
-        ):
-            raise PolicyError("checker availability does not match package property")
-        availability_by_property[record.property_name] = record
-
+    availability_by_property = _availability_by_property(
+        package, property_by_name, checker_availability
+    )
     result_by_property: dict[str, FormalCheckerResult] = {}
     for result in checker_results:
         if not isinstance(result, FormalCheckerResult):
@@ -445,7 +463,7 @@ def build_runtime_control_certificate(
             raise PolicyError("checker result package_hash does not match package")
         result_by_property[result.property_name] = result
 
-    required_names = tuple(
+    required_names = sorted(
         property_.name for property_ in package.properties if property_.required
     )
     missing_required = tuple(
@@ -473,7 +491,8 @@ def build_runtime_control_certificate(
     )
     status = (
         "verified_non_actuating"
-        if not missing_required and not failed_required and not unavailable_required
+        if required_names
+        and not (missing_required or failed_required or unavailable_required)
         else "blocked"
     )
     sorted_availability = tuple(
@@ -515,9 +534,9 @@ def build_runtime_control_certificate(
         checker_results=sorted_results,
         required_property_count=len(required_names),
         passed_required_count=passed_required_count,
-        missing_required_properties=tuple(sorted(missing_required)),
-        failed_required_properties=tuple(sorted(failed_required)),
-        unavailable_checker_properties=tuple(sorted(unavailable_required)),
+        missing_required_properties=missing_required,
+        failed_required_properties=failed_required,
+        unavailable_checker_properties=unavailable_required,
         status=status,
         certificate_hash=certificate_hash,
         actuation_permitted=False,

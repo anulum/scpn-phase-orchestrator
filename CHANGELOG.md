@@ -353,6 +353,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a key: they reveal a changed field but do not prove who built the record. The pages, the command help and the
   reference say so.
 
+### Security — 2026-12-23 — a runtime certificate needs a required property
+
+- `build_runtime_control_certificate` returned `verified_non_actuating` for a package without a required property,
+  with no checker result at all and also when its only result had failed. Such a certificate is now `blocked`.
+- The readiness record of another command than the package asks for raises `PolicyError`. The certificate used to
+  accept it as evidence for the package.
+- `certificate_hash` follows from the record also when several required properties are missing.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

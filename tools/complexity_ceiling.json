@@ -135,7 +135,6 @@
     "src/scpn_phase_orchestrator/supervisor/federated_transport.py::validate_transport_deployment_preflight_manifest": 19,
     "src/scpn_phase_orchestrator/supervisor/formal_export/runtime_certificate.py::FormalCheckerAvailability.__post_init__": 12,
     "src/scpn_phase_orchestrator/supervisor/formal_export/runtime_certificate.py::FormalRuntimeCertificate.__post_init__": 11,
-    "src/scpn_phase_orchestrator/supervisor/formal_export/runtime_certificate.py::build_runtime_control_certificate": 13,
     "src/scpn_phase_orchestrator/supervisor/hierarchy/boundary.py::_normalise_metadata_value": 11,
     "src/scpn_phase_orchestrator/supervisor/hierarchy/sync.py::ingest_hierarchy_sync_envelopes": 11,
     "src/scpn_phase_orchestrator/supervisor/information_geometry_examples.py::_validate_scenario_record": 23,

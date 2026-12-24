@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1197
+    "test_files": 1198
   },
   "documentation": {
     "public_pages": [
@@ -2910,6 +2910,7 @@
       "tests/test_roundtrip_consistency.py",
       "tests/test_rule_engine_parity.py",
       "tests/test_runner_image_policy.py",
+      "tests/test_runtime_control_certificate.py",
       "tests/test_runtime_modal_sentinel.py",
       "tests/test_runtime_observability.py",
       "tests/test_runtime_observability_contracts.py",
