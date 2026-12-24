@@ -1323,6 +1323,12 @@ deployment preflight evidence without exporting raw local data.
 aggregate is the exact weighted mean of the clipped updates: the privacy
 parameters are recorded, and no noise is added.
 
+The fields `envelope_signature` and `preflight_signature` of the transport are
+SHA-256 digests without a key. The validators refuse a changed record, an
+envelope that carries the update of another node and an identifier that does not
+follow from its envelope. They do not prove who built the record: anybody can
+compute the digests. Authenticate the sender in the transport itself.
+
 ::: scpn_phase_orchestrator.supervisor.federated
 
 ::: scpn_phase_orchestrator.supervisor.federated_dp_noise_service

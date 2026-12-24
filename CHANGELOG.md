@@ -345,6 +345,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `benchmarks/spectral_benchmark.py` ended with an `AttributeError` as soon as a Mojo, Julia or Go backend could be
   loaded. The Julia job of the CI now runs its parity check with a real backend.
 
+### Security — 2026-12-23 — a transport envelope must carry the update of its own node
+
+- `validate_federated_transport_batch` accepted an envelope of one node that carried the update of another, and any
+  text as `envelope_id`. Both now raise `ValueError`.
+- The documentation called `envelope_signature` and `preflight_signature` signatures. They are SHA-256 digests without
+  a key: they reveal a changed field but do not prove who built the record. The pages, the command help and the
+  reference say so.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

@@ -515,6 +515,65 @@ def test_validate_batch_rejects_corrupt_envelope(
         validate_federated_transport_batch(tuple(envelopes))
 
 
+def _as_canonical(value: object) -> object:
+    """Return ``value`` as the transport hashes it: every number is a float."""
+    if isinstance(value, dict):
+        return {key: _as_canonical(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_as_canonical(item) for item in value]
+    if isinstance(value, int) and not isinstance(value, bool):
+        return float(value)
+    return value
+
+
+def _forged(
+    envelope: FederatedTransportEnvelope, **overrides: object
+) -> FederatedTransportEnvelope:
+    """Return a changed envelope whose digests anybody can compute."""
+    changed = _replace_envelope(envelope, **overrides)
+    signature = _stable_hash(
+        {
+            "schema_name": changed.schema_name,
+            "schema_version": changed.schema_version,
+            "batch_id": changed.batch_id,
+            "sequence_position": float(changed.sequence_position),
+            "node_id": changed.node_id,
+            "node_sequence": float(changed.node_sequence),
+            "parent_hash": changed.parent_envelope_hash,
+            "node_update_hash": changed.node_update_audit_hash,
+            "node_update_record": _as_canonical(changed.node_update_audit_record),
+            "transport_execution_permitted": False,
+            "raw_data_export_permitted": False,
+            "operator_review_required": True,
+        }
+    )
+    return _replace_envelope(
+        changed,
+        envelope_signature=signature,
+        envelope_hash=_stable_hash(
+            {"envelope_id": changed.envelope_id, "envelope_signature": signature}
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "match"),
+    [
+        ({"node_id": "node-forged"}, "'node-forged' carries the update of node"),
+        ({"envelope_id": "chosen"}, "envelope_id 'chosen' does not follow"),
+        ({"envelope_id": ""}, "envelope_id '' does not follow"),
+    ],
+)
+def test_validate_batch_rejects_a_forged_identity(
+    overrides: dict[str, object], match: str
+) -> None:
+    first = _envelopes()[0]
+    assert _forged(first) == first
+
+    with pytest.raises(ValueError, match=match):
+        validate_federated_transport_batch((_forged(first, **overrides),))
+
+
 # ---------------------------------------------------------------------
 # Preflight build rejection surface
 # ---------------------------------------------------------------------

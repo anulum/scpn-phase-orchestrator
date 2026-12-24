@@ -161,7 +161,7 @@ def _preflight_bundle_payload(
     Parameters
     ----------
     envelopes : list[dict[str, object]]
-        Signed transport envelope audit records.
+        Hash-linked transport envelope audit records.
     replay_ledger : dict[str, object]
         Replay ledger audit record.
     preflight_manifest : dict[str, object]

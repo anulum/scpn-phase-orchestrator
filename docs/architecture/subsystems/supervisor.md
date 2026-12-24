@@ -65,7 +65,7 @@ available through `last_admission_records`.
 Formal export is reachable through the `formal-export` / `policy-dry-run` CLI.
 Federated transport preflight is reachable through
 `spo federated-transport-preflight`, which consumes node-update JSONL plus a
-transport declaration and emits signed envelopes, a replay ledger, and a
+transport declaration and emits hash-linked envelopes, a replay ledger, and a
 non-actuating deployment preflight bundle.
 Federated secure-aggregation preflight is reachable through
 `spo federated-secure-aggregation-preflight`, which consumes node-commitment

@@ -246,7 +246,9 @@ def build_signed_transport_envelopes(
     Returns
     -------
     tuple[FederatedTransportEnvelope, ...]
-        The hash-linked signed transport envelopes.
+        The hash-linked transport envelopes. ``envelope_signature`` is a SHA-256
+        digest of the envelope without a key: it reveals a changed field, but it
+        does not prove who built the envelope.
 
     Raises
     ------
@@ -292,17 +294,15 @@ def build_signed_transport_envelopes(
         if not _is_sha256(parent_hash):
             raise ValueError(f"invalid parent hash for node '{node_id}'")
 
-        envelope_id = _stable_hash(
-            {
-                "schema_name": schema_name,
-                "schema_version": schema_version,
-                "batch_id": generated_batch_id,
-                "sequence_position": position,
-                "node_id": node_id,
-                "node_sequence": node_sequence,
-                "parent_hash": parent_hash,
-                "node_update_hash": record["update_hash"],
-            }
+        envelope_id = _build_envelope_id(
+            schema_name=schema_name,
+            schema_version=schema_version,
+            batch_id=generated_batch_id,
+            sequence_position=position,
+            node_id=node_id,
+            node_sequence=node_sequence,
+            parent_hash=parent_hash,
+            node_update_hash=record["update_hash"],
         )
         if envelope_id in seen_envelope_ids:
             raise ValueError(f"duplicate envelope id generated for record {position}")
@@ -474,6 +474,7 @@ def validate_federated_transport_batch(
             )
         if envelope.envelope_hash != expected_hash:
             raise ValueError(f"hash mismatch for envelope '{envelope.envelope_id}'")
+        _require_own_identity(envelope, normalised_node_update["node_id"])
 
         node_last_sequence[envelope.node_id] = envelope.node_sequence
         node_last_hash[envelope.node_id] = envelope.envelope_hash
@@ -1005,6 +1006,55 @@ def _normalise_policy_delta(raw: object) -> tuple[tuple[str, float], ...]:
         value_float = _finite_float(value, f"policy_delta[{key_text}]")
         pairs.append((key_text, float(value_float)))
     return tuple(sorted(pairs, key=lambda item: item[0]))
+
+
+def _build_envelope_id(
+    *,
+    schema_name: str,
+    schema_version: str,
+    batch_id: str,
+    sequence_position: int,
+    node_id: str,
+    node_sequence: int,
+    parent_hash: str,
+    node_update_hash: str,
+) -> str:
+    """Return the identifier that follows from the place and the update."""
+    return _stable_hash(
+        {
+            "schema_name": schema_name,
+            "schema_version": schema_version,
+            "batch_id": batch_id,
+            "sequence_position": sequence_position,
+            "node_id": node_id,
+            "node_sequence": node_sequence,
+            "parent_hash": parent_hash,
+            "node_update_hash": node_update_hash,
+        }
+    )
+
+
+def _require_own_identity(envelope: FederatedTransportEnvelope, node_id: str) -> None:
+    """Refuse an envelope that names another node or a foreign identifier."""
+    if envelope.node_id != node_id:
+        raise ValueError(
+            f"envelope of node '{envelope.node_id}' carries the update of "
+            f"node '{node_id}'"
+        )
+    expected_id = _build_envelope_id(
+        schema_name=envelope.schema_name,
+        schema_version=envelope.schema_version,
+        batch_id=envelope.batch_id,
+        sequence_position=envelope.sequence_position,
+        node_id=envelope.node_id,
+        node_sequence=envelope.node_sequence,
+        parent_hash=envelope.parent_envelope_hash,
+        node_update_hash=envelope.node_update_audit_hash,
+    )
+    if envelope.envelope_id != expected_id:
+        raise ValueError(
+            f"envelope_id '{envelope.envelope_id}' does not follow from the envelope"
+        )
 
 
 def _build_envelope_signature(
