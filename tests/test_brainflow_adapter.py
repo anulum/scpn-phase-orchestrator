@@ -129,6 +129,17 @@ def test_a_port_without_a_board_is_a_connection_error() -> None:
     adapter.stop()
 
 
+@pytest.mark.parametrize(
+    "name", ["GANGLION_WIFI_BOARD", "CYTON_WIFI_BOARD", "CYTON_DAISY_WIFI_BOARD"]
+)
+def test_a_wifi_shield_board_is_refused_before_a_network_search(name: str) -> None:
+    """BrainFlow knows its channels, but the adapter cannot give its address."""
+    board_id = BoardIds[name].value
+    assert BoardShim.get_eeg_channels(board_id)
+    with pytest.raises(ValueError, match="no setting for its network address"):
+        BrainFlowAdapter(board_id)
+
+
 def test_a_stopped_board_gives_no_samples_and_can_start_again(
     board: BrainFlowAdapter,
 ) -> None:

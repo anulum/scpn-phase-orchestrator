@@ -47,7 +47,7 @@ Incompatible: calls that returned an invented, stale or arbitrary value now rais
 - The Prometheus adapter and QueueWaves refuse a query that selects several series; aggregate it, for example with
   `sum`. `/api/v1/health` of QueueWaves answers 503 when the watch has ended.
 - `RedisStateStore` raises `ConnectionError` and `RuntimeError` instead of the errors of the package `redis`.
-- `BrainFlowAdapter` refuses a negative channel. An FMI step must advance time.
+- `BrainFlowAdapter` refuses a negative channel and the OpenBCI WiFi Shield boards. An FMI step must advance time.
 
 Incompatible: input that is refused now.
 
@@ -93,8 +93,10 @@ guarantee.
 - Both HTTP servers declare header parameters, which FastAPI from 0.123.2 to before 0.157 can process in quadratic time.
 - For development `filelock`, `httpx2`, `mistune`, `mkdocs-material`, `msgpack` and `pymdown-extensions` are raised as
   well, and `setuptools` for the build. The lock files held repaired releases already.
+- `BrainFlowAdapter` refuses the three OpenBCI WiFi Shield boards. It has no setting for their address, so `start` failed
+  with them in every case, but only after a search of the network in which BrainFlow can read past the end of a reply.
 - No repaired release exists yet for `anyio` 4.16.0 and `brainflow` 5.24.0. SPO does not call `run_process` or
-  `open_process` of AnyIO. The faults of BrainFlow concern its WiFi Shield boards, which `BrainFlowAdapter` cannot open.
+  `open_process` of AnyIO. The published faults of BrainFlow concern the WiFi Shield boards.
 - The README named Starlette 1.0.1 as the lowest release. A test now compares it and the requirement files with
   `pyproject.toml`.
 

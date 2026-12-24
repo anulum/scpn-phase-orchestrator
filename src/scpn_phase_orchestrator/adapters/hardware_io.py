@@ -94,13 +94,21 @@ def _validated_frequencies(
 
 
 try:
-    from brainflow.board_shim import BoardShim, BrainFlowInputParams
+    from brainflow.board_shim import BoardIds, BoardShim, BrainFlowInputParams
     from brainflow.exit_codes import BrainFlowError
 
     # BrainFlow ends the session of a board when any object for the board is
     # collected, also one that never opened it. Here only the adapter that opened
     # a session ends it.
     _Board: Any = type("_Board", (BoardShim,), {"__del__": lambda board: None})
+    # Without an address BrainFlow searches the network for these boards, and up to
+    # 5.24.0 it reads past the end of a reply (GHSA-xcq3-x878-x6p5). It then ends
+    # with an error in every case, because no port is set either.
+    _WIFI_SHIELD_BOARDS = (
+        BoardIds.GANGLION_WIFI_BOARD.value,
+        BoardIds.CYTON_WIFI_BOARD.value,
+        BoardIds.CYTON_DAISY_WIFI_BOARD.value,
+    )
     HAS_BRAINFLOW = True
 except ImportError:
     HAS_BRAINFLOW = False
@@ -228,8 +236,8 @@ class BrainFlowAdapter:
         If the package ``brainflow`` is not installed, or if it runs on Python 3.11
         with a release of setuptools that has no ``pkg_resources``.
     ValueError
-        If no board with EEG channels has this number, or the buffer size is not a
-        positive integer.
+        If no board with EEG channels has this number, if it is an OpenBCI WiFi
+        Shield board, or if the buffer size is not a positive integer.
     OSError
         If this machine cannot load the native library of BrainFlow.
     """
@@ -254,6 +262,11 @@ class BrainFlowAdapter:
             self._board = _Board(board_id, params)
         except BrainFlowError as exc:
             raise ValueError("board_id is not a board with EEG channels") from exc
+        if board_id in _WIFI_SHIELD_BOARDS:
+            raise ValueError(
+                "board_id is a WiFi Shield board, and the adapter has no setting "
+                "for its network address"
+            )
         self._session: weakref.finalize[..., BrainFlowAdapter] | None = None
 
     @property

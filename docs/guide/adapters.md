@@ -461,7 +461,9 @@ adapter.stop()
 There are fewer samples than asked for until the board has sent that many.
 `start()` raises `ConnectionError` if the board does not answer or is in use, and
 a read raises `RuntimeError` before `start()` and after `stop()`. BrainFlow does not
-report a board that has stopped sending: the samples then stay the same.
+report a board that has stopped sending: the samples then stay the same. The
+adapter refuses the three OpenBCI WiFi Shield boards with `ValueError`, because it
+has no setting for their network address.
 
 ### GaianMeshNode
 
