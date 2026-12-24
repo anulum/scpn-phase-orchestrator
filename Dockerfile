@@ -14,13 +14,13 @@ FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a2
 # A pipe fails the step when any command in it fails, not only the last one.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# rustup 1.29.1 installer from its versioned archive path; the digest is the one
+# rustup 1.29.4 installer from its versioned archive path; the digest is the one
 # published beside it. The unversioned dist path always serves the newest rustup.
 ENV CARGO_BUILD_JOBS=1 \
     CARGO_HOME=/usr/local/cargo \
     RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:$PATH \
-    RUSTUP_INIT_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71
+    RUSTUP_INIT_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 
 # The base image records the Debian snapshot it was built from. apt reads that
 # snapshot instead of the moving archive, so the exact versions below stay
@@ -40,11 +40,11 @@ RUN sed -i -E \
     rm -rf /var/lib/apt/lists/*
 
 RUN curl --proto '=https' --tlsv1.2 -fsSL \
-        https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init \
+        https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init \
         -o /tmp/rustup-init && \
     echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c - && \
     chmod +x /tmp/rustup-init && \
-    /tmp/rustup-init -y --profile minimal --default-toolchain 1.95.0 && \
+    /tmp/rustup-init -y --profile minimal --default-toolchain 1.100.1 && \
     rm /tmp/rustup-init
 
 COPY requirements/ci-tools.txt /tmp/ci-tools.txt

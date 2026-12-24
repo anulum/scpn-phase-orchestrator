@@ -32,7 +32,7 @@ operational.
 
 The repository includes a production-ready `Dockerfile` with three stages:
 
-1. **Rust builder** (`python:3.13-slim`, digest-pinned, Rust 1.95.0 from a
+1. **Rust builder** (`python:3.13-slim`, digest-pinned, Rust 1.100.1 from a
    checksum-verified rustup installer) — builds spo-kernel via maturin
 2. **Python builder** (`python:3.13-slim`, same digest) — installs hash-locked
    server dependencies and build tools, then builds SPO and installs the Rust wheel

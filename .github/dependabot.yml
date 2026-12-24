@@ -30,6 +30,13 @@ updates:
     # A new digest in ``Dockerfile`` also needs the Debian snapshot date that the
     # new base image records; the CI job ``container-images`` builds both images.
     rebase-strategy: "disabled"
+    # The package supports CPython 3.11 to 3.13, so the images stay on 3.13 and
+    # only take a new digest of it.
+    ignore:
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
   - package-ecosystem: "docker-compose"
     directories:
       - "/deploy"

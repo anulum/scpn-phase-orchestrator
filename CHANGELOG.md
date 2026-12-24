@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cargo resolves the Rust workspace only to releases that support Rust 1.89, its oldest compiler. `wide` therefore stays
   at 1.7.1; 1.8.0 needs Rust 1.90.
 
+### Changed — 2026-12-23 — the images build with the current Rust release
+
+- The Rust builder of `Dockerfile` installs Rust 1.95.0 → 1.100.1 with rustup 1.29.1 → 1.29.4, the compiler that CI
+  uses.
+- The fuzzing image takes a newer digest of its base image.
+- Dependabot offers only new digests of the Python 3.13 base image, because the package supports Python 3.11 to 3.13.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

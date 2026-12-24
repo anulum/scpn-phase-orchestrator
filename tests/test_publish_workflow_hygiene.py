@@ -159,7 +159,7 @@ def test_dockerfile_base_digests_match_known_resolving_manifests() -> None:
         assert "RUN python -m pip uninstall -y pip" in text.rpartition("\nFROM ")[2]
     # apt reads the Debian snapshot that the base image was built from.
     assert f"ARG DEBIAN_SNAPSHOT={_BASE_SNAPSHOT}\n" in dockerfile
-    assert "rustup/archive/1.29.1/x86_64-unknown-linux-gnu/rustup-init" in dockerfile
+    assert "rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init" in dockerfile
     assert "rustup/dist/" not in dockerfile
     production = dockerfile.split("AS production", 1)[1]
     assert "RUN python -m pip uninstall -y pip" in production
