@@ -393,6 +393,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - These engines and `HypergraphEngine` and `InertialKuramotoEngine` now return positive zero in Python, Rust, Go, Julia
   and Mojo, as the dense, sparse, sheaf and delayed engines already did. Other phases do not change.
 
+### Fixed — 2026-12-23 — an undamped network runs on every backend
+
+- `InertialKuramotoEngine` accepts zero damping, but its Go, Julia and Mojo kernels were called through a check that
+  demanded positive damping. Without the Rust extension an undamped network therefore raised `ValueError` as soon as one
+  of these kernels was the fastest one available. Negative damping is still refused.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

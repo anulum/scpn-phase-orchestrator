@@ -220,7 +220,8 @@ verify $V(t) \to V_{\min}$ numerically.
 Direct Go, Julia, and Mojo accelerator wrappers validate the swing-equation
 state before loading optional runtimes. The direct boundary requires finite
 real one-dimensional `float64` buffers for `theta`, `omega_dot`, `power`,
-`inertia`, and `damping`; positive inertia, damping, and timestep values;
+`inertia`, and `damping`; positive inertia and timestep values and damping
+without negative values, as the engine does;
 an exactly `N*N` flat pairwise coupling buffer; and a zero self-coupling
 diagonal. Numeric-string aliases are rejected before these values are widened
 by Python, NumPy, or accelerator boundary casts. Backend outputs must return

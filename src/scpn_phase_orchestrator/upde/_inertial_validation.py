@@ -124,6 +124,14 @@ def _validate_positive_vector(value: Any, *, name: str, n: int) -> FloatArray:
     return arr
 
 
+def _validate_nonnegative_vector(value: Any, *, name: str, n: int) -> FloatArray:
+    """Return ``value`` as a validated vector without negative values, else raise."""
+    arr = _validate_length(value, name=name, n=n)
+    if np.any(arr < 0.0):
+        raise ValueError(f"{name} must contain only non-negative finite values")
+    return arr
+
+
 def _validate_coupling(value: Any, *, n: int) -> FloatArray:
     """Return the coupling as a validated finite matrix, else raise."""
     arr = _as_real_vector(value, name="knm_flat")
@@ -161,7 +169,7 @@ def validate_inertial_inputs(
     power_v = _validate_length(power, name="power", n=n_i)
     knm_v = _validate_coupling(knm_flat, n=n_i)
     inertia_v = _validate_positive_vector(inertia, name="inertia", n=n_i)
-    damping_v = _validate_positive_vector(damping, name="damping", n=n_i)
+    damping_v = _validate_nonnegative_vector(damping, name="damping", n=n_i)
     dt_f = _validate_positive_real(dt, name="dt")
     return theta_v, omega_v, power_v, knm_v, inertia_v, damping_v, n_i, dt_f
 

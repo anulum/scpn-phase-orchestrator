@@ -46,6 +46,7 @@ from scpn_phase_orchestrator.upde import (
 )
 from scpn_phase_orchestrator.upde import inertial as i_mod
 from scpn_phase_orchestrator.upde.inertial import InertialKuramotoEngine
+from tests._runtime_owners import owner_params
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -329,6 +330,34 @@ def _assert_matches_oracle(
     gap = (np.asarray(got_theta) - exp_theta + np.pi) % TWO_PI - np.pi
     assert float(np.max(np.abs(gap))) < 1e-12
     np.testing.assert_allclose(got_omega, exp_omega, rtol=0.0, atol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "owner",
+    owner_params(
+        owner for owner in ("go", "julia", "mojo") if owner in i_mod.AVAILABLE_BACKENDS
+    ),
+)
+def test_undamped_network_keeps_its_energy(owner: str) -> None:
+    """Zero damping is valid; the kernel then conserves the swing energy."""
+    step = dict(zip(("go", "julia", "mojo"), DIRECT_BACKENDS, strict=True))[owner]
+    theta, omega = np.array([0.0, 0.8, 2.0]), np.array([0.1, -0.2, 0.1])
+    inertia = np.array([1.0, 2.0, 0.5])
+    knm = np.array([[0.0, 1.0, 0.4], [1.0, 0.0, 0.7], [0.4, 0.7, 0.0]])
+
+    def energy() -> float:
+        """Return kinetic plus coupling energy of the current state."""
+        gaps = np.subtract.outer(theta, theta)
+        kinetic = 0.5 * float(np.sum(inertia * omega**2))
+        return kinetic - 0.5 * float(np.sum(knm * np.cos(gaps)))
+
+    start = energy()
+    for _ in range(50):
+        args = (theta, omega, np.zeros(3), knm.ravel(), inertia, np.zeros(3), 3, 0.01)
+        theta, omega = step(*args)
+    assert energy() == pytest.approx(start, abs=1e-8)
+    with pytest.raises(ValueError, match="damping must contain only non-negative"):
+        step(theta, omega, omega, knm.ravel(), inertia, -inertia, 3, 0.01)
 
 
 class TestBackendLoaderContracts:
