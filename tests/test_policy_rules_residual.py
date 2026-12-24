@@ -166,7 +166,7 @@ def test_loader_preserves_action_order_and_cooldown_contract(
                 condition: {metric: stability_proxy, op: ">=", threshold: 0.5}
                 actions:
                   - {knob: K, scope: global, value: 0.1, ttl_s: 1.0}
-                  - {knob: damping, scope: layer_1, value: 0.2, ttl_s: 3.0}
+                  - {knob: zeta, scope: layer_1, value: 0.2, ttl_s: 3.0}
             """,
             tmp_path,
         )
@@ -183,7 +183,7 @@ def test_loader_preserves_action_order_and_cooldown_contract(
     ]
     assert action_contract == [
         ("K", "global", 0.1, 1.0),
-        ("damping", "layer_1", 0.2, 3.0),
+        ("zeta", "layer_1", 0.2, 3.0),
     ]
     assert second == []
     assert third == []

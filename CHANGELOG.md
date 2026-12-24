@@ -361,6 +361,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   accept it as evidence for the package.
 - `certificate_hash` follows from the record also when several required properties are missing.
 
+### Fixed — 2026-12-23 — the policy loader refuses rules that cannot work as written
+
+- Incompatible: two rules of one name raise `ValueError`. Cooldown and firings are counted by name, so the second rule
+  could be switched off by the first.
+- Incompatible: an action on an unknown knob raises `ValueError` and names the known ones. A run recorded such an
+  action and applied nothing.
+- `value: yes` was read as 1.0. A truth value where a number belongs is now refused.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

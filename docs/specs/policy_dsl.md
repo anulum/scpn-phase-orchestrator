@@ -86,7 +86,7 @@ auto-detects:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `name` | str | Rule identifier |
+| `name` | str | Rule identifier, unique in the file; cooldown and firings are counted by it |
 | `regime` | list[str] | Active only in listed regimes (`NOMINAL`, `DEGRADED`, `CRITICAL`, `RECOVERY`) |
 | `condition.metric` | str | `R`, `R_good`, `R_bad`, `stability_proxy`, `pac_max`, `mean_amplitude`, `subcritical_fraction`, `amplitude_spread`, or `mean_amplitude_layer` |
 | `condition.layer` | int \| null | Layer index (null for global metrics like `stability_proxy`) |

@@ -319,6 +319,54 @@ def test_load_policy_rules_yaml(tmp_path: Path) -> None:
     assert rules[0].actions[0].knob == "K"
 
 
+def _policy_file(folder: Path, *rules: dict[str, object]) -> Path:
+    """Write sound rules, each with the given fields of its action replaced."""
+    path = folder / "policy.yaml"
+    records = [
+        {
+            "name": change.get("name", f"rule_{index}"),
+            "regime": ["NOMINAL"],
+            "condition": {
+                "metric": "stability_proxy",
+                "op": ">=",
+                "threshold": change.get("threshold", 0.0),
+            },
+            "action": {
+                "knob": change.get("knob", "K"),
+                "scope": "global",
+                "value": change.get("value", 0.1),
+                "ttl_s": change.get("ttl_s", 5.0),
+            },
+        }
+        for index, change in enumerate(rules)
+    ]
+    path.write_text(yaml.safe_dump({"rules": records}), encoding="utf-8")
+    return path
+
+
+def test_two_rules_of_one_name_are_refused(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="rule name 'same' is repeated"):
+        load_policy_rules(_policy_file(tmp_path, {"name": "same"}, {"name": "same"}))
+    with pytest.raises(ValueError, match="rule name 'r1' is repeated"):
+        PolicyEngine([_rule(value=0.1), _rule(value=0.2)])
+
+
+@pytest.mark.parametrize("field", ["threshold", "value", "ttl_s"])
+def test_a_truth_value_is_not_a_number(tmp_path: Path, field: str) -> None:
+    assert len(load_policy_rules(_policy_file(tmp_path, {field: 1}))) == 1
+    with pytest.raises(ValueError, match=f"{field} must be a finite number"):
+        load_policy_rules(_policy_file(tmp_path, {field: True}))
+
+
+def test_only_the_four_knobs_are_loaded(tmp_path: Path) -> None:
+    known: list[dict[str, object]] = [
+        {"knob": knob} for knob in ("K", "alpha", "zeta", "Psi")
+    ]
+    assert len(load_policy_rules(_policy_file(tmp_path, *known))) == 4
+    with pytest.raises(ValueError, match="action.knob must be one of"):
+        load_policy_rules(_policy_file(tmp_path, {"knob": "KK"}))
+
+
 def test_load_empty_policy_yaml(tmp_path: Path) -> None:
     p = tmp_path / "policy.yaml"
     p.write_text("rules: []\n", encoding="utf-8")

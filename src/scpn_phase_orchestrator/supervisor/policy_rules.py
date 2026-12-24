@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
+from scpn_phase_orchestrator.binding.types import VALID_KNOBS
 from scpn_phase_orchestrator.monitor.stl import (
     STLMonitor,
     STLMonitoringAutomaton,
@@ -181,7 +182,8 @@ class PolicyEngine:
 
     The engine has a clock of its own for the cooldown of the rules. Whoever
     evaluates the rules moves it with ``advance_clock``; while it stands still, a
-    rule with a cooldown fires once and not again.
+    rule with a cooldown fires once and not again. It counts the firings by the
+    name of the rule, so two rules cannot share one.
     """
 
     def __init__(self, rules: list[PolicyRule]) -> None:
@@ -189,6 +191,7 @@ class PolicyEngine:
             raise ValueError("rules must be a non-empty list of PolicyRule objects")
         if not all(isinstance(rule, PolicyRule) for rule in rules):
             raise ValueError("rules must contain only PolicyRule objects")
+        _require_unique_names(rules)
         self._rules = list(rules)
         self._fire_counts: dict[str, int] = {}
         self._last_fire_t: dict[str, float] = {}
@@ -361,6 +364,15 @@ def _policy_error(message: str) -> NoReturn:
     raise ValueError(f"invalid policy rules: {message}")
 
 
+def _require_unique_names(rules: list[PolicyRule]) -> None:
+    """Refuse two rules of one name: they would share cooldown and firings."""
+    seen: set[str] = set()
+    for rule in rules:
+        if rule.name in seen:
+            _policy_error(f"rule name {rule.name!r} is repeated")
+        seen.add(rule.name)
+
+
 def _require_mapping(raw: Any, context: str) -> dict[str, Any]:
     """Return ``value`` as a mapping, else raise ``ValueError``."""
     if not isinstance(raw, dict):
@@ -386,6 +398,8 @@ def _require_text(raw: dict[str, Any], key: str, context: str) -> str:
 
 def _finite_float(value: Any, context: str) -> float:
     """Return ``value`` as a finite float, else raise ``ValueError``."""
+    if isinstance(value, bool):
+        _policy_error(f"{context} must be a finite number")
     try:
         result = float(value)
     except (TypeError, ValueError):
@@ -449,8 +463,11 @@ def _parse_condition(raw: Any) -> PolicyCondition:
 def _parse_action(raw: Any) -> PolicyAction:
     """Parse a policy action from a mapping, else raise."""
     data = _require_mapping(raw, "action")
+    knob = _require_text(data, "knob", "action")
+    if knob not in VALID_KNOBS:
+        _policy_error(f"action.knob must be one of {sorted(VALID_KNOBS)}")
     return PolicyAction(
-        knob=_require_text(data, "knob", "action"),
+        knob=knob,
         scope=_require_text(data, "scope", "action"),
         value=_finite_float(_require_field(data, "value", "action"), "action.value"),
         ttl_s=_non_negative_float(
@@ -654,4 +671,5 @@ def load_policy_rules(path: str | Path) -> list[PolicyRule]:
                 max_fires=_non_negative_int(r.get("max_fires", 0), "rule.max_fires"),
             )
         )
+    _require_unique_names(rules)
     return rules
