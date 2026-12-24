@@ -465,6 +465,19 @@ wheels = [
 ]
 
 [[package]]
+name = "brainflow"
+version = "5.24.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "setuptools" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/98/2b/d809771c446cdd45ef0b8d328643b796a59192b7a36ab3ab60086f599226/brainflow-5.24.0-py3-none-any.whl", hash = "sha256:7f71aa196491aa44fdd19aae9c0e912eb79a3f59f88a1381084d3356a2d14a71", size = 31137969, upload-time = "2026-11-08T10:37:21.115Z" },
+]
+
+[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -5092,11 +5105,15 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+brainflow = [
+    { name = "brainflow" },
+]
 cardiac = [
     { name = "wfdb" },
 ]
 dev = [
     { name = "bandit" },
+    { name = "brainflow" },
     { name = "coverage" },
     { name = "cryptography" },
     { name = "defusedxml" },
@@ -5252,6 +5269,8 @@ requires-dist = [
     { name = "asyncua", marker = "extra == 'opcua'", specifier = ">=1.0,<4.0" },
     { name = "bandit", marker = "extra == 'dev'", specifier = "==1.9.4" },
     { name = "bleach", marker = "extra == 'notebook'", specifier = ">=6.4.0" },
+    { name = "brainflow", marker = "extra == 'brainflow'", specifier = ">=5.21,<6.0" },
+    { name = "brainflow", marker = "extra == 'dev'", specifier = ">=5.21,<6.0" },
     { name = "click", specifier = ">=8.1,<9.0" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=7.16.1,<8.0" },
     { name = "cryptography", marker = "extra == 'dev'", specifier = ">=50,<51" },
@@ -5345,7 +5364,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'queuewaves'", specifier = ">=12.0,<18.0" },
     { name = "wfdb", marker = "extra == 'cardiac'", specifier = ">=6.0,<7" },
 ]
-provides-extras = ["rust", "server", "quantum", "plasma", "fusion", "scpn-all", "queuewaves", "studio", "nn", "jax", "mpc", "eeg", "cardiac", "nengo", "lava", "otel", "opcua", "lsl", "mqtt", "pqc", "plot", "redis", "julia", "notebook", "full", "dev"]
+provides-extras = ["rust", "server", "quantum", "plasma", "fusion", "scpn-all", "queuewaves", "studio", "nn", "jax", "mpc", "eeg", "cardiac", "nengo", "lava", "otel", "opcua", "brainflow", "lsl", "mqtt", "pqc", "plot", "redis", "julia", "notebook", "full", "dev"]
 
 [[package]]
 name = "scpn-quantum-control"

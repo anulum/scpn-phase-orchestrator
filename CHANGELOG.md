@@ -119,6 +119,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `import scpn_phase_orchestrator.adapters` failed if `pylsl` was installed without its native library, as on ARM Linux.
 - Added the extra `lsl`. A stream that carries text, lacks the channel or is too slow for the band is refused.
 
+### Fixed — 2026-12-23 — the BrainFlow adapter keeps its board
+
+- A second `BrainFlowAdapter` for a board ended the stream of the first one as soon as it was dropped. Now only the
+  adapter that opened a session ends it.
+- `start`, `get_channel_data` and `get_all_eeg` let an exception of BrainFlow through. They now raise `ConnectionError` if
+  the board cannot be started or its session has ended, and `RuntimeError` before `start` and after `stop`. A second
+  `start` lets the stream go on.
+- Incompatible: a negative channel raises `ValueError`; it used to read a channel counted from the end. A number of
+  samples below one, a buffer below one and an unknown board raise `ValueError` as well.
+- The new extra `brainflow` installs BrainFlow 5.21 or later. Release 5.20.1 needs `pkg_resources`, which current
+  releases of setuptools do not contain.
+
 ### Fixed — 2026-12-23 — the neuromorphic schedule is simulated before it says so
 
 - `build_neuromorphic_schedule_manifest` compared its rate estimate with itself, so `simulator_parity_passed` was always

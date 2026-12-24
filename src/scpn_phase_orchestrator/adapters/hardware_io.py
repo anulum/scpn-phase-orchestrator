@@ -9,13 +9,14 @@
 """Real-time hardware I/O via BrainFlow (EEG, PPG, EMG) and SCADA/Modbus.
 
 BrainFlow supports: OpenBCI, Muse, Emotiv, NeuroSky, BrainBit, Enobio,
-and simulated boards for development. Install: pip install brainflow
+and simulated boards for development. Install it with the extra ``brainflow``.
 
 SCADA: Modbus TCP via pymodbus. Install: pip install pymodbus
 """
 
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass, field
 from importlib import import_module
 from numbers import Integral
@@ -92,13 +93,14 @@ def _validated_frequencies(
 
 
 try:
-    # type ignore: BrainFlow is optional and lacks complete typing metadata.
-    from brainflow.board_shim import (  # type: ignore[import-not-found,import-untyped]  # pragma: no cover
-        BoardShim,
-        BrainFlowInputParams,
-    )
+    from brainflow.board_shim import BoardShim, BrainFlowInputParams
+    from brainflow.exit_codes import BrainFlowError
 
-    HAS_BRAINFLOW = True  # pragma: no cover
+    # BrainFlow ends the session of a board when any object for the board is
+    # collected, also one that never opened it. Here only the adapter that opened
+    # a session ends it.
+    _Board: Any = type("_Board", (BoardShim,), {"__del__": lambda board: None})
+    HAS_BRAINFLOW = True
 except ImportError:
     HAS_BRAINFLOW = False
 
@@ -191,7 +193,13 @@ class SampleBuffer:
         )
 
 
-class BrainFlowAdapter:  # pragma: no cover
+def _end_session(board: Any) -> None:
+    """End the session of a board unless it has ended already."""
+    if board.is_prepared():
+        board.release_session()
+
+
+class BrainFlowAdapter:
     """Streams EEG/PPG/EMG data from BrainFlow-supported devices.
 
     Usage:
@@ -199,6 +207,29 @@ class BrainFlowAdapter:  # pragma: no cover
         adapter.start()
         signal = adapter.get_channel_data(0, n_samples=256)
         adapter.stop()
+
+    The samples are the newest that the board has sent. BrainFlow does not report a
+    board that has stopped sending, so the adapter cannot either. The stream ends with
+    ``stop``, with the adapter or with the program.
+
+    Parameters
+    ----------
+    board_id : int
+        Number of the board, one of ``brainflow.board_shim.BoardIds``.
+    serial_port : str
+        Serial port of the board, if it has one.
+    buffer_size : int
+        Samples that BrainFlow keeps for each channel.
+
+    Raises
+    ------
+    ImportError
+        If the package ``brainflow`` is not installed.
+    ValueError
+        If no board with EEG channels has this number, or the buffer size is not a
+        positive integer.
+    OSError
+        If this machine cannot load the native library of BrainFlow.
     """
 
     def __init__(
@@ -208,17 +239,25 @@ class BrainFlowAdapter:  # pragma: no cover
         buffer_size: int = 4096,
     ) -> None:
         if not HAS_BRAINFLOW:
-            msg = "brainflow not installed. pip install brainflow"
-            raise ImportError(msg)
+            raise ImportError(
+                "brainflow not installed. "
+                "pip install 'scpn-phase-orchestrator[brainflow]'"
+            )
+        self._buffer_size = _positive_int(buffer_size, field="buffer_size")
         params = BrainFlowInputParams()
-        if serial_port:
-            params.serial_port = serial_port
-        self._board = BoardShim(board_id, params)
-        self._board_id = board_id
-        self._eeg_channels = BoardShim.get_eeg_channels(board_id)
-        self._sample_rate = BoardShim.get_sampling_rate(board_id)
-        self._buffer_size = buffer_size
-        self._running = False
+        params.serial_port = serial_port
+        try:
+            self._eeg_channels: list[int] = BoardShim.get_eeg_channels(board_id)
+            self._sample_rate = int(BoardShim.get_sampling_rate(board_id))
+            self._board = _Board(board_id, params)
+        except BrainFlowError as exc:
+            raise ValueError("board_id is not a board with EEG channels") from exc
+        self._session: weakref.finalize[..., BrainFlowAdapter] | None = None
+
+    @property
+    def _running(self) -> bool:
+        """Whether this adapter has opened a session and not ended it."""
+        return self._session is not None and self._session.alive
 
     @property
     def sample_rate(self) -> int:
@@ -229,7 +268,7 @@ class BrainFlowAdapter:  # pragma: no cover
         int
             Board sampling rate in Hz.
         """
-        return int(self._sample_rate)
+        return self._sample_rate
 
     @property
     def eeg_channels(self) -> list[int]:
@@ -254,17 +293,28 @@ class BrainFlowAdapter:  # pragma: no cover
         return len(self._eeg_channels)
 
     def start(self) -> None:
-        """Prepare and start the BrainFlow data stream."""
-        self._board.prepare_session()
-        self._board.start_stream(self._buffer_size)
-        self._running = True
+        """Prepare and start the data stream; a running stream goes on.
+
+        Raises
+        ------
+        ConnectionError
+            If the board does not answer, is in use or cannot stream. It is not
+            left occupied.
+        """
+        if self._running:
+            return
+        try:
+            self._board.prepare_session()
+            self._session = weakref.finalize(self, _end_session, self._board)
+            self._board.start_stream(self._buffer_size)
+        except BrainFlowError as exc:
+            self.stop()
+            raise ConnectionError("BrainFlow could not start the board") from exc
 
     def stop(self) -> None:
         """Stop the stream and release the board session."""
-        if self._running:
-            self._board.stop_stream()
-            self._board.release_session()
-            self._running = False
+        if self._session is not None:
+            self._session()
 
     def get_channel_data(self, channel_idx: int, n_samples: int = 256) -> FloatArray:
         """Get recent samples from one EEG channel.
@@ -272,21 +322,31 @@ class BrainFlowAdapter:  # pragma: no cover
         Parameters
         ----------
         channel_idx : int
-            Index of the channel to read.
+            Index of the EEG channel, from zero.
         n_samples : int
             Number of samples to return.
 
         Returns
         -------
         FloatArray
-            Recent samples from the channel, shape ``(n_samples,)``.
+            Recent samples from the channel, the newest last; fewer than
+            ``n_samples`` until the board has sent that many.
+
+        Raises
+        ------
+        ValueError
+            If the board has no such channel or the number is not positive.
+        RuntimeError
+            If the stream has not been started.
+        ConnectionError
+            If the session of the board has ended.
         """
-        data = self._board.get_current_board_data(n_samples)
-        ch = self._eeg_channels[channel_idx]
-        return np.asarray(data[ch])
+        channel = _channel_index(channel_idx, n_channels=self.n_channels)
+        samples: FloatArray = self._recent(n_samples)[self._eeg_channels[channel]]
+        return samples
 
     def get_all_eeg(self, n_samples: int = 256) -> FloatArray:
-        """Get (n_eeg_channels, n_samples) of recent EEG data.
+        """Get recent samples from every EEG channel.
 
         Parameters
         ----------
@@ -296,10 +356,30 @@ class BrainFlowAdapter:  # pragma: no cover
         Returns
         -------
         FloatArray
-            Recent EEG data, shape ``(n_eeg_channels, n_samples)``.
+            Recent samples, one row per EEG channel and the newest last; fewer than
+            ``n_samples`` columns until the board has sent that many.
+
+        Raises
+        ------
+        ValueError
+            If the number of samples is not positive.
+        RuntimeError
+            If the stream has not been started.
+        ConnectionError
+            If the session of the board has ended.
         """
-        data = self._board.get_current_board_data(n_samples)
-        return np.asarray(data[self._eeg_channels])
+        return self._recent(n_samples)[self._eeg_channels]
+
+    def _recent(self, n_samples: int) -> FloatArray:
+        """Return the newest samples of every row that the board has."""
+        count = _positive_int(n_samples, field="n_samples")
+        if not self._running:
+            raise RuntimeError("the board is not running; call start() first")
+        try:
+            data = self._board.get_current_board_data(count)
+        except BrainFlowError as exc:
+            raise ConnectionError("the session of the board has ended") from exc
+        return np.asarray(data, dtype=np.float64)
 
 
 class SimulatedBoardAdapter:

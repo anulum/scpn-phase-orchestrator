@@ -443,7 +443,8 @@ finally:
 
 ### Hardware I/O
 
-Generic hardware I/O abstraction for digital/analogue outputs.
+Sensor input from BrainFlow boards (extra `brainflow`), a simulated board, and
+registers over plain Modbus TCP.
 
 Hardware I/O sample buffers and simulated-board frequency configuration
 accept only finite real sensor amplitudes and finite positive real frequencies;

@@ -75,9 +75,8 @@ LOADED_BY_NAME = {"neurolib": "neurolib.utils.loadData"}
 # DEP001: imported, and not declared.
 OPERATOR_RUNTIMES = {"lava", "sc_neurocore"}
 
-# Both lists: entries that end on their date.
+# DEP002: an entry that ends on its date.
 UNTIL = date(2027, 1, 31)
-UNDECLARED_FOR_NOW = {"brainflow"}
 UNUSED_FOR_NOW = {"scpn-control"}
 
 MODULES = {
@@ -214,11 +213,8 @@ def test_every_exception_has_exactly_one_reason() -> None:
     """The two lists hold the kinds above, each name once."""
     ignored = _pyproject()["tool"]["deptry"]["per_rule_ignores"]
     unused = [FLOORS, APPLICATIONS, LANES, PROVIDERS, LOADED_BY_NAME, UNUSED_FOR_NOW]
-    undeclared = [OPERATOR_RUNTIMES, UNDECLARED_FOR_NOW]
     assert sorted(ignored["DEP002"]) == sorted(name for kind in unused for name in kind)
-    assert sorted(ignored["DEP001"]) == sorted(
-        name for kind in undeclared for name in kind
-    )
+    assert sorted(ignored["DEP001"]) == sorted(OPERATOR_RUNTIMES)
 
 
 @pytest.mark.parametrize(
@@ -270,7 +266,7 @@ def test_a_package_loaded_by_name_is_loaded(package: str) -> None:
     assert _declaring_lines(package)
 
 
-@pytest.mark.parametrize("module", sorted(OPERATOR_RUNTIMES | UNDECLARED_FOR_NOW))
+@pytest.mark.parametrize("module", sorted(OPERATOR_RUNTIMES))
 def test_an_undeclared_import_is_optional_and_documented(module: str) -> None:
     """SPO runs without the package, and the installation page says how to add it."""
     found = _imports_of(module)
@@ -284,7 +280,7 @@ def test_an_undeclared_import_is_optional_and_documented(module: str) -> None:
 def test_a_dated_exception_ends_on_its_date() -> None:
     """After the date this fails until the entry is resolved, not extended silently."""
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert text.count(f"# Until {UNTIL.isoformat()}: ") == 2
+    assert text.count(f"# Until {UNTIL.isoformat()}: ") == 1
     assert datetime.now(UTC).date() <= UNTIL
 
 

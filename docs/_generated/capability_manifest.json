@@ -5,14 +5,14 @@
     "domainpacks": 36,
     "github_workflows": 26,
     "integration_modules": 38,
-    "optional_extras": 26,
+    "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
     "python_package_modules": 775,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1187
+    "test_files": 1188
   },
   "documentation": {
     "public_pages": [
@@ -357,6 +357,7 @@
   ],
   "packaging": {
     "optional_extras": [
+      "brainflow",
       "cardiac",
       "dev",
       "eeg",
@@ -2131,6 +2132,7 @@
       "tests/test_boundary_observer.py",
       "tests/test_boundary_observer_deep.py",
       "tests/test_boundary_observer_validation.py",
+      "tests/test_brainflow_adapter.py",
       "tests/test_bridge_degenerate_short_circuits.py",
       "tests/test_byzantine_meta_orchestrator.py",
       "tests/test_candidate_safety_certificate.py",

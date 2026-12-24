@@ -214,6 +214,9 @@ blosc2==4.18.0 \
     --hash=sha256:dcda9e954de4ba4475ba0378c41173d60340460a1069040ade2e89bc7d321ff1 \
     --hash=sha256:efbf65b50d549e4c4f75d98ed82944c5f078ec9588ea85070538a5d70c8c3f9c
     # via tables
+brainflow==5.24.0 \
+    --hash=sha256:7f71aa196491aa44fdd19aae9c0e912eb79a3f59f88a1381084d3356a2d14a71
+    # via scpn-phase-orchestrator (pyproject.toml)
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
     --hash=sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e
@@ -2754,6 +2757,7 @@ numpy==2.5.5 \
     --hash=sha256:ff5c1ab54a637c0adcdbb69ad10e5c4f1c4dedba69c0d1de383249b70c36908f
     # via
     #   blosc2
+    #   brainflow
     #   chspy
     #   contourpy
     #   deap

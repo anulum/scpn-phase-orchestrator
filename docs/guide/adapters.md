@@ -421,6 +421,28 @@ amplitudes, and custom frequencies must be finite positive real values; boolean
 and complex aliases are rejected before buffering or waveform generation so
 digital flags and phasors cannot enter oscillator sensor channels.
 
+`BrainFlowAdapter` reads the EEG channels of a board that BrainFlow supports.
+Install it with `pip install "scpn-phase-orchestrator[brainflow]"`. This example
+uses the synthetic board of BrainFlow and needs no hardware:
+
+```python
+import time
+
+from brainflow.board_shim import BoardIds
+from scpn_phase_orchestrator.adapters.hardware_io import BrainFlowAdapter
+
+adapter = BrainFlowAdapter(board_id=BoardIds.SYNTHETIC_BOARD.value)
+adapter.start()
+time.sleep(1.5)
+samples = adapter.get_channel_data(0, n_samples=256)  # the newest is the last
+adapter.stop()
+```
+
+There are fewer samples than asked for until the board has sent that many.
+`start()` raises `ConnectionError` if the board does not answer or is in use, and
+a read raises `RuntimeError` before `start()` and after `stop()`. BrainFlow does not
+report a board that has stopped sending: the samples then stay the same.
+
 ### GaianMeshNode
 
 Distributed mesh coupling exchanges reduced peer order parameters. Peer and
@@ -631,6 +653,7 @@ Install extras to pull in adapter-specific packages:
 pip install scpn-phase-orchestrator[plasma]    # scpn-control
 pip install scpn-phase-orchestrator[quantum]   # scpn-quantum-control
 pip install scpn-phase-orchestrator[otel]      # opentelemetry-api + opentelemetry-sdk
+pip install scpn-phase-orchestrator[brainflow] # brainflow
 pip install scpn-phase-orchestrator[lsl]       # pylsl
 pip install scpn-phase-orchestrator[redis]     # redis
 ```
