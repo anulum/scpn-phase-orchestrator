@@ -85,28 +85,24 @@ class DpNoiseServiceRequestManifest:
     schema_version: str = "1.0.0"
 
     def __post_init__(self) -> None:
-        if not isinstance(self.epsilon, Real) or not math.isfinite(self.epsilon):
+        if not _is_finite(self.epsilon):
             raise ValueError("epsilon must be a finite float")
         if self.epsilon <= 0.0:
             raise ValueError("epsilon must be greater than 0")
         if self.epsilon > 1_000_000.0:
             raise ValueError("epsilon exceeds max bound 1_000_000.0")
 
-        if not isinstance(self.delta, Real) or not math.isfinite(self.delta):
+        if not _is_finite(self.delta):
             raise ValueError("delta must be a finite float")
         if not 0.0 < self.delta < 1.0:
             raise ValueError("delta must be in (0, 1)")
 
-        if not isinstance(self.sensitivity, Real) or not math.isfinite(
-            self.sensitivity
-        ):
+        if not _is_finite(self.sensitivity):
             raise ValueError("sensitivity must be a finite float")
         if self.sensitivity <= 0.0:
             raise ValueError("sensitivity must be greater than 0")
 
-        if not isinstance(self.noise_multiplier, Real) or not math.isfinite(
-            self.noise_multiplier
-        ):
+        if not _is_finite(self.noise_multiplier):
             raise ValueError("noise_multiplier must be a finite float")
         if self.noise_multiplier <= 0.0:
             raise ValueError("noise_multiplier must be greater than 0")
@@ -155,7 +151,7 @@ class DpNoiseServiceRequestManifest:
             if (
                 isinstance(spent, bool)
                 or not isinstance(spent, int | float)
-                or not math.isfinite(spent)
+                or not _is_finite(spent)
             ):
                 raise ValueError(
                     "node epsilon spent must be a finite non-negative real, "
@@ -289,11 +285,11 @@ class DpNoiseServiceDeploymentPreflightManifest:
             raise ValueError("request_hash must be a 64-char hex hash")
         if not isinstance(self.response_hash, str) or len(self.response_hash) != 64:
             raise ValueError("response_hash must be a 64-char hex hash")
-        if not isinstance(self.epsilon, Real) or not math.isfinite(self.epsilon):
+        if not _is_finite(self.epsilon):
             raise ValueError("epsilon must be a finite float")
         if self.epsilon <= 0.0:
             raise ValueError("epsilon must be greater than 0")
-        if not isinstance(self.delta, Real) or not math.isfinite(self.delta):
+        if not _is_finite(self.delta):
             raise ValueError("delta must be a finite float")
         if not 0.0 < self.delta < 1.0:
             raise ValueError("delta must be in (0, 1)")
@@ -544,6 +540,14 @@ def build_dp_noise_service_deployment_preflight_manifest(
         non_actuating=manifest.non_actuating,
         audit_record_hash=_stable_hash(manifest.to_audit_record()),
     )
+
+
+def _is_finite(value: object) -> bool:
+    """Whether a value is a real number that a float can hold."""
+    try:
+        return isinstance(value, Real) and math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _generate_audit_noise(

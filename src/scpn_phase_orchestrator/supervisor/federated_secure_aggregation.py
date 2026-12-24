@@ -600,7 +600,7 @@ def _validate_node_commitment(
     }
     reasons: list[str] = []
 
-    l2_norm = math.sqrt(sum(value * value for value in values.values()))
+    l2_norm = math.hypot(*values.values())
     scale = 1.0 if l2_norm <= config.clipping_norm else config.clipping_norm / l2_norm
     if scale < 1.0:
         reasons.append("masked_delta_clipped")
@@ -880,10 +880,13 @@ def _finite_float(value: object, field: str) -> float:
 
 
 def _to_float(value: object, field: str) -> float:
-    """Return ``value`` as a finite float, else raise ``ValueError``."""
+    """Return a real number as a float, infinite if it is too large for one."""
     if not isinstance(value, Real) or isinstance(value, bool):
         raise ValueError(f"{field} must be a real number")
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError:
+        return math.inf
 
 
 def _stable_hash(value: object) -> str:

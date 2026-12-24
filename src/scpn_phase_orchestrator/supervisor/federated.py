@@ -6,7 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Federated meta-orchestrator
 
-"""Review-only federated policy-gradient aggregation manifests."""
+"""Review-only federated policy-gradient aggregation manifests.
+
+The aggregate is the exact mean of the clipped updates, weighted by their sample
+counts. ``noise_multiplier``, ``epsilon`` and ``delta`` are recorded for the
+review; nothing here adds noise, so the aggregate itself carries no
+differential-privacy guarantee.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +20,7 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from numbers import Integral, Real
@@ -172,7 +179,7 @@ def build_federated_meta_orchestrator_manifest(
     clipping_norm : float
         L2 clipping norm applied to each node update.
     noise_multiplier : float
-        Gaussian noise multiplier for differential privacy.
+        Gaussian noise multiplier to record. No noise is added here.
     epsilon : float
         Differential-privacy ``ε`` budget.
     delta : float
@@ -188,7 +195,8 @@ def build_federated_meta_orchestrator_manifest(
     Raises
     ------
     ValueError
-        If the node updates or privacy parameters are invalid.
+        If the node updates or privacy parameters are invalid, or a node sends
+        more than one update.
     """
     config = FederatedAggregationConfig(
         clipping_norm=clipping_norm,
@@ -208,6 +216,11 @@ def build_federated_meta_orchestrator_manifest(
         _validate_node_update(raw, required_policy_keys=keys, config=config)
         for raw in node_updates
     )
+    # Two updates of one node would count as two nodes for the minimum and weigh
+    # twice in the mean.
+    repeated = [n for n, c in Counter(x.node_id for x in updates).items() if c > 1]
+    if repeated:
+        raise ValueError(f"node_id must be unique, duplicated: {repeated}")
     accepted = tuple(update for update in updates if update.accepted)
     rejected = tuple(update for update in updates if not update.accepted)
     if len(accepted) < config.min_node_count:
@@ -329,7 +342,7 @@ def _validate_node_update(
         key: _finite_float(delta.get(key), f"policy_delta[{key}]")
         for key in required_policy_keys
     }
-    l2 = math.sqrt(sum(value * value for value in values.values()))
+    l2 = math.hypot(*values.values())
     scale = 1.0 if l2 <= config.clipping_norm else config.clipping_norm / l2
     clipped = tuple((key, float(values[key] * scale)) for key in required_policy_keys)
     reasons: list[str] = []
@@ -393,7 +406,10 @@ def _finite_float(value: object, label: str) -> float:
     """Return ``value`` as a finite float, else raise ``ValueError``."""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{label} must be finite")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{label} must be finite") from None
     if not math.isfinite(number):
         raise ValueError(f"{label} must be finite")
     return number

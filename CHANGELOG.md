@@ -193,6 +193,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
   header.
 
+### Fixed — 2026-12-23 — a federated node counts once
+
+- `build_federated_meta_orchestrator_manifest` refuses a second update of a node. Three updates of one node met a minimum
+  of three nodes, and each of them weighed in the mean.
+- Clipping no longer turns an update with values above 1e154 into zeros, here and in the secure aggregation.
+- An integer beyond the range of a float is refused with `ValueError` in the four federated modules; `OverflowError`
+  escaped.
+- The documentation says that this aggregate carries no noise: the privacy parameters are only recorded.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

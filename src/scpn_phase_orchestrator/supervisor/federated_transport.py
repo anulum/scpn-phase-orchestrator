@@ -1084,7 +1084,10 @@ def _finite_float(value: object, name: str) -> float:
     """Return ``value`` as a finite float, else raise ``ValueError``."""
     if not isinstance(value, Real) or isinstance(value, bool):
         raise ValueError(f"{name} must be a finite number")
-    value_float = float(value)
+    try:
+        value_float = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} must be finite") from None
     if not math.isfinite(value_float):
         raise ValueError(f"{name} must be finite")
     return value_float

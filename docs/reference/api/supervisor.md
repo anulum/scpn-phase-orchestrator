@@ -1299,6 +1299,10 @@ Federated orchestration, differential-privacy noise service, secure
 aggregation, and transport manifests. These APIs produce audit material and
 deployment preflight evidence without exporting raw local data.
 
+`build_federated_meta_orchestrator_manifest` takes one update from each node. Its
+aggregate is the exact weighted mean of the clipped updates: the privacy
+parameters are recorded, and no noise is added.
+
 ::: scpn_phase_orchestrator.supervisor.federated
 
 ::: scpn_phase_orchestrator.supervisor.federated_dp_noise_service
