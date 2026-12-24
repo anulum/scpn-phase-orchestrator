@@ -1187,6 +1187,10 @@ the current phase vector, updates the variational predictor, and emits bounded
 `zeta` / `Psi` actions only when free energy, prediction error, or stability
 proxy thresholds indicate a pre-emptive correction is needed.
 
+The predictor starts from phase zero and adapts to the observed phases first.
+During this start the error threshold is exceeded and actions are proposed; a
+coherent network that then rotates at the given frequencies causes none.
+
 ```python
 from scpn_phase_orchestrator.supervisor import (
     FEPPredictiveSupervisor,

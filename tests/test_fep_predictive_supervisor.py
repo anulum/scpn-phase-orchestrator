@@ -182,6 +182,22 @@ class TestFEPPredictiveDecisions:
 
 
 class TestFEPPipelineWiring:
+    @pytest.mark.parametrize("frequency", [0.0, 1.0, 6.28])
+    def test_acts_on_a_disturbance_and_not_on_a_healthy_network(
+        self, frequency: float
+    ) -> None:
+        """A coherent network that obeys its model is left alone until it jumps."""
+        supervisor = FEPPredictiveSupervisor(6, dt=0.01, target_R=0.8)
+        phases = 1.0 + np.array([-0.4, -0.2, 0.0, 0.2, 0.4, 0.1])
+        omegas = np.full(6, frequency)
+        state, boundary = _state(0.96), BoundaryState()
+        for step in range(2000):
+            actions = supervisor.decide(phases, omegas, state, boundary)
+            assert step < 1000 or actions == []
+            phases = (phases + 0.01 * omegas) % (2 * np.pi)
+        actions = supervisor.decide(phases + 1.0, omegas, state, boundary)
+        assert [action.knob for action in actions] == ["zeta", "Psi"]
+
     def test_engine_phases_feed_fep_supervisor_actions(self) -> None:
         n = 6
         engine = UPDEEngine(n, dt=0.01)

@@ -413,7 +413,15 @@ optional steady-state helper must return a finite real order parameter in
 Implementation of Friston's Free Energy Principle mapped to Kuramoto
 dynamics. Precision-weighted prediction error drives coupling updates;
 KL divergence provides a complexity penalty. Online precision estimation
-from error variance.
+from the last 50 errors.
+
+`VariationalPredictor.update()` advances its own state by `dt * omegas` and
+corrects it by `g / (1 + g)` of the error, with `g = learning_rate * precision`.
+A signal that rotates at the given frequencies is therefore followed without a
+lasting error, and the correction cannot overshoot however high the precision
+becomes. The reported free energy is the Gaussian negative log-likelihood
+`sum(precision * error**2 - log(precision)) / 2` up to a constant; it falls below
+zero where the prediction is good.
 
 Includes `PredictionModel` (forward prediction with error injection)
 and `VariationalPredictor` (FEP-Kuramoto correspondence).

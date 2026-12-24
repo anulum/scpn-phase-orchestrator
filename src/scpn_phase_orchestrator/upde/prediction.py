@@ -28,6 +28,7 @@ phenomenological time-consciousness.
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from math import isfinite
 from numbers import Complex, Integral, Real
@@ -48,6 +49,9 @@ __all__ = [
 ]
 
 FloatArray: TypeAlias = NDArray[np.float64]
+
+_ERROR_WINDOW = 50
+"""Number of latest errors from which the precision is estimated."""
 
 
 def _validate_positive_int(name: str, value: int) -> int:
@@ -328,7 +332,7 @@ class VariationalPredictor:
     Friston's Free Energy Principle:
 
     F = E_q[log q(theta) - log p(theta, y)]
-      ~ prediction_error^2 / (2 * precision) + complexity
+      ~ precision * prediction_error^2 / 2 + complexity
 
     where:
       theta = phase states (sufficient statistics mu in FEP)
@@ -363,7 +367,7 @@ class VariationalPredictor:
         self._precision = np.full(self._n, self._prior_precision, dtype=np.float64)
         self._mu = np.zeros(self._n, dtype=np.float64)
         self._omegas: FloatArray | None = None
-        self._error_history: list[FloatArray] = []
+        self._recent_errors: deque[FloatArray] = deque(maxlen=_ERROR_WINDOW)
         # Exponential moving average decay for precision updates
         self._ema_alpha = 0.1
 
@@ -386,11 +390,13 @@ class VariationalPredictor:
     ) -> float:
         """Variational free energy F.
 
-        F = sum_i [ (y_i - f(mu_i))^2 * pi_i / 2 ] + sum_i [ log(pi_i) ]
+        F = sum_i [ (y_i - f(mu_i))^2 * pi_i / 2 ] - sum_i [ log(pi_i) / 2 ]
 
-        First term: precision-weighted prediction error (accuracy).
-        Second term: log-precision (complexity under Gaussian q).
-        The sign convention follows Friston (2010): F is minimized.
+        This is the negative log-likelihood of the observed phases under
+        independent Gaussians around the prediction, without the constant
+        ``N log(2 pi) / 2``. For a given error it is smallest at the precision
+        ``1 / error^2``, so a claim of high precision costs nothing only where
+        the prediction holds.
 
         Parameters
         ----------
@@ -412,20 +418,24 @@ class VariationalPredictor:
         error = observed - predicted
         error = (error + np.pi) % TWO_PI - np.pi
         accuracy = float(np.sum(error**2 * precision / 2.0))
-        # KL complexity: log-precision acts as a regularizer pulling
-        # precision toward values where q(theta) stays close to prior p(theta).
-        complexity = float(np.sum(np.log(np.maximum(precision, 1e-12))))
-        return accuracy + complexity
+        log_precision = float(np.sum(np.log(np.maximum(precision, 1e-12))))
+        return accuracy - 0.5 * log_precision
 
     def update(
         self, phases: FloatArray, omegas: FloatArray, dt: float
     ) -> VariationalState:
         """One variational update step.
 
-        1. Predict phases from current sufficient statistics mu.
+        1. Predict the phases: ``mu`` advanced by ``dt * omegas``.
         2. Compute precision-weighted prediction error.
-        3. Update mu (gradient descent on F).
-        4. Update precision from error statistics.
+        3. Correct the prediction by ``g / (1 + g)`` of the error with
+           ``g = learning_rate * precision`` and keep the result as ``mu``.
+        4. Update precision from the latest errors.
+
+        Step 3 is the implicit gradient step on ``F``: it minimises ``F`` plus
+        the squared distance from the prediction over ``2 * learning_rate``.
+        For small ``g`` it equals the explicit step; unlike that step it never
+        overshoots, whatever precision a well predicted signal earns.
 
         Parameters
         ----------
@@ -461,17 +471,16 @@ class VariationalPredictor:
         ratio = self._precision / self._prior_precision
         complexity = float(0.5 * np.sum(ratio - 1.0 - np.log(np.maximum(ratio, 1e-12))))
 
-        # Gradient descent on F w.r.t. mu:
-        # dF/dmu = -precision * error  (since F ~ precision * error^2 / 2)
-        # mu_new = mu - lr * dF/dmu = mu + lr * precision * error
-        self._mu = wrap_phases(self._mu + self._lr * self._precision * error)
+        # Implicit gradient step on F from the predicted state:
+        # mu = predicted + lr * precision * (phases - mu)
+        gain = self._lr * self._precision
+        self._mu = wrap_phases(predicted + gain / (1.0 + gain) * error)
 
         # Update precision from error variance (online).
         # Precision = 1/variance. Use EMA of squared error as variance estimate.
-        self._error_history.append(error.copy())
-        if len(self._error_history) > 1:
-            recent = np.array(self._error_history[-min(50, len(self._error_history)) :])
-            var_estimate = np.mean(recent**2, axis=0)
+        self._recent_errors.append(error.copy())
+        if len(self._recent_errors) > 1:
+            var_estimate = np.mean(np.array(self._recent_errors) ** 2, axis=0)
             # EMA blend: pi_new = (1-a)*pi_old + a*(1/var)
             new_prec = 1.0 / np.maximum(var_estimate, 1e-8)
             self._precision = (
@@ -508,4 +517,4 @@ class VariationalPredictor:
         self._precision[:] = self._prior_precision
         self._mu[:] = 0.0
         self._omegas = None
-        self._error_history.clear()
+        self._recent_errors.clear()

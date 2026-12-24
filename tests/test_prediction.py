@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import pickle
 from collections.abc import Callable
 from numbers import Real
 from typing import NoReturn, TypeVar
@@ -397,6 +398,50 @@ class TestVariationalPredictor:
         early = np.mean(energies[10:30])
         late = np.mean(energies[-30:])
         assert late < early, f"F did not decrease: early={early:.4f}, late={late:.4f}"
+
+    @pytest.mark.parametrize("frequency", [0.0, 1.0, 6.28])
+    def test_perfectly_predictable_rotation_is_followed(self, frequency: float) -> None:
+        """A signal that obeys the model leaves no error, and it stays so."""
+        vp = VariationalPredictor(3)
+        phases, omegas, dt = np.array([0.5, 1.5, 3.0]), np.full(3, frequency), 0.01
+        errors = []
+        for _ in range(1500):
+            errors.append(float(np.max(np.abs(vp.update(phases, omegas, dt).error))))
+            phases = (phases + dt * omegas) % (2 * np.pi)
+        assert errors[0] > 1.0
+        assert max(errors[1000:]) < 1e-9
+
+    def test_correction_is_the_minimum_of_the_implicit_step(self) -> None:
+        """The next prediction starts where F plus the step penalty is least."""
+        rate, precision, observed = 0.5, 4.0, 1.0
+        vp = VariationalPredictor(1, prior_precision=precision, learning_rate=rate)
+        vp.update(np.array([observed]), np.zeros(1), 0.01)
+        kept = vp.update(np.array([observed]), np.zeros(1), 0.01).predicted_phases[0]
+        grid = np.linspace(0.0, 1.0, 10001)
+        penalised = 0.5 * precision * (observed - grid) ** 2 + grid**2 / (2 * rate)
+        assert kept == pytest.approx(grid[np.argmin(penalised)], abs=1e-4)
+
+    @pytest.mark.parametrize("error", [0.1, 1.0, 2.0])
+    def test_free_energy_is_least_at_the_true_precision(self, error: float) -> None:
+        """For one error the best precision is the inverse of its square."""
+        vp = VariationalPredictor(1)
+        candidates = np.geomspace(1e-2, 1e4, 6001)
+        energies = [
+            vp.free_energy(np.zeros(1), np.array([error]), np.array([candidate]))
+            for candidate in candidates
+        ]
+        best = candidates[int(np.argmin(energies))]
+        assert best == pytest.approx(1.0 / error**2, rel=3e-3)
+
+    def test_long_runs_keep_a_bounded_state(self) -> None:
+        """Only the errors that enter the precision are kept."""
+        vp = VariationalPredictor(4)
+        sizes = []
+        for step in range(400):
+            vp.update(np.full(4, 0.01 * step), np.ones(4), 0.01)
+            if step in (99, 399):
+                sizes.append(len(pickle.dumps(vp)))
+        assert sizes[0] == sizes[1]
 
     def test_precision_increases_with_consistent_input(self) -> None:
         """Consistent (low-variance) input should drive precision up."""

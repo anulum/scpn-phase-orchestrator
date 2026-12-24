@@ -407,6 +407,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Outside the series the window was filled with zeros, so a constantly high `R` produced a warning at the start. A
   warning now needs two complete windows, and a constant series never produces one.
 
+### Fixed — 2026-12-23 — the variational predictor follows the signal that it models
+
+- `VariationalPredictor` never advanced its own state by the frequencies, so it lagged behind every rotating signal; and
+  its correction grew with the precision without a limit, so a well predicted signal made it unstable. On phases that
+  obey its model exactly the mean error stayed between 0.27 and 1.6 rad; it now vanishes.
+- The free energy added the logarithm of the precision instead of subtracting half of it, so a perfect prediction raised
+  it. It is now the Gaussian negative log-likelihood; its values change.
+- Every error of a run was kept; the state now holds the 50 that enter the precision.
+- `FEPPredictiveSupervisor` proposed `zeta` and `Psi` in every tick after the first 1,000 for a coherent network that
+  obeyed the model, with and without measurement noise. It now proposes none there and still acts on a phase jump.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
