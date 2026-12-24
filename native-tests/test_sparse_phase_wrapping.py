@@ -42,10 +42,17 @@ def test_native_sparse_phase_projection(method: str, batch: bool) -> None:
     assert before == tuple(a.tobytes() for a in (phases, omega, row, columns, edges))
 
 
-@pytest.mark.parametrize("method", ["euler", "rk4", "rk45"])
+@pytest.mark.parametrize(
+    ("method", "refusal"),
+    [
+        ("euler", "output phases contain NaN/Inf"),
+        ("rk4", "output phases contain NaN/Inf"),
+        ("rk45", "adaptive step produced NaN/Inf"),
+    ],
+)
 @pytest.mark.parametrize("primed", [False, True])
 def test_native_sparse_finite_output_refusal_preserves_proposal(
-    method: str, primed: bool
+    method: str, refusal: str, primed: bool
 ) -> None:
     """Preserve cold/previously published CSR diagnostics on real overflow.
 
@@ -53,6 +60,8 @@ def test_native_sparse_finite_output_refusal_preserves_proposal(
     ----------
     method : str
         Actual native integration method.
+    refusal : str
+        Text of the check that sees the overflow first.
     primed : bool
         Establish the diagnostic cache through a valid public native step.
     """
@@ -65,7 +74,7 @@ def test_native_sparse_finite_output_refusal_preserves_proposal(
         native.step(np.array([0.3]), np.zeros(1), row, columns, edges, 0.0, 0.0, edges)
     previous_order = native.order_parameter()
     previous_dt = native.last_dt
-    with pytest.raises(ValueError, match="output phases contain NaN/Inf"):
+    with pytest.raises(ValueError, match=refusal):
         native.step(
             phases, np.array([1e308]), row, columns, edges, 1e308, np.pi / 2.0, edges
         )

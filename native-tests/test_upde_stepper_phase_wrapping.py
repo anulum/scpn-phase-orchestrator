@@ -71,10 +71,17 @@ def test_native_phase_projection(method: str, surface: str) -> None:
     assert before == tuple(array.tobytes() for array in arrays)
 
 
-@pytest.mark.parametrize("method", ["euler", "rk4", "rk45"])
+@pytest.mark.parametrize(
+    ("method", "refusal"),
+    [
+        ("euler", "output phases contain NaN/Inf"),
+        ("rk4", "output phases contain NaN/Inf"),
+        ("rk45", "adaptive step produced NaN/Inf"),
+    ],
+)
 @pytest.mark.parametrize("primed", [False, True])
 def test_native_finite_output_refusal_preserves_proposal(
-    method: str, primed: bool
+    method: str, refusal: str, primed: bool
 ) -> None:
     """Preserve cold/previously published diagnostics on real finite overflow.
 
@@ -82,6 +89,8 @@ def test_native_finite_output_refusal_preserves_proposal(
     ----------
     method : str
         Actual native integration method.
+    refusal : str
+        Text of the check that sees the overflow first.
     primed : bool
         Establish a nonzero order-parameter cache through a valid public step.
     """
@@ -92,7 +101,7 @@ def test_native_finite_output_refusal_preserves_proposal(
         native.step(np.array([0.3]), np.zeros(1), coupling, 0.0, 0.0, coupling)
     previous_order = native.order_parameter()
     previous_dt = native.last_dt
-    with pytest.raises(ValueError, match="output phases contain NaN/Inf"):
+    with pytest.raises(ValueError, match=refusal):
         native.step(phases, np.array([1e308]), coupling, 1e308, np.pi / 2.0, coupling)
     assert native.last_dt == previous_dt
     assert native.order_parameter() == previous_order
