@@ -514,6 +514,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade note: a source that sends a floating-point deviation, as the `pypmu` library does, now gives that deviation
   as its frequency. Such a source does not follow the standard; use its integer format.
 
+### Fixed — 2026-12-24 — wavelet phases that ran backwards
+
+- `WaveletExtractor` returned the phase of the signal turned round in time, so its phase at the last sample was no
+  better than a random one (median error 1.57 rad for cosines of 8 to 12 Hz) and ran backwards from window to window.
+  The median error is now 0.16 rad. Its frequency, amplitude and quality were right for eight periods or more in the
+  window and have not changed there; for fewer periods they are now read over the window itself.
+- The reference says that the phase of `ZeroCrossingExtractor` is a quarter turn ahead of the other waveform extractors.
+- Upgrade note: phases of bindings and of MQTT and OPC UA tags with the extractor `wavelet` change.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

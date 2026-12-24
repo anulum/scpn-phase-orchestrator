@@ -15,9 +15,10 @@ to the crossing direction (rising crossing ≡ phase 0, falling crossing ≡ pha
 ``pi``, matching the sine convention). It is robust to a constant offset (the
 mean is removed) and reports an angular frequency from the mean half-period and a
 quality from the regularity of the half-period intervals. The extractor produces
-the same `PhaseState` contract as the Hilbert-based `PhysicalExtractor` but is
-preferable for sharply non-sinusoidal periodic signals where a single dominant
-analytic phase is ill-defined.
+the same `PhaseState` contract as the Hilbert-based `PhysicalExtractor`, whose phase
+is 0 at a peak and thus ``pi/2`` smaller, but is preferable for sharply
+non-sinusoidal periodic signals where a single dominant analytic phase is
+ill-defined.
 """
 
 from __future__ import annotations

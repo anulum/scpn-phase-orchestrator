@@ -14,7 +14,8 @@ cone-of-influence-safe interior region), and reads the analytic phase along that
 ridge. Unlike the broadband Hilbert transform, the wavelet ridge is band-adaptive
 and therefore robust to broadband noise and slow drift around a dominant
 oscillation. The terminal phase is extrapolated from a COI-safe interior sample
-using the ridge frequency, avoiding the corrupted signal edge.
+using the ridge frequency, avoiding the corrupted signal edge. A peak of the signal
+is phase 0.
 
 The complex Morlet is ``psi(t) = pi^(-1/4) * exp(i*w0*t/s) * exp(-(t/s)^2/2) /
 sqrt(s)`` with ``w0 = 6`` (the standard admissibility-approximating choice). The
@@ -177,9 +178,15 @@ class WaveletExtractor(PhaseExtractor):
         return np.asarray(psi, dtype=np.complex128)
 
     def _cwt_row(self, centred: FloatArray, scale: float) -> ComplexArray:
-        """Return one continuous-wavelet-transform row for a scale."""
+        """Return one continuous-wavelet-transform row for a scale.
+
+        The transform correlates the signal with the wavelet. A Morlet wavelet
+        turned round in time is its own conjugate, so that is a convolution with
+        the wavelet itself; its conjugate would give the phase running backwards.
+        """
         psi = self._morlet(scale)
-        row = np.convolve(centred, np.conjugate(psi), mode="same")
+        half = psi.size // 2
+        row = np.convolve(centred, psi)[half : half + centred.size]
         return np.asarray(row, dtype=np.complex128)
 
     def _ridge(

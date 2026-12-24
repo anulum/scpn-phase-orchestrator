@@ -356,6 +356,16 @@ the corrupted signal edge is avoided. The Morlet wavelet is
 path is used because SciPy 1.15 removed `cwt`/`morlet2`. Prefer it over Hilbert
 when a dominant oscillation sits in broadband noise or slow drift.
 
+A peak of the signal is phase 0. The phase error at the last sample comes from the
+steps of the frequency bank. For 200 random cosines of 500 samples at 250 Hz
+(2026-12-23):
+
+| Signal | Median error | Largest error |
+|---|---|---|
+| 8 to 12 Hz | 0.16 rad | 0.46 rad |
+| 8 to 12 Hz, noise of 0.3 times the amplitude | 0.17 rad | 0.47 rad |
+| 2 to 3.5 Hz, 4 to 7 periods | 0.18 rad | 0.42 rad |
+
 ::: scpn_phase_orchestrator.oscillators.wavelet
 
 ---
@@ -370,6 +380,9 @@ suppresses spurious noise-induced crossings. Angular frequency comes from the
 mean half-period and quality from the regularity of the half-period intervals.
 Prefer it for sharply non-sinusoidal periodic signals where a single analytic
 phase is ill-defined.
+
+Its phase is a quarter turn (`π/2`) ahead of the Hilbert and wavelet phases, which
+are 0 at a peak. Subtract `π/2` before you compare oscillators of both kinds.
 
 ::: scpn_phase_orchestrator.oscillators.zero_crossing
 

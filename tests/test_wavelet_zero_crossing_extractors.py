@@ -43,6 +43,26 @@ def _sine(
     return np.sin(TWO_PI * freq_hz * t) + offset
 
 
+def _phase_errors(
+    extractor: WaveletExtractor | ZeroCrossingExtractor,
+    freqs: tuple[float, float],
+    zero_phase: float,
+) -> np.ndarray:
+    """Return the phase errors at the last sample of 60 random cosines.
+
+    ``zero_phase`` is the phase of a cosine at which the extractor reports 0.
+    """
+    fs, n = 250.0, 500
+    t = np.arange(n) / fs
+    rng = np.random.default_rng(66)
+    errors = []
+    for _ in range(60):
+        true = TWO_PI * rng.uniform(*freqs) * t + rng.uniform(0.0, TWO_PI)
+        theta = extractor.extract(np.cos(true) + 5.0, fs)[0].theta
+        errors.append(np.angle(np.exp(1j * (theta - true[-1] + zero_phase))))
+    return np.abs(np.array(errors))
+
+
 # --------------------------------------------------------------------------- #
 # ZeroCrossingExtractor
 # --------------------------------------------------------------------------- #
@@ -59,6 +79,12 @@ class TestZeroCrossingExtractor:
         state = ZeroCrossingExtractor().extract(_sine(f0, fs, 2.0), fs)[0]
         assert 0.0 <= state.theta < TWO_PI
         assert state.quality > 0.9  # a clean sine has highly regular half-periods
+
+    @pytest.mark.parametrize("freqs", [(2.0, 3.5), (8.0, 12.0), (20.0, 40.0)])
+    def test_phase_is_that_of_the_last_sample(self, freqs: tuple[float, float]) -> None:
+        """A rising crossing is phase 0, a quarter turn before the peak."""
+        errors = _phase_errors(ZeroCrossingExtractor(), freqs, -np.pi / 2.0)
+        assert np.max(errors) < 0.1
 
     def test_dc_offset_does_not_change_frequency(self) -> None:
         fs, f0 = 256.0, 7.0
@@ -127,6 +153,24 @@ class TestWaveletExtractor:
         state = WaveletExtractor().extract(_sine(10.0, fs, 2.0), fs)[0]
         assert 0.0 <= state.theta < TWO_PI
         assert state.quality > 0.7
+
+    @pytest.mark.parametrize("freqs", [(2.0, 3.5), (8.0, 12.0), (20.0, 40.0)])
+    def test_phase_is_that_of_the_last_sample(self, freqs: tuple[float, float]) -> None:
+        """A peak is phase 0, also where the wavelet is longer than the signal."""
+        errors = _phase_errors(WaveletExtractor(), freqs, 0.0)
+        assert np.median(errors) < 0.25
+        assert np.max(errors) < 0.6
+
+    def test_phase_runs_forward_with_the_signal(self) -> None:
+        """Windows that move by a tenth of a period advance the phase by a tenth."""
+        fs, n = 250.0, 500
+        signal = np.cos(TWO_PI * 10.0 * np.arange(600) / fs)
+        thetas = [
+            WaveletExtractor().extract(signal[start : start + n], fs)[0].theta
+            for start in range(0, 100, 5)
+        ]
+        advance = np.angle(np.exp(1j * np.diff(thetas)))
+        np.testing.assert_allclose(advance, TWO_PI * 10.0 * 5.0 / fs, atol=0.1)
 
     def test_robust_to_additive_noise(self) -> None:
         fs, f0 = 256.0, 12.0
