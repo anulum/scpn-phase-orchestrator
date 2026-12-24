@@ -251,6 +251,26 @@ def optimal_D(K: float, R_det: float) -> float:
     return K * R_det / 2.0
 
 
+def _late_mean_order_parameter(
+    engine: UPDEEngine,
+    phases_init: FloatArray,
+    omegas: FloatArray,
+    knm: FloatArray,
+    alpha: FloatArray,
+    injector: StochasticInjector,
+    n_steps: int,
+) -> float:
+    """Return ``R`` averaged over the second half of one run."""
+    phases = phases_init.copy()
+    late: list[float] = []
+    for index in range(n_steps):
+        phases = engine.step(phases, omegas, knm, 0.0, 0.0, alpha)
+        phases = injector.inject(phases, engine._dt)
+        if index >= n_steps // 2:
+            late.append(compute_order_parameter(phases)[0])
+    return min(sum(late) / len(late), 1.0)
+
+
 def find_optimal_noise(
     engine: UPDEEngine,
     phases_init: FloatArray,
@@ -263,7 +283,9 @@ def find_optimal_noise(
 ) -> NoiseProfile:
     """Sweep noise levels, return D that maximizes R.
 
-    Uses the engine to simulate n_steps at each D value.
+    Uses the engine to simulate n_steps at each D value. ``R`` is the mean over
+    the second half of the run, because one final state of a noisy network of
+    ``N`` oscillators scatters by about ``1/sqrt(N)``.
 
     Parameters
     ----------
@@ -279,7 +301,9 @@ def find_optimal_noise(
         Phase-lag matrix in radians, shape ``(N, N)``, or ``None`` for no lag.
     D_range : FloatArray | None
         Finite non-negative real numeric diffusion coefficients to sweep, or
-        ``None`` for the default range. Coercive aliases are rejected.
+        ``None`` for eleven values from zero to half the largest summed coupling
+        of one oscillator, the critical noise of an all-to-all network of
+        identical oscillators. Coercive aliases are rejected.
     n_steps : int
         Number of integration steps to run.
     seed : int
@@ -288,29 +312,28 @@ def find_optimal_noise(
     Returns
     -------
     NoiseProfile
-        The noise profile whose diffusion ``D`` maximises ``R``.
+        The noise profile whose diffusion ``D`` maximises ``R``, with the ``R`` of
+        a run without noise as ``R_deterministic``.
     """
     n_steps = _validate_positive_int(n_steps, name="n_steps")
     seed = _validate_seed(seed)
     D_range = _validate_noise_range(D_range)
     if D_range is None:
-        K_mean = float(np.mean(knm[knm > 0])) if np.any(knm > 0) else 1.0
-        D_range = np.linspace(0.0, K_mean, 11, dtype=np.float64)
+        strongest = float(np.max(np.sum(np.maximum(knm, 0.0), axis=1)))
+        upper = strongest / 2.0 if strongest > 0.0 else 1.0
+        D_range = np.linspace(0.0, upper, 11, dtype=np.float64)
 
+    problem = (engine, phases_init, omegas, knm, alpha)
+    R_det = _late_mean_order_parameter(*problem, StochasticInjector(0.0), n_steps)
     best_D = 0.0
     best_R = 0.0
-    R_det = 0.0
-
     for i, D in enumerate(D_range):
-        phases = phases_init.copy()
         injector = StochasticInjector(D, seed=seed + i)
-        for _ in range(n_steps):
-            phases = engine.step(phases, omegas, knm, 0.0, 0.0, alpha)
-            if D > 0:
-                phases = injector.inject(phases, engine._dt)
-        R, _ = compute_order_parameter(phases)
-        if i == 0:
-            R_det = R
+        R = (
+            R_det
+            if D == 0.0
+            else _late_mean_order_parameter(*problem, injector, n_steps)
+        )
         if best_R < R:
             best_R = R
             best_D = float(D)

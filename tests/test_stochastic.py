@@ -260,6 +260,39 @@ class TestFindOptimalNoise:
         assert 0.0 <= result.R_achieved <= 1.0
         assert 0.0 <= result.R_deterministic <= 1.0
 
+    def test_reference_is_the_run_without_noise(self) -> None:
+        """``R_deterministic`` belongs to zero noise, also outside the range."""
+        n = 24
+        engine = UPDEEngine(n, dt=0.02)
+        knm = (np.ones((n, n)) - np.eye(n)) * 3.0 / n
+        phases = np.random.default_rng(4).uniform(0.0, 2.0, n)
+        problem = (engine, phases, np.zeros(n), knm, np.zeros((n, n)))
+
+        quiet = find_optimal_noise(*problem, D_range=np.array([0.0]), n_steps=400)
+        noisy = find_optimal_noise(*problem, D_range=np.array([0.9]), n_steps=400)
+
+        assert quiet.D == 0.0
+        assert quiet.R_achieved == quiet.R_deterministic > 0.99
+        assert noisy.R_deterministic == quiet.R_deterministic
+        assert noisy.D == 0.9
+        assert noisy.R_achieved < 0.9
+
+    def test_default_range_has_the_scale_of_the_critical_noise(self) -> None:
+        """Noise frees a balanced network; the smallest default value is enough."""
+        n = 32
+        engine = UPDEEngine(n, dt=0.02)
+        knm = (np.ones((n, n)) - np.eye(n)) * 2.0 / n
+        balanced = np.arange(n) * 2.0 * np.pi / n
+
+        profile = find_optimal_noise(
+            engine, balanced, np.zeros(n), knm, np.zeros((n, n)), n_steps=600
+        )
+
+        critical = 2.0 * (n - 1) / n / 2.0
+        assert profile.R_deterministic < 0.01
+        assert profile.R_achieved > 0.8
+        assert pytest.approx(critical / 10.0) == profile.D
+
     @pytest.mark.parametrize("n_steps", [False, 0, -1, 1.5, "10"])
     def test_rejects_invalid_n_steps(self, n_steps: object) -> None:
         engine, phases, omegas, knm, alpha = _minimal_noise_sweep_inputs()

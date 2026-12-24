@@ -453,7 +453,7 @@ print(f"R = {R_mean:.4f} ± {R_std:.4f} (20 realisations)")
 | `omegas` | `NDArray` (N,) | — | Natural frequencies |
 | `knm` | `NDArray` (N,N) | — | Coupling matrix |
 | `alpha` | `NDArray` (N,N) | — | Phase-lag |
-| `D_range` | real numeric `NDArray` or None | auto | Finite non-negative noise values; coercive aliases are rejected |
+| `D_range` | real numeric `NDArray` or None | auto | Finite non-negative noise values; coercive aliases are rejected. The default has eleven values from zero to half the largest summed coupling of one oscillator |
 | `n_steps` | `int` | `500` | Steps per D value |
 | `seed` | `int` | `42` | Non-negative non-boolean RNG seed |
 | **Returns** | `NoiseProfile` | | `.D`, `.R_achieved`, `.R_deterministic` |
@@ -463,8 +463,8 @@ print(f"R = {R_mean:.4f} ± {R_std:.4f} (20 realisations)")
 | Field | Type | Description |
 |-------|------|-------------|
 | `D` | `float` | Finite non-negative optimal noise intensity |
-| `R_achieved` | `float` | Finite $R$ at optimal $D$, constrained to `[0, 1]` |
-| `R_deterministic` | `float` | Finite $R$ at $D = 0$, constrained to `[0, 1]` |
+| `R_achieved` | `float` | Finite $R$ at optimal $D$, averaged over the second half of the run, constrained to `[0, 1]` |
+| `R_deterministic` | `float` | The same average of a run without noise, also when `D_range` does not contain zero |
 
 ---
 
@@ -485,7 +485,8 @@ Noise injection is negligible for $N > 64$.
 
 ### 7.2 find_optimal_noise Cost
 
-Total: $|D_{\text{range}}| \times n_{\text{steps}} \times O(N^2)$.
+Total: $|D_{\text{range}}| \times n_{\text{steps}} \times O(N^2)$, plus one run
+without noise when the range does not contain zero.
 
 | N | n_D | n_steps | Time (Rust engine) |
 |---|-----|---------|---------------------|

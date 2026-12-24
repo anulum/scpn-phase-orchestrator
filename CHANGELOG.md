@@ -452,6 +452,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and at the default scale the excess could reach one micrometre. Tolerances are now rounded down. A tolerance that is
   not a whole number of units gives one unit less, so the record hash of such an obligation changes.
 
+### Fixed — 2026-12-23 — the reference and the default range of the noise search
+
+- `find_optimal_noise` returned the order parameter at the first value of `D_range` as `R_deterministic`; for a range
+  starting at 0.9 it reported 0.68 where the network without noise reaches 1.0. It now runs the network without noise.
+- The default range ended at the mean entry of the coupling matrix, `N` times below the noise that matters. It now
+  ends at half the largest summed coupling of one oscillator.
+- `R` is the mean over the second half of each run instead of one final state, so the reported values change.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
