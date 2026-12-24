@@ -228,13 +228,15 @@ class MorphogeneticTopologySupervisor:
         np.fill_diagonal(next_field, 0.0)
         field_delta = next_field - field
         coupling_delta = self.policy.max_delta * field_delta
-        next_knm = np.clip(knm_arr + coupling_delta, 0.0, self.policy.max_coupling)
+        moved = knm_arr + coupling_delta
+        next_knm = np.clip(moved, 0.0, self.policy.max_coupling)
         np.fill_diagonal(next_knm, 0.0)
+        applied = np.where(next_knm == moved, coupling_delta, next_knm - knm_arr)
         result = MorphogeneticFieldResult(
             knm=next_knm,
             field_state=MorphogeneticFieldState(next_field),
-            grown_edges=_edge_deltas(coupling_delta, positive=True),
-            shrunk_edges=_edge_deltas(coupling_delta, positive=False),
+            grown_edges=_edge_deltas(applied, positive=True),
+            shrunk_edges=_edge_deltas(applied, positive=False),
             delta_norm=float(np.linalg.norm(next_knm - knm_arr)),
             global_coherence=_order_parameter(phases_arr),
         )

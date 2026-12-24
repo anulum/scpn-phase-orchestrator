@@ -352,7 +352,9 @@ coupling topology. Each step combines:
 - a hard maximum per-step coupling delta
 
 The result is a next-step `K_nm`, a carried `MorphogeneticFieldState`, grown and
-shrunk edge lists, and compact field statistics for audit logs.
+shrunk edge lists, and compact field statistics for audit logs. The edge lists
+hold the changes of the coupling after its limits: an edge that already is at
+zero or at `max_coupling` and cannot move further is not listed.
 
 ```python
 from scpn_phase_orchestrator.supervisor import (

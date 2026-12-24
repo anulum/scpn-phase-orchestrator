@@ -292,6 +292,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The images take newer digests of the Python 3.13 base image and of the fuzzing base image.
 - Dependabot offers only new digests of the Python 3.13 base image, because the package supports Python 3.11 to 3.13.
 
+### Fixed — 2026-12-23 — morphogenetic supervisor reports the changes it makes
+
+- `MorphogeneticTopologySupervisor.step` listed an edge as grown or shrunk by the wanted amount, also when the limits
+  of the coupling cut that amount or left the edge as it was. `grown_edges` and `shrunk_edges` now hold the change of
+  the returned coupling, and an edge that did not move is not listed.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

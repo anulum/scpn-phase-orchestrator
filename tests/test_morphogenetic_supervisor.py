@@ -559,6 +559,47 @@ class TestMorphogeneticTopologySupervisor:
         assert result.delta_norm == pytest.approx(np.sqrt(2.0) * 0.05)
         assert np.all(result.knm <= 0.05)
 
+    @pytest.mark.parametrize(
+        ("phases", "coupling"),
+        [([0.0, 0.0], 1.0), ([0.0, np.pi], 0.0)],
+        ids=["aligned pair at the maximum", "opposed pair at zero"],
+    )
+    def test_an_edge_that_cannot_move_is_not_reported(
+        self, phases: list[float], coupling: float
+    ) -> None:
+        knm = np.array([[0.0, coupling], [coupling, 0.0]])
+        field = np.array([[0.0, 0.5], [0.5, 0.0]])
+        supervisor = MorphogeneticTopologySupervisor(
+            MorphogeneticFieldPolicy(max_coupling=1.0)
+        )
+
+        result = supervisor.step(np.array(phases), knm, MorphogeneticFieldState(field))
+
+        assert not np.array_equal(result.field_state.field, field)
+        np.testing.assert_array_equal(result.knm, knm)
+        assert result.delta_norm == 0.0
+        assert result.grown_edges == ()
+        assert result.shrunk_edges == ()
+
+    def test_reported_changes_are_those_of_the_returned_coupling(self) -> None:
+        phases = np.array([0.0, 0.1, np.pi])
+        knm = np.array([[0.0, 0.99, 0.004], [0.5, 0.0, 0.5], [0.004, 0.5, 0.0]])
+        field = np.array([[0.0, 0.1, 0.9], [0.1, 0.0, 0.9], [0.9, 0.9, 0.0]])
+        supervisor = MorphogeneticTopologySupervisor(
+            MorphogeneticFieldPolicy(max_delta=0.5, max_coupling=1.0)
+        )
+
+        result = supervisor.step(phases, knm, MorphogeneticFieldState(field))
+
+        reported = np.zeros_like(knm)
+        for row, column, delta in result.grown_edges + result.shrunk_edges:
+            reported[row, column] = delta
+        np.testing.assert_allclose(reported, result.knm - knm, rtol=0.0, atol=1e-15)
+        assert result.knm[0, 1] == 1.0
+        assert result.knm[0, 2] == 0.0
+        assert reported[0, 1] == pytest.approx(0.01)
+        assert reported[0, 2] == pytest.approx(-0.004)
+
     def test_thresholded_deltas_do_not_emit_spurious_edges(self) -> None:
         phases = np.array([0.0, 0.0], dtype=np.float64)
         knm = _zero_knm(2)
