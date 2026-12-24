@@ -32,6 +32,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator.coupling.knm import CouplingState
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
 __all__ = ["LayerCouplingImport", "PlasmaControlBridge"]
@@ -43,6 +44,9 @@ Q_MIN_STABLE = 1.0  # Kruskal-Shafranov limit
 BETA_N_LIMIT = 2.8  # Troyon no-wall limit
 GREENWALD_LIMIT = 1.2  # Greenwald density fraction
 _PLASMA_LAYER_COUNT = 8
+# The score of scpn-control is 0.5 where the deviation neither grows nor decays.
+# The margin covers its rounding and stands for a growth of 4e-10 per second.
+_STEADY_SCORE = 0.5 - 1e-9
 FloatArray: TypeAlias = NDArray[np.float64]
 
 
@@ -411,19 +415,25 @@ class PlasmaControlBridge:
         return np.repeat(layer_omegas, n_osc_per_layer)
 
     def import_snapshot(self, tick_result: dict[str, Any]) -> UPDEState:
-        """Convert an scpn-control tick result dict to UPDEState.
+        """Convert the phases of one plasma tick to UPDEState.
 
-        Expected keys: 'phases' (1-D array), optional 'regime', 'layer_sizes'.
+        The snapshot that scpn-control's ``RealtimeMonitor.tick`` returns holds
+        no phases. They are in ``theta_layers`` of the monitor.
 
         Parameters
         ----------
         tick_result : dict[str, Any]
-            An scpn-control tick result dict.
+            ``phases`` is a 1-D array, layer after layer. ``layer_sizes`` may be
+            absent when every layer has the same size. ``stability``, a number in
+            ``[0, 1]`` such as the ``guard_score`` of the tick, is the mean order
+            parameter of the layers when absent, and ``regime`` is ``"NOMINAL"``.
 
         Returns
         -------
         UPDEState
-            The UPDE state for the tick result.
+            The UPDE state for the tick result. The alignment of two layers is
+            defined over time, which one tick does not have, so its entries
+            beside the diagonal are 0.
 
         Raises
         ------
@@ -432,6 +442,11 @@ class PlasmaControlBridge:
         """
         if not isinstance(tick_result, dict):
             raise ValueError("tick_result must be a dict")
+        if "phases" not in tick_result:
+            raise ValueError(
+                "tick_result has no phases; for a scpn-control monitor join its "
+                "theta_layers"
+            )
         phases = _finite_array(tick_result["phases"], name="phases")
         if phases.ndim != 1:
             raise ValueError("phases must be a 1-D array")
@@ -442,7 +457,12 @@ class PlasmaControlBridge:
         layer_sizes = tick_result.get("layer_sizes")
 
         if layer_sizes is None:
-            n_per = max(1, len(phases) // self._n_layers)
+            n_per, left_over = divmod(len(phases), self._n_layers)
+            if left_over:
+                raise ValueError(
+                    f"{len(phases)} phases do not divide into {self._n_layers} equal "
+                    "layers; layer_sizes must give the size of each"
+                )
             layer_sizes = [n_per] * self._n_layers
         else:
             layer_sizes = _validate_layer_sizes(
@@ -462,12 +482,15 @@ class PlasmaControlBridge:
             z = np.exp(1j * group)
             order = z.mean()
             r_val = float(np.abs(order))
-            psi_val = float(np.angle(order) % TWO_PI)
+            psi_val = wrap_phase(float(np.angle(order)))
             layers.append(LayerState(R=r_val, psi=psi_val))
 
         n_l = len(layers)
         cross = np.eye(n_l, dtype=np.float64)
-        stability = _unit_interval(tick_result.get("stability", 0.5), name="stability")
+        mean_r = min(float(np.mean([layer.R for layer in layers])), 1.0)
+        stability = _unit_interval(
+            tick_result.get("stability", mean_r), name="stability"
+        )
 
         return UPDEState(
             layers=layers,
@@ -479,25 +502,39 @@ class PlasmaControlBridge:
     def import_lyapunov_verdict(self, verdict_or_dict: object) -> dict[str, Any]:
         """Map a Lyapunov verdict to a boundary-compatible signal dict.
 
-        Accepts dict with 'score' (float in [0,1]).
-
         Parameters
         ----------
         verdict_or_dict : object
-            A Lyapunov verdict as an object or dict.
+            The ``LyapunovVerdict`` of scpn-control, or a dict with the same names
+            such as the ``director_ai`` entry of a tick. ``score`` is in
+            ``[0, 1]``; ``approved``, the decision of the guard, may be absent.
 
         Returns
         -------
         dict[str, Any]
-            The boundary-compatible signal dict for the verdict.
+            ``lyapunov_score`` and ``stable``. A state is stable when its score is
+            at least 0.5, so that the deviation does not grow, and when the guard
+            has not refused it.
+
+        Raises
+        ------
+        ValueError
+            If the score is absent or outside ``[0, 1]``, or if ``approved`` is not
+            a boolean.
         """
-        if isinstance(verdict_or_dict, dict):
-            score = _unit_interval(verdict_or_dict.get("score", 0.0), name="score")
-        else:
-            score = _unit_interval(getattr(verdict_or_dict, "score", 0.0), name="score")
+        fields = {
+            name: verdict_or_dict.get(name)
+            if isinstance(verdict_or_dict, dict)
+            else getattr(verdict_or_dict, name, None)
+            for name in ("score", "approved")
+        }
+        score = _unit_interval(fields["score"], name="score")
+        approved = fields["approved"]
+        if approved is not None and not isinstance(approved, bool):
+            raise ValueError("approved must be a boolean")
         return {
             "lyapunov_score": score,
-            "stable": score > 0.3,
+            "stable": score >= _STEADY_SCORE and approved is not False,
         }
 
     def export_control_actions(self, actions: list[Any]) -> dict[str, Any]:

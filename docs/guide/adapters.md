@@ -46,6 +46,23 @@ state = bridge.import_snapshot({"phases": phases_array, "regime": "NOMINAL"})
 omegas = bridge.import_plasma_omega(n_osc_per_layer=1)
 ```
 
+A tick of scpn-control's `RealtimeMonitor` holds the verdict of its guard but no
+phases, so take these from the monitor:
+
+```python
+tick = monitor.tick()
+verdict = bridge.import_lyapunov_verdict(tick["director_ai"])
+state = bridge.import_snapshot({
+    "phases": np.concatenate(monitor.theta_layers),
+    "layer_sizes": [len(layer) for layer in monitor.theta_layers],
+    "stability": tick["guard_score"],
+    "regime": "NOMINAL" if verdict["stable"] else "DEGRADED",
+})
+```
+
+`stable` is true only when the deviation does not grow (a score of at least 0.5)
+and the guard has not refused the state.
+
 To run a scpn-control `KnmSpec` in the UPDE engine with the same phase
 velocities, import its layer matrix, lags and driver gain together with the
 natural frequencies, then pass the returned values on:

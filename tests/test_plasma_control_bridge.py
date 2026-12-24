@@ -152,6 +152,30 @@ class TestSnapshotImport:
         state = bridge.import_snapshot(snapshot)
         assert len(state.layers) == 4
 
+    def test_snapshot_without_stability_takes_the_mean_order_parameter(self) -> None:
+        """One locked layer and one of opposite phases have a mean of one half."""
+        phases = [1.0, 1.0, 0.0, np.pi]
+        state = PlasmaControlBridge(n_layers=2).import_snapshot({"phases": phases})
+        assert state.stability_proxy == pytest.approx(0.5)
+        locked = PlasmaControlBridge(n_layers=2).import_snapshot({"phases": [1.0] * 4})
+        assert locked.stability_proxy == pytest.approx(1.0)
+
+    def test_snapshot_refuses_phases_that_no_equal_layers_hold(self) -> None:
+        """Without the sizes the last phases would belong to no layer."""
+        with pytest.raises(ValueError, match="23 phases do not divide into 8"):
+            PlasmaControlBridge(n_layers=8).import_snapshot({"phases": [0.0] * 23})
+
+    def test_snapshot_without_phases_says_where_they_are(self) -> None:
+        """The keys are those of a scpn-control tick."""
+        tick = {"tick": 1, "R_layer": [0.5] * 8, "guard_score": 0.5}
+        with pytest.raises(ValueError, match="theta_layers"):
+            PlasmaControlBridge().import_snapshot(tick)
+
+    def test_snapshot_mean_phase_just_below_zero_is_zero(self) -> None:
+        """The mean phase stays below a full turn."""
+        state = PlasmaControlBridge(n_layers=1).import_snapshot({"phases": [-1e-17]})
+        assert state.layers[0].psi == 0.0
+
     def test_snapshot_empty_layer_group(self) -> None:
         bridge = PlasmaControlBridge(n_layers=3)
         snapshot = {"phases": [0.1, 0.2], "layer_sizes": [1, 1, 0]}
@@ -201,6 +225,39 @@ class TestLyapunovVerdict:
         result = bridge.import_lyapunov_verdict(verdict)
         assert result["lyapunov_score"] == pytest.approx(0.6)
         assert result["stable"] is True
+
+    @pytest.mark.parametrize(
+        ("growth", "score", "approved", "stable"),
+        [
+            (-0.05, 0.6224593312018546, True, True),
+            (0.0, 0.5, True, True),
+            (0.01, 0.47502081252106, False, False),
+            (0.08, 0.31002551887238755, False, False),
+            (0.2, 0.11920292202211755, False, False),
+        ],
+    )
+    def test_growing_deviation_is_not_stable(
+        self, growth: float, score: float, approved: bool, stable: bool
+    ) -> None:
+        """Verdicts of scpn-control's guard on ``0.01 exp(growth t)`` over 20 s."""
+        bridge = PlasmaControlBridge()
+        verdict = {"score": score, "approved": approved}
+        assert bridge.import_lyapunov_verdict(verdict)["stable"] is stable
+        alone = bridge.import_lyapunov_verdict({"score": score})
+        assert alone["stable"] is (growth <= 0.0)
+
+    def test_refusal_of_the_guard_outweighs_the_score(self) -> None:
+        verdict = {"score": 0.9, "approved": False}
+        assert PlasmaControlBridge().import_lyapunov_verdict(verdict)["stable"] is False
+
+    @pytest.mark.parametrize(
+        ("verdict", "field"),
+        [({}, "score"), ({"guard_score": 0.8}, "score"), (object(), "score")]
+        + [({"score": 0.8, "approved": value}, "approved") for value in (1, "yes")],
+    )
+    def test_incomplete_verdict_is_refused(self, verdict: object, field: str) -> None:
+        with pytest.raises(ValueError, match=field):
+            PlasmaControlBridge().import_lyapunov_verdict(verdict)
 
     @pytest.mark.parametrize("score", [-0.1, 1.1, np.nan, True])
     def test_rejects_invalid_lyapunov_score(self, score: object) -> None:

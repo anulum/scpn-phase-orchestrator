@@ -523,6 +523,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The reference says that the phase of `ZeroCrossingExtractor` is a quarter turn ahead of the other waveform extractors.
 - Upgrade note: phases of bindings and of MQTT and OPC UA tags with the extractor `wavelet` change.
 
+### Fixed — 2026-12-24 — verdicts and snapshots of scpn-control
+
+- `PlasmaControlBridge.import_lyapunov_verdict` reported `stable` for a state that the guard of scpn-control had
+  refused, as long as its deviation grew by less than 0.085 per second. A state is now stable when its score is at least
+  0.5, so that the deviation does not grow, and when the guard has not refused it. A verdict without a score is refused.
+- `import_snapshot` refuses phases that do not divide into equal layers when `layer_sizes` is absent; it left the last
+  ones out. Without `stability` it reports the mean order parameter of the layers, no longer 0.5.
+- The guide shows how to import a tick of scpn-control's `RealtimeMonitor`, which holds no phases.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
