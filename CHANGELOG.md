@@ -312,6 +312,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two masks for one branch, and `branch_specs` together with `branch_action_sets`, raise `ValueError`. One of the two
   used to be dropped without a message.
 
+### Security — 2026-12-23 — policy inheritance signs only what the lineage recorded
+
+- `build_intergenerational_policy_inheritance` signed any child it was given: one that was changed after the review,
+  one of another lineage and one that the lineage had blocked. It now raises `ValueError` unless the hashes of the
+  lineage, of its parent genome and of the child match their content and the child is an accepted candidate of that
+  lineage.
+- `build_intergenerational_policy_inheritance_history` refuses a manifest that inherits a child the lineage does not
+  hold. It carries the signatures over and does not verify them, because it has no key; the reference says so.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

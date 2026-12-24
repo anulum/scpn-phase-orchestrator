@@ -1346,6 +1346,16 @@ links lineage hashes, inheritance hashes, HMAC signature metadata, replay
 domains, and fitness ranges while keeping direct hot patching and actuation
 disabled.
 
+Only what a lineage recorded is signed. The builder recomputes the hashes of the
+lineage, its parent genome and the child, and refuses a changed record, a child
+of another lineage and a child with a blocked reason. The history refuses a
+changed lineage and a child it does not hold; it carries the signatures over
+without verifying them, because it has no signing key.
+
+The replays of a sandbox are those of the parent policy. No child is run, so all
+children of one sandbox carry the same reward and safety margin, whatever their
+values, and are accepted or rejected together.
+
 ::: scpn_phase_orchestrator.supervisor.information_geometry
 
 ::: scpn_phase_orchestrator.supervisor.information_geometry_examples

@@ -8,12 +8,13 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Callable
 
 import pytest
 
 from scpn_phase_orchestrator.supervisor.lineage import (
-    _stable_hash,
     build_autopoietic_lineage_replay_corpus,
     build_autopoietic_lineage_sandbox,
     build_intergenerational_policy_inheritance,
@@ -87,6 +88,20 @@ def _inherit(lineage: object, child: object, **kwargs: object) -> dict[str, obje
     )
 
 
+def _content_hash(body: dict[str, object]) -> str:
+    """Return the SHA-256 of the canonical JSON text of ``body``."""
+    text = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _restamped(
+    record: dict[str, object], key: str, **changes: object
+) -> dict[str, object]:
+    """Return a record with ``changes`` whose ``key`` is the hash of the rest."""
+    body = {k: v for k, v in {**record, **changes}.items() if k != key}
+    return {**body, key: _content_hash(body)}
+
+
 def _resigned(inheritance: dict[str, object], **changes: object) -> dict[str, object]:
     """Return an inheritance manifest with ``changes`` and a matching hash.
 
@@ -95,7 +110,7 @@ def _resigned(inheritance: dict[str, object], **changes: object) -> dict[str, ob
     """
     mutated = {**inheritance, **changes}
     body = {k: v for k, v in mutated.items() if k != "inheritance_sha256"}
-    mutated["inheritance_sha256"] = _stable_hash(body)
+    mutated["inheritance_sha256"] = _content_hash(body)
     return mutated
 
 
@@ -446,12 +461,108 @@ def test_inheritance_rejects_corrupt_objective_weights(
 
 def test_inheritance_reconstructs_parent_genome_without_explicit_field() -> None:
     """The parent genome is rebuilt from child policy diffs when absent."""
+    lineage = build_autopoietic_lineage_sandbox(
+        _PARENT_POLICY, _REPLAYS, child_budget=len(_PARENT_POLICY)
+    )
+    without_genome = {k: v for k, v in lineage.items() if k != "parent_policy_genome"}
+    result = _inherit(
+        _restamped(without_genome, "lineage_sha256"), _accepted_child(lineage)
+    )
+    assert result["schema"] == "scpn_intergenerational_policy_inheritance_v1"
+    assert set(_mapping(result["inherited_policy_genome"])) == set(_PARENT_POLICY)
+
+
+def test_a_parent_genome_with_missing_genes_is_not_signed() -> None:
+    lineage = build_autopoietic_lineage_sandbox(
+        _PARENT_POLICY, _REPLAYS, child_budget=len(_PARENT_POLICY) - 1
+    )
+    without_genome = {k: v for k, v in lineage.items() if k != "parent_policy_genome"}
+    with pytest.raises(ValueError, match="does not match parent_policy_sha256"):
+        _inherit(_restamped(without_genome, "lineage_sha256"), _accepted_child(lineage))
+
+
+def _changed_diff(child: dict[str, object]) -> list[dict[str, object]]:
+    return [{**_rows(child["policy_diff"])[0], "child_value": 1000.0}]
+
+
+def test_an_untouched_manifest_read_back_from_json_is_signed() -> None:
+    lineage = _valid_lineage()
+    read_back = json.loads(json.dumps(lineage))
+
+    assert _inherit(read_back, _accepted_child(read_back)) == _inherit(
+        lineage, _accepted_child(lineage)
+    )
+
+
+def test_a_child_changed_after_the_review_is_not_signed() -> None:
     lineage = _valid_lineage()
     child = _accepted_child(lineage)
-    without_genome = {k: v for k, v in lineage.items() if k != "parent_policy_genome"}
-    result = _inherit(without_genome, child)
-    assert result["schema"] == "scpn_intergenerational_policy_inheritance_v1"
-    assert result["inherited_policy_genome"]
+
+    for change in (
+        {"policy_diff": _changed_diff(child)},
+        {"replay_reward": 99.0},
+        {"safety_margin": 5.0},
+    ):
+        with pytest.raises(ValueError, match="child_candidate hash does not match"):
+            _inherit(lineage, {**child, **change})
+
+
+def test_a_rejected_child_is_not_signed_after_its_status_was_changed() -> None:
+    unsafe = [{"reward": 0.1, "safety_margin": -1.0, "violations": ["collision"]}]
+    lineage = build_autopoietic_lineage_sandbox(_PARENT_POLICY, unsafe)
+    rejected = _rows(lineage["child_candidates"])[0]
+    assert rejected["status"] == "rejected"
+
+    relabelled = {**rejected, "status": "accepted_for_review"}
+    with pytest.raises(ValueError, match="child_candidate hash does not match"):
+        _inherit(lineage, relabelled)
+
+    relabelled = _restamped(relabelled, "child_sha256")
+    with pytest.raises(ValueError, match="not a candidate of the lineage"):
+        _inherit(lineage, relabelled)
+
+    rewritten = _restamped(lineage, "lineage_sha256", child_candidates=[relabelled])
+    with pytest.raises(ValueError, match="was blocked and cannot be inherited"):
+        _inherit(rewritten, relabelled)
+
+
+def test_a_child_of_another_lineage_is_not_signed() -> None:
+    other = build_autopoietic_lineage_sandbox({"other": 7.0}, _REPLAYS)
+
+    with pytest.raises(ValueError, match="not a candidate of the lineage"):
+        _inherit(_valid_lineage(), _accepted_child(other))
+
+
+def test_a_changed_lineage_is_neither_signed_nor_put_into_a_history() -> None:
+    lineage = _valid_lineage()
+    child = _accepted_child(lineage)
+    inheritance = _inherit(lineage, child)
+    changed = {**lineage, "minimum_safety_margin": 0.0}
+
+    with pytest.raises(ValueError, match="lineage_manifest hash does not match"):
+        _inherit(changed, child)
+    with pytest.raises(ValueError, match="lineage_manifest hash does not match"):
+        _history_any(changed, [inheritance])
+
+    genome = {**_mapping(lineage["parent_policy_genome"]), "K": -50.0}
+    rewritten = _restamped(lineage, "lineage_sha256", parent_policy_genome=genome)
+    with pytest.raises(ValueError, match="does not match parent_policy_sha256"):
+        _inherit(rewritten, child)
+
+
+def test_a_lineage_with_other_than_json_values_is_refused() -> None:
+    lineage = _valid_lineage()
+
+    with pytest.raises(ValueError, match="lineage_manifest must hold JSON values"):
+        _inherit({**lineage, "note": object()}, _accepted_child(lineage))
+
+
+def test_a_history_refuses_a_child_its_lineage_does_not_hold() -> None:
+    lineage = _valid_lineage()
+    inheritance = _inherit(lineage, _accepted_child(lineage))
+
+    with pytest.raises(ValueError, match="child is not in the lineage"):
+        _history_any(lineage, [_resigned(inheritance, child_sha256="0" * 64)])
 
 
 def test_parent_genome_fallback_requires_diff_evidence() -> None:

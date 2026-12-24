@@ -198,12 +198,16 @@ def build_intergenerational_policy_inheritance(
     reviewed child diff, records replay-fitness components, and signs metadata
     for operator review. It does not permit direct hot patches or actuation.
 
+    Only what the lineage recorded is signed: the hashes of the lineage, of its
+    parent genome and of the child must match their content, and the child must
+    be one of the lineage's candidates, accepted without a blocked reason.
+
     Parameters
     ----------
     lineage_manifest : Mapping[str, object]
         The lineage review manifest.
     child_candidate : Mapping[str, object]
-        The candidate child policy genome.
+        One of the child candidates of that manifest.
     signer_id : str
         Identifier of the signing authority.
     signing_key : str
@@ -222,6 +226,9 @@ def build_intergenerational_policy_inheritance(
     key = _non_empty_string(signing_key, "signing_key")
     weights = _validated_objective_weights(objective_weights)
     parent_genome = _parent_genome_from_lineage(lineage)
+    _require_lineage_hash(lineage)
+    _require_parent_hash(lineage, parent_genome)
+    _require_lineage_child(lineage, child)
     inherited_genome = dict(parent_genome)
     for diff in _policy_diff_items(child):
         inherited_genome[str(diff["knob"])] = _finite_number(
@@ -283,7 +290,9 @@ def build_intergenerational_policy_inheritance_history(
     Raises
     ------
     ValueError
-        If an inheritance manifest is inconsistent.
+        If the lineage or an inheritance manifest is inconsistent, or if a
+        manifest inherits a child the lineage does not hold. The signatures are
+        carried over; without the signing key they are not verified here.
     """
     lineage = _validated_lineage_manifest(lineage_manifest)
     if (
@@ -296,6 +305,10 @@ def build_intergenerational_policy_inheritance_history(
         _validated_inheritance_manifest(manifest, lineage)
         for manifest in inheritance_manifests
     )
+    _require_lineage_hash(lineage)
+    known_children = _lineage_child_hashes(lineage)
+    if any(record["child_sha256"] not in known_children for record in records):
+        raise ValueError("inheritance_manifest child is not in the lineage")
     child_rows = tuple(
         _inheritance_history_child_row(index, manifest)
         for index, manifest in enumerate(records)
@@ -570,6 +583,52 @@ def _require_mapping(value: object, field: str) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         raise ValueError(f"{field} must be a mapping")
     return value
+
+
+def _require_content_hash(record: Mapping[str, object], key: str, name: str) -> None:
+    """Raise unless ``record[key]`` is the hash of the rest of the record."""
+    body = {field: value for field, value in record.items() if field != key}
+    try:
+        content_hash = _stable_hash(body)
+    except TypeError as exc:
+        raise ValueError(f"{name} must hold JSON values only") from exc
+    if content_hash != record[key]:
+        raise ValueError(f"{name} hash does not match content")
+
+
+def _require_lineage_hash(lineage: Mapping[str, object]) -> None:
+    """Raise unless the lineage manifest is the one its hash was made for."""
+    _require_content_hash(lineage, "lineage_sha256", "lineage_manifest")
+
+
+def _require_parent_hash(
+    lineage: Mapping[str, object], parent_genome: Mapping[str, float]
+) -> None:
+    """Raise unless the parent genome is the one the lineage started from."""
+    if _stable_hash(dict(parent_genome)) != lineage["parent_policy_sha256"]:
+        raise ValueError("parent genome does not match parent_policy_sha256")
+
+
+def _lineage_child_hashes(lineage: Mapping[str, object]) -> set[str]:
+    """Return the hashes of the child candidates a lineage recorded."""
+    candidates = cast("list[object]", lineage["child_candidates"])
+    hashes = (
+        candidate.get("child_sha256")
+        for candidate in candidates
+        if isinstance(candidate, Mapping)
+    )
+    return {recorded for recorded in hashes if isinstance(recorded, str)}
+
+
+def _require_lineage_child(
+    lineage: Mapping[str, object], child: Mapping[str, object]
+) -> None:
+    """Raise unless the child is an accepted candidate of the lineage."""
+    _require_content_hash(child, "child_sha256", "child_candidate")
+    if child["child_sha256"] not in _lineage_child_hashes(lineage):
+        raise ValueError("child_candidate is not a candidate of the lineage")
+    if child.get("blocked_reasons"):
+        raise ValueError("child_candidate was blocked and cannot be inherited")
 
 
 def _validated_review_child(candidate: Mapping[str, object]) -> dict[str, object]:
