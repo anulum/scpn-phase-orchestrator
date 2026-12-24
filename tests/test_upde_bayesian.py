@@ -104,6 +104,25 @@ def test_bayesian_upde_collapses_to_zero_sigma_for_deterministic_inputs() -> Non
     assert result.knm_mean.shape == (4, 4)
 
 
+def test_mean_phases_are_directions_on_the_circle() -> None:
+    """Samples on both sides of phase zero average to a phase near zero."""
+    result = bayesian_upde_run(
+        np.zeros(4),
+        omega=GaussianArrayDistribution(np.zeros(4), np.ones(4)),
+        knm=np.zeros((4, 4)),
+        alpha=np.zeros((4, 4)),
+        zeta=0.0,
+        psi=0.0,
+        config=BayesianUPDEConfig(n_samples=400, seed=1, n_steps=20),
+    )
+    record = result.to_audit_record()
+
+    assert np.ptp(result.final_phase_samples) > 6.0
+    assert np.cos(result.psi_mean) > 0.999
+    assert np.all(np.cos(record["final_phase_mean"]) > 0.999)
+    assert 0.0 <= result.psi_mean < 2 * np.pi
+
+
 def test_bayesian_upde_audit_record_is_json_safe() -> None:
     phases, omegas, knm, alpha = _base_problem()
 
@@ -527,6 +546,36 @@ def test_fit_gaussian_upde_posterior_feeds_bayesian_rollout() -> None:
     assert result.r_sigma >= 0.0
     assert result.r_lower <= result.r_mean <= result.r_upper
     assert result.to_audit_record()["diagnostics"]["finite_samples"] is True
+
+
+def test_fit_reports_the_residual_of_the_bounded_couplings() -> None:
+    """A repelling edge is not representable and shows up in the residual."""
+    knm = np.array([[0.0, -0.8, 0.4], [0.5, 0.0, 0.3], [0.2, 0.6, 0.0]])
+    omegas = np.array([1.0, 1.7, 2.6])
+    dt = 0.01
+    rows = [np.array([0.3, 1.9, 4.4])]
+    for _ in range(1500):
+        rows.append(
+            upde_run(
+                rows[-1], omegas, knm, np.zeros((3, 3)), 0.0, 0.0, dt, 1, method="euler"
+            )
+        )
+    trajectory = np.asarray(rows)
+    fit = fit_gaussian_upde_posterior(trajectory, dt=dt)
+
+    mean = np.asarray(fit.knm.mean)
+    assert mean[0, 1] == 0.0
+    np.testing.assert_allclose(mean[1:], knm[1:], atol=1e-3)
+    theta = trajectory[:-1]
+    observed = np.diff(np.unwrap(trajectory, axis=0), axis=0) / dt
+    difference = theta[:, np.newaxis, :] - theta[:, :, np.newaxis]
+    predicted = np.asarray(fit.omega.mean) + np.sum(mean * np.sin(difference), axis=2)
+    rmse = float(np.sqrt(np.mean((observed - predicted) ** 2)))
+    assert fit.residual_rmse == pytest.approx(rmse, rel=1e-6)
+    assert fit.residual_rmse > 0.1
+    clipped = np.maximum(knm, 0.0)
+    of_clipped = omegas + np.sum(clipped * np.sin(difference), axis=2)
+    assert rmse < float(np.sqrt(np.mean((observed - of_clipped) ** 2)))
 
 
 def test_fit_gaussian_upde_posterior_audit_record_is_json_safe() -> None:

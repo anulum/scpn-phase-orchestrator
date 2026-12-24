@@ -81,7 +81,13 @@ r_mean, r_sigma = result.r_plus_minus
   entry and can enforce non-negative coupling and zero self-coupling.
 - `fit_gaussian_upde_posterior()` estimates Gaussian `omega` and `K_nm`
   distributions from finite phase trajectories with explicit ridge and
-  uncertainty floors.
+  uncertainty floors. Where the free solution has a negative coupling, the target
+  is solved again with couplings bounded below by zero. A coupling at the bound is
+  reported as zero without spread, and `residual_rmse` belongs to the returned
+  means. A large residual can therefore mean that the network has repelling
+  couplings, which this model cannot represent.
+- `psi_mean` and the `final_phase_mean` of the audit record are circular means:
+  samples on both sides of phase zero average to a phase near zero.
 - `audit_bayesian_backend_status()` records executable and fail-closed backend
   state for release and safety-review evidence.
 - The existing UPDE kernel performs every rollout, so deterministic engine

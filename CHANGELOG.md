@@ -424,6 +424,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of `C37118PhaseBridge` returned exactly `2*pi` for an angle that rounding leaves just below zero. Their documentation
   promises the half-open interval; they now return zero, like the engines.
 
+### Fixed — 2026-12-23 — mean phases and the fit residual of the uncertainty module
+
+- `BayesianUPDEResult.psi_mean` and the `final_phase_mean` of its audit record were arithmetic means of wrapped phases,
+  so samples on both sides of phase zero averaged to the opposite side of the circle: 3.16 rad where the mean direction
+  is 0.002 rad. They are now circular means.
+- `fit_gaussian_upde_posterior` set a negative coupling to zero and reported the residual of the solution before that
+  change. For a network with a repelling edge it reported 9e-10 for a model whose residual is 0.30. Such a target is
+  now solved again with couplings bounded below by zero, and the residual belongs to the returned means.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

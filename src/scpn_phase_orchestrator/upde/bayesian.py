@@ -22,7 +22,9 @@ from typing import Literal, Protocol, TypeAlias, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.optimize import lsq_linear
 
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde.engine import upde_run
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
 
@@ -164,7 +166,11 @@ class BayesianUPDEConfig:
 
 @dataclass(frozen=True, slots=True)
 class BayesianUPDEResult:
-    """Posterior predictive order-parameter summary."""
+    """Posterior predictive order-parameter summary.
+
+    ``psi_mean`` and the ``final_phase_mean`` of the audit record are circular
+    means in ``[0, 2*pi)``.
+    """
 
     r_samples: FloatArray
     final_phase_samples: FloatArray
@@ -215,7 +221,7 @@ class BayesianUPDEResult:
             "psi_mean": self.psi_mean,
             "omega_mean": self.omega_mean.tolist(),
             "knm_mean": self.knm_mean.tolist(),
-            "final_phase_mean": np.mean(self.final_phase_samples, axis=0).tolist(),
+            "final_phase_mean": _circular_mean(self.final_phase_samples).tolist(),
             "diagnostics": {
                 "finite_samples": bool(
                     np.all(np.isfinite(self.r_samples))
@@ -397,6 +403,12 @@ def _validate_finite_real(value: object, *, name: str) -> float:
     return coerced
 
 
+def _circular_mean(samples: FloatArray) -> FloatArray:
+    """Return the mean direction of each column of phase samples."""
+    directions: FloatArray = np.angle(np.mean(np.exp(1j * samples), axis=0))
+    return wrap_phases(directions)
+
+
 def fit_gaussian_upde_posterior(
     phase_trajectory: object,
     *,
@@ -412,6 +424,11 @@ def fit_gaussian_upde_posterior(
     fits the Kuramoto right-hand side independently per target oscillator:
 
     ``d theta_i / dt = omega_i + sum_j K_ij sin(theta_j - theta_i - alpha_ij)``.
+
+    Couplings are bounded below by zero. A target whose free solution has a
+    negative coupling is solved again under that bound; a coupling at the bound
+    is reported as zero without spread. ``residual_rmse`` belongs to the returned
+    means, so it stays large where the data need a negative coupling.
 
     The result is intentionally review-only: it produces distributions that can
     feed :func:`bayesian_upde_run`, but it does not apply control actions.
@@ -499,6 +516,15 @@ def fit_gaussian_upde_posterior(
         penalty = ridge_value * np.eye(gram.shape[0], dtype=np.float64)
         penalty[0, 0] = 0.0
         coeffs = np.linalg.solve(gram + penalty, features.T @ target_derivative)
+        if np.any(coeffs[1:] < 0.0):
+            lower = np.full(coeffs.size, 0.0)
+            lower[0] = -np.inf
+            coeffs = lsq_linear(
+                np.vstack([features, np.sqrt(penalty)]),
+                np.concatenate([target_derivative, np.zeros(coeffs.size)]),
+                bounds=(lower, np.inf),
+                method="bvls",
+            ).x
         predicted = features @ coeffs
         residual = target_derivative - predicted
         residuals.append(residual)
@@ -770,7 +796,7 @@ def bayesian_upde_run(
         r_sigma=float(np.std(r_samples, ddof=1)),
         r_lower=float(lower),
         r_upper=float(upper),
-        psi_mean=float(np.mean(psi_samples)),
+        psi_mean=float(_circular_mean(psi_samples[:, np.newaxis])[0]),
         sample_count=resolved.n_samples,
         credible_interval=resolved.credible_interval,
         backend=resolved.backend,
