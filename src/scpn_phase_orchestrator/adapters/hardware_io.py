@@ -9,7 +9,8 @@
 """Real-time hardware I/O via BrainFlow (EEG, PPG, EMG) and SCADA/Modbus.
 
 BrainFlow supports: OpenBCI, Muse, Emotiv, NeuroSky, BrainBit, Enobio,
-and simulated boards for development. Install it with the extra ``brainflow``.
+and simulated boards for development. Install it with the extra ``brainflow``,
+which needs Python 3.12 or later.
 
 SCADA: Modbus TCP via pymodbus. Install: pip install pymodbus
 """
@@ -224,7 +225,8 @@ class BrainFlowAdapter:
     Raises
     ------
     ImportError
-        If the package ``brainflow`` is not installed.
+        If the package ``brainflow`` is not installed, or if it runs on Python 3.11
+        with a release of setuptools that has no ``pkg_resources``.
     ValueError
         If no board with EEG channels has this number, or the buffer size is not a
         positive integer.
@@ -240,7 +242,7 @@ class BrainFlowAdapter:
     ) -> None:
         if not HAS_BRAINFLOW:
             raise ImportError(
-                "brainflow not installed. "
+                "brainflow not installed. On Python 3.12 or later: "
                 "pip install 'scpn-phase-orchestrator[brainflow]'"
             )
         self._buffer_size = _positive_int(buffer_size, field="buffer_size")

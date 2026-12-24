@@ -440,7 +440,9 @@ and complex aliases are rejected before buffering or waveform generation so
 digital flags and phasors cannot enter oscillator sensor channels.
 
 `BrainFlowAdapter` reads the EEG channels of a board that BrainFlow supports.
-Install it with `pip install "scpn-phase-orchestrator[brainflow]"`. This example
+Install it with `pip install "scpn-phase-orchestrator[brainflow]"` on Python 3.12
+or later. On Python 3.11 BrainFlow asks for `pkg_resources`, which current releases
+of setuptools do not contain, so the extra installs nothing there. This example
 uses the synthetic board of BrainFlow and needs no hardware:
 
 ```python
@@ -671,7 +673,7 @@ Install extras to pull in adapter-specific packages:
 pip install scpn-phase-orchestrator[plasma]    # scpn-control
 pip install scpn-phase-orchestrator[quantum]   # scpn-quantum-control
 pip install scpn-phase-orchestrator[otel]      # opentelemetry-api + opentelemetry-sdk
-pip install scpn-phase-orchestrator[brainflow] # brainflow
+pip install scpn-phase-orchestrator[brainflow] # brainflow, Python 3.12 or later
 pip install scpn-phase-orchestrator[lsl]       # pylsl
 pip install scpn-phase-orchestrator[redis]     # redis
 ```

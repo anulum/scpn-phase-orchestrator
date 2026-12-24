@@ -45,7 +45,7 @@ All lockfiles are hash-pinned and committed under `requirements/`:
   build in Docker; generated from `build-tools.in`.
 - `queuewaves-lock.txt` — QueueWaves deployment/install set.
 - `dev-lock.txt` — primary Linux/macOS development + CI profile (Python 3.12).
-- `dev-lock-py311.txt` — CI matrix profile for Python 3.11.
+- `dev-lock-py311.txt` — CI matrix profile for Python 3.11, resolved by uv.
 - `dev-lock-py313.txt` — CI matrix profile for Python 3.13.
 - `dev-lock-windows-ffi-py311.txt` — Windows FFI CI profile (Python 3.11).
 - `dev-lock-windows-ffi-py312.txt` — Windows FFI CI profile (Python 3.12).
@@ -86,10 +86,14 @@ make lock-refresh
 The target runs `tools/refresh_dependency_locks.py`, which:
 
 - runs each `pip-compile` lock with pip-tools 7.7.0 through
-  `uvx --python <version> --from pip-tools==7.7.0 pip-compile`, so the 3.11,
-  3.12 and 3.13 locks are resolved by the interpreter their headers name;
+  `uvx --python <version> --from pip-tools==7.7.0 pip-compile`, so each of these
+  locks is resolved by the interpreter its header names;
 - resolves the Windows FFI and server locks with
   `uv pip compile --python-platform windows`;
+- resolves `dev-lock-py311.txt` with `uv pip compile --python-platform linux`,
+  because pip-tools 7.7.0 drops the marker of a requirement that belongs to an
+  extra: it would lock `brainflow`, which the extras install only from Python
+  3.12;
 - refreshes `dev-lock.txt` before the locks that use it as a `--constraint`;
 - restores the licence block that precedes a generated header, and restores
   the committed bytes if a generator fails.

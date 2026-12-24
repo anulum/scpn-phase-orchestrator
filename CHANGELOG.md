@@ -201,8 +201,11 @@ guarantee.
   `start` lets the stream go on.
 - Incompatible: a negative channel raises `ValueError`; it used to read a channel counted from the end. A number of
   samples below one, a buffer below one and an unknown board raise `ValueError` as well.
-- The new extra `brainflow` installs BrainFlow 5.21 or later. Release 5.20.1 needs `pkg_resources`, which current
-  releases of setuptools do not contain.
+- The new extra `brainflow` installs BrainFlow 5.21 or later on Python 3.12 and later. Release 5.20.1 needs
+  `pkg_resources`, which current releases of setuptools do not contain, and on Python 3.11 so do releases 5.21.0 to
+  5.24.0. The extra installs nothing there, and the adapter says which Python it needs.
+- `requirements/dev-lock-py311.txt` is resolved by uv. pip-tools 7.7.0 drops the marker of a requirement that belongs to
+  an extra and locked BrainFlow for Python 3.11.
 
 ### Fixed — 2026-12-23 — the neuromorphic schedule is simulated before it says so
 

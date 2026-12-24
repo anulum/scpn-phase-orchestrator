@@ -78,7 +78,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `eeg` | `pyedflib` | EDF ingestion for scalp-EEG case studies |
 | `cardiac` | `wfdb` | WFDB ingestion for cardiac-ECG case studies |
 | `otel` | `opentelemetry-api`, `opentelemetry-sdk` | OpenTelemetry tracing adapter |
-| `brainflow` | `brainflow` | EEG boards (`adapters.hardware_io`) |
+| `brainflow` | `brainflow` | EEG boards (`adapters.hardware_io`); Python 3.12 or later |
 | `lsl` | `pylsl` | Lab Streaming Layer input (`adapters.lsl_bci_bridge`) |
 | `plot` | `matplotlib` | Coherence plots and reporting |
 | `redis` | `redis` | Shared state store (`adapters.redis_store`) |

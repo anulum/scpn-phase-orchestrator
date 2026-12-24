@@ -23,11 +23,15 @@ import runpy
 import shlex
 import subprocess
 import sys
+import tomllib
+from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
 import pytest
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 if TYPE_CHECKING:
     from tools.refresh_dependency_locks import LockSpec
@@ -121,6 +125,36 @@ class TestLockTable:
         for spec in mod.LOCKS:
             if "--constraint=requirements/dev-lock.txt" in spec.arguments:
                 assert order.index(spec.output) > dev
+
+    @pytest.mark.parametrize(
+        "spec",
+        [spec for spec in mod.LOCKS if spec.name.startswith("dev-lock")],
+        ids=lambda spec: spec.name,
+    )
+    def test_a_lock_obeys_the_markers_of_its_extras(self, spec: LockSpec) -> None:
+        """A package of an extra is locked exactly where its marker applies."""
+        with (ROOT / "pyproject.toml").open("rb") as stream:
+            declared = tomllib.load(stream)["project"]["optional-dependencies"]
+        words = " ".join(spec.arguments).replace("--extra=", "--extra ").split()
+        extras = [name for flag, name in pairwise(words) if flag == "--extra"]
+        where = {
+            "python_version": ".".join(spec.python.split(".")[:2]),
+            "sys_platform": "win32" if "windows" in words else "linux",
+        }
+        text = (ROOT / spec.output).read_text(encoding="utf-8")
+        locked = {
+            canonicalize_name(line.split("==")[0])
+            for line in text.splitlines()
+            if "==" in line and not line.startswith(("#", " "))
+        }
+        wanted = {
+            canonicalize_name(needed.name): needed.marker is None
+            or needed.marker.evaluate(where)
+            for extra in extras
+            for needed in map(Requirement, declared[extra])
+        }
+        assert len(wanted) > 20
+        assert {name: name in locked for name in wanted} == wanted
 
     def test_pip_tools_version_is_documented(self) -> None:
         guide = (ROOT / "docs" / "guide" / "dependency_locks.md").read_text(
@@ -329,7 +363,8 @@ class TestCli:
         assert result.returncode == 0
         lines = result.stdout.splitlines()
         assert len(lines) == len(mod.LOCKS)
-        assert "requirements/dev-lock-py311.txt\tpip-compile\tpython 3.11" in lines
+        assert "requirements/dev-lock-py311.txt\tuv\tpython 3.11.5" in lines
+        assert "requirements/dev-lock-py313.txt\tpip-compile\tpython 3.13" in lines
 
     def test_dry_run_prints_commands_without_touching_files(self) -> None:
         before = (REQUIREMENTS / "pqc-lock.txt").read_bytes()

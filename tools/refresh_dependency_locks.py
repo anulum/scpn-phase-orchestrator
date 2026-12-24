@@ -14,7 +14,10 @@ header records. ``pip-compile`` locks run through ``uvx`` with the pinned
 ``pip-tools`` release and the lock's own Python version, so a refresh no
 longer depends on whichever ``pip-compile`` happens to be on ``PATH`` or on
 the interpreter the caller remembered to select. The Windows FFI locks are
-resolved by ``uv pip compile`` for the Windows platform.
+resolved by ``uv pip compile`` for the Windows platform. So is the Python 3.11
+development lock, for Linux: pip-tools 7.7.0 drops the marker of a requirement
+that belongs to an extra, and would lock BrainFlow, which the extra leaves out
+on Python 3.11.
 
 ``pip-compile`` rewrites the whole output file. A licence block that precedes
 its generated header is therefore captured before the run and restored
@@ -121,17 +124,19 @@ def _dev_lock(output: str, python: str) -> LockSpec:
     )
 
 
-def _windows_lock(output: str, python: str) -> LockSpec:
+def _uv_dev_lock(
+    output: str, python: str, *, platform: str, extras: tuple[str, ...]
+) -> LockSpec:
     return LockSpec(
         output=output,
         generator="uv",
         python=python,
         arguments=(
             "--python-platform",
-            "windows",
+            platform,
             "--python-version",
             python,
-            *_WINDOWS_EXTRAS,
+            *extras,
             *_HASHED,
             "--strip-extras",
             "pyproject.toml",
@@ -139,6 +144,10 @@ def _windows_lock(output: str, python: str) -> LockSpec:
             output,
         ),
     )
+
+
+def _windows_lock(output: str, python: str) -> LockSpec:
+    return _uv_dev_lock(output, python, platform="windows", extras=_WINDOWS_EXTRAS)
 
 
 def _input_lock(
@@ -222,7 +231,12 @@ LOCKS: tuple[LockSpec, ...] = (
         "requirements/build-tools.txt", "requirements/build-tools.in", allow_unsafe=True
     ),
     _dev_lock("requirements/dev-lock.txt", "3.12"),
-    _dev_lock("requirements/dev-lock-py311.txt", "3.11"),
+    _uv_dev_lock(
+        "requirements/dev-lock-py311.txt",
+        "3.11.5",
+        platform="linux",
+        extras=(*_WINDOWS_EXTRAS, "--extra", "queuewaves"),
+    ),
     _dev_lock("requirements/dev-lock-py313.txt", "3.13"),
     _windows_lock("requirements/dev-lock-windows-ffi-py311.txt", "3.11.5"),
     _windows_lock("requirements/dev-lock-windows-ffi-py312.txt", "3.12"),

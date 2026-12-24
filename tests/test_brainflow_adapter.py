@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import gc
-import importlib.util
 import subprocess
 import sys
 import time
@@ -19,10 +18,15 @@ from collections.abc import Callable, Iterator
 
 import numpy as np
 import pytest
-from brainflow.board_shim import BoardIds, BoardShim
 
-from scpn_phase_orchestrator.adapters import hardware_io
 from scpn_phase_orchestrator.adapters.hardware_io import BrainFlowAdapter
+
+if sys.version_info < (3, 12):
+    pytest.skip(
+        "the extra installs BrainFlow on Python 3.12 or later", allow_module_level=True
+    )
+
+from brainflow.board_shim import BoardIds, BoardShim
 
 _SYNTHETIC = BoardIds.SYNTHETIC_BOARD.value
 
@@ -186,20 +190,3 @@ def test_a_program_that_forgets_to_stop_ends_without_an_error() -> None:
     )
 
     assert (ended.returncode, ended.stdout, ended.stderr) == (0, "", "")
-
-
-def test_the_adapter_says_what_is_missing_without_the_package(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setitem(sys.modules, "brainflow.board_shim", None)
-    spec = importlib.util.spec_from_file_location(
-        "hardware_without_brainflow", hardware_io.__file__
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    monkeypatch.setitem(sys.modules, spec.name, module)
-    spec.loader.exec_module(module)
-
-    assert module.HAS_BRAINFLOW is False
-    with pytest.raises(ImportError, match=r"scpn-phase-orchestrator\[brainflow\]"):
-        module.BrainFlowAdapter()

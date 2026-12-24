@@ -11,6 +11,7 @@ from __future__ import annotations
 import builtins
 import importlib
 import importlib.util
+import sys
 from collections.abc import Callable
 from typing import Any, TypeVar
 
@@ -317,6 +318,27 @@ class TestHardwareFlags:
 
         restored = importlib.reload(hardware_io)
         assert restored.HAS_MODBUS is HAS_MODBUS
+
+
+def test_brainflow_adapter_says_what_is_missing_without_the_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without BrainFlow the module loads and the adapter names the way to it."""
+    monkeypatch.setitem(sys.modules, "brainflow.board_shim", None)
+    spec = importlib.util.spec_from_file_location(
+        "hardware_without_brainflow", hardware_io.__file__
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+
+    assert module.HAS_BRAINFLOW is False
+    with pytest.raises(
+        ImportError,
+        match=r"Python 3\.12 or later: .*'scpn-phase-orchestrator\[brainflow\]'",
+    ):
+        module.BrainFlowAdapter()
 
 
 # ---------------------------------------------------------------------------
