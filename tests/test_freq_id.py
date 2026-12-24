@@ -59,6 +59,97 @@ class TestIdentifyFrequencies:
         assert len(result.layer_assignment) == 1
 
 
+def _worst_error(
+    freqs: list[float], fs: float, samples: int, noise: float, seed: int
+) -> float:
+    """Return the largest error of the frequency assigned to a channel."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(samples) / fs
+    data = np.array(
+        [
+            np.sin(2 * np.pi * f * t + rng.uniform(0, 2 * np.pi))
+            + noise * rng.normal(size=samples)
+            for f in freqs
+        ]
+    )
+    result = identify_frequencies(data, fs)
+    assigned = result.frequencies[result.layer_assignment]
+    return float(np.max(np.abs(assigned - freqs)))
+
+
+class TestIdentifiedValues:
+    """The values are the frequencies of the channels, not only finite numbers."""
+
+    @pytest.mark.parametrize(
+        ("freqs", "fs", "samples"),
+        [
+            ([10.0], 200.0, 200),
+            ([5.0, 10.0, 20.0], 200.0, 200),
+            ([9.0, 10.0, 11.0], 256.0, 1024),
+        ],
+    )
+    def test_one_sine_in_each_channel(
+        self, freqs: list[float], fs: float, samples: int
+    ) -> None:
+        """A sine without its cosine has a frequency; 0 Hz came out before."""
+        assert _worst_error(freqs, fs, samples, noise=0.0, seed=0) < 1e-6
+
+    @pytest.mark.parametrize("seed", range(5))
+    def test_noise_moves_the_frequencies_little(self, seed: int) -> None:
+        """Noise of half the amplitude moves them by less than half a resolution."""
+        fs, samples = 256.0, 1024
+        error = _worst_error([9.0, 10.0, 11.0], fs, samples, noise=0.5, seed=seed)
+        assert error < 0.5 * fs / samples
+
+    def test_offset_and_unit_of_a_channel_do_not_matter(self) -> None:
+        """Every channel counts alike, whatever its offset and its unit are."""
+        data = _multi_sine([9.0, 10.0, 20.0], fs=256.0, duration=4.0)
+        moved = data * np.array([[1.0], [1e-9], [1e200]]) + np.array(
+            [[1e3], [0.0], [1e201]]
+        )
+        result = identify_frequencies(moved, fs=256.0)
+        assigned = result.frequencies[result.layer_assignment]
+        np.testing.assert_allclose(assigned, [9.0, 10.0, 20.0], atol=1e-6)
+
+    def test_a_constant_channel_adds_no_mode(self) -> None:
+        """A sensor that stands still leaves the frequency of the others alone."""
+        data = np.vstack([_multi_sine([10.0], 200.0, 1.0), np.full(200, 0.1)])
+        result = identify_frequencies(data, fs=200.0)
+        np.testing.assert_allclose(result.frequencies, [10.0, 10.0], atol=1e-6)
+
+    def test_two_tones_in_one_channel_take_four_modes(self) -> None:
+        """By default the stronger tone is kept, with four modes both are."""
+        t = np.arange(1024) / 256.0
+        data = np.sin(2 * np.pi * 10 * t) + 0.7 * np.sin(2 * np.pi * 40 * t)
+        one = identify_frequencies(data, fs=256.0)
+        both = identify_frequencies(data, fs=256.0, n_modes=4)
+        np.testing.assert_allclose(one.frequencies, [10.0, 10.0], atol=0.1)
+        found = np.sort(both.frequencies)
+        np.testing.assert_allclose(found, [10.0, 10.0, 40.0, 40.0], atol=1e-6)
+
+    def test_a_decaying_oscillation_has_its_growth_factor(self) -> None:
+        """The amplitude is the factor by which a mode changes in one sample."""
+        t = np.arange(400) / 200.0
+        data = np.exp(-3.0 * t) * np.cos(2 * np.pi * 10 * t)
+        result = identify_frequencies(data, fs=200.0, n_delays=2)
+        np.testing.assert_allclose(result.frequencies, [10.0, 10.0], atol=0.02)
+        np.testing.assert_allclose(result.amplitudes, np.exp(-3.0 / 200.0), atol=1e-3)
+
+    def test_more_modes_than_the_data_have_are_not_made_up(self) -> None:
+        """The number of modes ends at the numerical rank of the samples."""
+        data = _multi_sine([5.0, 10.0], fs=200.0, duration=1.0)
+        result = identify_frequencies(data, fs=200.0, n_modes=50)
+        found = np.sort(result.frequencies)
+        np.testing.assert_allclose(found, [5.0, 5.0, 10.0, 10.0], atol=1e-6)
+
+    @pytest.mark.parametrize("n_delays", [0, -1, 200])
+    def test_impossible_numbers_of_delays_are_refused(self, n_delays: int) -> None:
+        """A state needs a sample, and one more sample to move to."""
+        data = _multi_sine([10.0], fs=200.0, duration=1.0)
+        with pytest.raises(ValueError, match="n_delays"):
+            identify_frequencies(data, fs=200.0, n_delays=n_delays)
+
+
 class TestFreqIdPipelineEndToEnd:
     """Full pipeline: signal → identify_frequencies → omegas → Engine → R → Regime."""
 

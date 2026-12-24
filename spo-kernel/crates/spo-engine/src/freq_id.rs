@@ -4,16 +4,15 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SCPN Phase Orchestrator — Frequency identification via DMD
+// SCPN Phase Orchestrator — Frequency identification via autocorrelation
 
-//! Exact Dynamic Mode Decomposition for frequency identification.
+//! Dominant frequency of every channel from its autocorrelation.
 //!
-//! X' ≈ A X where A = X' V Σ⁻¹ Uᴴ, eigenvalues of Ã give frequencies.
-//!
-//! Uses eigendecomposition of the 2×2 projected matrix Ã for the rank-2
-//! truncation (sufficient for frequency identification).
+//! The frequency is the sampling rate divided by the lag of the first peak after
+//! the first zero crossing. The lag is a whole number of samples, which sets the
+//! resolution.
 
-/// Identify dominant frequency from multichannel data via DMD.
+/// Identify the dominant frequency of every channel of multichannel data.
 ///
 /// # Arguments
 /// * `data` – row-major (n_ch × n_samples) multichannel time series
@@ -22,7 +21,8 @@
 /// * `fs` – sampling frequency in Hz
 ///
 /// # Returns
-/// Vector of identified frequencies (Hz), sorted by amplitude.
+/// The frequencies (Hz) in ascending order, without those closer together than
+/// `fs / n_samples`.
 #[must_use]
 pub fn identify_frequencies(data: &[f64], n_ch: usize, n_samples: usize, fs: f64) -> Vec<f64> {
     if n_samples < 3 || n_ch == 0 {

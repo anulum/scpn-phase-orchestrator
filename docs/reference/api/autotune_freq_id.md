@@ -13,7 +13,20 @@ where $X \in \mathbb{R}^{n \times (T-1)}$ contains the first $T-1$
 time snapshots and $X' \in \mathbb{R}^{n \times (T-1)}$ contains
 the shifted snapshots (columns 2 through $T$).
 
-### SVD-Based Exact DMD
+### Delayed Copies of the Channels
+
+A real sine has two states, for example its value and its slope. One sample of
+one channel shows only the value. For such data the operator $A$ is a real number,
+its eigenvalue has no rotation, and the frequency comes out as zero. The snapshots
+therefore hold $d$ consecutive samples of every channel (Hankel matrix):
+
+$$X_{:,t} = \left(x_t, x_{t+1}, \dots, x_{t+d-1}\right)^T, \qquad x_t \in \mathbb{R}^{n}$$
+
+By default $d$ is chosen so that a snapshot holds 256 values, but at most a third
+of the samples. `n_delays` sets it by hand. Every channel is centred and scaled to
+unit variance before, so that offsets and units do not decide which modes are kept.
+
+### SVD of the Snapshots
 
 The operator $A$ is computed via the SVD of $X$:
 
@@ -41,6 +54,10 @@ The rank threshold $\tau$ (default 0.01) determines how many
 singular values are retained:
 
 $$r = \max\{k : \sigma_k > \tau \cdot \sigma_1\}$$
+
+An oscillation takes two modes. Without `n_modes`, at most $2n$ modes are kept, one
+oscillation for every channel. For several tones in one channel pass twice their
+number. `n_modes=1` cannot describe an oscillation.
 
 Smaller $\tau$ retains more modes (potentially noisy), larger $\tau$
 keeps only the dominant structures. For oscillatory systems with
@@ -102,14 +119,15 @@ it simultaneously identifies frequencies and their spatial patterns.
 The Rust implementation (`freq_id.rs`) uses autocorrelation-based
 frequency detection rather than DMD. The interfaces are incompatible:
 
-- Rust: `autocorrelation_frequencies(signal, fs) -> Vec<f64>`
-  (returns frequency list)
+- Rust: `identify_frequencies(data, n_ch, n_samples, fs) -> Vec<f64>`
+  (returns one frequency for every channel, in ascending order, without
+  near duplicates)
 - Python: `identify_frequencies(data, fs) -> FrequencyResult`
   (returns frequencies + amplitudes + layer assignment)
 
-The Rust module provides a lightweight alternative for single-channel
-frequency detection in embedded contexts. For the full multichannel
-DMD pipeline, the Python path is required.
+The Rust function is available to Python as
+`spo_kernel.identify_frequencies_rust`. The Python function does not call it. For
+modes and the channel assignment the Python path is required.
 
 ### Historical Context
 
@@ -133,7 +151,8 @@ DMD pipeline, the Python path is required.
    DMD modes may not correspond to physical oscillations
 2. **Snapshot spacing matters:** $\Delta t$ must satisfy Nyquist
    ($f_s > 2 f_{\max}$)
-3. **Requires sufficient snapshots:** $T \geq 2r + 1$ for $r$ modes
+3. **Requires sufficient snapshots:** $T \geq 2r + 1$ for $r$ modes,
+   and a window of $d$ samples that covers a good part of the slowest period
 4. **Sensitivity to transients:** Startup transients can corrupt
    mode estimates — discard initial data
 
@@ -147,7 +166,8 @@ DMD pipeline, the Python path is required.
               ↓
  ┌── identify_frequencies(data, fs, n_modes) ─────┐
  │                                                  │
- │  Step 1: SVD of data matrix X                   │
+ │  Step 0: Centre, scale, stack delayed copies    │
+ │  Step 1: SVD of snapshot matrix X               │
  │  Step 2: Rank truncation (threshold τ)          │
  │  Step 3: Reduced DMD operator Ã                 │
  │  Step 4: Eigenvalues → frequencies + amplitudes │
@@ -171,14 +191,15 @@ DMD pipeline, the Python path is required.
 | `fs` | `float` | scalar | $> 0$ | Sampling frequency (Hz) |
 | `n_modes` | `int \| None` | scalar | $\geq 1$ | DMD modes (auto if None) |
 | `rank_threshold` | `float` | scalar | $(0, 1)$ | SVD truncation threshold |
+| `n_delays` | `int \| None` | scalar | $1 \dots T-1$ | Consecutive samples in one snapshot (auto if None) |
 
 ### Output Contract
 
 ```python
 @dataclass
 class FrequencyResult:
-    frequencies: NDArray     # (r,), sorted by amplitude (descending)
-    amplitudes: NDArray      # (r,), |λ_k|
+    frequencies: NDArray     # (r,), both modes of an oscillation, order of amplitudes
+    amplitudes: NDArray      # (r,), |λ_k| (growth in one sample), descending
     layer_assignment: list[int]  # (n_ch,), channel → mode index
 ```
 
@@ -186,18 +207,18 @@ class FrequencyResult:
 
 ## 4. Features
 
-- **SVD-based exact DMD** — numerically stable, handles rank-deficient
-  data
+- **SVD-based DMD of delayed copies** — finds a sine in a single channel,
+  handles rank-deficient data
 - **Automatic rank selection** — from singular value threshold
 - **Frequency + amplitude extraction** — from DMD eigenvalues
 - **Channel-to-mode assignment** — maps multichannel data to SCPN
   layers via Hilbert-based per-channel frequency
-- **Amplitude-sorted output** — dominant modes first
+- **Sorted output** — the most sustained modes first
 - **Configurable rank threshold** — trades off noise rejection vs.
   mode discovery
-- **Rust engine for single-channel** — autocorrelation-based frequency
-  detection (different algorithm, no Python FFI binding)
-- **Minimum data check** — requires $T \geq 3$
+- **Rust function** — autocorrelation-based frequency of every channel
+  (different algorithm, not called by the Python function)
+- **Minimum data check** — requires $T \geq 4$
 
 ---
 
@@ -219,10 +240,9 @@ data = np.array([
 ])
 
 result = identify_frequencies(data, fs)
-print(f"Frequencies: {result.frequencies[:5].round(1)}")
-print(f"Amplitudes: {result.amplitudes[:5].round(3)}")
-print(f"Layer assignment: {result.layer_assignment}")
-# Channel 0 and 1 → same mode (10 Hz), Channel 2 → 25 Hz mode
+print(f"Frequencies: {result.frequencies.round(1)}")
+print(f"Amplitudes: {result.amplitudes.round(3)}")
+print(result.frequencies[result.layer_assignment].round(1))  # [10. 10. 25.]
 ```
 
 ### With Noisy Data
@@ -237,8 +257,8 @@ t = np.arange(2000) / fs
 signal = np.sin(2 * np.pi * 10 * t) + 0.5 * rng.normal(0, 1, len(t))
 data = np.stack([signal, signal + rng.normal(0, 0.3, len(t))])
 
-result = identify_frequencies(data, fs, rank_threshold=0.05)
-print(f"Dominant freq: {result.frequencies[0]:.1f} Hz")
+result = identify_frequencies(data, fs, n_modes=2)
+print(f"Dominant freq: {result.frequencies[0]:.1f} Hz")  # 10.0 Hz
 ```
 
 ### Map to SCPN Oscillators
@@ -285,7 +305,7 @@ for ch in range(2):
     hilbert_result = extract_phases(data[ch], fs)
     print(f"Ch {ch} FFT dominant: {hilbert_result.dominant_freq:.1f} Hz")
 
-print(f"DMD modes: {dmd_result.frequencies[:3].round(1)}")
+print(f"DMD modes: {dmd_result.frequencies.round(1)}")  # 10 Hz and 40 Hz, twice each
 ```
 
 ---
@@ -301,7 +321,7 @@ print(f"DMD modes: {dmd_result.frequencies[:3].round(1)}")
 ```python
 @dataclass
 class FrequencyResult:
-    frequencies: NDArray     # DMD frequencies (Hz), sorted by amplitude
+    frequencies: NDArray     # DMD frequencies (Hz), order of the amplitudes
     amplitudes: NDArray      # |λ_k|, sorted descending
     layer_assignment: list[int]  # channel → nearest mode index
 ```
@@ -309,82 +329,78 @@ class FrequencyResult:
 ### DMD Algorithm Steps
 
 ```python
-# 1. Form data matrices
-X = data[:, :-1]      # (n_ch, T-1)
-Xp = data[:, 1:]      # (n_ch, T-1)
+# 1. Stack d delayed copies of the centred and scaled channels
+snapshots = T - d + 1
+states = np.vstack([channels[:, lag : lag + snapshots] for lag in range(d)])
+X = states[:, :-1]    # (n_ch·d, T-d)
+Xp = states[:, 1:]    # (n_ch·d, T-d)
 
 # 2. SVD and truncation
 U, S, Vt = np.linalg.svd(X, full_matrices=False)
-r = np.sum(S > rank_threshold * S[0])
+r = min(np.sum(S > rank_threshold * S[0]), 2 * n_ch)
 U_r, S_r, Vt_r = U[:,:r], S[:r], Vt[:r,:]
 
 # 3. Reduced DMD operator
 A_tilde = U_r.conj().T @ Xp @ Vt_r.conj().T @ np.diag(1/S_r)
 
 # 4. Eigenvalues → frequencies
-evals, _ = np.linalg.eig(A_tilde)
-freqs = np.abs(np.log(evals).imag / (2 * np.pi * dt))
+evals = np.linalg.eigvals(A_tilde)
+freqs = np.abs(np.angle(evals)) * fs / (2 * np.pi)
 amps = np.abs(evals)
 ```
 
 ### Rust Engine Function (Different Algorithm)
 
 ```rust
-// Autocorrelation-based frequency detection (single-channel)
-pub fn autocorrelation_frequencies(
-    signal: &[f64], fs: f64,
+// Dominant frequency of every channel from its autocorrelation
+pub fn identify_frequencies(
+    data: &[f64], n_ch: usize, n_samples: usize, fs: f64,
 ) -> Vec<f64>
 ```
 
-This is a lightweight alternative that finds peaks in the
-autocorrelation function. It does not support multichannel data
-or spatial mode extraction. No Python FFI binding is provided
-due to the interface mismatch.
+It takes the lag of the first peak of the autocorrelation after its first zero
+crossing. The lag is a whole number of samples, so the resolution is coarse for
+frequencies close to the sampling rate. It gives no modes and no channel
+assignment.
 
 ---
 
 ## 7. Performance Benchmarks
 
-Measured on Intel Core i5-11600K @ 3.90 GHz, 32 GB DDR4-2400.
-Python (numpy SVD + eigendecomposition) only.
+Measured on 2026-12-23 on an Intel Core i5-11600K with one BLAS thread, median of
+seven runs on white noise, default number of delays.
 
 | n_channels × T | Python (ms) |
 |-----------------|-------------|
-| 4 × 100 | 0.423 |
-| 8 × 500 | 0.703 |
-| 16 × 1000 | 2.1 |
-| 32 × 2000 | 8.5 |
+| 4 × 100 | 2.6 |
+| 8 × 500 | 23 |
+| 16 × 1000 | 46 |
+| 32 × 2000 | 84 |
 
 ### Scaling Analysis
 
-The cost is dominated by:
+The snapshots form a matrix of $m \times (T-d)$ values with $m = n\,d$, which is
+about 256 rows for up to 256 channels. The cost is dominated by:
 
-1. SVD of $X$ (n_ch × T): $O(\min(n_{\text{ch}}^2 T, n_{\text{ch}} T^2))$
-2. Eigendecomposition of $\tilde{A}$ (r × r): $O(r^3)$
-3. Per-channel Hilbert extraction: $O(n_{\text{ch}} \cdot T \log T)$
+1. SVD of $X$: $O(\min(m^2 T, m T^2))$
+2. Eigenvalues of $\tilde{A}$ (r × r): $O(r^3)$
+3. Per-channel Hilbert extraction: $O(n \cdot T \log T)$
 
-A historical local run for $n_{\text{ch}} = 16$, $T = 1000$ recorded about
-2 ms. Treat that number as dated algorithm-level regression context; it does
-not include ingestion, scheduling, downstream control, jitter, or worst-case
-execution time and therefore establishes no real-time budget.
+A smaller `n_delays` is faster and less exact in noise. The figures describe the
+algorithm on one machine and are no real-time budget.
 
 ### Memory Usage
 
-- Data matrices $X, X'$: $2 \times n_{\text{ch}} \times T$ floats
-- SVD workspace: $O(n_{\text{ch}} \times T)$
+- Data matrices $X, X'$: $2 \times m \times (T-d)$ floats
+- SVD workspace: $O(m \times T)$
 - Reduced operator: $r \times r$ complex matrix
-- Total for 16 × 1000: ~256 KB
+- Data matrices for 16 × 1000 ($d = 16$): 2 × 256 × 984 floats, about 4 MB
 
-### Test Coverage
+### Tests
 
-- **Rust tests:** 6 (freq_id module in spo-engine)
-  - Autocorrelation basic, empty input, constant signal,
-    multi-frequency detection, Nyquist boundary, determinism
-- **Python tests:** 9 (`tests/test_freq_id.py`)
-  - Single frequency detection, multi-frequency, noisy data,
-    rank threshold effect, layer assignment, edge cases,
-    pipeline wiring with phase_extract
-- **Source lines:** 177 (Rust) + 93 (Python) = 270 total
+`tests/test_freq_id.py` checks the identified values for sines with and without
+noise, offsets, units and a decaying oscillation. `tests/test_autotune_freq_id.py`
+and `tests/test_freq_id_measurement_inputs.py` check the refusals.
 
 ---
 

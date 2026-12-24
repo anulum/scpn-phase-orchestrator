@@ -193,6 +193,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
   header.
 
+### Fixed — 2026-12-23 — a sine in one channel has a frequency
+
+- `autotune.identify_frequencies` returned 0 Hz for channels that each hold one sine, because one sample of a channel does
+  not show the state of an oscillation. It now uses delayed copies of the channels. Three sines of 9, 10 and 11 Hz in
+  noise of half their amplitude are found with an error of at most 0.02 Hz in twenty runs.
+- Offsets and units of the channels no longer decide which modes are kept. `n_delays` sets the number of samples in one
+  state. Without `n_modes` at most two modes, which is one oscillation, are kept for each channel.
+- The function takes longer: 46 ms instead of about 2 ms for 16 channels of 1000 samples.
+
 ### Fixed — 2026-12-23 — the examples of the documentation run
 
 - 48 calls and imports in 17 pages named functions, methods or arguments that the package does not have, among them the
