@@ -1,9 +1,7 @@
 {
   "description": "mypy --strict error ceilings (files), '# type: ignore' comment ceilings (ignores) and typing.cast call ceilings (casts) per tests/ file; maintained by tools/tests_typing_ratchet.py. Absent files must have none; ceilings may only fall.",
-  "total": 1,
-  "files": {
-    "tests/test_fmi_cosimulation.py": 1
-  },
+  "total": 0,
+  "files": {},
   "ignore_total": 0,
   "ignores": {},
   "cast_total": 257,

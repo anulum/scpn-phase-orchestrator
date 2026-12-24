@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push hook with `SPO_PREPUSH_FULL=1` ended before its secret scan and its lint. Both now run in every push.
 - The push hook finds the Python of a virtual environment on Windows too. It used to start whatever `python3` was there.
 
+### Changed — 2026-12-23 — development dependencies
+
+- The `dev` extra and `requirements-dev.txt` name `defusedxml`, which tests import, and add `types-defusedxml`. The type
+  check of the tests now has no open finding, and its baseline is empty.
+- `types-jsonschema`, `types-protobuf` and `types-pyyaml` move to their stubs of 2026-12-23, jsonpointer 3.12 → 3.13,
+  tomlrt 2.3.7 → 2.4.0, thiserror 2.0.21 → 2.0.24 and `@vitejs/plugin-react` 6.3.1 → 6.4.0.
+- Cargo resolves the Rust workspace only to releases that support Rust 1.89, its oldest compiler. `wide` therefore stays
+  at 1.7.1; 1.8.0 needs Rust 1.90.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

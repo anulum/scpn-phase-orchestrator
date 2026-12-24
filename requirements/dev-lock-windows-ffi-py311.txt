@@ -836,7 +836,9 @@ debugpy==1.8.23 \
 defusedxml==0.7.1 \
     --hash=sha256:1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69 \
     --hash=sha256:a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61
-    # via nbconvert
+    # via
+    #   scpn-phase-orchestrator (pyproject.toml)
+    #   nbconvert
 deprecated==1.3.1 \
     --hash=sha256:597bfef186b6f60181535a29fbe44865ce137a5079f295b479886c82729d5f3f \
     --hash=sha256:b1b50e0ff0c1fddaa5708a2c6b0a6588bb09b892825ab2b214ac9ea9d92a5223
@@ -1520,9 +1522,9 @@ json5==0.17.3 \
     --hash=sha256:2c8b22a893c35cd6a3c5ccbf1dd1c7d02c25dc1b5897fea658f9bf08c2e05f9a \
     --hash=sha256:8d0278ad34ebaa9c3af76d9519274811830224a2d1cd5af156dbd067f461b8a4
     # via jupyterlab-server
-jsonpointer==3.12 \
-    --hash=sha256:7a3dcc11b64053eaa9c549e85e413f8d40a075215f793a331bed9182a14251ae \
-    --hash=sha256:89f391335ee2719ae72149e1bf30a4d4c7c5d92f15a3f53faa8d20cc7c6c7f19
+jsonpointer==3.13 \
+    --hash=sha256:55582f38c602adab3fb6866643d5aa60c5744c716f1aec98f943f3d5bccebf20 \
+    --hash=sha256:692647a7b826f64d834c113338178b1f30517ca186f1bc784dbdb69c81d0ad52
     # via jsonschema
 jsonschema==4.26.0 \
     --hash=sha256:0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326 \
@@ -4150,17 +4152,21 @@ twine==7.0.0 \
     --hash=sha256:85cdb29c518efef867360ae4acd4b0dfd61c8654a22fca08e6f8539f05022177 \
     --hash=sha256:b854164df26db268af05f49aa5c0344b10e27a494343ff05b1e0bad3b135f5a7
     # via scpn-phase-orchestrator (pyproject.toml)
-types-jsonschema==4.26.0.20261220 \
-    --hash=sha256:00cf3bb9c38d969e0c467a8679d7f85cc1dd0a1054b6e15ed98aad461ec1cf3e \
-    --hash=sha256:3fd93d54ea2883f3a059b658f5c7e1a4e6d8fd837fbc8e8dd08215061b85390b
+types-defusedxml==0.7.0.20260504 \
+    --hash=sha256:2ab2828a3f97111ba1c16cee273ad4124a831fc9198c41bf8368ff6ea48ad300 \
+    --hash=sha256:a959e3a0a43b93e464bd625d91ec9193a2703ddc10443bdd627792485fae0b10
     # via scpn-phase-orchestrator (pyproject.toml)
-types-protobuf==7.37.0.20261218 \
-    --hash=sha256:9dcb16e91504a1ba8675e98dcb6ffb1f63e0dc763fd573b662efb215f0d0b2e5 \
-    --hash=sha256:cbf9833990e64b7a1127237ca5cdd64042d2abefcd6907e276ae1c24b0d09834
+types-jsonschema==4.26.0.20261223 \
+    --hash=sha256:4e38dfcf2b43f85566371f9be0f7a4c20e34b72bc0d9f07e1d1d255ad7e637ba \
+    --hash=sha256:5bce92265d78c84d883e10af814007c84646e5b22f309a2acf851007c2373aeb
     # via scpn-phase-orchestrator (pyproject.toml)
-types-pyyaml==6.0.12.20261220 \
-    --hash=sha256:3b04312cb013424b07765f8ab386cd26b5e2b7f22026afe2ea74e3992726067e \
-    --hash=sha256:d64bf06d1c034cfbf3c9abebefdb3df3432511e21703a2225322b1d7f973feee
+types-protobuf==7.37.0.20261223 \
+    --hash=sha256:07d61ccf1e2e2ffcb4ae9b1a1062209b84dc74b0596731470a8cd6595f4f3f4d \
+    --hash=sha256:e4d65ce1f6d5aba47c99c62f8ea3c79b39896e4a61ffd53e650f1bb5174f7e7a
+    # via scpn-phase-orchestrator (pyproject.toml)
+types-pyyaml==6.0.12.20261223 \
+    --hash=sha256:44e1b677c9ef8ef5aec744fcba218e7dc44e3d950ada971fdcbe447f617b46be \
+    --hash=sha256:f5aaa733554cdeaa0095d8a4681ac931c11b5966a0f97341f99c94e4a6f4e640
     # via scpn-phase-orchestrator (pyproject.toml)
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \

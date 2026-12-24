@@ -15,7 +15,7 @@ members = [
     "crates/spo-ffi",
     "crates/spo-wasm",
 ]
-resolver = "2"
+resolver = "3"
 
 [workspace.package]
 version = "1.7.0"

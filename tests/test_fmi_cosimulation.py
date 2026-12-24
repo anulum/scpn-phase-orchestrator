@@ -317,7 +317,9 @@ def test_model_description_bytes_equal_elementtree(slave: CoSimulationSlave) -> 
     assert document == _elementtree_model_description(slave)
     root = fromstring(document)
     assert root.attrib["modelName"] == slave.model_name
-    names = [element.attrib["name"] for element in root.find("ModelVariables")]
+    variables = root.find("ModelVariables")
+    assert variables is not None
+    names = [element.attrib["name"] for element in variables]
     assert names == [variable.name for variable in slave.variables]
 
 
