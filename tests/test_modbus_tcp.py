@@ -14,6 +14,7 @@ import asyncio
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.adapters import ModbusAdapter
 from tests.modbus_device import HOST, Device
@@ -38,16 +39,16 @@ def test_registers_are_read_and_written() -> None:
 def test_registers_are_read_inside_a_running_event_loop() -> None:
     """A server calls the adapter from a coroutine; pymodbus 3.17 has its own loop."""
 
-    async def read(port: int) -> list[float]:
+    async def read(port: int) -> NDArray[np.float64]:
         adapter = ModbusAdapter(HOST, port)
         adapter.connect()
         try:
-            return adapter.read_holding_registers(5, count=2).tolist()
+            return adapter.read_holding_registers(5, count=2)
         finally:
             adapter.disconnect()
 
     with Device() as device:
-        assert asyncio.run(read(device.port)) == [4711.0, 7.0]
+        assert asyncio.run(read(device.port)).tolist() == [4711.0, 7.0]
 
 
 def test_refused_read_gives_an_error_and_no_values() -> None:
