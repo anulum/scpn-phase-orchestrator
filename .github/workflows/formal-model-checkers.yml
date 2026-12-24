@@ -126,8 +126,10 @@ jobs:
         env:
           PRISM_VERSION: "4.12"
           PRISM_SHA256: "c3afc1725ab7baf953822b210de8370af72dd7aaabefea751caa82b30105eb32"
-          TLA_TOOLS_VERSION: "1.8.0"
-          TLA_TOOLS_SHA256: "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+          # The files of release 1.8.0 are replaced after every change upstream,
+          # so no digest holds for it. 1.7.4 is the newest release that stays.
+          TLA_TOOLS_VERSION: "1.7.4"
+          TLA_TOOLS_SHA256: "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
         run: |
           checkers="$RUNNER_TEMP/checkers"
           mkdir -p "$checkers/bin"
@@ -141,7 +143,9 @@ jobs:
           tar -xzf "$checkers/$prism.tar.gz" -C "$checkers"
           (cd "$checkers/$prism" && ./install.sh)
           ln -s "$checkers/$prism/bin/prism" "$checkers/bin/prism"
-          printf '#!/bin/sh\nexec java -XX:+UseSerialGC -cp "%s" tlc2.TLC "$@"\n' \
+          # TLC unpacks its modules under fixed names into Java's temporary folder
+          # and deletes them at its end. Runs at the same time need one folder each.
+          printf '#!/bin/sh\nexec java -XX:+UseSerialGC -Djava.io.tmpdir=. -cp "%s" tlc2.TLC "$@"\n' \
             "$checkers/tla2tools.jar" > "$checkers/bin/tlc"
           chmod +x "$checkers/bin/tlc"
           echo "$checkers/bin" >> "$GITHUB_PATH"

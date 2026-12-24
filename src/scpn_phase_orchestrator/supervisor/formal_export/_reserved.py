@@ -9,8 +9,8 @@
 """Names that an exported place, metric, rule or transition must not take.
 
 The PRISM and TLA+ words are the keyword tables of the parsers in PRISM 4.12
-and TLA+ tools 1.8.0. ``R``, the usual metric of a protocol guard, is one of
-them in PRISM.
+and TLA+ tools 1.7.4; those of 1.8.0 are the same. ``R``, the usual metric of a
+protocol guard, is one of them in PRISM.
 """
 
 from __future__ import annotations

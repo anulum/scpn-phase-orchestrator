@@ -8,7 +8,7 @@
 
 """What ``tools/formal_export_checker_ci.py`` expects and how it reads an answer.
 
-The answers below are lines that PRISM 4.12 and TLC of TLA+ tools 1.8.0 wrote
+The answers below are lines that PRISM 4.12 and TLC of TLA+ tools 1.7.4 wrote
 for exported models.
 """
 

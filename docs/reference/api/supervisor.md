@@ -955,7 +955,9 @@ spo formal-export my_domain/binding_spec.yaml --export package \
 
 Without the values each command lists its `unbound_constants` and cannot run
 yet. The executable `tlc` stands for a script on the path that starts TLC:
-`exec java -cp tla2tools.jar tlc2.TLC "$@"`. The
+`exec java -Djava.io.tmpdir=. -cp tla2tools.jar tlc2.TLC "$@"`. TLC 1.7.4 unpacks
+its modules into Java's temporary folder and deletes them at its end, so two runs
+at the same time need different working directories. The
 package API also accepts reviewed Promela and SMT-LIB text artefacts through
 `FormalTextArtifact`, linking them to non-executing SPIN and Z3
 command/readiness manifests under the same hash and disabled-execution

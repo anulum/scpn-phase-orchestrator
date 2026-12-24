@@ -241,7 +241,8 @@ guarantee.
 
 - PRISM 4.12 and TLC of the TLA+ tools 1.8.0 refused the exported models of protocol nets, and TLC those of all shipped
   policies. They now read them and find the number of states that the runtime reaches. The CI job `prism-tlc-exports`
-  checks this for protocol nets and for every shipped policy with rules.
+  checks this with PRISM 4.12 and TLA+ tools 1.7.4 for protocol nets and for every shipped policy with rules. The files
+  of release 1.8.0 are replaced upstream after every change, so CI cannot pin them.
 - `spo formal-export --export package` has the new options `--metric NAME=VALUE`, `--regime NAME` and
   `--artefact-dir DIR`. With them it writes the files and the complete commands for PRISM, TLC and Z3.
 - Incompatible: the TLC command starts `tlc` instead of `tlc2.TLC`, which is a Java class and no program. Write
