@@ -30,6 +30,9 @@ func modTwoPi(x float64) float64 {
 	if v < 0 {
 		v += twoPiSplit
 	}
+	if v >= twoPiSplit || v == 0 {
+		v = 0
+	}
 	return v
 }
 

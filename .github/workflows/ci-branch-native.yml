@@ -429,6 +429,7 @@ jobs:
                   'tests/test_itpc_fallback_paths.py',
                   'tests/test_inertial_backends.py',
                   'tests/test_geometric_backends.py',
+                  'tests/test_phase_upper_end.py',
                   'tests/test_envelope_backends.py',
                   'tests/test_envelope_public_backend_output_contracts.py',
                   'tests/test_envelope_real_runtime.py',

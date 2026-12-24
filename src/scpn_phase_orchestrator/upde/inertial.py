@@ -43,6 +43,7 @@ from scpn_phase_orchestrator.upde._inertial_validation import (
     _is_numeric_string_alias,
 )
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 FloatArray = NDArray[np.float64]
 
@@ -292,7 +293,7 @@ def _python_step(
     k2t, k2o = deriv(theta + 0.5 * dt * k1t, omega_dot + 0.5 * dt * k1o)
     k3t, k3o = deriv(theta + 0.5 * dt * k2t, omega_dot + 0.5 * dt * k2o)
     k4t, k4o = deriv(theta + dt * k3t, omega_dot + dt * k3o)
-    new_theta = (theta + (dt / 6.0) * (k1t + 2 * k2t + 2 * k3t + k4t)) % TWO_PI
+    new_theta = wrap_phases(theta + (dt / 6.0) * (k1t + 2 * k2t + 2 * k3t + k4t))
     new_omega = omega_dot + (dt / 6.0) * (k1o + 2 * k2o + 2 * k3o + k4o)
     return new_theta, new_omega
 

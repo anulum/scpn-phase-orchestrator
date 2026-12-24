@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
-from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 FloatArray: TypeAlias = NDArray[np.float64]
 IntArray: TypeAlias = NDArray[np.int64]
@@ -135,7 +135,7 @@ def validate_unit_interval_output(value: object, *, name: str) -> float:
 def validate_mean_phase_output(psi: object) -> float:
     """Validate and canonicalise a finite backend mean phase."""
     psi_value = _finite_scalar(psi, name="mean phase")
-    return float(psi_value % TWO_PI)
+    return wrap_phase(psi_value)
 
 
 def validate_order_parameter_output(r: object, psi: object) -> tuple[float, float]:

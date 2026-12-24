@@ -22,6 +22,7 @@ pub mod lif_ensemble;
 pub mod merge_window;
 pub mod order_params;
 pub mod pac;
+mod phase_wrap;
 pub mod plasticity;
 pub mod simplicial;
 pub mod sparse_upde;

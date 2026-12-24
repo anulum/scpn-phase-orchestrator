@@ -383,6 +383,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `last_dt` is never longer than `dt`.
 - To repeat an earlier adaptive run, use a larger `dt`; the time that the old steps covered was not recorded.
 
+### Fixed — 2026-12-23 — a phase a rounding error below zero is zero
+
+- `SwarmalatorEngine` refused runs that start with agents and phases evenly spread on a ring, at 14 of the 39 sizes from
+  2 to 40 in Python, 15 in Rust and 17 in Go: a phase that ends a rounding error below zero became `2*pi`, which its own
+  check refuses. `SplittingEngine` and `SimplicialEngine` refused such a phase too.
+- The Python paths of `TorusEngine`, `StuartLandauEngine` and `compute_order_parameter` returned `2*pi` for it, and so
+  did the JAX Stuart-Landau step.
+- These engines and `HypergraphEngine` and `InertialKuramotoEngine` now return positive zero in Python, Rust, Go, Julia
+  and Mojo, as the dense, sparse, sheaf and delayed engines already did. Other phases do not change.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

@@ -38,6 +38,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 __all__ = [
     "PredictionModel",
@@ -209,8 +210,7 @@ class PredictionModel:
         dt = _validate_positive_float("dt", dt)
         diff = phases[np.newaxis, :] - phases[:, np.newaxis]
         coupling_pred = np.sum(self._W * np.sin(diff), axis=1)
-        predicted: FloatArray = (phases + dt * (omegas + coupling_pred)) % TWO_PI
-        return predicted
+        return wrap_phases(phases + dt * (omegas + coupling_pred))
 
     def update(
         self, phases: FloatArray, omegas: FloatArray, dt: float
@@ -447,7 +447,7 @@ class VariationalPredictor:
         self._omegas = omegas
 
         # Forward model: f(mu) = mu + dt * omega (simplest generative model)
-        predicted = (self._mu + dt * omegas) % TWO_PI
+        predicted = wrap_phases(self._mu + dt * omegas)
 
         # Prediction error wrapped to [-pi, pi]
         error = phases - predicted
@@ -464,9 +464,7 @@ class VariationalPredictor:
         # Gradient descent on F w.r.t. mu:
         # dF/dmu = -precision * error  (since F ~ precision * error^2 / 2)
         # mu_new = mu - lr * dF/dmu = mu + lr * precision * error
-        self._mu = np.asarray(
-            (self._mu + self._lr * self._precision * error) % TWO_PI, dtype=np.float64
-        )
+        self._mu = wrap_phases(self._mu + self._lr * self._precision * error)
 
         # Update precision from error variance (online).
         # Precision = 1/variance. Use EMA of squared error as variance estimate.

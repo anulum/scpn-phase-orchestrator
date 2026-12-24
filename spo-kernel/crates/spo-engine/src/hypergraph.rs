@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Hypergraph coupling
 
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
-use std::f64::consts::TAU;
 
 /// Weighted k-body oscillator interaction.
 pub struct Hyperedge {
@@ -70,7 +70,7 @@ impl HypergraphStepper {
         self.validate_inputs(phases, omegas, edges, knm, alpha, zeta, psi)?;
         self.compute_derivative(phases, omegas, edges, knm, alpha, zeta, psi);
         for i in 0..self.n {
-            phases[i] = (phases[i] + self.dt * self.deriv_buf[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
         }
         Ok(())
     }
@@ -94,7 +94,7 @@ impl HypergraphStepper {
         for _ in 0..n_steps {
             self.compute_derivative(phases, omegas, edges, knm, alpha, zeta, psi);
             for i in 0..self.n {
-                phases[i] = (phases[i] + self.dt * self.deriv_buf[i]).rem_euclid(TAU);
+                phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
             }
         }
         Ok(())
@@ -270,6 +270,7 @@ pub fn order_parameter(phases: &[f64]) -> f64 {
 #[cfg(test)]
 mod hypergraph_run_tests {
     use super::*;
+    use std::f64::consts::TAU;
 
     #[test]
     fn hypergraph_run_zero_steps_returns_initial_phases() {

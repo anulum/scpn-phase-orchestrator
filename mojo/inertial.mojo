@@ -110,6 +110,8 @@ def inertial_step(
         var v = raw - Float64(Int(raw / two_pi)) * two_pi
         if v < 0.0:
             v += two_pi
+        if v >= two_pi or v == 0.0:
+            v = 0.0
         new_theta[i] = v
         new_omega_dot[i] = omega_dot[i] + dt6 * (
             k1o[i] + 2.0 * k2o[i] + 2.0 * k3o[i] + k4o[i]

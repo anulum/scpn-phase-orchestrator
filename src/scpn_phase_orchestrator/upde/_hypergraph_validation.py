@@ -16,6 +16,7 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde._validation_common import (
     contains_boolean_alias,
 )
@@ -254,4 +255,4 @@ def validate_hypergraph_output(value: Any, *, n: int) -> FloatArray:
         raise ValueError(f"hypergraph backend output must have length {n}")
     if np.any(out < -1e-12) or np.any(out >= TWO_PI + 1e-12):
         raise ValueError("hypergraph backend output phases must be in [0, 2*pi)")
-    return np.mod(out, TWO_PI)
+    return wrap_phases(out)

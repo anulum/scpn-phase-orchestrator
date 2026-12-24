@@ -35,7 +35,6 @@ from typing import TypeAlias, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.coupling.spatial_modulator import (
     SpatialCouplingModulator,
 )
@@ -43,6 +42,7 @@ from scpn_phase_orchestrator.upde import (
     _swarmalator_validation,
 )
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde._swarmalator_validation import (
     _contains_numeric_string_alias,
     _is_numeric_string_alias,
@@ -311,8 +311,8 @@ def _python_step(
         )
         new_pos[i] = pos[i] + dt * vel
         dth = omegas[i] + k * float(np.mean(sin_diff * phase_distance_weights[i]))
-        new_phases[i] = (phases[i] + dt * dth) % TWO_PI
-    return new_pos, new_phases
+        new_phases[i] = phases[i] + dt * dth
+    return new_pos, wrap_phases(new_phases)
 
 
 class SwarmalatorEngine:

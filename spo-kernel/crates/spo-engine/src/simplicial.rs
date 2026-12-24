@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Simplicial coupling
 
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
-use std::f64::consts::TAU;
 
 /// Kuramoto stepper with pairwise and all-to-all triadic coupling terms.
 pub struct SimplicialStepper {
@@ -93,7 +93,7 @@ impl SimplicialStepper {
         let alpha_zero = alpha.iter().all(|&a| a == 0.0);
         self.compute_derivative(phases, omegas, knm, alpha, zeta, psi, sigma2, alpha_zero);
         for i in 0..self.n {
-            phases[i] = (phases[i] + self.dt * self.deriv_buf[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
         }
         Ok(())
     }
@@ -118,7 +118,7 @@ impl SimplicialStepper {
         for _ in 0..n_steps {
             self.compute_derivative(phases, omegas, knm, alpha, zeta, psi, sigma2, alpha_zero);
             for i in 0..self.n {
-                phases[i] = (phases[i] + self.dt * self.deriv_buf[i]).rem_euclid(TAU);
+                phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
             }
         }
         Ok(())
@@ -240,6 +240,7 @@ pub fn simplicial_run(
 #[cfg(test)]
 mod simplicial_run_tests {
     use super::*;
+    use std::f64::consts::TAU;
 
     #[test]
     fn simplicial_run_zero_steps_returns_initial_phases() {

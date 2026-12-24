@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.upde._hypergraph_validation import (
     validate_hypergraph_inputs,
     validate_hypergraph_output,
 )
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 from .._mojo_runtime import require_mojo_executable, run_mojo_executable
 
@@ -88,7 +89,7 @@ def hypergraph_run_mojo(
         n_steps,
     )
     if steps_i == 0:
-        return np.mod(p, TWO_PI)
+        return wrap_phases(p)
     exe = _ensure_exe()
     tokens: list[str] = [
         "HGRUN",

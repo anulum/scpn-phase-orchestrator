@@ -52,6 +52,7 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 __all__ = [
     "ACTIVE_BACKEND",
@@ -451,7 +452,7 @@ def _rk4_coupling(
     """Advance the coupling half-step one RK4 step."""
     k1 = _coupling_deriv(p, knm, alpha, zeta, psi, alpha_zero)
     k2 = _coupling_deriv(
-        (p + 0.5 * dt * k1) % TWO_PI,
+        wrap_phases(p + 0.5 * dt * k1),
         knm,
         alpha,
         zeta,
@@ -459,7 +460,7 @@ def _rk4_coupling(
         alpha_zero,
     )
     k3 = _coupling_deriv(
-        (p + 0.5 * dt * k2) % TWO_PI,
+        wrap_phases(p + 0.5 * dt * k2),
         knm,
         alpha,
         zeta,
@@ -467,14 +468,14 @@ def _rk4_coupling(
         alpha_zero,
     )
     k4 = _coupling_deriv(
-        (p + dt * k3) % TWO_PI,
+        wrap_phases(p + dt * k3),
         knm,
         alpha,
         zeta,
         psi,
         alpha_zero,
     )
-    return (p + (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)) % TWO_PI
+    return wrap_phases(p + (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4))
 
 
 def _python_run(
@@ -501,9 +502,9 @@ def _python_run(
     alpha_zero = bool(np.all(alpha == 0.0))
     half_dt = 0.5 * dt
     for _ in range(n_steps):
-        p = (p + half_dt * om) % TWO_PI
+        p = wrap_phases(p + half_dt * om)
         p = _rk4_coupling(p, knm, alpha, zeta, psi, dt, alpha_zero)
-        p = (p + half_dt * om) % TWO_PI
+        p = wrap_phases(p + half_dt * om)
     return p
 
 

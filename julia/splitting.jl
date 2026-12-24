@@ -29,6 +29,12 @@ export splitting_run
 
 const TWO_PI = 2.0 * pi
 
+"""Return the phase in `[0, TWO_PI)`; a rounded upper end becomes zero."""
+function wrap_phase(phase::Float64)::Float64
+    wrapped = mod(phase, TWO_PI)
+    return wrapped >= TWO_PI || wrapped == 0.0 ? 0.0 : wrapped
+end
+
 
 function _compute_coupling_deriv!(
     theta::AbstractVector{Float64},
@@ -91,24 +97,23 @@ function _rk4_coupling!(
     _compute_coupling_deriv!(p, knm_flat, alpha_flat, n, zeta, psi,
                              alpha_zero, k1)
     @inbounds for i in 1:n
-        tmp[i] = mod(p[i] + 0.5 * dt * k1[i], TWO_PI)
+        tmp[i] = wrap_phase(p[i] + 0.5 * dt * k1[i])
     end
     _compute_coupling_deriv!(tmp, knm_flat, alpha_flat, n, zeta, psi,
                              alpha_zero, k2)
     @inbounds for i in 1:n
-        tmp[i] = mod(p[i] + 0.5 * dt * k2[i], TWO_PI)
+        tmp[i] = wrap_phase(p[i] + 0.5 * dt * k2[i])
     end
     _compute_coupling_deriv!(tmp, knm_flat, alpha_flat, n, zeta, psi,
                              alpha_zero, k3)
     @inbounds for i in 1:n
-        tmp[i] = mod(p[i] + dt * k3[i], TWO_PI)
+        tmp[i] = wrap_phase(p[i] + dt * k3[i])
     end
     _compute_coupling_deriv!(tmp, knm_flat, alpha_flat, n, zeta, psi,
                              alpha_zero, k4)
     dt6 = dt / 6.0
     @inbounds for i in 1:n
-        p[i] = mod(p[i] + dt6 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]),
-                   TWO_PI)
+        p[i] = wrap_phase(p[i] + dt6 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]))
     end
     return nothing
 end
@@ -134,12 +139,12 @@ function splitting_run(
     half_dt = 0.5 * dt
     for _ in 1:n_steps
         @inbounds for i in 1:n
-            p[i] = mod(p[i] + half_dt * omegas[i], TWO_PI)
+            p[i] = wrap_phase(p[i] + half_dt * omegas[i])
         end
         _rk4_coupling!(p, knm_flat, alpha_flat, n, zeta, psi, dt,
                        alpha_zero)
         @inbounds for i in 1:n
-            p[i] = mod(p[i] + half_dt * omegas[i], TWO_PI)
+            p[i] = wrap_phase(p[i] + half_dt * omegas[i])
         end
     end
     return p

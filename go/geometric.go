@@ -98,6 +98,9 @@ func torusRun(
 		if v < 0 {
 			v += twoPiGeom
 		}
+		if v >= twoPiGeom || v == 0 {
+			v = 0
+		}
 		out[i] = v
 	}
 }

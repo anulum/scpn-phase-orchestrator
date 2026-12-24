@@ -64,6 +64,9 @@ func swarmalatorStep(
 		if v < 0 {
 			v += twoPiSwarm
 		}
+		if v >= twoPiSwarm || v == 0 {
+			v = 0
+		}
 		newPhases[i] = v
 	}
 }

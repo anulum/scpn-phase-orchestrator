@@ -27,7 +27,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import i0, i1
 
-from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
 
 if TYPE_CHECKING:
@@ -220,8 +220,7 @@ class StochasticInjector:
         if self._D == 0.0:
             return phases
         noise = self._rng.standard_normal(len(phases))
-        result: FloatArray = (phases + np.sqrt(2.0 * self._D * dt) * noise) % TWO_PI
-        return result
+        return wrap_phases(phases + np.sqrt(2.0 * self._D * dt) * noise)
 
 
 def _self_consistency_R(K: float, D: float) -> float:

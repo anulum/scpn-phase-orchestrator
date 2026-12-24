@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.upde._geometric_validation import (
     validate_torus_inputs,
     validate_torus_output,
 )
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 from .._mojo_runtime import require_mojo_executable, run_mojo_executable
 
@@ -79,7 +80,7 @@ def torus_run_mojo(
         n_steps,
     )
     if n_steps_i == 0:
-        return p % TWO_PI
+        return wrap_phases(p)
     exe = _ensure_exe()
     tokens: list[str] = [
         "TORUS",

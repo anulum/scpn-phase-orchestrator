@@ -25,8 +25,8 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.upde._adaptive_step import cover_interval
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase, wrap_phases
 
 __all__ = ["StuartLandauEngine"]
 
@@ -353,7 +353,7 @@ class StuartLandauEngine:
             finite_message="state contains NaN or Inf",
         )
         z = np.mean(state[n:] * np.exp(1j * state[:n]))
-        return float(np.abs(z)), float(np.angle(z) % TWO_PI)
+        return float(np.abs(z)), wrap_phase(float(np.angle(z)))
 
     def compute_mean_amplitude(self, state: FloatArray) -> float:
         """Mean amplitude across all oscillators.
@@ -480,7 +480,7 @@ class StuartLandauEngine:
     def _post_step(self, state: FloatArray) -> FloatArray:
         """Apply post-step normalisation to the Stuart-Landau state."""
         n = self._n
-        state[:n] %= TWO_PI  # Phase on S¹
+        state[:n] = wrap_phases(state[:n])  # Phase on S¹
         np.maximum(state[n:], 0.0, out=state[n:])  # r >= 0 (physical amplitude)
         return state
 

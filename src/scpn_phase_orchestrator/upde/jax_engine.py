@@ -177,6 +177,7 @@ def _build_jax_step() -> tuple[KuramotoStep, KuramotoStep]:
 
 def _build_jax_sl_step() -> StuartLandauStep:
     """Build JIT-compiled Stuart-Landau step function."""
+    from scpn_phase_orchestrator.upde._jax_phase_wrap import wrap_phases
 
     @jit
     def _sl_rk4(
@@ -212,7 +213,7 @@ def _build_jax_sl_step() -> StuartLandauStep:
         k3 = deriv(state + 0.5 * dt * k2)
         k4 = deriv(state + dt * k3)
         new_state = state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-        new_theta = new_state[:n] % (2.0 * jnp.pi)
+        new_theta = wrap_phases(new_state[:n])
         new_r = jnp.maximum(new_state[n:], 0.0)
         return jnp.concatenate([new_theta, new_r])
 
@@ -388,8 +389,9 @@ class JaxStuartLandauEngine:
 
         Notes
         -----
-        This existing model retains its own phase and amplitude equations;
-        it uses neither the Kuramoto projection nor its output admission guard.
+        This existing model retains its own phase and amplitude equations.
+        Its phases use the Kuramoto projection onto ``[0, 2*pi)``; its output
+        does not pass the Kuramoto admission guard.
         """
         state = _validate_array(state, name="state", shape=(2 * self._n,))
         omegas = _validate_array(omegas, name="omegas", shape=(self._n,))

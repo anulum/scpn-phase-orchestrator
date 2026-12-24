@@ -8,6 +8,7 @@
 
 use crate::adaptive_step::{worst_ratio, IntervalControl, Verdict};
 use crate::dp_tableau as dp;
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, Method, SpoError, SpoResult};
 
@@ -712,7 +713,7 @@ fn compute_derivative(
 
 fn post_step(n: usize, state: &mut [f64]) {
     for p in state[..n].iter_mut() {
-        *p = p.rem_euclid(std::f64::consts::TAU);
+        *p = wrap_phase(*p);
     }
     for a in state[n..].iter_mut() {
         if *a < 0.0 {

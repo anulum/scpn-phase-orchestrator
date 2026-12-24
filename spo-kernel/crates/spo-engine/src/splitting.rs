@@ -6,8 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Strang splitting integrator (Sequential Fixed)
 
+use crate::phase_wrap::wrap_phase;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
-use std::f64::consts::TAU;
 
 /// Strang-split Kuramoto stepper with RK4 coupling substep.
 pub struct SplittingStepper {
@@ -100,11 +100,11 @@ impl SplittingStepper {
         let alpha_zero = alpha.iter().all(|&a| a == 0.0);
 
         for i in 0..n {
-            phases[i] = (phases[i] + half_dt * omegas[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
         }
         self.rk4_coupling(phases, knm, alpha, zeta, psi, dt, alpha_zero);
         for i in 0..n {
-            phases[i] = (phases[i] + half_dt * omegas[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
         }
         Ok(())
     }
@@ -145,11 +145,11 @@ impl SplittingStepper {
         let dt = self.dt;
         let half_dt = 0.5 * dt;
         for i in 0..n {
-            phases[i] = (phases[i] + half_dt * omegas[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
         }
         self.rk4_coupling(phases, knm, alpha, zeta, psi, dt, alpha_zero);
         for i in 0..n {
-            phases[i] = (phases[i] + half_dt * omegas[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
         }
         Ok(())
     }
@@ -183,7 +183,7 @@ impl SplittingStepper {
             &mut self.k1,
         );
         for i in 0..n {
-            self.tmp_p[i] = (p[i] + 0.5 * dt * self.k1[i]).rem_euclid(TAU);
+            self.tmp_p[i] = wrap_phase(p[i] + 0.5 * dt * self.k1[i]);
         }
         compute_coupling_deriv(
             n,
@@ -198,7 +198,7 @@ impl SplittingStepper {
             &mut self.k2,
         );
         for i in 0..n {
-            self.tmp_p[i] = (p[i] + 0.5 * dt * self.k2[i]).rem_euclid(TAU);
+            self.tmp_p[i] = wrap_phase(p[i] + 0.5 * dt * self.k2[i]);
         }
         compute_coupling_deriv(
             n,
@@ -213,7 +213,7 @@ impl SplittingStepper {
             &mut self.k3,
         );
         for i in 0..n {
-            self.tmp_p[i] = (p[i] + dt * self.k3[i]).rem_euclid(TAU);
+            self.tmp_p[i] = wrap_phase(p[i] + dt * self.k3[i]);
         }
         compute_coupling_deriv(
             n,
@@ -229,8 +229,9 @@ impl SplittingStepper {
         );
         let dt6 = dt / 6.0;
         for i in 0..n {
-            p[i] = (p[i] + dt6 * (self.k1[i] + 2.0 * self.k2[i] + 2.0 * self.k3[i] + self.k4[i]))
-                .rem_euclid(TAU);
+            p[i] = wrap_phase(
+                p[i] + dt6 * (self.k1[i] + 2.0 * self.k2[i] + 2.0 * self.k3[i] + self.k4[i]),
+            );
         }
     }
 }
@@ -308,6 +309,7 @@ pub fn splitting_run(
 #[cfg(test)]
 mod splitting_run_tests {
     use super::*;
+    use std::f64::consts::TAU;
 
     #[test]
     fn splitting_run_zero_steps_returns_initial_phases() {

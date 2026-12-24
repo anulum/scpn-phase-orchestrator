@@ -26,6 +26,12 @@ export torus_run
 
 const TWO_PI = 2.0 * pi
 
+"""Return the phase in `[0, TWO_PI)`; a rounded upper end becomes zero."""
+function wrap_phase(phase::Float64)::Float64
+    wrapped = mod(phase, TWO_PI)
+    return wrapped >= TWO_PI || wrapped == 0.0 ? 0.0 : wrapped
+end
+
 
 function torus_run(
     phases::AbstractVector{Float64},
@@ -100,7 +106,7 @@ function torus_run(
 
     out = Vector{Float64}(undef, n)
     @inbounds for i in 1:n
-        out[i] = mod(atan(z_im[i], z_re[i]), TWO_PI)
+        out[i] = wrap_phase(atan(z_im[i], z_re[i]))
     end
     return out
 end

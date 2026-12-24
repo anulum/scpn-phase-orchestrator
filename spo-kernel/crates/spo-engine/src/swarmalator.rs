@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Swarmalator dynamics
 
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
-use std::f64::consts::TAU;
 
 /// Spatial phase oscillator stepper for swarmalator dynamics.
 pub struct SwarmalatorStepper {
@@ -147,7 +147,7 @@ impl SwarmalatorStepper {
             for d in 0..dim {
                 pos[i * dim + d] += dt * self.dx_buf[i * dim + d] * inv_n;
             }
-            phases[i] = (phases[i] + dt * self.dtheta_buf[i]).rem_euclid(TAU);
+            phases[i] = wrap_phase(phases[i] + dt * self.dtheta_buf[i]);
         }
         Ok(())
     }

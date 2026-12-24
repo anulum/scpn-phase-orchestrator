@@ -16,6 +16,7 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde._validation_common import (
     contains_boolean_alias,
 )
@@ -176,4 +177,4 @@ def validate_inertial_output(
     omega_v = _validate_length(omega_dot, name="inertial backend omega_dot", n=n)
     if np.any(theta_v < -1e-12) or np.any(theta_v >= TWO_PI + 1e-12):
         raise ValueError("inertial backend theta must be in [0, 2*pi)")
-    return np.mod(theta_v, TWO_PI), omega_v
+    return wrap_phases(theta_v), omega_v

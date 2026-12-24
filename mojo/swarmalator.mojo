@@ -70,6 +70,8 @@ def swarmalator_step(
         var v = x - Float64(Int(x / two_pi)) * two_pi
         if v < 0.0:
             v += two_pi
+        if v >= two_pi or v == 0.0:
+            v = 0.0
         new_phases[i] = v
 
 

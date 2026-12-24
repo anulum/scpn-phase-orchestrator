@@ -52,7 +52,6 @@ from threading import Lock
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.upde import (
     _hypergraph_validation,
 )
@@ -61,6 +60,7 @@ from scpn_phase_orchestrator.upde._hypergraph_validation import (
     _is_numeric_string_alias,
 )
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -428,7 +428,7 @@ def _python_run(
             for m_idx in nodes:
                 m = int(m_idx)
                 deriv[m] += sigma * np.sin(phase_sum - k * p[m])
-        p = (p + dt * deriv) % TWO_PI
+        p = wrap_phases(p + dt * deriv)
     return p
 
 

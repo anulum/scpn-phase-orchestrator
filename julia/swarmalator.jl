@@ -26,6 +26,12 @@ export swarmalator_step
 
 const TWO_PI = 2.0 * pi
 
+"""Return the phase in `[0, TWO_PI)`; a rounded upper end becomes zero."""
+function wrap_phase(phase::Float64)::Float64
+    wrapped = mod(phase, TWO_PI)
+    return wrapped >= TWO_PI || wrapped == 0.0 ? 0.0 : wrapped
+end
+
 
 function swarmalator_step(
     pos_flat::AbstractVector{Float64},
@@ -76,7 +82,7 @@ function swarmalator_step(
             new_pos[base_i + d] = pos_flat[base_i + d] + dt * vel[d] * inv_n
         end
         dth = omegas[i] + k * phase_acc * inv_n
-        new_phases[i] = mod(θi + dt * dth, TWO_PI)
+        new_phases[i] = wrap_phase(θi + dt * dth)
     end
     return new_pos, new_phases
 end

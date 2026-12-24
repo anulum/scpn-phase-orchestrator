@@ -119,6 +119,9 @@ func hypergraphRun(
 			if v < 0 {
 				v += twoPiHg
 			}
+			if v >= twoPiHg || v == 0 {
+				v = 0
+			}
 			out[i] = v
 		}
 	}

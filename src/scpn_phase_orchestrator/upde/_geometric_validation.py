@@ -16,6 +16,7 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde._validation_common import (
     contains_boolean_alias,
 )
@@ -180,4 +181,4 @@ def validate_torus_output(value: Any, *, n: int) -> FloatArray:
         raise ValueError(f"result must contain {n} values")
     if np.any((out < 0.0) | (out >= TWO_PI + 1e-12)):
         raise ValueError("result phases must lie in [0, 2*pi)")
-    return out % TWO_PI
+    return wrap_phases(out)

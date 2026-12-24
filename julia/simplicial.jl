@@ -28,6 +28,12 @@ export simplicial_run
 
 const TWO_PI = 2.0 * pi
 
+"""Return the phase in `[0, TWO_PI)`; a rounded upper end becomes zero."""
+function wrap_phase(phase::Float64)::Float64
+    wrapped = mod(phase, TWO_PI)
+    return wrapped >= TWO_PI || wrapped == 0.0 ? 0.0 : wrapped
+end
+
 
 function _compute_derivative!(
     theta::AbstractVector{Float64},
@@ -108,7 +114,7 @@ function simplicial_run(
         _compute_derivative!(p, omegas, knm_flat, alpha_flat, n,
                              zeta, psi, sigma2, alpha_zero, deriv)
         @inbounds for i in 1:n
-            p[i] = mod(p[i] + dt * deriv[i], TWO_PI)
+            p[i] = wrap_phase(p[i] + dt * deriv[i])
         end
     end
     return p

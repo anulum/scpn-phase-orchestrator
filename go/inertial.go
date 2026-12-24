@@ -94,6 +94,9 @@ func inertialStep(
 		if v < 0 {
 			v += twoPiInertial
 		}
+		if v >= twoPiInertial || v == 0 {
+			v = 0
+		}
 		newTheta[i] = v
 		newOmegaDot[i] = omegaDot[i] +
 			dt6*(k1o[i]+2.0*k2o[i]+2.0*k3o[i]+k4o[i])

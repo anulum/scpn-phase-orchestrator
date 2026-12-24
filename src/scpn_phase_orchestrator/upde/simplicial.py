@@ -47,11 +47,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
-from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.upde import (
     _simplicial_validation,
 )
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -323,7 +323,7 @@ def _python_run(
             deriv = deriv + 2.0 * S_i * C_i * inv_n2
         if zeta != 0.0:
             deriv = deriv + zeta * np.sin(psi - p)
-        p = (p + dt * deriv) % TWO_PI
+        p = wrap_phases(p + dt * deriv)
     return p
 
 

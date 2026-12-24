@@ -35,3 +35,8 @@ def wrap_phases(phases: NDArray[np.float64]) -> NDArray[np.float64]:
     wrapped: NDArray[np.float64] = np.remainder(phases, TWO_PI)
     wrapped[(wrapped >= TWO_PI) | (wrapped == 0.0)] = 0.0
     return wrapped
+
+
+def wrap_phase(phase: float) -> float:
+    """Return one wrapped phase; see :func:`wrap_phases`."""
+    return float(wrap_phases(np.array([phase], dtype=np.float64))[0])

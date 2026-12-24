@@ -105,6 +105,9 @@ func simplicialRun(
 			if v < 0 {
 				v += twoPiSimp
 			}
+			if v >= twoPiSimp || v == 0 {
+				v = 0
+			}
 			out[i] = v
 		}
 	}

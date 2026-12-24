@@ -23,6 +23,12 @@ export inertial_step
 
 const TWO_PI = 2.0 * pi
 
+"""Return the phase in `[0, TWO_PI)`; a rounded upper end becomes zero."""
+function wrap_phase(phase::Float64)::Float64
+    wrapped = mod(phase, TWO_PI)
+    return wrapped >= TWO_PI || wrapped == 0.0 ? 0.0 : wrapped
+end
+
 
 function _compute_derivative!(
     theta::AbstractVector{Float64},
@@ -108,7 +114,7 @@ function inertial_step(
     dt6 = dt / 6.0
     @inbounds for i in 1:n
         raw = theta[i] + dt6 * (k1t[i] + 2.0 * k2t[i] + 2.0 * k3t[i] + k4t[i])
-        new_theta[i] = mod(raw, TWO_PI)
+        new_theta[i] = wrap_phase(raw)
         new_omega[i] += dt6 * (k1o[i] + 2.0 * k2o[i] + 2.0 * k3o[i] + k4o[i])
     end
     return new_theta, new_omega

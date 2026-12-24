@@ -43,6 +43,7 @@ from scpn_phase_orchestrator.upde._geometric_validation import (
     validate_torus_output,
 )
 from scpn_phase_orchestrator.upde._julia_runtime import require_juliacall_main
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 FloatArray = NDArray[np.float64]
 
@@ -311,8 +312,7 @@ def _python_torus_run(
         z_re = np.where(nonzero, nr / np.where(nonzero, norm, 1.0), nr)
         z_im = np.where(nonzero, ni / np.where(nonzero, norm, 1.0), ni)
 
-    result: FloatArray = np.asarray(np.arctan2(z_im, z_re) % TWO_PI, dtype=np.float64)
-    return result
+    return wrap_phases(np.arctan2(z_im, z_re))
 
 
 class TorusEngine:

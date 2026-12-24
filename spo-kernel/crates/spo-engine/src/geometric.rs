@@ -15,8 +15,8 @@
 //! Symplectic Euler on T^N:
 //!   z_i(t+dt) = z_i(t) · exp(i · ω_eff_i · dt)
 
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
-use std::f64::consts::TAU;
 
 /// Run torus geometric integration for `n_steps`.
 ///
@@ -117,9 +117,7 @@ pub fn torus_run(
         }
     }
 
-    (0..n)
-        .map(|i| z_im[i].atan2(z_re[i]).rem_euclid(TAU))
-        .collect()
+    (0..n).map(|i| wrap_phase(z_im[i].atan2(z_re[i]))).collect()
 }
 
 /// Exponential map on S¹: z_i → z_i · exp(i·ω_i·dt), then renormalise.
@@ -130,6 +128,7 @@ pub fn torus_run(
 mod tests {
     use super::*;
     use std::f64::consts::PI;
+    use std::f64::consts::TAU;
 
     #[test]
     fn test_free_rotation() {

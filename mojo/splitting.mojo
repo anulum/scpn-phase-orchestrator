@@ -31,6 +31,8 @@ def _mod_two_pi(x: Float64) -> Float64:
     var v = x - Float64(Int(x / TWO_PI)) * TWO_PI
     if v < 0.0:
         v += TWO_PI
+    if v >= TWO_PI or v == 0.0:
+        return 0.0
     return v
 
 

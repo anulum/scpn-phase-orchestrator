@@ -273,6 +273,20 @@ def test_jax_sl_phases_and_amplitudes(jax_sl: JaxStuartLandauEngine) -> None:
     assert np.all(result[n:] >= 0.0)
 
 
+def test_jax_sl_phase_a_rounding_error_below_zero_is_zero() -> None:
+    """The remainder of a tiny negative phase is the period; zero is returned."""
+    from scpn_phase_orchestrator.upde.jax_engine import JaxStuartLandauEngine
+
+    engine = JaxStuartLandauEngine(2, dt=0.01)
+    state = np.array([0.0, 1.0, 1.0, 1.0])
+    none = np.zeros((2, 2))
+    result = engine.step(
+        state, np.full(2, -1e-15), np.ones(2), none, none, 0.0, 0.0, none, 0.0
+    )
+    assert result[0] == 0.0
+    assert result[1] == pytest.approx(1.0, abs=1e-6)
+
+
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [

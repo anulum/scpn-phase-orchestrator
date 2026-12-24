@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Inertial coupling
 
+use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
-use std::f64::consts::TAU;
 
 /// RK4 stepper for second-order inertial Kuramoto swing dynamics.
 pub struct InertialStepper {
@@ -188,7 +188,7 @@ impl InertialStepper {
         for i in 0..n {
             let raw = theta[i]
                 + dt6 * (self.k1t[i] + 2.0 * self.k2t[i] + 2.0 * self.k3t[i] + self.k4t[i]);
-            theta[i] = raw.rem_euclid(TAU);
+            theta[i] = wrap_phase(raw);
             omega_dot[i] +=
                 dt6 * (self.k1o[i] + 2.0 * self.k2o[i] + 2.0 * self.k3o[i] + self.k4o[i]);
         }
