@@ -18,6 +18,7 @@ import pytest
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
 from scpn_phase_orchestrator.binding.loader import load_binding_spec
 from scpn_phase_orchestrator.monitor.boundaries import BoundaryState
+from scpn_phase_orchestrator.runtime.grpc_gen import StepRequest
 from scpn_phase_orchestrator.runtime.server import SimulationState
 from scpn_phase_orchestrator.runtime.server_grpc import PhaseStreamServicer
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
@@ -148,7 +149,7 @@ class TestServerGrpcLogging:
         )
         sim = SimulationState(spec)
         servicer = PhaseStreamServicer(sim)
-        request = type("StepRequest", (), {"n_steps": 3})()
+        request = StepRequest(n_steps=3)
         caplog.set_level(
             logging.INFO,
             logger="scpn_phase_orchestrator.runtime.server_grpc",

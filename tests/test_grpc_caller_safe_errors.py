@@ -268,10 +268,11 @@ def test_refusal_type_is_the_only_text_the_servicer_repeats() -> None:
 
 def test_undecodable_metadata_pairs_are_skipped() -> None:
     metadata = server_grpc._normalise_metadata(
-        [("x-trace-bin", b"\xff"), (b"\xfe", "v"), ("x-api-key", b"key")]
+        [("x-trace-bin", b"\xff"), (b"\xfe", "v"), (b"X-API-Key", b"key"), "bad"]
     )
 
     assert metadata == {"x-api-key": "key"}
+    assert server_grpc._normalise_metadata(None) == {}
 
 
 def test_abort_without_a_context_still_stops_the_call() -> None:

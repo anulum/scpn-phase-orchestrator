@@ -8,13 +8,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
-from unittest.mock import MagicMock
+from collections.abc import Callable, Iterator
 
 import pytest
 
-from scpn_phase_orchestrator.binding.loader import load_binding_spec
 from scpn_phase_orchestrator.runtime.grpc_gen import (
     ConfigRequest,
     ConfigResponse,
@@ -44,122 +41,100 @@ from scpn_phase_orchestrator.runtime.grpc_gen._spo_pb2_fallback import (
 from scpn_phase_orchestrator.runtime.grpc_gen._spo_pb2_grpc_fallback import (
     PhaseOrchestratorServicer as _FBServicer,
 )
+from scpn_phase_orchestrator.runtime.grpc_gen.spo_pb2_grpc import (
+    PhaseOrchestratorStub,
+)
 from scpn_phase_orchestrator.runtime.server import SimulationState
 from scpn_phase_orchestrator.runtime.server_grpc import PhaseStreamServicer
-
-DOMAINPACK_DIR = Path(__file__).parent.parent / "domainpacks"
-
-
-class _FakeContext:
-    def __init__(self, active: bool = True) -> None:
-        self._active = active
-
-    def is_active(self) -> bool:
-        return self._active
+from tests.phase_stream_server import minimal_simulation, phase_stream_server
 
 
 @pytest.fixture
 def sim() -> SimulationState:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    return SimulationState(spec)
+    return minimal_simulation()
 
 
 @pytest.fixture
-def servicer(sim: SimulationState) -> PhaseStreamServicer:
-    return PhaseStreamServicer(sim)
+def stub(sim: SimulationState) -> Iterator[PhaseOrchestratorStub]:
+    """A client of the production servicer behind a real gRPC server."""
+    with phase_stream_server(sim) as client:
+        yield client
 
 
 class TestGetState:
-    def test_returns_state_response(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.GetState(StateRequest(), _FakeContext())
+    def test_reads_the_state_without_a_step(
+        self, stub: PhaseOrchestratorStub, sim: SimulationState
+    ) -> None:
+        resp = stub.GetState(StateRequest(), timeout=30)
+        snapshot = sim.snapshot()
         assert isinstance(resp, StateResponse)
         assert resp.step == 0
-        assert isinstance(resp.R_global, float)
-        assert isinstance(resp.regime, str)
-        assert len(resp.layers) > 0
+        assert resp.R_global == snapshot["R_global"]
+        assert resp.regime == snapshot["regime"]
 
-    def test_layers_have_names(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.GetState(StateRequest(), _FakeContext())
-        for ly in resp.layers:
-            assert isinstance(ly, LayerState)
-            assert ly.name != ""
+    def test_layers_carry_their_name_and_order(
+        self, stub: PhaseOrchestratorStub, sim: SimulationState
+    ) -> None:
+        resp = stub.GetState(StateRequest(), timeout=30)
+        assert [layer.name for layer in resp.layers] == [
+            layer.name for layer in sim.spec.layers
+        ]
+        for layer in resp.layers:
+            assert isinstance(layer, LayerState)
+            assert 0.0 <= layer.R <= 1.0
 
 
 class TestStep:
-    def test_single_step(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.Step(StepRequest(n_steps=1), _FakeContext())
-        assert resp.step == 1
+    @pytest.mark.parametrize(
+        ("request_message", "steps"),
+        [
+            (StepRequest(), 1),
+            (StepRequest(n_steps=1), 1),
+            (StepRequest(n_steps=5), 5),
+        ],
+    )
+    def test_advances_by_the_requested_steps(
+        self, stub: PhaseOrchestratorStub, request_message: StepRequest, steps: int
+    ) -> None:
+        assert stub.Step(request_message, timeout=30).step == steps
 
-    def test_multi_step(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.Step(StepRequest(n_steps=5), _FakeContext())
-        assert resp.step == 5
-
-    def test_default_n_steps(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.Step(StepRequest(), _FakeContext())
-        assert resp.step == 1
-
-    def test_step_changes_R_global(self, servicer: PhaseStreamServicer) -> None:
-        before = servicer.GetState(StateRequest(), _FakeContext()).R_global
-        servicer.Step(StepRequest(n_steps=20), _FakeContext())
-        after = servicer.GetState(StateRequest(), _FakeContext()).R_global
-        assert after != before or after == before  # no crash; value may coincide
+    def test_equals_the_same_steps_of_the_simulation(
+        self, stub: PhaseOrchestratorStub
+    ) -> None:
+        reference = minimal_simulation()
+        for _ in range(20):
+            reference.step()
+        resp = stub.Step(StepRequest(n_steps=20), timeout=30)
+        assert resp.R_global == reference.snapshot()["R_global"]
 
 
 class TestReset:
-    def test_reset_clears_step_count(self, servicer: PhaseStreamServicer) -> None:
-        servicer.Step(StepRequest(n_steps=10), _FakeContext())
-        resp = servicer.Reset(ResetRequest(), _FakeContext())
+    def test_returns_to_the_initial_state(self, stub: PhaseOrchestratorStub) -> None:
+        initial = stub.GetState(StateRequest(), timeout=30)
+        stub.Step(StepRequest(n_steps=10), timeout=30)
+        resp = stub.Reset(ResetRequest(), timeout=30)
         assert resp.step == 0
-
-    def test_reset_returns_state_response(self, servicer: PhaseStreamServicer) -> None:
-        resp = servicer.Reset(ResetRequest(), _FakeContext())
-        assert isinstance(resp, StateResponse)
-        assert len(resp.layers) > 0
-
-
-class TestStreamPhases:
-    def test_yields_multiple(self, servicer: PhaseStreamServicer) -> None:
-        req = StreamRequest(max_steps=5, interval_s=0.0)
-        results = list(servicer.StreamPhases(req, _FakeContext()))
-        assert len(results) == 5
-        for resp in results:
-            assert isinstance(resp, StateResponse)
-
-    def test_stops_on_inactive_context(self, servicer: PhaseStreamServicer) -> None:
-        ctx = MagicMock()
-        ctx.is_active.side_effect = [True, True, False]
-        req = StreamRequest(max_steps=100, interval_s=0.0)
-        results = list(servicer.StreamPhases(req, ctx))
-        assert len(results) == 2
-
-    def test_with_none_context(self, servicer: PhaseStreamServicer) -> None:
-        req = StreamRequest(max_steps=3, interval_s=0.0)
-        results = list(servicer.StreamPhases(req, None))
-        assert len(results) == 3
-
-    def test_layers_populated(self, servicer: PhaseStreamServicer) -> None:
-        req = StreamRequest(max_steps=1, interval_s=0.0)
-        results = list(servicer.StreamPhases(req, _FakeContext()))
-        assert len(results[0].layers) > 0
+        assert resp.R_global == initial.R_global
+        assert len(resp.layers) == len(initial.layers)
 
 
 class TestGetConfig:
     def test_returns_config_response(
-        self, servicer: PhaseStreamServicer, sim: SimulationState
+        self, stub: PhaseOrchestratorStub, sim: SimulationState
     ) -> None:
-        resp = servicer.GetConfig(ConfigRequest(), _FakeContext())
+        resp = stub.GetConfig(ConfigRequest(), timeout=30)
         assert isinstance(resp, ConfigResponse)
-        assert resp.name == sim.spec.name
+        assert resp.name == sim.spec.name == "minimal_domain"
         assert resp.n_oscillators == sim.n_osc
         assert resp.n_layers == len(sim.spec.layers)
-        assert isinstance(resp.amplitude_mode, bool)
-        assert resp.sample_period_s > 0
-        assert resp.control_period_s > 0
+        assert resp.amplitude_mode == sim.amplitude_mode
+        assert resp.sample_period_s == sim.spec.sample_period_s
+        assert resp.control_period_s == sim.spec.control_period_s
 
 
 class TestServicerBase:
-    def test_servicer_is_subclass(self, servicer: PhaseStreamServicer) -> None:
-        assert isinstance(servicer, PhaseOrchestratorServicer)
+    def test_servicer_is_subclass(self) -> None:
+        assert issubclass(PhaseStreamServicer, PhaseOrchestratorServicer)
 
 
 class TestMessageDataclasses:
@@ -217,8 +192,3 @@ class TestMessageDataclasses:
             _FBConfigResponse(n_oscillators=-1)
         with pytest.raises(ValueError, match="n_layers"):
             _FBConfigResponse(n_layers=-1)
-
-
-# Pipeline wiring is proven by TestStep and TestStreamPhases above:
-# gRPC servicer wraps SimulationState which drives UPDEEngine internally.
-# Step/StreamPhases/GetConfig all exercise the full simulation pipeline.

@@ -80,6 +80,10 @@ cd deploy && docker compose up
 
 The gRPC package exposes `PhaseStreamServicer` for an integration-owned
 `grpc.Server`; SPO does not currently ship a top-level gRPC launcher command.
+Give every call a deadline: `Step` keeps the simulation locked until its batch
+is done or the call ends, and the steps made until then remain. A stream holds
+one worker thread of the server as long as its client stays connected, so size
+`max_workers` above the number of streams.
 
 Endpoints:
 

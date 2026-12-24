@@ -4,298 +4,313 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Phase Orchestrator — gRPC streaming service tests
+# SCPN Phase Orchestrator — gRPC phase stream and step contracts
+
+"""The gRPC service as a client meets it: a real server and channel on loopback.
+
+The last tests call the servicer in process and without a context, which is the
+documented use without grpcio.
+"""
 
 from __future__ import annotations
 
-import types
-from pathlib import Path
+import logging
+import threading
+import time
+from collections.abc import Callable, Iterator
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
+from google.protobuf import (
+    descriptor_pb2,
+    descriptor_pool,
+    json_format,
+    message_factory,
+)
 
-import scpn_phase_orchestrator.runtime.server_grpc as grpc_mod
-from scpn_phase_orchestrator.binding.loader import load_binding_spec
-from scpn_phase_orchestrator.runtime.grpc_gen import StateResponse, StreamRequest
+from scpn_phase_orchestrator.runtime.grpc_gen import (
+    StateRequest,
+    StepRequest,
+    StreamRequest,
+)
+from scpn_phase_orchestrator.runtime.grpc_gen import _spo_pb2_fallback as fallback
+from scpn_phase_orchestrator.runtime.grpc_gen.spo_pb2_grpc import (
+    PhaseOrchestratorStub,
+)
 from scpn_phase_orchestrator.runtime.server import SimulationState
-from scpn_phase_orchestrator.runtime.server_grpc import HAS_GRPC, PhaseStreamServicer
+from scpn_phase_orchestrator.runtime.server_grpc import PhaseStreamServicer
+from tests.phase_stream_server import (
+    grpc,
+    minimal_simulation,
+    phase_stream_server,
+    refusal,
+)
 
-DOMAINPACK_DIR = Path(__file__).parent.parent / "domainpacks"
-
-
-class _FakeContext:
-    def __init__(
-        self,
-        active: bool = True,
-        metadata: tuple[tuple[Any, Any], ...] = (),
-    ) -> None:
-        self._active = active
-        self._metadata = metadata
-
-    def is_active(self) -> bool:
-        return self._active
-
-    def invocation_metadata(self) -> tuple[tuple[Any, Any], ...]:
-        return self._metadata
-
-    def abort(self, _code: object, detail: str) -> None:
-        raise PermissionError(detail)
+_LOGGER = "scpn_phase_orchestrator.runtime.server_grpc"
 
 
-class _RecordingContext(_FakeContext):
-    def __init__(
-        self,
-        active: bool = True,
-        metadata: tuple[tuple[Any, Any], ...] = (),
-    ) -> None:
-        super().__init__(active=active, metadata=metadata)
-        self.abort_calls: list[tuple[Any, str]] = []
-
-    def abort(self, code: Any, detail: str) -> None:
-        self.abort_calls.append((code, detail))
-        raise PermissionError(detail)
+@pytest.fixture
+def simulation() -> SimulationState:
+    return minimal_simulation()
 
 
-def _make_servicer() -> PhaseStreamServicer:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    return PhaseStreamServicer(sim)
+@pytest.fixture
+def stub(simulation: SimulationState) -> Iterator[PhaseOrchestratorStub]:
+    """A client of a server with a single worker thread."""
+    with phase_stream_server(simulation, workers=1) as client:
+        yield client
 
 
-def test_stream_yields_responses() -> None:
-    svc = _make_servicer()
-    req = StreamRequest(max_steps=5, interval_s=0.0)
-    results = list(svc.StreamPhases(req, _FakeContext()))
-    assert len(results) == 5
-    for resp in results:
-        assert isinstance(resp, StateResponse)
-        assert isinstance(resp.R_global, float)
-        assert resp.regime != ""
+def _wait_for(caplog: pytest.LogCaptureFixture, text: str) -> None:
+    """Wait until the server has logged ``text``."""
+    deadline = time.monotonic() + 30
+    while text not in caplog.text:
+        assert time.monotonic() < deadline, caplog.text
+        time.sleep(0.01)
 
 
-def test_stream_stops_on_inactive_context() -> None:
-    svc = _make_servicer()
-    ctx = MagicMock()
-    ctx.is_active.side_effect = [True, True, False]
-    req = StreamRequest(max_steps=100, interval_s=0.0)
-    results = list(svc.StreamPhases(req, ctx))
-    assert len(results) == 2
+def test_stream_sends_the_requested_number_of_snapshots(
+    stub: PhaseOrchestratorStub,
+) -> None:
+    snapshots = list(
+        stub.StreamPhases(StreamRequest(max_steps=5, interval_s=0.001), timeout=30)
+    )
+
+    assert [snapshot.step for snapshot in snapshots] == [0] * 5
+    assert all(snapshot.regime for snapshot in snapshots)
+    assert all(layer.name for layer in snapshots[0].layers)
+    assert len(snapshots[0].layers) >= 2
 
 
-def test_stream_has_layer_data() -> None:
-    svc = _make_servicer()
-    req = StreamRequest(max_steps=3, interval_s=0.0)
-    results = list(svc.StreamPhases(req, _FakeContext()))
-    assert len(results) == 3
-    assert len(results[0].layers) > 0
-    assert results[0].layers[0].name != ""
+@pytest.mark.parametrize(
+    "request_message", [StreamRequest(), StreamRequest(interval_s=0.001)]
+)
+def test_stream_without_a_count_sends_one_hundred_snapshots(
+    stub: PhaseOrchestratorStub, request_message: StreamRequest
+) -> None:
+    assert len(list(stub.StreamPhases(request_message, timeout=30))) == 100
 
 
-def test_stream_with_none_context() -> None:
-    svc = _make_servicer()
-    req = StreamRequest(max_steps=2, interval_s=0.0)
-    results = list(svc.StreamPhases(req, None))
-    assert len(results) == 2
+def test_stream_ends_with_its_last_snapshot(stub: PhaseOrchestratorStub) -> None:
+    """The pause belongs between two snapshots, not after the last one."""
+    request = StreamRequest(max_steps=1, interval_s=1e6)
+
+    assert len(list(stub.StreamPhases(request, timeout=30))) == 1
 
 
-def test_stream_rejects_invalid_max_steps() -> None:
-    svc = _make_servicer()
-    req = StreamRequest(max_steps=-1, interval_s=0.0)
-    with pytest.raises(PermissionError, match="max_steps"):
-        list(svc.StreamPhases(req, _FakeContext()))
+@pytest.mark.parametrize("interval", [1e6, 1e12])
+def test_a_client_that_leaves_a_slow_stream_frees_its_worker(
+    stub: PhaseOrchestratorStub, interval: float
+) -> None:
+    """The worker slept through the whole interval, so two such calls stopped a server.
 
-
-def test_stream_rejects_zero_max_steps_for_non_protobuf_requests() -> None:
-    svc = _make_servicer()
-    req = type("StreamRequest", (), {"max_steps": 0, "interval_s": 0.0})()
-    with pytest.raises(PermissionError, match="max_steps"):
-        list(svc.StreamPhases(req, _FakeContext()))
-
-
-def test_stream_treats_unset_protobuf_zero_max_steps_as_default() -> None:
-    svc = _make_servicer()
-
-    class _Descriptor:
-        name = "interval_s"
-
-    class _ProtoLikeRequest:
-        max_steps = 0
-        interval_s = 0.0
-
-        def ListFields(self) -> list[tuple[_Descriptor, float]]:
-            return [(_Descriptor(), 0.0)]
-
-    results = list(svc.StreamPhases(_ProtoLikeRequest(), _FakeContext()))
-    assert len(results) == 100
-
-
-def test_stream_rejects_invalid_interval() -> None:
-    svc = _make_servicer()
-    req = StreamRequest(max_steps=1, interval_s=float("nan"))
-    with pytest.raises(PermissionError, match="interval_s"):
-        list(svc.StreamPhases(req, _FakeContext()))
-
-
-def test_servicer_reuses_simulation_state_lock() -> None:
-    """T6 regression: gRPC servicer must share SimulationState._lock so HTTP
-    and gRPC paths serialise against the same mutex. A separate lock leaves
-    shared engine state vulnerable to concurrent mutation.
+    An interval beyond the range of the platform's clock failed instead.
     """
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    servicer = PhaseStreamServicer(sim)
-    assert servicer._lock is sim._lock
+    call = stub.StreamPhases(StreamRequest(max_steps=5, interval_s=interval))
+    next(call)
+
+    call.cancel()
+
+    assert stub.GetState(StateRequest(), timeout=30).step == 0
 
 
-def test_simulation_state_lock_is_thread_safe() -> None:
-    """T6 regression: SimulationState._lock must be a threading primitive
-    (not asyncio.Lock) so it can be held from gRPC thread pools.
-    """
-    import threading
-
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    # Must be acquirable from a plain thread without an event loop.
-    acquired = threading.Event()
-
-    def worker() -> None:
-        with sim._lock:
-            acquired.set()
-
-    t = threading.Thread(target=worker)
-    t.start()
-    t.join(timeout=2.0)
-    assert acquired.is_set(), "lock not acquirable from worker thread"
-
-
-def test_grpc_production_requires_api_key_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    monkeypatch.setenv("SPO_GRPC_ENV", "production")
-    monkeypatch.delenv("SPO_GRPC_API_KEY", raising=False)
-    monkeypatch.delenv("SPO_API_KEY", raising=False)
-
-    try:
-        with pytest.raises(RuntimeError, match="SPO_GRPC_API_KEY"):
-            PhaseStreamServicer(sim)
-    finally:
-        monkeypatch.delenv("SPO_GRPC_ENV", raising=False)
-
-
-def test_grpc_production_rejects_missing_metadata(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_batch_of_steps_ends_at_the_deadline_of_its_call(
+    stub: PhaseOrchestratorStub,
+    simulation: SimulationState,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    monkeypatch.setenv("SPO_GRPC_ENV", "production")
-    monkeypatch.setenv("SPO_GRPC_API_KEY", "test-key")
-    svc = PhaseStreamServicer(sim)
+    """The batch went on without its client and kept the simulation locked."""
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+    request = StepRequest(n_steps=2**31 - 1)
 
-    with pytest.raises(PermissionError, match="x-api-key"):
-        svc.GetState(None, _FakeContext())
+    code, _detail = refusal(lambda: stub.Step(request, timeout=0.5))
+
+    assert code == grpc.StatusCode.DEADLINE_EXCEEDED
+    _wait_for(caplog, f"of {2**31 - 1} steps")
+    made = stub.GetState(StateRequest(), timeout=30).step
+    assert f"grpc.Step: the call ended after {made} of" in caplog.text
+    assert stub.Step(StepRequest(n_steps=2), timeout=30).step == made + 2
+    assert simulation.snapshot()["step"] == made + 2
 
 
-def test_grpc_production_rate_limits_metadata_identity(
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_call_that_ended_while_it_waited_makes_no_step(
+    simulation: SimulationState, caplog: pytest.LogCaptureFixture
 ) -> None:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    monkeypatch.setenv("SPO_GRPC_ENV", "production")
-    monkeypatch.setenv("SPO_GRPC_API_KEY", "test-key")
-    monkeypatch.setenv("SPO_GRPC_RATE_LIMIT_PER_MINUTE", "1")
-    svc = PhaseStreamServicer(sim)
-    ctx = _FakeContext(metadata=(("x-api-key", "test-key"),))
-    ctx2 = _FakeContext(metadata=(("x-api-key", "other-key"),))
+    """Its worker may get the simulation only after the client has left."""
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+    with phase_stream_server(simulation) as stub:
+        first = stub.Step.future(StepRequest(n_steps=2**31 - 1))
+        deadline = time.monotonic() + 30
+        while simulation.snapshot()["step"] == 0:
+            assert time.monotonic() < deadline
+        code, _detail = refusal(lambda: stub.Step(StepRequest(n_steps=3), timeout=0.5))
+        first.cancel()
+        _wait_for(caplog, "the call ended after 0 of 3 steps")
 
-    assert isinstance(svc.GetState(None, ctx), StateResponse)
-    with pytest.raises(PermissionError, match="Invalid or missing x-api-key"):
-        svc.GetState(None, ctx2)
-    with pytest.raises(PermissionError, match="Rate limit"):
-        svc.GetState(None, ctx)
+    assert code == grpc.StatusCode.DEADLINE_EXCEEDED
 
 
-def test_grpc_production_accepts_metadata_variants(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
-    monkeypatch.setenv("SPO_GRPC_ENV", "production")
-    monkeypatch.setenv("SPO_API_KEY", "test-key")
+class _HandOverAfterTheEnd:
+    """A server interceptor that hands a call on only when the call has ended."""
 
-    svc = PhaseStreamServicer(sim)
-    variants: list[tuple[tuple[Any, Any], ...]] = [
-        (("X-API-KEY", "test-key"),),
-        ((b"x-api-key", b"test-key"),),
-    ]
-    for metadata in variants:
-        assert isinstance(
-            svc.GetState(None, _FakeContext(metadata=metadata)), StateResponse
+    def intercept_service(
+        self, continuation: Callable[[object], Any], details: object
+    ) -> object:
+        handler = continuation(details)
+        method = handler.unary_stream or handler.unary_unary
+        wrap = (
+            grpc.unary_stream_rpc_method_handler
+            if handler.response_streaming
+            else grpc.unary_unary_rpc_method_handler
+        )
+
+        def late(request: object, context: Any) -> object:
+            while context.is_active():
+                time.sleep(0.01)
+            return method(request, context)
+
+        return wrap(
+            late,
+            request_deserializer=handler.request_deserializer,
+            response_serializer=handler.response_serializer,
         )
 
 
-def test_grpc_context_abort_recorded_code(monkeypatch: pytest.MonkeyPatch) -> None:
-    spec = load_binding_spec(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
-    sim = SimulationState(spec)
+def test_a_call_that_ended_before_its_method_ran_does_nothing(
+    simulation: SimulationState, caplog: pytest.LogCaptureFixture
+) -> None:
+    """gRPC takes no callback for the end of a call that has already ended."""
+    caplog.set_level(logging.INFO, logger=_LOGGER)
+    interceptors = (_HandOverAfterTheEnd(),)
+    with phase_stream_server(simulation, interceptors=interceptors) as stub:
+        step = refusal(lambda: stub.Step(StepRequest(n_steps=3), timeout=0.2))
+        stream = refusal(lambda: list(stub.StreamPhases(StreamRequest(), timeout=0.2)))
+        _wait_for(caplog, "the call ended after 0 of 3 steps")
+        _wait_for(caplog, "StreamPhases.stop: emitted=0 reason=inactive_context")
+
+    assert [step[0], stream[0]] == [grpc.StatusCode.DEADLINE_EXCEEDED] * 2
+    assert simulation.snapshot()["step"] == 0
+
+
+@pytest.mark.parametrize("name", ["SPO_GRPC_ENV", "SPO_ENV"])
+def test_production_needs_a_key(
+    simulation: SimulationState, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    monkeypatch.setenv(name, "production")
+    monkeypatch.delenv("SPO_GRPC_API_KEY", raising=False)
+    monkeypatch.delenv("SPO_API_KEY", raising=False)
+
+    with pytest.raises(RuntimeError, match="SPO_GRPC_API_KEY"):
+        PhaseStreamServicer(simulation)
+
+
+def test_production_asks_every_caller_for_the_key_and_limits_its_calls(
+    simulation: SimulationState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The general key serves both transports when no gRPC key is set."""
     monkeypatch.setenv("SPO_GRPC_ENV", "production")
-    monkeypatch.setenv("SPO_GRPC_API_KEY", "test-key")
+    monkeypatch.delenv("SPO_GRPC_API_KEY", raising=False)
+    monkeypatch.setenv("SPO_API_KEY", "test-key")
+    monkeypatch.setenv("SPO_GRPC_RATE_LIMIT_PER_MINUTE", "1")
+    unauthenticated = (
+        grpc.StatusCode.UNAUTHENTICATED,
+        "Invalid or missing x-api-key",
+    )
 
-    svc = PhaseStreamServicer(sim)
-    ctx = _RecordingContext(metadata=(("x-api-key", "wrong-key"),))
-    with pytest.raises(PermissionError, match="Invalid or missing x-api-key"):
-        svc.GetState(None, ctx)
-    code, _detail = ctx.abort_calls[0]
-    if HAS_GRPC:
-        assert code is not None
-    else:
-        assert code is None
+    with phase_stream_server(simulation) as client:
 
+        def ask(*metadata: tuple[str, str]) -> object:
+            return client.GetState(StateRequest(), metadata=metadata, timeout=30)
 
-def test_step_rejects_negative_n_steps() -> None:
-    svc = _make_servicer()
-    req = type("StepRequest", (), {"n_steps": -1})()
-    with pytest.raises(PermissionError, match="n_steps"):
-        svc.Step(req, _FakeContext())
-
-
-# Pipeline wiring: StreamPhases streams SimulationState.step() which
-# drives UPDEEngine internally. Tests above verify R_global and layers.
+        assert refusal(ask) == unauthenticated
+        assert refusal(lambda: ask(("x-api-key", "other-key"))) == unauthenticated
+        ask(("x-api-key", "test-key"))
+        assert refusal(lambda: ask(("x-api-key", "test-key"))) == (
+            grpc.StatusCode.RESOURCE_EXHAUSTED,
+            "Rate limit exceeded",
+        )
 
 
-def test_normalise_metadata_handles_none_and_malformed_pairs() -> None:
-    assert grpc_mod._normalise_metadata(None) == {}
-    assert grpc_mod._normalise_metadata([("a", "b"), "bad", (1, 2, 3)]) == {"a": "b"}
+def test_servicer_reuses_simulation_state_lock(simulation: SimulationState) -> None:
+    """HTTP and gRPC serialise against the same mutex.
+
+    A separate lock would leave the shared engine open to concurrent changes.
+    """
+    assert PhaseStreamServicer(simulation)._lock is simulation._lock
 
 
-@pytest.mark.parametrize("value", ["x", True])
-def test_validate_non_negative_real_rejects_non_numeric(value: object) -> None:
-    with pytest.raises(ValueError, match="must be a non-negative real"):
-        grpc_mod._validate_non_negative_real(value, "interval")
+def test_simulation_state_lock_is_thread_safe(simulation: SimulationState) -> None:
+    """The lock is a threading primitive, so a gRPC worker thread can hold it."""
+    acquired = threading.Event()
+
+    def worker() -> None:
+        with simulation._lock:
+            acquired.set()
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    thread.join(timeout=30)
+
+    assert acquired.is_set()
 
 
-def test_resolve_stream_max_steps_defaults_when_unset() -> None:
-    request = types.SimpleNamespace(max_steps=None)
-    assert grpc_mod._resolve_stream_max_steps(request) == 100
+@pytest.mark.parametrize("count", [0, -1, True, "5"])
+def test_in_process_stream_refuses_a_count_that_is_no_positive_integer(
+    simulation: SimulationState, count: object
+) -> None:
+    """The fallback message checks its fields only when it is made."""
+    request = fallback.StreamRequest()
+    vars(request)["max_steps"] = count
+
+    with pytest.raises(PermissionError, match="^max_steps must be a positive integer$"):
+        list(PhaseStreamServicer(simulation).StreamPhases(request, None))
 
 
-def test_resolve_stream_max_steps_rejects_boolean() -> None:
-    request = types.SimpleNamespace(max_steps=True)
-    with pytest.raises(ValueError, match="max_steps must be a positive integer"):
-        grpc_mod._resolve_stream_max_steps(request)
+@pytest.mark.parametrize("interval", [True, "0.1", float("nan"), -0.5])
+def test_in_process_stream_refuses_an_interval_that_is_no_duration(
+    simulation: SimulationState, interval: object
+) -> None:
+    request = fallback.StreamRequest()
+    vars(request)["interval_s"] = interval
+
+    with pytest.raises(PermissionError, match="^interval_s must be a non-negative"):
+        list(PhaseStreamServicer(simulation).StreamPhases(request, None))
 
 
-def test_resolve_stream_max_steps_rejects_explicit_zero_field() -> None:
-    descriptor = types.SimpleNamespace(name="max_steps")
-    request = types.SimpleNamespace(max_steps=0, ListFields=lambda: [(descriptor, 0)])
-    with pytest.raises(ValueError, match="max_steps must be a positive integer"):
-        grpc_mod._resolve_stream_max_steps(request)
+def test_in_process_stream_without_a_count_sends_one_hundred_snapshots(
+    simulation: SimulationState,
+) -> None:
+    request = fallback.StreamRequest(interval_s=0.0)
+    vars(request)["max_steps"] = None
+
+    snapshots = list(PhaseStreamServicer(simulation).StreamPhases(request, None))
+
+    assert len(snapshots) == 100
 
 
-def test_abort_invokes_context_and_raises_permission_error() -> None:
-    servicer = _make_servicer()
-    context = MagicMock()
+def test_a_zero_count_that_the_message_marks_as_set_is_refused(
+    simulation: SimulationState,
+) -> None:
+    """A schema with field presence tells an explicit zero from a missing count."""
+    schema = descriptor_pb2.FileDescriptorProto(
+        name="phase_stream_with_presence.proto", syntax="proto3"
+    )
+    message = schema.message_type.add(name="StreamRequest")
+    message.oneof_decl.add(name="_max_steps")
+    message.field.add(
+        name="max_steps",
+        number=1,
+        type=descriptor_pb2.FieldDescriptorProto.TYPE_INT32,
+        label=descriptor_pb2.FieldDescriptorProto.LABEL_OPTIONAL,
+        proto3_optional=True,
+        oneof_index=0,
+    )
+    pool = descriptor_pool.DescriptorPool()
+    pool.Add(schema)
+    request_type = message_factory.GetMessageClass(
+        pool.FindMessageTypeByName("StreamRequest")
+    )
+    request = json_format.ParseDict({"maxSteps": 0}, request_type())
 
-    with pytest.raises(PermissionError, match="denied"):
-        servicer._abort(context, None, "denied")
-
-    context.abort.assert_called_once_with(None, "denied")
+    with pytest.raises(PermissionError, match="^max_steps must be a positive integer$"):
+        list(PhaseStreamServicer(simulation).StreamPhases(request, None))

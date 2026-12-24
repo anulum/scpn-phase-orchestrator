@@ -12,8 +12,8 @@ Install grpcio to run a live server::
 
     pip install grpcio grpcio-tools
 
-Without grpcio the servicer still works for in-process testing
-with a mocked context.
+Without grpcio the servicer still answers in-process calls that pass no
+context.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from __future__ import annotations
 import hmac
 import logging
 import os
-import time
+import threading
 from collections.abc import Callable, Iterator
 from functools import wraps
 from math import isfinite
@@ -96,6 +96,23 @@ def _peer_identity(context: Any) -> str:
     """Return the caller's transport address, or ``"local"`` without one."""
     peer = context.peer() if context is not None and hasattr(context, "peer") else ""
     return peer if isinstance(peer, str) and peer else "local"
+
+
+def _end_of_call(context: Any) -> threading.Event:
+    """Return an event that is set as soon as the call has ended.
+
+    A call ends when the client cancels it, its deadline passes, its connection
+    breaks or the server stops. A caller without a transport passes no context,
+    and its event is never set.
+    """
+    ended = threading.Event()
+    if (
+        context is not None
+        and hasattr(context, "add_callback")
+        and not context.add_callback(ended.set)
+    ):
+        ended.set()
+    return ended
 
 
 def _normalise_metadata(raw_metadata: Any) -> dict[str, str]:
@@ -354,6 +371,10 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
     def Step(self, request: Any, context: Any) -> StateResponse:
         """GRPC unary RPC: advance simulation by n_steps and return state.
 
+        The simulation stays locked for the whole batch. The batch stops early
+        when the call ends, for example at the client's deadline, and the steps
+        made until then stay in the simulation.
+
         Parameters
         ----------
         request : Any
@@ -375,11 +396,22 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
         except GrpcRequestRefusalError as exc:
             code = grpc.StatusCode.INVALID_ARGUMENT if grpc is not None else None
             self._abort(context, code, str(exc))
+        ended = _end_of_call(context)
+        made = 0
         with self._lock:
-            for _ in range(n):
+            while made < n and not ended.is_set():
                 self._sim.step()
+                made += 1
             response = _snap_to_response(self._sim.snapshot())
-        _log_state_rpc("Step", response, n_steps=n)
+        if made < n:
+            logger.warning(
+                "grpc.Step: the call ended after %d of %d steps",
+                made,
+                n,
+                extra={"rpc": "Step", "n_steps": made, "status": "call_ended"},
+            )
+        else:
+            _log_state_rpc("Step", response, n_steps=n)
         return response
 
     @_guard_unary("Reset")
@@ -452,6 +484,9 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
     def StreamPhases(self, request: Any, context: Any) -> Iterator[StateResponse]:
         """Read-only observer: streams snapshots without advancing simulation.
 
+        The pause between two snapshots ends with the call, so a client that
+        leaves gives its worker thread back at once.
+
         Parameters
         ----------
         request : Any
@@ -477,7 +512,6 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
         except GrpcRequestRefusalError as exc:
             code = grpc.StatusCode.INVALID_ARGUMENT if grpc is not None else None
             self._abort(context, code, str(exc))
-        emitted = 0
         logger.info(
             "grpc.StreamPhases.start: max_steps=%d interval_s=%.4f",
             max_steps,
@@ -490,12 +524,10 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
                 "status": "ok",
             },
         )
-        for _ in range(max_steps):
-            if (
-                context is not None
-                and hasattr(context, "is_active")
-                and not context.is_active()
-            ):
+        ended = _end_of_call(context)
+        pause = 0.0
+        for emitted in range(max_steps):
+            if ended.wait(pause):
                 logger.info(
                     "grpc.StreamPhases.stop: emitted=%d reason=inactive_context",
                     emitted,
@@ -511,15 +543,14 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
             with self._lock:
                 snap = self._sim.snapshot()
             yield _snap_to_response(snap)
-            emitted += 1
-            time.sleep(interval)
+            pause = min(interval, threading.TIMEOUT_MAX)
         logger.info(
             "grpc.StreamPhases.stop: emitted=%d reason=max_steps",
-            emitted,
+            max_steps,
             extra={
                 "rpc": "StreamPhases",
                 "stream_event": "stop",
-                "emitted": emitted,
+                "emitted": max_steps,
                 "reason": "max_steps",
                 "status": "ok",
             },

@@ -80,6 +80,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   used before, although Prometheus does not define their order. The example, the production template and the guide now
   aggregate with `sum`. A query with a scalar result is read.
 
+### Fixed — 2026-12-23 — a gRPC call ends with its client
+
+- `StreamPhases` kept its worker thread for the whole `interval_s` after the client had left, so a few cancelled streams
+  with a long interval stopped the server. The pause now ends with the call. There is no pause after the last snapshot,
+  and an interval beyond the range of the platform's clock no longer fails with `INTERNAL`.
+- `Step` went on to the last of its `n_steps` after the deadline or a cancellation, with the simulation locked for every
+  other gRPC and HTTP call. The batch now stops with the call. The steps made until then stay in the simulation, and the
+  log gives their number.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was
