@@ -184,7 +184,13 @@ class TestExtractPhase:
         phase = extract_phase(x)
         assert phase.shape == (100,)
         assert np.all(phase >= 0.0)
-        assert np.all(phase < 2 * np.pi + 1e-12)
+        assert np.all(phase < 2 * np.pi)
+
+    @pytest.mark.parametrize("samples", range(20, 401, 20))
+    def test_phase_of_a_sine_stays_below_a_full_turn(self, samples: int) -> None:
+        """The analytic signal of whole periods ends just below angle zero."""
+        phase = extract_phase(np.sin(2 * np.pi * np.arange(samples) * 3 / samples))
+        assert np.all((phase >= 0.0) & (phase < 2 * np.pi))
 
     def test_hilbert_output_shape_2d(self) -> None:
         rng = np.random.default_rng(3)
@@ -192,7 +198,7 @@ class TestExtractPhase:
         phase = extract_phase(x)
         assert phase.shape == (200, 4)
         assert np.all(phase >= 0.0)
-        assert np.all(phase < 2 * np.pi + 1e-12)
+        assert np.all(phase < 2 * np.pi)
 
 
 class TestInputValidation:

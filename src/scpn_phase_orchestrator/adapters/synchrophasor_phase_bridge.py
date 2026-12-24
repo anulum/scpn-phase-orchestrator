@@ -45,6 +45,7 @@ from scpn_phase_orchestrator.adapters._schema import (
     require_non_negative_int,
 )
 from scpn_phase_orchestrator.oscillators.base import PhaseState
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -175,7 +176,7 @@ def _phasor_theta_amplitude(
         if not pmu.phasor_float:
             scale = _phasor_scale(pmu, phasor_index)
             magnitude *= scale
-    return angle % _TWO_PI, magnitude
+    return wrap_phase(angle), magnitude
 
 
 def _phasor_scale(pmu: PmuConfiguration, phasor_index: int) -> float:

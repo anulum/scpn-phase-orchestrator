@@ -188,6 +188,19 @@ def test_extract_polar_float_uses_angle_directly() -> None:
     assert state.theta == pytest.approx(1.2)
 
 
+@pytest.mark.parametrize(
+    ("polar", "phasor"), [(True, (230.0, -1e-20)), (False, (230.0, -1e-20))]
+)
+def test_angle_just_below_zero_is_zero(
+    polar: bool, phasor: tuple[float, float]
+) -> None:
+    """The canonical angle stays inside the half-open turn."""
+    pmu = _pmu(phasor_polar=polar, phasor_float=True)
+    bridge = C37118PhaseBridge.from_bindings([PhasorBinding("g1")])
+    frame = _frame(_measurement(phasors=(phasor,)))
+    assert bridge.extract_phases(_config(pmu), [frame])["g1"].theta == 0.0
+
+
 def test_extract_polar_integer_is_an_honest_boundary() -> None:
     pmu = _pmu(phasor_polar=True, phasor_float=False)
     bridge = C37118PhaseBridge.from_bindings([PhasorBinding("g1")])

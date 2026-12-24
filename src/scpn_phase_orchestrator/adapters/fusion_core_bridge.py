@@ -25,6 +25,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._validation import non_negative_int
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = ["FusionCoreBridge"]
 
@@ -210,7 +211,7 @@ class FusionCoreBridge:
         z = np.exp(1j * phases[:n])
         order = z.mean()
         r = float(np.abs(order))
-        psi = float(np.angle(order) % TWO_PI)
+        psi = wrap_phase(float(np.angle(order)))
         return {
             "R_global": r,
             "mean_phase": psi,

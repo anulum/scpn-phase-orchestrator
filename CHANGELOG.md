@@ -418,6 +418,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `FEPPredictiveSupervisor` proposed `zeta` and `Psi` in every tick after the first 1,000 for a coherent network that
   obeyed the model, with and without measurement noise. It now proposes none there and still acts on a phase jump.
 
+### Fixed — 2026-12-23 — more phases just below zero are zero
+
+- `extract_phase`, `InformationalDriver`, the mean phase of `FusionCoreBridge.phases_to_feedback` and the phasor angle
+  of `C37118PhaseBridge` returned exactly `2*pi` for an angle that rounding leaves just below zero. Their documentation
+  promises the half-open interval; they now return zero, like the engines.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

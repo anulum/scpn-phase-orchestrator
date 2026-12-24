@@ -43,6 +43,7 @@ from scpn_phase_orchestrator.upde._market_validation import (
     validate_market_plv_inputs,
     validate_market_plv_output,
 )
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 BoolArray = NDArray[np.bool_]
 FloatArray = NDArray[np.float64]
@@ -355,8 +356,8 @@ def extract_phase(series: FloatArray) -> FloatArray:
     """
     series = _validate_series(series)
     analytic = hilbert(series, axis=0)
-    phase: FloatArray = np.angle(analytic) % (2.0 * np.pi)
-    return phase
+    phase: FloatArray = np.angle(analytic)
+    return wrap_phases(phase)
 
 
 def _python_market_order_parameter(

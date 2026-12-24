@@ -25,6 +25,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase, wrap_phases
 
 __all__ = ["InformationalDriver"]
 
@@ -115,7 +116,7 @@ class InformationalDriver:
             Psi_I at time *t*, wrapped to [0, 2*pi).
         """
         t = _require_finite_real(t, name="t")
-        return (TWO_PI * self._cadence_hz * t) % TWO_PI
+        return wrap_phase(TWO_PI * self._cadence_hz * t)
 
     def compute_batch(self, t_array: FloatArray) -> FloatArray:
         """Vectorised Psi_I over an array of time values.
@@ -131,5 +132,4 @@ class InformationalDriver:
             Vectorised Psi_I over an array of time values.
         """
         t_array = _require_finite_real_array(t_array, name="t_array")
-        result: FloatArray = (TWO_PI * self._cadence_hz * t_array) % TWO_PI
-        return result
+        return wrap_phases(TWO_PI * self._cadence_hz * t_array)

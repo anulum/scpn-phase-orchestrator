@@ -140,6 +140,12 @@ class TestInformationalDriver:
     """Verify the informational ramp driver produces monotonically
     increasing phase wrapped to [0, 2π)."""
 
+    def test_time_just_before_zero_gives_zero(self) -> None:
+        """Both paths stay inside the half-open turn."""
+        drv = InformationalDriver(cadence_hz=1.0)
+        assert drv.compute(-1e-20) == 0.0
+        assert drv.compute_batch(np.array([-1e-20, 0.25])).tolist() == [0.0, np.pi / 2]
+
     def test_zero_at_origin(self) -> None:
         drv = InformationalDriver(cadence_hz=1.0)
         assert drv.compute(0.0) == pytest.approx(0.0)

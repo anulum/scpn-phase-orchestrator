@@ -124,6 +124,13 @@ class TestPhasesToFeedback:
         assert fb["n_oscillators"] == 6
         assert fb["R_global"] == pytest.approx(1.0)
 
+    def test_mean_phase_just_below_zero_is_zero(self) -> None:
+        """Rounding of a symmetric population does not give a full turn."""
+        feedback = FusionCoreBridge(n_layers=2).phases_to_feedback(
+            np.full(2, -1e-17), np.ones(2)
+        )
+        assert feedback["mean_phase"] == 0.0
+
     @pytest.mark.parametrize(
         ("phases", "omegas", "field"),
         [
