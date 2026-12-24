@@ -532,6 +532,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ones out. Without `stability` it reports the mean order parameter of the layers, no longer 0.5.
 - The guide shows how to import a tick of scpn-control's `RealtimeMonitor`, which holds no phases.
 
+### Fixed — 2026-12-24 — phases of exactly a full turn outside the engines
+
+- `PhysicalExtractor`, `extract_phases`, `QuantumControlBridge.import_artifact`, the Gaian mesh peer state, the
+  SYNAPSE agent state, `PhaseGossipNode.synchronise`, the causal and multiverse rollouts and
+  `StrangeLoopSupervisor` could return 2π for a phase just below zero, which the range `[0, 2π)` excludes. They
+  return 0 there now.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

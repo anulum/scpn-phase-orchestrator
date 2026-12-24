@@ -30,6 +30,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.adapters.openqasm_conformance import check_openqasm3
 from scpn_phase_orchestrator.coupling.knm import CouplingState
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
 __all__ = [
@@ -841,7 +842,7 @@ class QuantumControlBridge:
             z = np.exp(1j * phases[group])
             order = z.mean()
             r_val = float(np.abs(order))
-            psi_val = float(np.angle(order) % TWO_PI)
+            psi_val = wrap_phase(float(np.angle(order)))
             layers.append(LayerState(R=r_val, psi=psi_val))
 
         n_layers = len(layers)

@@ -35,6 +35,7 @@ from scpn_phase_orchestrator.supervisor._causal_baselines import (
     _lagged_linear_effect,
     _validate_causal_trace,
 )
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
 
@@ -449,7 +450,7 @@ class CausalInterventionEngine:
             elif action.knob == "zeta":
                 next_zeta += action_value
             elif action.knob in {"Psi", "psi"}:
-                next_psi = (next_psi + action_value) % TWO_PI
+                next_psi = wrap_phase(next_psi + action_value)
             else:
                 msg = f"unsupported causal intervention knob {action.knob!r}"
                 raise ValueError(msg)

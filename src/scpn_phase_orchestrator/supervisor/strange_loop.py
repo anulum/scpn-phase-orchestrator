@@ -30,6 +30,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = [
     "StrangeLoopAssessment",
@@ -413,7 +414,7 @@ class StrangeLoopSupervisor:
         matrix = np.vstack(self._history)
         latest = matrix[-1]
         magnitude = float(np.linalg.norm(latest))
-        control_phase = float(np.mod(np.arctan2(latest[3], latest[0]), 2.0 * np.pi))
+        control_phase = wrap_phase(float(np.arctan2(latest[3], latest[0])))
         control_coherence = _control_coherence(matrix)
         drift_score = _drift_score(matrix)
         oscillation_score = _oscillation_score(matrix)

@@ -37,6 +37,7 @@ from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
     require_tcp_port,
 )
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = ["GaianMeshNode", "PeerState"]
 
@@ -100,8 +101,7 @@ def _require_phase(value: object, *, field: str) -> float:
         or not isfinite(float(value))
     ):
         raise ValueError(f"{field} must be finite")
-    result = float(value)
-    return result % (2.0 * np.pi)
+    return wrap_phase(float(value))
 
 
 def _valid_peer_state(peer: PeerState, *, now: float, timeout_s: float) -> bool:

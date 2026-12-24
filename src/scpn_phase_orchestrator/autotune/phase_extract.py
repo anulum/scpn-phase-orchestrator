@@ -28,6 +28,7 @@ from numpy.typing import NDArray
 from scipy.signal import hilbert
 
 from scpn_phase_orchestrator._array_types import require_real_values
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 __all__ = ["extract_phases", "PhaseResult"]
 
@@ -84,7 +85,7 @@ def extract_phases(
         x = _bandpass_filter(x, sample_rate, low, high)
 
     analytic = hilbert(x)
-    phases: FloatArray = np.angle(analytic) % (2 * np.pi)
+    phases: FloatArray = wrap_phases(np.angle(analytic))
     amplitudes: FloatArray = np.abs(analytic)
 
     # Instantaneous frequency from phase derivative

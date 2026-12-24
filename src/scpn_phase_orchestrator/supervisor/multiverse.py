@@ -26,9 +26,9 @@ from typing import Any, TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator._validation import non_negative_int
 from scpn_phase_orchestrator.actuation.mapper import ControlAction
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase, wrap_phases
 
 __all__ = [
     "MultiverseBranchRecord",
@@ -469,7 +469,7 @@ def _apply_branch_actions(
         elif knob == "zeta":
             zeta += value
         else:
-            psi = (psi + value) % TWO_PI
+            psi = wrap_phase(psi + value)
 
     np.fill_diagonal(knm, 0.0)
     np.fill_diagonal(alpha, 0.0)
@@ -536,8 +536,7 @@ def _euler_step(
 ) -> FloatArray:
     """Advance the phase state one explicit-Euler step."""
     dtheta = _derivative(theta, omegas, knm, alpha, zeta, psi)
-    result: FloatArray = np.asarray((theta + dt * dtheta) % TWO_PI, dtype=np.float64)
-    return result
+    return wrap_phases(theta + dt * dtheta)
 
 
 def _rk4_step(
@@ -554,11 +553,7 @@ def _rk4_step(
     k2 = _derivative(theta + 0.5 * dt * k1, omegas, knm, alpha, zeta, psi)
     k3 = _derivative(theta + 0.5 * dt * k2, omegas, knm, alpha, zeta, psi)
     k4 = _derivative(theta + dt * k3, omegas, knm, alpha, zeta, psi)
-    result: FloatArray = np.asarray(
-        (theta + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)) % TWO_PI,
-        dtype=np.float64,
-    )
-    return result
+    return wrap_phases(theta + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4))
 
 
 def _order_parameters(theta: FloatArray) -> tuple[FloatArray, FloatArray]:
@@ -566,7 +561,7 @@ def _order_parameters(theta: FloatArray) -> tuple[FloatArray, FloatArray]:
     z = np.exp(1j * theta)
     mean = np.mean(z, axis=1)
     R: FloatArray = np.asarray(np.abs(mean), dtype=np.float64)
-    psi: FloatArray = np.asarray(np.angle(mean) % TWO_PI, dtype=np.float64)
+    psi: FloatArray = wrap_phases(np.angle(mean))
     return R, psi
 
 
@@ -628,6 +623,8 @@ def _rollout_jax(
 ) -> tuple[FloatArray, FloatArray]:
     """Run the branch rollout via the JAX backend."""
     jnp = _load_jax_numpy()
+    from scpn_phase_orchestrator.upde._jax_phase_wrap import wrap_phases as wrap
+
     branch_count, n_osc, _ = knm.shape
     theta = jnp.broadcast_to(
         jnp.asarray(phases, dtype=jnp.float64)[None, :],
@@ -639,7 +636,6 @@ def _rollout_jax(
     zeta_j = jnp.asarray(zeta, dtype=jnp.float64)
     psi_j = jnp.asarray(psi, dtype=jnp.float64)
     dt_j = jnp.asarray(dt, dtype=jnp.float64)
-    two_pi = jnp.asarray(TWO_PI, dtype=jnp.float64)
 
     def derivative(theta_j: Any) -> Any:
         """Return the Kuramoto phase derivative for the state."""
@@ -650,24 +646,21 @@ def _rollout_jax(
 
     def euler_step(theta_j: Any) -> Any:
         """Advance the phase state one explicit-Euler step."""
-        return jnp.mod(theta_j + dt_j * derivative(theta_j), two_pi)
+        return wrap(theta_j + dt_j * derivative(theta_j))
 
     def rk4_step(theta_j: Any) -> Any:
         """Advance the phase state one classical RK4 step."""
         k1 = derivative(theta_j)
-        k2 = derivative(jnp.mod(theta_j + 0.5 * dt_j * k1, two_pi))
-        k3 = derivative(jnp.mod(theta_j + 0.5 * dt_j * k2, two_pi))
-        k4 = derivative(jnp.mod(theta_j + dt_j * k3, two_pi))
-        return jnp.mod(
-            theta_j + (dt_j / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4),
-            two_pi,
-        )
+        k2 = derivative(wrap(theta_j + 0.5 * dt_j * k1))
+        k3 = derivative(wrap(theta_j + 0.5 * dt_j * k2))
+        k4 = derivative(wrap(theta_j + dt_j * k3))
+        return wrap(theta_j + (dt_j / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4))
 
     def order_parameters(theta_j: Any) -> tuple[Any, Any]:
         """Return the Kuramoto order parameters for the phases."""
         z = jnp.exp(1j * theta_j)
         mean = jnp.mean(z, axis=1)
-        return jnp.abs(mean), jnp.mod(jnp.angle(mean), two_pi)
+        return jnp.abs(mean), wrap(jnp.angle(mean))
 
     R_values: list[Any] = []
     psi_values: list[Any] = []

@@ -35,6 +35,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.oscillators.base import PhaseExtractor, PhaseState
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = ["WaveletExtractor"]
 
@@ -116,7 +117,7 @@ class WaveletExtractor(PhaseExtractor):
         freqs = self._frequency_grid(n, sample_rate)
         if freqs.size == 0 or rms < 1e-15:
             theta = 0.0 if centred[-1] >= 0.0 else float(np.pi)
-            return [self._state(theta % TWO_PI, 0.0, amplitude, 0.0)]
+            return [self._state(theta, 0.0, amplitude, 0.0)]
 
         scales = _MORLET_W0 * sample_rate / (TWO_PI * freqs)
         ridge_idx, coeffs, ridge_scale = self._ridge(centred, scales)
@@ -150,7 +151,7 @@ class WaveletExtractor(PhaseExtractor):
     ) -> PhaseState:
         """Return the validated phase-extraction state."""
         return PhaseState(
-            theta=float(theta % TWO_PI),
+            theta=wrap_phase(theta),
             omega=float(omega),
             amplitude=float(amplitude),
             quality=float(quality),
@@ -229,7 +230,7 @@ class WaveletExtractor(PhaseExtractor):
         safe_idx = n - 1 - margin
         base = float(np.angle(coeffs[safe_idx]))
         elapsed_seconds = (n - 1 - safe_idx) / sample_rate
-        return (base + omega * elapsed_seconds) % TWO_PI
+        return base + omega * elapsed_seconds
 
     @staticmethod
     def _ridge_quality(coeffs: ComplexArray, ridge_scale: float) -> float:

@@ -45,6 +45,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._json_input import decode_json
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = ["SynapseChannelBridge", "AgentState"]
 logger = logging.getLogger(__name__)
@@ -223,7 +224,7 @@ class AgentState:
                 or not isfinite(float(raw_value))
             ):
                 raise ValueError(f"{field_name} must be finite")
-            setattr(self, field_name, float(raw_value) % TWO_PI)
+            setattr(self, field_name, wrap_phase(float(raw_value)))
 
 
 class SynapseChannelBridge:

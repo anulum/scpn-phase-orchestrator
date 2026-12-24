@@ -26,6 +26,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.oscillators.base import PhaseExtractor, PhaseState
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase, wrap_phases
 
 __all__ = ["PhysicalExtractor"]
 
@@ -200,7 +201,7 @@ class PhysicalExtractor(PhaseExtractor):
 
         return [
             PhaseState(
-                theta=theta,
+                theta=wrap_phase(theta),
                 omega=omega,
                 amplitude=amplitude,
                 quality=quality,
@@ -233,7 +234,7 @@ class PhysicalExtractor(PhaseExtractor):
         sample_rate: float,
     ) -> tuple[float, float, float, float]:
         """Return the reference phase extraction from a waveform (NumPy floor)."""
-        inst_phase = np.angle(analytic) % TWO_PI
+        inst_phase = wrap_phases(np.angle(analytic))
         inst_amp = np.abs(analytic)
         unwrapped = np.unwrap(np.angle(analytic))
         inst_freq = np.gradient(unwrapped) * sample_rate / TWO_PI

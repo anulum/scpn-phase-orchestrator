@@ -122,8 +122,10 @@ def _reference(case: PhysicalCase) -> tuple[list[float], str]:
         if amplitude >= 1e-15
         else 0.0
     )
+    turn = float(phase[-1] % (2 * np.pi))
     return [
-        float(phase[-1] % (2 * np.pi)),
+        # the remainder of a phase just below zero is 2 pi, outside [0, 2 pi)
+        turn if turn < 2 * np.pi else 0.0,
         float(np.median(np.gradient(np.unwrap(phase)))) * sample_rate,
         amplitude,
         quality,

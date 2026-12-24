@@ -23,13 +23,14 @@ import math
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any, TypeAlias, cast
+from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator._json_input import decode_json
+from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -42,7 +43,6 @@ __all__ = [
     "simulate_lossy_phase_gossip",
 ]
 
-_TWO_PI = 2.0 * math.pi
 _PROTOCOL_KIND = "spo.phase_sync"
 
 
@@ -529,7 +529,7 @@ class PhaseGossipNode:
             -self.config.max_phase_step_rad,
             self.config.max_phase_step_rad,
         )
-        return cast(FloatArray, np.mod(local + bounded, _TWO_PI))
+        return wrap_phases(local + bounded)
 
     def to_audit_record(self) -> dict[str, Any]:
         """Return current node sync state as a JSON-safe audit record.
@@ -636,7 +636,7 @@ def _weighted_circular_mean(
     """Return the weighted circular mean of the phases."""
     z = local_weight * np.exp(1j * local)
     z += peer_weight * np.sum(np.exp(1j * peers), axis=0)
-    return cast(FloatArray, np.mod(np.angle(z), _TWO_PI))
+    return wrap_phases(np.angle(z))
 
 
 def _mean_pairwise_phase_error(states: Mapping[str, FloatArray]) -> float:
@@ -680,7 +680,7 @@ def _phase_array(value: Any, expected: int, label: str) -> FloatArray:
         raise ValueError(f"{label} must have shape ({expected},)")
     if not np.all(np.isfinite(array)):
         raise ValueError(f"{label} must contain finite values")
-    return cast(FloatArray, np.mod(array.astype(float, copy=True), _TWO_PI))
+    return wrap_phases(array)
 
 
 def _phase_tuple(value: Any, label: str) -> tuple[float, ...]:
@@ -691,7 +691,7 @@ def _phase_tuple(value: Any, label: str) -> tuple[float, ...]:
         raise ValueError(f"{label} must be a non-empty one-dimensional sequence")
     if not np.all(np.isfinite(array)):
         raise ValueError(f"{label} must contain finite values")
-    return tuple(float(v) for v in np.mod(array, _TWO_PI))
+    return tuple(float(v) for v in wrap_phases(array))
 
 
 def _positive_weight(value: float, label: str) -> None:
