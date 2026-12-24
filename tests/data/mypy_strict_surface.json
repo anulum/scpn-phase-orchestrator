@@ -17,6 +17,8 @@
     },
     {
       "modules": [
+        "brainflow",
+        "brainflow.*",
         "grpc_tools",
         "grpc_tools.*",
         "jax",
