@@ -54,6 +54,11 @@ With graph Laplacian ``L0 = B1 B1ᵀ`` and triangle Laplacian
     f_harm = f − f_grad − f_curl    (harmonic: ker of the Hodge
                                      1-Laplacian L1 = B1ᵀB1 + B2 B2ᵀ)
 
+If the complex has more triangles than edges, the same curl projection is
+solved in the smaller space of the edges, with ``L1ᵘᵖ = B2 B2ᵀ``:
+
+    f_curl = (L1ᵘᵖ)⁺ · (L1ᵘᵖ f)
+
 The three components are mutually L²-orthogonal (Jiang, Lim, Yao & Ye
 2011, Theorem 2.4). The harmonic part is both divergence-free and
 curl-free; its dimension equals the first Betti number
@@ -74,11 +79,12 @@ edge ``i → j``), the minimum-norm node potential ``s`` such that
 
 Numerics
 --------
-The decomposition needs two least-squares solves (``L0⁺``, ``L2⁺``), so
-exact cross-language parity is not attainable; the dispatcher accepts an
-accelerated backend if every entry is within ``1e-10`` of its NumPy
-reference plus ``1e-12`` of the largest flow, whatever the unit of ``K``. It
-falls back to NumPy on any valid numerical mismatch with default selection.
+The decomposition needs two least-squares solves (``L0⁺`` and either ``L2⁺``
+or ``(L1ᵘᵖ)⁺``), so exact cross-language parity is not attainable; the
+dispatcher accepts an accelerated backend if every entry is within ``1e-10``
+of its NumPy reference plus ``1e-12`` of the largest flow, whatever the unit
+of ``K``. It falls back to NumPy on any valid numerical mismatch with default
+selection.
 An explicit native selection raises instead of substituting NumPy when the
 runtime is unavailable or disagrees. Malformed backend payloads fail closed.
 
@@ -119,6 +125,9 @@ HodgeBackend: TypeAlias = Callable[
 # Relative singular-value cutoff for the symmetric PSD pseudoinverse,
 # shared by every backend so the gradient/curl projections agree.
 _PINV_RCOND = 1e-9
+
+# Entries of a column of ``B2`` at the edges (i, j), (j, k) and (i, k).
+_TRIANGLE_SIGNS = np.array([1.0, 1.0, -1.0], dtype=np.float64)
 
 
 __all__ = [
@@ -403,31 +412,25 @@ def _build_triangles(
     return np.array(rows, dtype=np.int64)
 
 
-def _incidence_operators(
-    edges: IntArray,
-    triangles: IntArray,
-    n: int,
-) -> tuple[FloatArray, FloatArray]:
-    """Assemble the node–edge ``B1`` and edge–triangle ``B2`` boundary matrices."""
-    n_edges = int(edges.shape[0])
-    n_tris = int(triangles.shape[0])
-    b1 = np.zeros((n, n_edges), dtype=np.float64)
-    edge_index: dict[tuple[int, int], int] = {}
-    for e_idx in range(n_edges):
-        i = int(edges[e_idx, 0])
-        j = int(edges[e_idx, 1])
-        b1[i, e_idx] = -1.0
-        b1[j, e_idx] = 1.0
-        edge_index[(i, j)] = e_idx
-    b2 = np.zeros((n_edges, n_tris), dtype=np.float64)
-    for t_idx in range(n_tris):
-        i = int(triangles[t_idx, 0])
-        j = int(triangles[t_idx, 1])
-        k = int(triangles[t_idx, 2])
-        b2[edge_index[(i, j)], t_idx] += 1.0
-        b2[edge_index[(j, k)], t_idx] += 1.0
-        b2[edge_index[(i, k)], t_idx] -= 1.0
-    return b1, b2
+def _node_incidence(edges: IntArray, n: int) -> FloatArray:
+    """Assemble the node–edge boundary matrix ``B1``."""
+    b1 = np.zeros((n, edges.shape[0]), dtype=np.float64)
+    columns = np.arange(edges.shape[0])
+    b1[edges[:, 0], columns] = -1.0
+    b1[edges[:, 1], columns] = 1.0
+    return b1
+
+
+def _triangle_edges(edges: IntArray, triangles: IntArray, n: int) -> IntArray:
+    """Return the edges ``(i, j)``, ``(j, k)`` and ``(i, k)`` of each triangle.
+
+    Row ``t`` holds the non-zero rows of column ``t`` of ``B2``; their values
+    are ``_TRIANGLE_SIGNS``.
+    """
+    edge_index = np.zeros((n, n), dtype=np.int64)
+    edge_index[edges[:, 0], edges[:, 1]] = np.arange(edges.shape[0])
+    i, j, k = triangles.T
+    return np.column_stack((edge_index[i, j], edge_index[j, k], edge_index[i, k]))
 
 
 def _embed_flow(values: FloatArray, edges: IntArray, n: int) -> FloatArray:
@@ -451,18 +454,17 @@ def _edge_flow(k_sym: FloatArray, phases: FloatArray, edges: IntArray) -> FloatA
     return k_sym[i, j] * np.sin(phases[j] - phases[i])
 
 
-def _psd_pinv_apply(matrix: FloatArray, vector: FloatArray) -> FloatArray:
-    """Apply the Moore–Penrose pseudoinverse of a PSD matrix to a vector.
+def _psd_pinv_apply(matrix: FloatArray, vector: FloatArray) -> tuple[FloatArray, int]:
+    """Apply the pseudoinverse of a PSD matrix to a vector; also return the rank.
 
     Eigenvalues at or below ``_PINV_RCOND · λ_max`` are treated as the
     null space. Every backend mirrors this algorithm so the projections
     agree to within the dispatcher tolerance.
     """
     if matrix.shape[0] == 0:
-        return np.zeros(0, dtype=np.float64)
+        return np.zeros(0, dtype=np.float64), 0
     eigenvalues, eigenvectors = np.linalg.eigh(matrix)
-    lambda_max = float(eigenvalues[-1]) if eigenvalues.size else 0.0
-    cutoff = _PINV_RCOND * lambda_max if lambda_max > 0.0 else 0.0
+    cutoff = _PINV_RCOND * max(float(eigenvalues[-1]), 0.0)
     keep = eigenvalues > cutoff
     inv_eigenvalues = np.divide(
         1.0,
@@ -471,37 +473,37 @@ def _psd_pinv_apply(matrix: FloatArray, vector: FloatArray) -> FloatArray:
         where=keep,
     )
     projected = eigenvectors.T @ vector
-    return np.asarray(eigenvectors @ (inv_eigenvalues * projected), dtype=np.float64)
+    solution = np.asarray(eigenvectors @ (inv_eigenvalues * projected), np.float64)
+    return solution, int(np.count_nonzero(keep))
 
 
-def _hodge_components(
-    flow: FloatArray,
-    b1: FloatArray,
-    b2: FloatArray,
-    n: int,
-) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
-    """Project an edge flow onto gradient, curl, and harmonic spaces."""
-    if flow.size == 0:
-        empty = np.empty(0, dtype=np.float64)
-        return empty, empty.copy(), empty.copy(), np.zeros(n, dtype=np.float64)
-    potential = _psd_pinv_apply(b1 @ b1.T, b1 @ flow)
-    f_grad = b1.T @ potential
-    if b2.shape[1] == 0:
-        f_curl = np.zeros(flow.size, dtype=np.float64)
-    else:
-        triangle_pot = _psd_pinv_apply(b2.T @ b2, b2.T @ flow)
-        f_curl = b2 @ triangle_pot
-    f_harm = flow - f_grad - f_curl
-    return f_grad, f_curl, f_harm, potential
+def _curl_projection(
+    flow: FloatArray, triangle_edges: IntArray
+) -> tuple[FloatArray, int]:
+    """Project an edge flow onto ``im(B2)``; also return the rank of ``B2``.
 
-
-def _betti_one(b1: FloatArray, b2: FloatArray, n_edges: int) -> int:
-    """First Betti number ``β₁ = |E| − rank(B1) − rank(B2)``."""
-    if n_edges == 0:
-        return 0
-    rank_b1 = int(np.linalg.matrix_rank(b1))
-    rank_b2 = 0 if b2.shape[1] == 0 else int(np.linalg.matrix_rank(b2))
-    return max(0, n_edges - rank_b1 - rank_b2)
+    ``B2 (B2ᵀ B2)⁺ B2ᵀ`` and ``(B2 B2ᵀ)⁺ B2 B2ᵀ`` are the same projection. The
+    first solves in the space of the triangles, the second in that of the
+    edges. The smaller space is used, because a complete graph has about
+    ``N / 3`` times as many triangles as edges.
+    """
+    n_edges = flow.size
+    n_triangles = triangle_edges.shape[0]
+    circulation = flow[triangle_edges] @ _TRIANGLE_SIGNS
+    if n_triangles <= n_edges:
+        b2 = np.zeros((n_edges, n_triangles), dtype=np.float64)
+        b2[triangle_edges, np.arange(n_triangles)[:, None]] = _TRIANGLE_SIGNS
+        triangle_potential, rank = _psd_pinv_apply(b2.T @ b2, circulation)
+        return np.asarray(b2 @ triangle_potential, np.float64), rank
+    edge_laplacian = np.zeros((n_edges, n_edges), dtype=np.float64)
+    np.add.at(
+        edge_laplacian,
+        (triangle_edges[:, :, None], triangle_edges[:, None, :]),
+        np.outer(_TRIANGLE_SIGNS, _TRIANGLE_SIGNS),
+    )
+    source = np.zeros(n_edges, dtype=np.float64)
+    np.add.at(source, triangle_edges, circulation[:, None] * _TRIANGLE_SIGNS)
+    return _psd_pinv_apply(edge_laplacian, source)
 
 
 def _simplicial_complex(
@@ -534,9 +536,12 @@ def _decompose(
     k_sym = 0.5 * (k + k.T)
     flow_vec = _edge_flow(k_sym, phases, edges)
     flow_matrix = _embed_flow(flow_vec, edges, n)
-    b1, b2 = _incidence_operators(edges, triangles, n)
-    f_grad, f_curl, f_harm, potential = _hodge_components(flow_vec, b1, b2, n)
-    betti = _betti_one(b1, b2, int(edges.shape[0]))
+    b1 = _node_incidence(edges, n)
+    potential, rank_b1 = _psd_pinv_apply(b1 @ b1.T, b1 @ flow_vec)
+    f_grad = b1.T @ potential
+    f_curl, rank_b2 = _curl_projection(flow_vec, _triangle_edges(edges, triangles, n))
+    f_harm = flow_vec - f_grad - f_curl
+    betti = max(0, int(edges.shape[0]) - rank_b1 - rank_b2)
     return (
         _embed_flow(f_grad, edges, n),
         _embed_flow(f_curl, edges, n),

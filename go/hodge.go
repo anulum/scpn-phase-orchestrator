@@ -15,8 +15,10 @@
 // B2: f_grad = B1^T L0^+ (B1 f), f_curl = B2 L2^+ (B2^T f),
 // f_harm = f - f_grad - f_curl. L0 = B1 B1^T and L2 = B2^T B2 are
 // symmetric PSD; the pseudoinverse uses a symmetric eigendecomposition
-// with a shared relative cutoff. Outputs are three flattened row-major
-// N*N antisymmetric matrices.
+// with a shared relative cutoff. With more triangles than edges the same
+// curl projection is solved in the space of the edges, f_curl =
+// (B2 B2^T)^+ (B2 B2^T f). Outputs are three flattened row-major N*N
+// antisymmetric matrices.
 //
 // Build with::
 //
@@ -90,6 +92,56 @@ type signedEdge struct {
 	sign float64
 }
 
+// triangleBoundary returns B2 * values, the edge flow of the given
+// triangle circulations.
+func triangleBoundary(triEdges [][3]signedEdge, values []float64, nEdges int) []float64 {
+	flow := make([]float64, nEdges)
+	for t, triangle := range triEdges {
+		for _, a := range triangle {
+			flow[a.edge] += a.sign * values[t]
+		}
+	}
+	return flow
+}
+
+// curlProjection projects an edge flow onto the image of B2.
+// B2 (B2^T B2)^+ B2^T and (B2 B2^T)^+ B2 B2^T are the same projection;
+// the smaller of the two matrices is solved.
+func curlProjection(triEdges [][3]signedEdge, flow []float64) []float64 {
+	nEdges := len(flow)
+	nTris := len(triEdges)
+	circulation := make([]float64, nTris)
+	for t, triangle := range triEdges {
+		for _, a := range triangle {
+			circulation[t] += a.sign * flow[a.edge]
+		}
+	}
+	if nTris <= nEdges {
+		l2 := make([]float64, nTris*nTris)
+		for t, first := range triEdges {
+			for u, second := range triEdges {
+				for _, a := range first {
+					for _, b := range second {
+						if a.edge == b.edge {
+							l2[t*nTris+u] += a.sign * b.sign
+						}
+					}
+				}
+			}
+		}
+		return triangleBoundary(triEdges, psdPinvApply(l2, nTris, circulation), nEdges)
+	}
+	edgeLaplacian := make([]float64, nEdges*nEdges)
+	for _, triangle := range triEdges {
+		for _, a := range triangle {
+			for _, b := range triangle {
+				edgeLaplacian[a.edge*nEdges+b.edge] += a.sign * b.sign
+			}
+		}
+	}
+	return psdPinvApply(edgeLaplacian, nEdges, triangleBoundary(triEdges, circulation, nEdges))
+}
+
 func hodgeDecomposition(
 	knm, phases []float64, n int,
 	edges, tris []int64, nEdges, nTris int,
@@ -125,48 +177,22 @@ func hodgeDecomposition(
 		fGrad[e] = potential[edgeJ[e]] - potential[edgeI[e]]
 	}
 
-	fCurl := make([]float64, nEdges)
-	if nTris > 0 {
-		emap := make(map[[2]int]int, nEdges)
-		for e := 0; e < nEdges; e++ {
-			emap[[2]int{edgeI[e], edgeJ[e]}] = e
-		}
-		triEdges := make([][3]signedEdge, nTris)
-		for t := 0; t < nTris; t++ {
-			i := int(tris[3*t])
-			j := int(tris[3*t+1])
-			k := int(tris[3*t+2])
-			triEdges[t] = [3]signedEdge{
-				{emap[[2]int{i, j}], 1.0},
-				{emap[[2]int{j, k}], 1.0},
-				{emap[[2]int{i, k}], -1.0},
-			}
-		}
-		l2 := make([]float64, nTris*nTris)
-		c2 := make([]float64, nTris)
-		for t := 0; t < nTris; t++ {
-			for _, a := range triEdges[t] {
-				c2[t] += a.sign * flow[a.edge]
-			}
-			for u := 0; u < nTris; u++ {
-				acc := 0.0
-				for _, a := range triEdges[t] {
-					for _, b := range triEdges[u] {
-						if a.edge == b.edge {
-							acc += a.sign * b.sign
-						}
-					}
-				}
-				l2[t*nTris+u] = acc
-			}
-		}
-		triPot := psdPinvApply(l2, nTris, c2)
-		for t := 0; t < nTris; t++ {
-			for _, a := range triEdges[t] {
-				fCurl[a.edge] += a.sign * triPot[t]
-			}
+	emap := make(map[[2]int]int, nEdges)
+	for e := 0; e < nEdges; e++ {
+		emap[[2]int{edgeI[e], edgeJ[e]}] = e
+	}
+	triEdges := make([][3]signedEdge, nTris)
+	for t := 0; t < nTris; t++ {
+		i := int(tris[3*t])
+		j := int(tris[3*t+1])
+		k := int(tris[3*t+2])
+		triEdges[t] = [3]signedEdge{
+			{emap[[2]int{i, j}], 1.0},
+			{emap[[2]int{j, k}], 1.0},
+			{emap[[2]int{i, k}], -1.0},
 		}
 	}
+	fCurl := curlProjection(triEdges, flow)
 
 	for e := 0; e < nEdges; e++ {
 		i := edgeI[e]

@@ -18,7 +18,9 @@ antisymmetric flow matrices ``(grad, curl, harmonic)``.
 The alternating edge flow is ``f_ij = ½(K_ij + K_ji)·sin(θ_j − θ_i)``.
 With node–edge incidence ``B1`` and edge–triangle incidence ``B2``,
 ``f_grad = B1ᵀ L0⁺ (B1 f)``, ``f_curl = B2 L2⁺ (B2ᵀ f)``, and
-``f_harm = f − f_grad − f_curl``. The pseudoinverse uses a relative
+``f_harm = f − f_grad − f_curl``. With more triangles than edges the same
+curl projection is solved in the space of the edges,
+``f_curl = (B2 B2ᵀ)⁺ (B2 B2ᵀ f)``. The pseudoinverse uses a relative
 cutoff ``rtol = 1e-9`` shared with the Python reference. Node indices
 in ``edges_flat`` / ``tris_flat`` are 0-based.
 """
@@ -30,7 +32,51 @@ using LinearAlgebra
 export hodge_decomposition
 
 const PINV_RTOL = 1e-9
+const TriangleEdges = NTuple{3,Tuple{Int,Float64}}
 
+"""Return ``B2 * values``, the edge flow of the given triangle circulations."""
+function triangle_boundary(
+    tri_edges::Vector{TriangleEdges}, values::Vector{Float64}, ne::Int
+)
+    flow = zeros(Float64, ne)
+    for (triangle, value) in zip(tri_edges, values), (edge, sign) in triangle
+        flow[edge] += sign * value
+    end
+    return flow
+end
+
+"""
+Project an edge flow onto the image of ``B2``.
+
+``B2 (B2ᵀ B2)⁺ B2ᵀ`` and ``(B2 B2ᵀ)⁺ B2 B2ᵀ`` are the same projection; the
+smaller of the two matrices is solved.
+"""
+function curl_projection(tri_edges::Vector{TriangleEdges}, flow::Vector{Float64})
+    ne = length(flow)
+    nt = length(tri_edges)
+    circulation = zeros(Float64, nt)
+    for t in 1:nt, (edge, sign) in tri_edges[t]
+        circulation[t] += sign * flow[edge]
+    end
+    nt == 0 && return zeros(Float64, ne)
+    if nt <= ne
+        l2 = zeros(Float64, nt, nt)
+        for t in 1:nt, u in 1:nt
+            for (et, st) in tri_edges[t], (eu, su) in tri_edges[u]
+                if et == eu
+                    l2[t, u] += st * su
+                end
+            end
+        end
+        return triangle_boundary(tri_edges, pinv(l2; rtol = PINV_RTOL) * circulation, ne)
+    end
+    edge_laplacian = zeros(Float64, ne, ne)
+    for triangle in tri_edges, (et, st) in triangle, (eu, su) in triangle
+        edge_laplacian[et, eu] += st * su
+    end
+    source = triangle_boundary(tri_edges, circulation, ne)
+    return pinv(edge_laplacian; rtol = PINV_RTOL) * source
+end
 
 function hodge_decomposition(
     knm_flat::AbstractVector{Float64},
@@ -80,46 +126,22 @@ function hodge_decomposition(
         f_grad[e] = potential[edge_j[e] + 1] - potential[edge_i[e] + 1]
     end
 
-    f_curl = zeros(Float64, ne)
-    if nt > 0
-        emap = Dict{Tuple{Int,Int},Int}()
-        @inbounds for e in 1:ne
-            emap[(edge_i[e], edge_j[e])] = e
-        end
-        tri_edges = Vector{NTuple{3,Tuple{Int,Float64}}}(undef, nt)
-        @inbounds for t in 1:nt
-            i = Int(tris_flat[3 * (t - 1) + 1])
-            j = Int(tris_flat[3 * (t - 1) + 2])
-            k = Int(tris_flat[3 * (t - 1) + 3])
-            tri_edges[t] = (
-                (emap[(i, j)], 1.0),
-                (emap[(j, k)], 1.0),
-                (emap[(i, k)], -1.0),
-            )
-        end
-        l2 = zeros(Float64, nt, nt)
-        c2 = zeros(Float64, nt)
-        @inbounds for t in 1:nt
-            for (et, st) in tri_edges[t]
-                c2[t] += st * flow[et]
-            end
-            for u in 1:nt
-                acc = 0.0
-                for (et, st) in tri_edges[t], (eu, su) in tri_edges[u]
-                    if et == eu
-                        acc += st * su
-                    end
-                end
-                l2[t, u] = acc
-            end
-        end
-        tri_pot = pinv(l2; rtol = PINV_RTOL) * c2
-        @inbounds for t in 1:nt
-            for (e, sg) in tri_edges[t]
-                f_curl[e] += sg * tri_pot[t]
-            end
-        end
+    emap = Dict{Tuple{Int,Int},Int}()
+    @inbounds for e in 1:ne
+        emap[(edge_i[e], edge_j[e])] = e
     end
+    tri_edges = Vector{TriangleEdges}(undef, nt)
+    @inbounds for t in 1:nt
+        i = Int(tris_flat[3 * (t - 1) + 1])
+        j = Int(tris_flat[3 * (t - 1) + 2])
+        k = Int(tris_flat[3 * (t - 1) + 3])
+        tri_edges[t] = (
+            (emap[(i, j)], 1.0),
+            (emap[(j, k)], 1.0),
+            (emap[(i, k)], -1.0),
+        )
+    end
+    f_curl = curl_projection(tri_edges, flow)
 
     grad_m = zeros(Float64, big_n * big_n)
     curl_m = zeros(Float64, big_n * big_n)

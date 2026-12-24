@@ -382,6 +382,17 @@ harmonic = f − gradient − curl    # ker of the Hodge 1-Laplacian
 where `L0 = B1 B1ᵀ` and `L2 = B2ᵀ B2`. Because `B1 B2 = 0`, the three
 components are mutually L²-orthogonal.
 
+A complete network of `N` nodes has `N(N − 1)/2` edges but
+`N(N − 1)(N − 2)/6` triangles. If a complex has more triangles than edges, every
+backend solves the same curl projection in the space of the edges:
+
+```text
+curl = (B2 B2ᵀ)⁺ · (B2 B2ᵀ f)
+```
+
+The solved matrix is therefore never larger than the number of edges. For 64
+completely coupled nodes it has 2016 rows instead of 41664.
+
 ### HodgeResult (dataclass)
 
 | Field | Type | Physical meaning |

@@ -345,14 +345,6 @@ class TestHodgeValidation:
         with pytest.raises(ValueError, match="knm must be a finite square matrix"):
             hodge_decomposition(knm, phases, backend=python_backend)
 
-    def test_empty_pseudoinverse_application_returns_empty_vector(self) -> None:
-        """The internal zero-dimensional solver defence returns an empty vector."""
-        result = hodge._psd_pinv_apply(
-            np.zeros((0, 0), dtype=np.float64),
-            np.zeros(0, dtype=np.float64),
-        )
-        np.testing.assert_array_equal(result, np.zeros(0, dtype=np.float64))
-
     def test_backend_output_shape_is_validated(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

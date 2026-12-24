@@ -184,11 +184,11 @@ non-negative spectral gap, zero row sums, positive semidefiniteness, and exact
 uniform-path plus complete-graph spectra.
 The Hodge record is a polyglot mathematics gate for the Jiang decomposition of
 coupling flow into gradient, curl, and harmonic components. It records
-Rust/Mojo/Julia/Go/Python slot status, component parity, exact reconstruction
-of total phase-weighted flow, near-zero harmonic residual for the clean
-symmetric plus antisymmetric split, global phase-shift invariance, symmetric
-zero-curl and antisymmetric zero-gradient special cases, the two-node
-antisymmetric closed form, scale covariance, and unavailable-toolchain reasons.
+Rust/Mojo/Julia/Go/Python slot status, component parity, reconstruction of the
+flow, antisymmetry and orthogonality of the components, zero divergence of the
+curl and harmonic parts, global phase-shift invariance, scale covariance, the
+harmonic circulation of a triangle-free cycle, the empty network, refusal of
+malformed direct inputs, and unavailable-toolchain reasons.
 The embedding record is a polyglot mathematics gate for Takens
 delay-coordinate reconstruction. It records Rust/Mojo/Julia/Go/Python slot
 status, exact delay-indexing parity, Fraser-Swinney mutual-information parity

@@ -20,10 +20,11 @@
 //! * `f_harm = f − f_grad − f_curl`  (harmonic, ker of the Hodge 1-Laplacian)
 //!
 //! `L0 = B1 B1ᵀ` and `L2 = B2ᵀ B2` are symmetric positive semidefinite, so the
-//! pseudoinverse is applied via the symmetric (cyclic Jacobi) eigensolver with
-//! a shared relative singular-value cutoff. Each component is returned as a
-//! row-major antisymmetric `N×N` matrix where `M[i, j]` is the flow on edge
-//! `i → j`.
+//! pseudoinverse is applied via the symmetric eigensolver with a shared relative
+//! eigenvalue cutoff. With more triangles than edges the same curl projection is
+//! solved in the space of the edges, `f_curl = (B2 B2ᵀ)⁺ · (B2 B2ᵀ f)`. Each
+//! component is returned as a row-major antisymmetric `N×N` matrix where
+//! `M[i, j]` is the flow on edge `i → j`.
 //!
 //! Jiang, Lim, Yao & Ye 2011, Math. Program. 127(1):203-244.
 
@@ -37,10 +38,12 @@ pub type HodgeFlows = (Vec<f64>, Vec<f64>, Vec<f64>);
 /// Relative eigenvalue cutoff for the symmetric PSD pseudoinverse; mirrors the
 /// Python reference `_PINV_RCOND` so the projections agree.
 const PINV_RCOND: f64 = 1e-9;
-/// Jacobi sweep budget for the Laplacian eigensolves.
+/// Sweep argument of the eigensolver, which ignores it.
 const EIGEN_SWEEPS: usize = 60;
-/// Jacobi off-diagonal convergence tolerance for the Laplacian eigensolves.
+/// Tolerance argument of the eigensolver, which ignores it.
 const EIGEN_TOL: f64 = 1e-14;
+/// The three signed edge entries of one column of `B2`.
+type TriangleEdges = [(usize, f64); 3];
 
 /// Apply the Moore–Penrose pseudoinverse of a symmetric PSD `mat` (row-major,
 /// `dim×dim`) to `vec` via eigendecomposition. Eigenvalues at or below
@@ -79,6 +82,56 @@ fn psd_pinv_apply(mat: &[f64], dim: usize, vec: &[f64]) -> Vec<f64> {
         *slot = acc;
     }
     out
+}
+
+/// Return `B2 · values`, the edge flow of the given triangle circulations.
+fn triangle_boundary(tri_edges: &[TriangleEdges], values: &[f64], n_edges: usize) -> Vec<f64> {
+    let mut flow = vec![0.0; n_edges];
+    for (triangle, value) in tri_edges.iter().zip(values) {
+        for &(edge, sign) in triangle {
+            flow[edge] += sign * value;
+        }
+    }
+    flow
+}
+
+/// Project an edge flow onto the image of `B2`.
+///
+/// `B2 (B2ᵀ B2)⁺ B2ᵀ` and `(B2 B2ᵀ)⁺ B2 B2ᵀ` are the same projection; the smaller
+/// of the two matrices is solved.
+fn curl_projection(tri_edges: &[TriangleEdges], flow: &[f64]) -> Vec<f64> {
+    let n_edges = flow.len();
+    let n_tris = tri_edges.len();
+    let circulation: Vec<f64> = tri_edges
+        .iter()
+        .map(|triangle| triangle.iter().map(|&(edge, sign)| sign * flow[edge]).sum())
+        .collect();
+    if n_tris <= n_edges {
+        let mut l2 = vec![0.0; n_tris * n_tris];
+        for (t, first) in tri_edges.iter().enumerate() {
+            for (u, second) in tri_edges.iter().enumerate() {
+                for &(e_t, s_t) in first {
+                    for &(e_u, s_u) in second {
+                        if e_t == e_u {
+                            l2[t * n_tris + u] += s_t * s_u;
+                        }
+                    }
+                }
+            }
+        }
+        let potential = psd_pinv_apply(&l2, n_tris, &circulation);
+        return triangle_boundary(tri_edges, &potential, n_edges);
+    }
+    let mut edge_laplacian = vec![0.0; n_edges * n_edges];
+    for triangle in tri_edges {
+        for &(e_t, s_t) in triangle {
+            for &(e_u, s_u) in triangle {
+                edge_laplacian[e_t * n_edges + e_u] += s_t * s_u;
+            }
+        }
+    }
+    let source = triangle_boundary(tri_edges, &circulation, n_edges);
+    psd_pinv_apply(&edge_laplacian, n_edges, &source)
 }
 
 /// Decompose an admitted simplicial complex into row-major
@@ -136,50 +189,22 @@ pub fn hodge_decomposition(
         f_grad[e] = potential[edge_j[e]] - potential[edge_i[e]];
     }
 
-    let mut f_curl = vec![0.0; n_edges];
-    if n_tris > 0 {
-        let mut edge_index: HashMap<(usize, usize), usize> = HashMap::with_capacity(n_edges);
-        for e in 0..n_edges {
-            edge_index.insert((edge_i[e], edge_j[e]), e);
-        }
-        // Each triangle's three signed edge entries of B2.
-        let mut tri_edges = vec![[(0usize, 0.0f64); 3]; n_tris];
-        for t in 0..n_tris {
-            let i = tris[3 * t] as usize;
-            let j = tris[3 * t + 1] as usize;
-            let k = tris[3 * t + 2] as usize;
-            tri_edges[t] = [
-                (edge_index[&(i, j)], 1.0),
-                (edge_index[&(j, k)], 1.0),
-                (edge_index[&(i, k)], -1.0),
-            ];
-        }
-        // L2 = B2ᵀ B2 and c2 = B2ᵀ f.
-        let mut l2 = vec![0.0; n_tris * n_tris];
-        let mut c2 = vec![0.0; n_tris];
-        for t in 0..n_tris {
-            for &(e_t, s_t) in &tri_edges[t] {
-                c2[t] += s_t * flow[e_t];
-            }
-            for u in 0..n_tris {
-                let mut acc = 0.0;
-                for &(e_t, s_t) in &tri_edges[t] {
-                    for &(e_u, s_u) in &tri_edges[u] {
-                        if e_t == e_u {
-                            acc += s_t * s_u;
-                        }
-                    }
-                }
-                l2[t * n_tris + u] = acc;
-            }
-        }
-        let tri_pot = psd_pinv_apply(&l2, n_tris, &c2);
-        for t in 0..n_tris {
-            for &(e, sign) in &tri_edges[t] {
-                f_curl[e] += sign * tri_pot[t];
-            }
-        }
+    let mut edge_index: HashMap<(usize, usize), usize> = HashMap::with_capacity(n_edges);
+    for e in 0..n_edges {
+        edge_index.insert((edge_i[e], edge_j[e]), e);
     }
+    let mut tri_edges: Vec<TriangleEdges> = vec![[(0, 0.0); 3]; n_tris];
+    for (t, slot) in tri_edges.iter_mut().enumerate() {
+        let i = tris[3 * t] as usize;
+        let j = tris[3 * t + 1] as usize;
+        let k = tris[3 * t + 2] as usize;
+        *slot = [
+            (edge_index[&(i, j)], 1.0),
+            (edge_index[&(j, k)], 1.0),
+            (edge_index[&(i, k)], -1.0),
+        ];
+    }
+    let f_curl = curl_projection(&tri_edges, &flow);
 
     let mut grad_m = vec![0.0; n * n];
     let mut curl_m = vec![0.0; n * n];
@@ -284,6 +309,51 @@ mod tests {
             .expect("valid canonical Hodge input");
         for value in &h {
             assert!(value.abs() < 1e-9, "harmonic {value} should vanish");
+        }
+    }
+
+    #[test]
+    fn curl_is_the_same_from_all_triangles_and_from_a_basis() {
+        // In a complete graph the triangles with node 0 span the boundaries of
+        // all triangles. For n = 8 they are 21 and the edges 28, so the two
+        // calls solve in the space of the edges and in that of the triangles.
+        let n = 8usize;
+        let mut knm = vec![1.0; n * n];
+        let phases: Vec<f64> = (0..n)
+            .map(|i| 0.7 * i as f64 + 0.1 * (i * i) as f64)
+            .collect();
+        let (mut edges, mut all, mut basis) = (vec![], vec![], vec![]);
+        for i in 0..n {
+            knm[i * n + i] = 0.0;
+            for j in i + 1..n {
+                edges.extend([i as i64, j as i64]);
+                for k in j + 1..n {
+                    let triangle = [i as i64, j as i64, k as i64];
+                    all.extend(triangle);
+                    if i == 0 {
+                        basis.extend(triangle);
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            (edges.len() / 2, all.len() / 3, basis.len() / 3),
+            (28, 56, 21)
+        );
+        let (g, c, h) = try_hodge_decomposition(&knm, &phases, n, &edges, 28, &all, 56)
+            .expect("valid canonical Hodge input");
+        let (_, c_basis, h_basis) =
+            try_hodge_decomposition(&knm, &phases, n, &edges, 28, &basis, 21)
+                .expect("valid canonical Hodge input");
+        for i in 0..n {
+            let mean =
+                |a: usize| (0..n).map(|b| (phases[b] - phases[a]).sin()).sum::<f64>() / n as f64;
+            for j in 0..n {
+                let cell = i * n + j;
+                assert!((c[cell] - c_basis[cell]).abs() < 1e-12);
+                assert!(h[cell].abs() < 1e-12 && h_basis[cell].abs() < 1e-12);
+                assert!((g[cell] - (mean(i) - mean(j))).abs() < 1e-12);
+            }
         }
     }
 

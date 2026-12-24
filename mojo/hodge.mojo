@@ -17,7 +17,8 @@ Stdin:
 
 Prints ``3 * n * n`` f64 values: the flattened row-major gradient,
 curl, and harmonic flow matrices in order. Node indices in ``edges``
-and ``tris`` are 0-based.
+and ``tris`` are 0-based. With more triangles than edges the curl
+projection is solved in the space of the edges.
 
 Build with::
 
@@ -103,6 +104,61 @@ def find_edge(edge_i: List[Int], edge_j: List[Int], n_edges: Int, a: Int, b: Int
     return -1
 
 
+def triangle_boundary(
+    tri_edge: List[Int], tri_sign: List[Float64], values: List[Float64], n_edges: Int
+) -> List[Float64]:
+    """Return ``B2 * values``, the edge flow of the triangle circulations."""
+    var flow = List[Float64](capacity=n_edges)
+    for _ in range(n_edges):
+        flow.append(0.0)
+    for t in range(len(values)):
+        for a in range(3):
+            flow[tri_edge[3 * t + a]] += tri_sign[3 * t + a] * values[t]
+    return flow^
+
+
+def curl_projection(
+    tri_edge: List[Int], tri_sign: List[Float64], flow: List[Float64]
+) raises -> List[Float64]:
+    """Project an edge flow onto the image of ``B2``.
+
+    ``B2 (B2^T B2)^+ B2^T`` and ``(B2 B2^T)^+ B2 B2^T`` are the same
+    projection; the smaller of the two matrices is solved. ``tri_edge`` and
+    ``tri_sign`` hold the three signed edges of every triangle.
+    """
+    var n_edges = len(flow)
+    var n_tris = len(tri_edge) // 3
+    var circulation = List[Float64](capacity=n_tris)
+    for t in range(n_tris):
+        var acc = 0.0
+        for a in range(3):
+            acc += tri_sign[3 * t + a] * flow[tri_edge[3 * t + a]]
+        circulation.append(acc)
+    var size = n_tris if n_tris <= n_edges else n_edges
+    var laplacian = List[Float64](capacity=size * size)
+    for _ in range(size * size):
+        laplacian.append(0.0)
+    if n_tris <= n_edges:
+        for t in range(n_tris):
+            for u in range(n_tris):
+                for a in range(3):
+                    for b in range(3):
+                        if tri_edge[3 * t + a] == tri_edge[3 * u + b]:
+                            laplacian[t * n_tris + u] += (
+                                tri_sign[3 * t + a] * tri_sign[3 * u + b]
+                            )
+        var potential = psd_pinv_apply(laplacian, n_tris, circulation)
+        return triangle_boundary(tri_edge, tri_sign, potential, n_edges)
+    for t in range(n_tris):
+        for a in range(3):
+            for b in range(3):
+                laplacian[tri_edge[3 * t + a] * n_edges + tri_edge[3 * t + b]] += (
+                    tri_sign[3 * t + a] * tri_sign[3 * t + b]
+                )
+    var source = triangle_boundary(tri_edge, tri_sign, circulation, n_edges)
+    return psd_pinv_apply(laplacian, n_edges, source)
+
+
 def hodge_decomposition(
     knm: List[Float64],
     phases: List[Float64],
@@ -146,40 +202,17 @@ def hodge_decomposition(
     for e in range(n_edges):
         f_grad.append(potential[edge_j[e]] - potential[edge_i[e]])
 
-    var f_curl = List[Float64](capacity=n_edges)
-    for _ in range(n_edges):
-        f_curl.append(0.0)
-    if n_tris > 0:
-        # Signed edge entries of B2 per triangle, flattened (3 per triangle).
-        var tri_edge = List[Int](capacity=3 * n_tris)
-        var tri_sign = List[Float64](capacity=3 * n_tris)
-        for t in range(n_tris):
-            var i = tris[3 * t]
-            var j = tris[3 * t + 1]
-            var k = tris[3 * t + 2]
-            tri_edge.append(find_edge(edge_i, edge_j, n_edges, i, j)); tri_sign.append(1.0)
-            tri_edge.append(find_edge(edge_i, edge_j, n_edges, j, k)); tri_sign.append(1.0)
-            tri_edge.append(find_edge(edge_i, edge_j, n_edges, i, k)); tri_sign.append(-1.0)
-        var l2 = List[Float64](capacity=n_tris * n_tris)
-        for _ in range(n_tris * n_tris):
-            l2.append(0.0)
-        var c2 = List[Float64](capacity=n_tris)
-        for _ in range(n_tris):
-            c2.append(0.0)
-        for t in range(n_tris):
-            for a in range(3):
-                c2[t] += tri_sign[3 * t + a] * flow[tri_edge[3 * t + a]]
-            for u in range(n_tris):
-                var acc = 0.0
-                for a in range(3):
-                    for b in range(3):
-                        if tri_edge[3 * t + a] == tri_edge[3 * u + b]:
-                            acc += tri_sign[3 * t + a] * tri_sign[3 * u + b]
-                l2[t * n_tris + u] = acc
-        var tri_pot = psd_pinv_apply(l2, n_tris, c2)
-        for t in range(n_tris):
-            for a in range(3):
-                f_curl[tri_edge[3 * t + a]] += tri_sign[3 * t + a] * tri_pot[t]
+    # Signed edge entries of B2 per triangle, flattened (3 per triangle).
+    var tri_edge = List[Int](capacity=3 * n_tris)
+    var tri_sign = List[Float64](capacity=3 * n_tris)
+    for t in range(n_tris):
+        var i = tris[3 * t]
+        var j = tris[3 * t + 1]
+        var k = tris[3 * t + 2]
+        tri_edge.append(find_edge(edge_i, edge_j, n_edges, i, j)); tri_sign.append(1.0)
+        tri_edge.append(find_edge(edge_i, edge_j, n_edges, j, k)); tri_sign.append(1.0)
+        tri_edge.append(find_edge(edge_i, edge_j, n_edges, i, k)); tri_sign.append(-1.0)
+    var f_curl = curl_projection(tri_edge, tri_sign, flow)
 
     for e in range(n_edges):
         var i = edge_i[e]

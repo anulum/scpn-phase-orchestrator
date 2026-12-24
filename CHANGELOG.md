@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer of zeros was accepted. The accepted difference is now measured by the largest flow. For a largest flow of 1 it
   is the same as before.
 
+### Changed — 2026-12-23 — the Hodge decomposition of densely coupled networks
+
+- The curl part was solved with a matrix of one row per triangle. It is now solved in the space of the edges if the
+  network has fewer edges than triangles, in Python, Rust, Go, Julia and Mojo. The results agree to round-off. For 24
+  completely coupled nodes the NumPy reference took 6.6 s before and 0.03 s now. For 64 nodes the old matrix alone needed
+  12.9 GiB; the calculation now takes 3 s on one thread.
+- `betti_one` counts the ranks from the same eigenvalues as the projections.
+
 ### Fixed — 2026-12-23 — two repository checks
 
 - `tools/check_test_module_linkage.py` compared names as text, so `supervisor.formal_export` in a test also counted for

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.coupling import hodge_decomposition
 
@@ -131,6 +132,72 @@ def test_named_backend_agrees_in_every_unit_of_the_coupling(
         np.testing.assert_allclose(
             getattr(result, name) / unit, getattr(expected, name), atol=1e-11
         )
+
+
+def _complete_network(n: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return unit coupling between all nodes and unequal phases."""
+    indices = np.arange(n)
+    return np.ones((n, n)) - np.eye(n), 0.7 * indices + 0.1 * indices**2
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [
+        "python",
+        *(
+            pytest.param(name, marks=pytest.mark.native_runtime)
+            for name in ("rust", "go", "julia", "mojo")
+        ),
+    ],
+)
+def test_curl_is_the_same_from_all_triangles_and_from_a_basis(backend: str) -> None:
+    """The triangles with node 0 bound the same flows as all triangles.
+
+    Eight nodes have 28 edges and 56 triangles, 21 of them with node 0. The
+    first call therefore solves in the space of the edges and the second in
+    that of the triangles.
+    """
+    n = 8
+    coupling, phases = _complete_network(n)
+    basis = [(0, j, k) for j in range(1, n) for k in range(j + 1, n)]
+    result = hodge_decomposition(coupling, phases, backend=backend)
+    from_basis = hodge_decomposition(coupling, phases, basis, backend=backend)
+    outflow = result.flow.mean(axis=1)
+    gradient = outflow[:, None] - outflow[None, :]
+    for candidate in (result, from_basis):
+        np.testing.assert_allclose(candidate.gradient, gradient, atol=1e-12)
+        np.testing.assert_allclose(candidate.curl, result.flow - gradient, atol=1e-12)
+        np.testing.assert_allclose(candidate.harmonic, 0.0, atol=1e-12)
+        assert candidate.betti_one == 0
+
+
+def test_complete_network_with_many_triangles_is_decomposed() -> None:
+    """The 4960 triangles of 32 nodes need only a solve for the 496 edges."""
+    coupling, phases = _complete_network(32)
+    result = hodge_decomposition(coupling, phases, backend="python")
+    np.testing.assert_allclose(result.potential, -result.flow.mean(axis=1), atol=1e-12)
+    np.testing.assert_allclose(result.harmonic, 0.0, atol=1e-12)
+    np.testing.assert_allclose(result.curl.sum(axis=1), 0.0, atol=1e-11)
+    assert result.betti_one == 0
+
+
+def test_open_cycle_beside_a_filled_complex_keeps_its_harmonic_flow() -> None:
+    """With 20 triangles on 19 edges the one unfilled cycle is still found."""
+    filled, phases = _complete_network(6)
+    coupling = np.zeros((10, 10))
+    coupling[:6, :6] = filled
+    for i, j in ((6, 7), (7, 8), (8, 9), (6, 9)):
+        coupling[i, j] = coupling[j, i] = 1.0
+    turns = np.array([0.0, 0.7, 1.9, 2.8])
+    result = hodge_decomposition(
+        coupling, np.concatenate((phases, turns)), backend="python"
+    )
+    circulation = np.sin(np.append(np.diff(turns), turns[0] - turns[3])).mean()
+    cycle = np.zeros((10, 10))
+    for i, j in ((6, 7), (7, 8), (8, 9), (9, 6)):
+        cycle[i, j], cycle[j, i] = circulation, -circulation
+    np.testing.assert_allclose(result.harmonic, cycle, atol=1e-12)
+    assert result.betti_one == 1
 
 
 @pytest.mark.native_runtime

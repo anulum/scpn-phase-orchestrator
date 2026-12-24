@@ -297,16 +297,6 @@ class TestHodgeDecomposition:
             result.potential, [-potential_gap, 0.0, potential_gap], atol=1e-12
         )
 
-    def test_empty_pseudoinverse_returns_empty_vector(self) -> None:
-        """The internal zero-dimensional solver boundary returns an empty vector."""
-        import scpn_phase_orchestrator.coupling.hodge as hodge_mod
-
-        result = hodge_mod._psd_pinv_apply(
-            np.zeros((0, 0), dtype=np.float64),
-            np.zeros(0, dtype=np.float64),
-        )
-        assert result.shape == (0,)
-
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("backend", ["rust", "go", "julia", "mojo"])
     def test_matching_backend_output_is_used(self, backend: str) -> None:
