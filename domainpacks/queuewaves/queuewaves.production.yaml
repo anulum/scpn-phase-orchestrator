@@ -12,15 +12,15 @@ buffer_length: 64
 
 services:
   - name: order-api-errors
-    promql: "rate(http_requests_total{service='order-api',code=~'5..'}[1m])"
+    promql: "sum(rate(http_requests_total{service='order-api',code=~'5..'}[1m]))"
     layer: micro
     channel: P
   - name: payment-errors
-    promql: "rate(http_requests_total{service='payment-svc',code=~'5..'}[1m])"
+    promql: "sum(rate(http_requests_total{service='payment-svc',code=~'5..'}[1m]))"
     layer: micro
     channel: P
   - name: gateway-p99
-    promql: "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service='gateway'}[5m]))"
+    promql: "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service='gateway'}[5m])))"
     layer: meso
     channel: P
   - name: total-throughput

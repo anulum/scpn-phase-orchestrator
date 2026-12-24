@@ -15,7 +15,7 @@
     "src/scpn_phase_orchestrator/adapters/snn_bridge.py::SNNControllerBridge.audit_hardware_target_readiness": 12,
     "src/scpn_phase_orchestrator/adapters/synapse_channel_bridge.py::AgentState.__post_init__": 14,
     "src/scpn_phase_orchestrator/apps/queuewaves/pipeline.py::PhaseComputePipeline.tick": 14,
-    "src/scpn_phase_orchestrator/apps/queuewaves/server.py::create_app": 45,
+    "src/scpn_phase_orchestrator/apps/queuewaves/server.py::create_app": 44,
     "src/scpn_phase_orchestrator/artifacts/qpu_data.py::QPUDataArtifact.__post_init__": 14,
     "src/scpn_phase_orchestrator/autotune/binding_proposal.py::_cross_channel_couplings": 11,
     "src/scpn_phase_orchestrator/autotune/coupling_est.py::_validate_inputs": 17,

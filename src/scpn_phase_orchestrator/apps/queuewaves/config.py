@@ -95,9 +95,15 @@ def _require_int_range(
 def _require_http_url(value: str, field_name: str) -> str:
     """Return ``value`` as a validated HTTP URL, else raise."""
     parsed_value = _require_non_empty(value, field_name)
-    parsed = urlparse(value)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError(f"{field_name} must be an http(s) URL")
+    refusal = f"{field_name} must be an http(s) URL with a host and a valid port"
+    try:
+        parsed = urlparse(value)
+        # ``port`` parses the digits only when it is read.
+        usable = bool(parsed.hostname) and parsed.port != 0
+    except ValueError as exc:
+        raise ValueError(refusal) from exc
+    if parsed.scheme not in ("http", "https") or not usable:
+        raise ValueError(refusal)
     return parsed_value
 
 

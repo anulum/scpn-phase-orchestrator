@@ -65,6 +65,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `fetch_instant` accepts a scalar result, for example from `scalar(...)`.
 - The reference names the real default timeout, 10 seconds.
 
+### Fixed — 2026-12-23 — the QueueWaves watch goes on
+
+- A `NaN` or infinite sample, such as a rate divided by zero, ended the watch without a message while `/api/v1/health`
+  kept answering `ok`. The sample is now skipped and logged. An answer that is not a JSON object, or a timestamp too
+  large for a float, no longer ends the watch either.
+- A WebSocket client that stopped reading held up the watch, and ended it when it left. Every client now has its own
+  queue of 64 messages; a client that is slower misses the oldest ones.
+- `/api/v1/health` answers status 503 with `"status": "stopped"` when an error has ended the watch, and the log names the
+  error.
+- `prometheus_url` and the address of an alert sink are refused when the configuration is read if they name no host or no
+  valid port. A port that is not a number ended the watch after the start.
+- Incompatible: a query that selects several series is refused, and its service gets no samples. The first series was
+  used before, although Prometheus does not define their order. The example, the production template and the guide now
+  aggregate with `sum`. A query with a scalar result is read.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

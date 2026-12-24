@@ -16,31 +16,31 @@ buffer_length: 64
 services:
   # micro layer — individual retry-prone services
   - name: payment-svc
-    promql: 'rate(http_requests_total{service="payment"}[1m])'
+    promql: 'sum(rate(http_requests_total{service="payment"}[1m]))'
     layer: micro
     channel: P
   - name: inventory-svc
-    promql: 'rate(http_requests_total{service="inventory"}[1m])'
+    promql: 'sum(rate(http_requests_total{service="inventory"}[1m]))'
     layer: micro
     channel: P
   - name: notification-svc
-    promql: 'rate(http_requests_total{service="notification"}[1m])'
+    promql: 'sum(rate(http_requests_total{service="notification"}[1m]))'
     layer: micro
     channel: P
 
   # meso layer — aggregated queue depths
   - name: order-queue
-    promql: 'rabbitmq_queue_messages{queue="orders"}'
+    promql: 'sum(rabbitmq_queue_messages{queue="orders"})'
     layer: meso
     channel: P
 
   # macro layer — system-wide throughput
   - name: gateway-rps
-    promql: 'rate(http_requests_total{service="gateway"}[5m])'
+    promql: 'sum(rate(http_requests_total{service="gateway"}[5m]))'
     layer: macro
     channel: P
   - name: total-throughput
-    promql: 'rate(http_requests_total[5m])'
+    promql: 'sum(rate(http_requests_total[5m]))'
     layer: macro
     channel: P
 

@@ -579,6 +579,43 @@ def test_direct_config_constructors_validate(factory: Callable[[], object]) -> N
         factory()
 
 
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://127.0.0.1:90x90",
+        "http://127.0.0.1:99999",
+        "http://127.0.0.1:0",
+        "http://:9090",
+        "http://user:secret@:9090",
+        "http://[::1",
+    ],
+)
+def test_an_address_nothing_can_reach_is_refused_when_the_file_is_read(
+    tmp_path: Path, address: str
+) -> None:
+    """The scrape loop would meet it only after the service has started."""
+    path = tmp_path / "queuewaves.yaml"
+    path.write_text(
+        f'prometheus_url: "{address}"\nservices:\n  - name: s1\n    promql: up\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="^prometheus_url must be") as refusal:
+        load_config(path)
+    assert address not in str(refusal.value)
+
+    with pytest.raises(ValueError, match=r"^alert_sinks\[\]\.url must be"):
+        AlertSink(url=address)
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["http://prom", "https://prom:443/base", "http://[::1]:9090", "http://prom:"],
+)
+def test_an_address_with_a_host_is_kept_as_written(address: str) -> None:
+    assert AlertSink(url=address).url == address
+
+
 # Salvaged module-specific behavioural contracts from deleted broad tests.
 class TestQueueWavesConfigFormat:
     """Verify alert sink configuration parsing."""

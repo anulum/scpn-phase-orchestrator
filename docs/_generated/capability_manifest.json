@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1183
+    "test_files": 1184
   },
   "documentation": {
     "public_pages": [
@@ -1999,6 +1999,7 @@
       "tests/apps/queuewaves/test_pipeline.py",
       "tests/apps/queuewaves/test_server.py",
       "tests/apps/queuewaves/test_server_async.py",
+      "tests/apps/queuewaves/test_server_watch.py",
       "tests/bench_readers/conftest.py",
       "tests/bench_readers/test_bench_edf_readers.py",
       "tests/bench_readers/test_early_warning_leadtime_cardiac.py",

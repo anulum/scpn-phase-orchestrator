@@ -8,8 +8,11 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -22,7 +25,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 pytest.importorskip("starlette")
 
-import numpy as np
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -33,6 +36,7 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     ServiceSnapshot,
 )
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
+from tests.prometheus_range_server import prometheus_range_server
 
 
 def _asgi(app: object) -> FastAPI:
@@ -116,66 +120,39 @@ def test_check_503_without_data(client: TestClient) -> None:
     assert r.status_code == 503
 
 
-def test_check_503_payload_is_deterministic(minimal_config: QueueWavesConfig) -> None:
-    with patch(
-        "scpn_phase_orchestrator.apps.queuewaves.server.PrometheusCollector"
-    ) as MockCollector:
-        mock_instance = MockCollector.return_value
-        mock_instance.scrape = AsyncMock()
-        mock_instance.get_signal_arrays = MagicMock(return_value={})
-        mock_instance.close = AsyncMock()
+def _served_by(url: str, config: QueueWavesConfig) -> TestClient:
+    return TestClient(_asgi(create_app(replace(config, prometheus_url=url))))
 
-        app = create_app(minimal_config)
-        client = TestClient(_asgi(app))
-        r = client.post("/api/v1/check")
+
+def test_check_503_payload_is_deterministic(minimal_config: QueueWavesConfig) -> None:
+    with prometheus_range_server() as url:
+        r = _served_by(url, minimal_config).post("/api/v1/check")
 
     assert r.status_code == 503
     assert r.json() == {"error": "not enough data"}
 
 
 def test_check_has_stable_response_fields(minimal_config: QueueWavesConfig) -> None:
-    with patch(
-        "scpn_phase_orchestrator.apps.queuewaves.server.PrometheusCollector"
-    ) as MockCollector:
-        mock_instance = MockCollector.return_value
-        mock_instance.scrape = AsyncMock()
-        rng = np.random.default_rng(0)
-        signals = {svc.name: rng.standard_normal(16) for svc in minimal_config.services}
-        mock_instance.get_signal_arrays = MagicMock(return_value=signals)
-        mock_instance.close = AsyncMock()
+    with prometheus_range_server() as url:
+        client = _served_by(url, minimal_config)
+        answers = [client.post("/api/v1/check") for _ in range(4)]
 
-        app = create_app(minimal_config)
-        client = TestClient(_asgi(app))
-        r = client.post("/api/v1/check")
-
-    assert r.status_code == 200
-    assert set(r.json()) == {"r_good", "r_bad", "regime", "anomalies"}
+    assert answers[-1].status_code == 200
+    assert set(answers[-1].json()) == {"r_good", "r_bad", "regime", "anomalies"}
 
 
 def test_health_tick_reflects_pipeline_advancement(
     minimal_config: QueueWavesConfig,
 ) -> None:
-    with patch(
-        "scpn_phase_orchestrator.apps.queuewaves.server.PrometheusCollector"
-    ) as MockCollector:
-        mock_instance = MockCollector.return_value
-        mock_instance.scrape = AsyncMock()
-        rng = np.random.default_rng(1)
-        signals = {svc.name: rng.standard_normal(16) for svc in minimal_config.services}
-        mock_instance.get_signal_arrays = MagicMock(return_value=signals)
-        mock_instance.close = AsyncMock()
+    with prometheus_range_server() as url:
+        client = _served_by(url, minimal_config)
+        ticks = [client.get("/api/v1/health").json()]
+        for _ in range(4):
+            client.post("/api/v1/check")
+            ticks.append(client.get("/api/v1/health").json())
 
-        app = create_app(minimal_config)
-        client = TestClient(_asgi(app))
-        initial = client.get("/api/v1/health")
-        check = client.post("/api/v1/check")
-        after = client.get("/api/v1/health")
-
-    assert initial.status_code == 200
-    assert initial.json() == {"status": "ok", "tick": 0}
-    assert check.status_code == 200
-    assert after.status_code == 200
-    assert after.json() == {"status": "ok", "tick": 1}
+    # Four samples make a signal, so only the fourth check advances the pipeline.
+    assert ticks == [{"status": "ok", "tick": n} for n in (0, 0, 0, 0, 1)]
 
 
 def test_websocket_closes_on_too_large_message(
@@ -467,50 +444,39 @@ def test_root_uses_fallback_when_dashboard_missing(
     assert r.status_code == 200
 
 
-def test_pipeline_loop_scrape_failure(minimal_config: QueueWavesConfig) -> None:
-    """Scrape failure logs a warning but loop continues."""
-    with patch(
-        "scpn_phase_orchestrator.apps.queuewaves.server.PrometheusCollector"
-    ) as MockCollector:
-        mock_instance = MockCollector.return_value
-        mock_instance.close = AsyncMock()
-        mock_instance.scrape = AsyncMock(side_effect=ConnectionError("down"))
-        mock_instance.get_signal_arrays = MagicMock(return_value={})
-
-        app = create_app(minimal_config)
-        client = TestClient(_asgi(app))
-        # App starts despite scrape errors
-        r = client.get("/api/v1/health")
-        assert r.status_code == 200
-
-
-class TestRunServer:
-    def test_run_server_calls_uvicorn(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import yaml
-
-        from scpn_phase_orchestrator.apps.queuewaves import server as srv_mod
-
-        cfg_data = {
-            "prometheus_url": "http://localhost:9090",
-            "services": [
-                {"name": "svc-a", "promql": "up", "layer": "micro"},
-            ],
-            "scrape_interval_s": 1.0,
-            "buffer_length": 16,
-        }
-        cfg_path = tmp_path / "config.yaml"
-        cfg_path.write_text(yaml.dump(cfg_data), encoding="utf-8")
-
-        mock_uvicorn_run = MagicMock()
-        monkeypatch.setattr("uvicorn.run", mock_uvicorn_run)
-
-        srv_mod.run_server(str(cfg_path), host="0.0.0.0", port=9999)
-        mock_uvicorn_run.assert_called_once()
-        call_kwargs = mock_uvicorn_run.call_args
-        assert call_kwargs.kwargs["host"] == "0.0.0.0"
-        assert call_kwargs.kwargs["port"] == 9999
+def test_run_server_listens_on_the_given_address(tmp_path: Path) -> None:
+    """The entry point serves the configuration in a process of its own."""
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text(
+        json.dumps(
+            {
+                "prometheus_url": "http://127.0.0.1:1",
+                "services": [{"name": "svc-a", "promql": "up", "layer": "micro"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    code = (
+        "import sys; from scpn_phase_orchestrator.apps.queuewaves.server import "
+        "run_server; run_server(sys.argv[1], host='127.0.0.1', port=0)"
+    )
+    with subprocess.Popen(
+        [sys.executable, "-c", code, str(cfg_path)],
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+    ) as process:
+        try:
+            assert process.stderr is not None
+            address = ""
+            while not address:
+                line = process.stderr.readline()
+                assert line, "the server ended before it listened"
+                address = line.partition("running on ")[2].partition(" ")[0]
+            assert address.startswith("http://127.0.0.1:")
+            health = httpx.get(address + "/api/v1/health", timeout=60.0)
+        finally:
+            process.terminate()
+    assert health.json() == {"status": "ok", "tick": 0}
 
 
 def test_security_config_rejects_unknown_mode(

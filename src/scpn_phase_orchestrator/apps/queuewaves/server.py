@@ -16,7 +16,6 @@ the server does not accept remote actuation commands.
 """
 
 import asyncio
-import contextlib
 import hmac
 import json
 import logging
@@ -25,7 +24,7 @@ from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.apps.queuewaves.alerter import WebhookAlerter
@@ -37,6 +36,9 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     PipelineSnapshot,
 )
 from scpn_phase_orchestrator.runtime.network_security import FixedWindowRateLimiter
+
+if TYPE_CHECKING:
+    from fastapi import WebSocket
 
 _HTTPError: type[Exception]
 try:
@@ -60,6 +62,7 @@ logger = logging.getLogger(__name__)
 
 _MAX_HISTORY = 500
 _MAX_WEBSOCKET_MESSAGE_BYTES = 1024
+_MAX_WAITING_MESSAGES = 64
 _KEEPALIVE_TYPES = frozenset({"ping", "pong"})
 
 _T = TypeVar("_T")
@@ -107,7 +110,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
 
     history: deque[PipelineSnapshot] = deque(maxlen=_MAX_HISTORY)
     active_anomalies: list[Any] = []
-    ws_clients: set[WebSocket] = set()
+    streams: set[asyncio.Queue[str]] = set()
     mode = cfg.security.mode.strip().lower()
     if mode not in ("development", "production"):
         raise ValueError("QueueWaves security.mode must be development or production")
@@ -135,19 +138,17 @@ def create_app(cfg: QueueWavesConfig) -> object:
         if limiter is not None and not limiter.allow(identity):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
-    async def _broadcast(msg: dict[str, Any]) -> None:  # pragma: no cover
-        """Broadcast a message to all connected websocket clients."""
+    def _broadcast(msg: dict[str, Any]) -> None:
+        """Queue a message for every websocket client without waiting for any."""
         payload = json.dumps(msg)
-        dead: list[WebSocket] = []
-        for ws in ws_clients:
-            try:
-                await ws.send_text(payload)
-            except _IO_ERRORS:
-                dead.append(ws)
-        for ws in dead:
-            ws_clients.discard(ws)
+        for waiting in streams:
+            if waiting.full():
+                waiting.get_nowait()
+            waiting.put_nowait(payload)
 
-    async def _pipeline_loop() -> None:  # pragma: no cover
+    watch: asyncio.Task[None] | None = None
+
+    async def _pipeline_loop() -> None:
         """Run the detection pipeline loop until cancelled."""
         nonlocal active_anomalies
         while True:
@@ -174,10 +175,10 @@ def create_app(cfg: QueueWavesConfig) -> object:
                     logger.warning("alert send failed", exc_info=True)
 
             tick_msg = {"type": "tick", "data": snap.to_dict()}
-            await _broadcast(tick_msg)
+            _broadcast(tick_msg)
 
             for a in anomalies:
-                await _broadcast(
+                _broadcast(
                     {
                         "type": "anomaly",
                         "data": {
@@ -194,15 +195,14 @@ def create_app(cfg: QueueWavesConfig) -> object:
             await asyncio.sleep(cfg.scrape_interval_s)
 
     @asynccontextmanager
-    async def _lifespan(  # pragma: no cover
-        _app: FastAPI,
-    ) -> AsyncIterator[None]:
+    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         """Manage the server application lifespan (startup and shutdown)."""
-        task = asyncio.create_task(_pipeline_loop())
+        nonlocal watch
+        watch = asyncio.create_task(_pipeline_loop())
+        watch.add_done_callback(_log_end)
         yield
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        watch.cancel()
+        await asyncio.wait({watch})
         await collector.close()
 
     app = FastAPI(title="QueueWaves", version="0.1.0", lifespan=_lifespan)
@@ -218,16 +218,20 @@ def create_app(cfg: QueueWavesConfig) -> object:
     # --- REST endpoints ---
 
     @app.get("/api/v1/health", dependencies=[Depends(_require_network_access)])
-    async def health() -> dict[str, Any]:
+    async def health() -> Any:
         """Handle GET /api/v1/health — liveness check with tick counter."""
-        return {"status": "ok", "tick": pipeline.tick_count}
+        stopped = _has_ended(watch)
+        return JSONResponse(
+            {"status": "stopped" if stopped else "ok", "tick": pipeline.tick_count},
+            status_code=503 if stopped else 200,
+        )
 
     @app.get("/api/v1/state", dependencies=[Depends(_require_network_access)])
     async def state() -> Any:
         """Handle GET /api/v1/state — return latest pipeline snapshot."""
         if not history:
             return JSONResponse({"error": "no data yet"}, status_code=503)
-        return history[-1].to_dict()  # pragma: no cover — data branch, ASGI thread
+        return history[-1].to_dict()
 
     @app.get("/api/v1/state/history", dependencies=[Depends(_require_network_access)])
     async def state_history(n: int = 100) -> list[dict[str, Any]]:
@@ -254,8 +258,8 @@ def create_app(cfg: QueueWavesConfig) -> object:
         """Handle GET /api/v1/services — return per-service phase state."""
         if not history:
             return []
-        snap = history[-1]  # pragma: no cover — data branch, ASGI thread
-        return [  # pragma: no cover
+        snap = history[-1]
+        return [
             {
                 "name": s.name,
                 "layer": s.layer,
@@ -271,7 +275,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
         """Handle GET /api/v1/plv — return cross-layer PLV matrix."""
         if not history:
             return {"matrix": []}
-        return {"matrix": history[-1].plv_matrix}  # pragma: no cover
+        return {"matrix": history[-1].plv_matrix}
 
     @app.get(
         "/api/v1/metrics/prometheus", dependencies=[Depends(_require_network_access)]
@@ -279,7 +283,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
     async def prom_metrics() -> PlainTextResponse:
         """Handle GET /api/v1/metrics/prometheus — export Prometheus text metrics."""
         lines: list[str] = []
-        if history:  # pragma: no cover — data branch, ASGI thread
+        if history:
             snap = history[-1]
             lines.append(f"queuewaves_r_good {snap.r_good:.6f}")
             lines.append(f"queuewaves_r_bad {snap.r_bad:.6f}")
@@ -341,7 +345,9 @@ def create_app(cfg: QueueWavesConfig) -> object:
                 await websocket.close(code=1013, reason="Rate limit exceeded")
                 return
         await websocket.accept()
-        ws_clients.add(websocket)
+        waiting: asyncio.Queue[str] = asyncio.Queue(_MAX_WAITING_MESSAGES)
+        streams.add(waiting)
+        sender = asyncio.create_task(_send_waiting(websocket, waiting))
         try:
             while True:
                 msg = await websocket.receive_text()
@@ -354,9 +360,28 @@ def create_app(cfg: QueueWavesConfig) -> object:
         except WebSocketDisconnect:
             pass
         finally:
-            ws_clients.discard(websocket)
+            streams.discard(waiting)
+            sender.cancel()
+            await asyncio.gather(sender, return_exceptions=True)
 
     return app
+
+
+async def _send_waiting(websocket: "WebSocket", waiting: asyncio.Queue[str]) -> None:
+    """Send one client its waiting messages at the pace at which it reads."""
+    while True:
+        await websocket.send_text(await waiting.get())
+
+
+def _has_ended(watch: asyncio.Task[None] | None) -> bool:
+    """Return whether the pipeline loop was started and runs no more."""
+    return watch is not None and watch.done()
+
+
+def _log_end(watch: asyncio.Task[None]) -> None:
+    """Log the error that ended the pipeline loop, unless the server stopped it."""
+    if not watch.cancelled():
+        logger.error("the pipeline loop ended", exc_info=watch.exception())
 
 
 def _reject_json_constant(token: str) -> None:

@@ -11,9 +11,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from unittest.mock import AsyncMock, MagicMock, patch
+from dataclasses import replace
 
-import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.apps.queuewaves.config import QueueWavesConfig
@@ -27,6 +26,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
+from tests.prometheus_range_server import prometheus_range_server
 
 pytestmark = pytest.mark.asyncio
 
@@ -67,30 +67,18 @@ async def test_concurrent_requests(async_client: AsyncClient) -> None:
     assert results[3].json() == {"matrix": []}
 
 
-async def test_check_with_mocked_data_async(
+async def test_check_analyses_scraped_data_async(
     minimal_config: QueueWavesConfig,
 ) -> None:
-    """Async check endpoint with mocked collector signals."""
-    rng = np.random.default_rng(0)
-    signals = {svc.name: rng.standard_normal(16) for svc in minimal_config.services}
-
-    with patch(
-        "scpn_phase_orchestrator.apps.queuewaves.server.PrometheusCollector"
-    ) as MockCollector:
-        mock_instance = MockCollector.return_value
-        mock_instance.scrape = AsyncMock()
-        mock_instance.get_signal_arrays = MagicMock(return_value=signals)
-        mock_instance.close = AsyncMock()
-
-        app = create_app(minimal_config)
+    with prometheus_range_server() as url:
+        app = create_app(replace(minimal_config, prometheus_url=url))
         assert isinstance(app, FastAPI)
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            r = await client.post("/api/v1/check")
-            assert r.status_code == 200
-            data = r.json()
-            assert "r_good" in data
-            assert "regime" in data
+            answers = [await client.post("/api/v1/check") for _ in range(4)]
+    assert [r.status_code for r in answers] == [503, 503, 503, 200]
+    assert "r_good" in answers[-1].json()
+    assert "regime" in answers[-1].json()
 
 
 async def test_prom_metrics_content_type_async(async_client: AsyncClient) -> None:

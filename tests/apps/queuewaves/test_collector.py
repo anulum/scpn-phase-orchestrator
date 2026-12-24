@@ -165,6 +165,96 @@ async def test_scrape_successful_response() -> None:
             await collector.close()
 
 
+def _answer(kind: str, result: object) -> dict[str, object]:
+    return {"status": "success", "data": {"resultType": kind, "result": result}}
+
+
+async def test_sample_without_a_finite_value_is_skipped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Prometheus reports a rate divided by zero as NaN; it is no measurement."""
+    responses = {
+        "ratio": _answer("vector", [{"metric": {}, "value": [10.0, "NaN"]}]),
+        "limit": _answer("vector", [{"metric": {}, "value": [10.0, "+Inf"]}]),
+    }
+    with prometheus_range_server(responses=responses) as url:
+        collector = PrometheusCollector(url, {"a": "ratio", "b": "limit", "c": "up"}, 8)
+        try:
+            buffers = await collector.scrape()
+        finally:
+            await collector.close()
+    assert [len(buffers[name]) for name in "abc"] == [0, 0, 1]
+    assert "1 samples without a finite value for a" in caplog.text
+    assert "1 samples without a finite value for b" in caplog.text
+
+
+async def test_range_keeps_its_finite_samples(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The gaps of a range do not spoil the samples around them."""
+    values = [[1.0, "2.5"], [2.0, "NaN"], [3.0, "3.5"], [4.0, "NaN"], [5.0, "4.5"]]
+    responses = {"ratio": _answer("matrix", [{"metric": {}, "values": values}])}
+    with prometheus_range_server(responses=responses) as url:
+        collector = PrometheusCollector(url, {"a": "ratio"}, 8)
+        try:
+            buffers = await collector.backfill(end=5.0, samples=5, step_s=1.0)
+        finally:
+            await collector.close()
+    np.testing.assert_array_equal(buffers["a"].values_array(), [2.5, 3.5, 4.5])
+    assert "2 samples without a finite value for a" in caplog.text
+
+
+async def test_query_that_selects_several_series_is_refused(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The order of the series is undefined, so none of them stands for the service."""
+    one = {"metric": {"instance": "one"}, "value": [1.0, "1"], "values": [[1.0, "1"]]}
+    two = {"metric": {"instance": "two"}, "value": [1.0, "9"], "values": [[1.0, "9"]]}
+    responses = {"rate": _answer("vector", [one, two])}
+    with prometheus_range_server(responses=responses) as url:
+        collector = PrometheusCollector(url, {"a": "rate"}, 8)
+        try:
+            await collector.scrape()
+            buffers = await collector.backfill(end=5.0, samples=5, step_s=1.0)
+        finally:
+            await collector.close()
+    assert len(buffers["a"]) == 0
+    assert caplog.text.count("the query selects 2 series, not one") == 2
+
+
+async def test_scalar_result_is_a_sample() -> None:
+    responses = {"scalar(sum(up))": _answer("scalar", [10.0, "3"])}
+    with prometheus_range_server(responses=responses) as url:
+        collector = PrometheusCollector(url, {"a": "scalar(sum(up))"}, 8)
+        try:
+            buffers = await collector.scrape()
+        finally:
+            await collector.close()
+    np.testing.assert_array_equal(buffers["a"].values_array(), [3.0])
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"status": "success", "data": []},
+        {"status": "success", "data": None},
+        {"status": "success"},
+        _answer("vector", [{"metric": {}, "value": [10**400, "1"]}]),
+    ],
+)
+async def test_answer_of_another_form_does_not_stop_the_scrape(
+    answer: dict[str, object], caplog: pytest.LogCaptureFixture
+) -> None:
+    with prometheus_range_server(responses={"odd": answer}) as url:
+        collector = PrometheusCollector(url, {"a": "odd", "b": "up"}, 8)
+        try:
+            buffers = await collector.scrape()
+        finally:
+            await collector.close()
+    assert [len(buffers[name]) for name in "ab"] == [0, 1]
+    assert "malformed Prometheus response for a" in caplog.text
+
+
 async def test_scrape_isolates_malformed_response_per_service(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

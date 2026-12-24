@@ -11,15 +11,18 @@
 ``MetricBuffer`` stores timestamp/value samples for one monitored service, and
 ``PrometheusCollector`` scrapes configured PromQL instant queries into those
 buffers through an optional httpx client. Scrape failures are logged per service
-and do not mutate unrelated buffers. The collector only returns ready signal
-arrays for downstream phase extraction; it does not infer anomalies or send
-alerts.
+and do not mutate unrelated buffers. A sample without a finite value, such as the
+``NaN`` of a rate divided by zero, is skipped, and so is a query that selects
+several series. The collector only returns ready signal arrays for downstream
+phase extraction; it does not infer anomalies or send alerts.
 """
 
 from __future__ import annotations
 
 import logging
 from collections import deque
+from collections.abc import Iterable
+from math import isfinite
 from typing import Any, TypeAlias
 
 import numpy as np
@@ -40,6 +43,7 @@ else:
     _HTTPError = _HTTPXError
 
 _SCRAPE_ERRORS: tuple[type[BaseException], ...] = (OSError, RuntimeError, _HTTPError)
+_ANSWER_ERRORS = (KeyError, TypeError, ValueError, OverflowError)
 
 
 class MetricBuffer:
@@ -159,16 +163,17 @@ class PrometheusCollector:
                     params={"query": promql},
                 )
                 resp.raise_for_status()
-                data = resp.json()
-                results = data.get("data", {}).get("result", [])
-                if results:
-                    ts, val = results[0]["value"]
-                    self._buffers[name].push(float(ts), float(val))
+                data = resp.json()["data"]
+                result = data["result"]
+                if data.get("resultType") == "scalar":
+                    self._store(name, [result])
+                else:
+                    series = _only_series(result)
+                    self._store(name, [] if series is None else [series["value"]])
             except _SCRAPE_ERRORS:
                 logger.warning("scrape failed for %s", name, exc_info=True)
-            except (KeyError, IndexError, TypeError, ValueError):
-                # A 2xx response whose JSON lacks ``data.result[0].value`` or
-                # carries a non-numeric sample must not abort the scrape of the
+            except _ANSWER_ERRORS:
+                # A 2xx response of another form must not abort the scrape of the
                 # remaining services; log and skip this one, honouring the
                 # per-service isolation contract stated in the module docstring.
                 logger.warning(
@@ -223,17 +228,28 @@ class PrometheusCollector:
                     },
                 )
                 resp.raise_for_status()
-                results = resp.json().get("data", {}).get("result", [])
-                if results:
-                    for ts, val in results[0]["values"]:
-                        self._buffers[name].push(float(ts), float(val))
+                series = _only_series(resp.json()["data"]["result"])
+                self._store(name, [] if series is None else series["values"])
             except _SCRAPE_ERRORS:
                 logger.warning("range query failed for %s", name, exc_info=True)
-            except (KeyError, IndexError, TypeError, ValueError):
+            except _ANSWER_ERRORS:
                 logger.warning(
                     "malformed Prometheus range response for %s", name, exc_info=True
                 )
         return self._buffers
+
+    def _store(self, name: str, samples: Iterable[Any]) -> None:
+        """Push the finite samples of one answer and log how many had no value."""
+        parsed = [(float(ts), float(value)) for ts, value in samples]
+        finite = [pair for pair in parsed if all(map(isfinite, pair))]
+        for ts, value in finite:
+            self._buffers[name].push(ts, value)
+        if len(finite) < len(parsed):
+            logger.warning(
+                "%d samples without a finite value for %s",
+                len(parsed) - len(finite),
+                name,
+            )
 
     def scrape_sync(
         self,
@@ -267,3 +283,14 @@ class PrometheusCollector:
         return {
             name: buf.values_array() for name, buf in self._buffers.items() if buf.ready
         }
+
+
+def _only_series(results: Any) -> Any:
+    """Return the only series, ``None`` without one, and raise for several.
+
+    Prometheus does not define the order of the series of an instant query, so
+    the first of several could be another target at every scrape.
+    """
+    if len(results) > 1:
+        raise ValueError(f"the query selects {len(results)} series, not one")
+    return results[0] if results else None

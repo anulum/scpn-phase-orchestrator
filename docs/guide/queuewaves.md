@@ -33,15 +33,15 @@ buffer_length: 64
 
 services:
   - name: order-api
-    promql: "rate(http_requests_total{service='order-api',code=~'5..'}[1m])"
+    promql: "sum(rate(http_requests_total{service='order-api',code=~'5..'}[1m]))"
     layer: micro
     channel: P
   - name: payment-svc
-    promql: "rate(http_requests_total{service='payment-svc',code=~'5..'}[1m])"
+    promql: "sum(rate(http_requests_total{service='payment-svc',code=~'5..'}[1m]))"
     layer: micro
     channel: P
   - name: gateway-p99
-    promql: "histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{service='gateway'}[5m]))"
+    promql: "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{service='gateway'}[5m])))"
     layer: meso
     channel: P
   - name: total-throughput
@@ -49,7 +49,7 @@ services:
     layer: macro
     channel: P
   - name: retry-budget
-    promql: "retry_budget_remaining"
+    promql: "sum(retry_budget_remaining)"
     layer: macro
     channel: RetryBudget
     extractor_type: event
@@ -86,6 +86,12 @@ The production-ready template lives at
 `security.mode: production`, `api_key_env: QUEUEWAVES_API_KEY`, and a positive
 request rate limit, so deployments do not need to remember those fields from
 scratch.
+
+Every `promql` must select one series, so aggregate over instances and labels,
+for example with `sum(...)`. A query that selects several is logged as
+`malformed Prometheus response` and its service gets no samples. A sample
+without a finite value, such as the `NaN` of a rate divided by zero, is skipped
+like a failed scrape.
 
 ### Key Fields
 
@@ -148,7 +154,7 @@ All endpoints are prefixed with `/api/v1/`.
 
 | Method | Path | Returns |
 |--------|------|---------|
-| GET | `/api/v1/health` | `{"status": "ok", "tick": N}` |
+| GET | `/api/v1/health` | `{"status": "ok", "tick": N}`; status 503 and `"stopped"` when an error ended the watch |
 | GET | `/api/v1/state` | Latest `PipelineSnapshot` dict |
 | GET | `/api/v1/state/history?n=100` | Last N snapshots |
 | GET | `/api/v1/anomalies` | Active anomaly list |
@@ -167,7 +173,9 @@ Connect to `/ws/stream`. Messages are JSON:
 ```
 
 The server pushes a `tick` message after each scrape cycle and an `anomaly`
-message for each detected anomaly.
+message for each detected anomaly. Up to 64 messages wait for a client that
+reads slowly; after that it misses the oldest ones. A client never holds up the
+watch.
 
 Client-to-server WebSocket content is deliberately narrow. The server accepts
 only keepalive messages: an empty text frame, `ping`, `pong`, or JSON objects
