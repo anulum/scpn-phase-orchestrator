@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
+### Upgrade notes
+
+Security and safety; update every installation that uses one of these:
+
+- A single UDP datagram from any sender that reached the port could end the receiving thread of `GaianMeshNode` in
+  releases 0.5.0 to 1.6.0.
+- `OpcUaPhaseBridge` of releases 0.10.0 to 1.6.0 connected without signature and encryption, whatever security was
+  configured. A configuration with a security policy now needs `client_certificate`, `client_private_key` and
+  `server_certificate`.
+- `RedisStateStore` of releases 0.6.0 to 1.6.0 accepted a TLS certificate issued for another host, if a `redis` client
+  before 6.0 was installed.
+- `PlasmaControlBridge.import_lyapunov_verdict` could report a state as stable that the guard of scpn-control had
+  refused.
+- `build_runtime_control_certificate` could return `verified_non_actuating` without any passed check, and
+  `build_intergenerational_policy_inheritance` signed children that the lineage had blocked.
+
+Incompatible: numerical results change.
+
+- `method="rk45"`: a step now lasts exactly `dt`; it covered up to ten times `dt` before. A step that cannot meet its
+  tolerance raises `ValueError`. `DopplerEngine` and `MovingFrameUPDEEngine` use this method by default.
+- A policy action on `K` with the scope `layer_n` acts on layer n; it acted on oscillator n before.
+- A policy rule with `cooldown_s` fires again after its cooldown; it fired once in a run before.
+- `PredictiveSupervisor`, `FEPPredictiveSupervisor` and `VariationalPredictor`, `ControlBarrierFilter` with a barrier
+  that bends, `sync_warning`, `find_optimal_noise`, `identify_frequencies`, `identify_binding_spec`,
+  `WaveletExtractor`, the phase of `LSLBCIBridge`, the mean phases of the uncertainty module and synchrophasor
+  frequencies in the floating-point format give other values. The sections below say why.
+
+Incompatible: calls that returned an invented, stale or arbitrary value now raise an error.
+
+- `ModbusAdapter` raises `ConnectionError` instead of returning zeros. `LSLBCIBridge.get_instantaneous_phase` raises
+  `RuntimeError` when there is no current phase. `MqttPhaseBridge.collect_live` raises `ConnectionError` when the broker
+  refuses the login or a topic, and an error on a message it cannot decode. The Remanentia bridge raises an error on
+  HTTP 401 and 403.
+- The Prometheus adapter and QueueWaves refuse a query that selects several series; aggregate it, for example with
+  `sum`. `/api/v1/health` of QueueWaves answers 503 when the watch has ended.
+- `RedisStateStore` raises `ConnectionError` and `RuntimeError` instead of the errors of the package `redis`.
+- `BrainFlowAdapter` refuses a negative channel. An FMI step must advance time.
+
+Incompatible: input that is refused now.
+
+- `GaianMeshNode` accepts heartbeats only from its configured `peer_addresses`. A node built without them receives
+  nothing.
+- The policy loader refuses two rules of one name, an unknown knob, and a truth value where a number belongs. A Petri
+  net with repeated names is refused as well.
+- A federated aggregate refuses a second update of a node, and a transport envelope must carry the update of its own
+  node.
+- A supervisor checkpoint of schema version 1 is refused, also with `resume=True`. Load it once with
+  `accept_unverified_v1=True` and save it to convert it.
+- `QPUDataArtifact.from_json` and `read_qpu_data_artifact` refuse a record over 32 MiB, which is about 1100 oscillators.
+
+Incompatible: written formats.
+
+- The neuromorphic schedule manifest has `schema_version` 2; build manifests of version 1 again.
+- The formal exports for TLA+ start `tlc` instead of `tlc2.TLC`, and names that a checker reserves get a prefix.
+- FMI: `CoSimulationSlave.variables` starts with `time`, and the instantiation token of every model changes.
+
+Installation:
+
+- The extra `full` needs pymodbus 3.8.6 or later, `otel` OpenTelemetry 1.23 or later, `quantum` and `scpn-all`
+  `scpn-quantum-control` 0.9.3 or later. New extras: `redis`, `lsl` and `brainflow`.
+- The QueueWaves image built from `docker/Dockerfile.queuewaves` of releases 0.6.0 to 1.6.0 does not start. Build it
+  again from this release.
+- The file `sbom.json` of releases 0.5.4 to 1.6.0 lists the tools of the release build instead of the package's
+  dependencies. Do not use it for an audit.
+
+The semantic-versioning guarantee covers the 29 names in `scpn_phase_orchestrator.__all__`. Five of them changed since
+1.6.0. `UPDEEngine`, `SparseUPDEEngine` and `StuartLandauEngine` keep their signatures, but their method `rk45`
+integrated a wrong time and is corrected. `QPUDataArtifact` has the size limit. `AuditLogger` has two new optional
+arguments. The definitions of the other 24 are the same. The other incompatible changes concern names outside this
+guarantee.
+
 ### Fixed — 2026-12-23 — the coupling graph shows both directions
 
 - `network_graph_json` read only the upper triangle of the coupling matrix, so an influence of a lower-numbered
@@ -553,29 +626,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The locks move pymodbus from 3.16.3 to 3.17.0. Its plain TCP client now runs an event loop in a thread of its own. Both
   Modbus adapters were run against a device with it, also from inside a running event loop.
 - boto3 and botocore 1.45.7 → 1.45.8, httpx2 and httpcore2 2.18.1 → 2.18.2, chardet 7.7.0 → 7.8.0.
-
-## [1.7.0] - 2026-12-23
-
-### Upgrade notes
-
-- Security: a single UDP datagram from any sender that reached the port could end the receiving thread of
-  `GaianMeshNode` in releases 0.5.0 to 1.6.0. Update every installation that runs a mesh node.
-- Incompatible: `GaianMeshNode` accepts heartbeats only from its configured `peer_addresses`. A node built without them
-  receives nothing.
-- Incompatible: a supervisor checkpoint of schema version 1 is refused, also with `resume=True`. Load it once with
-  `accept_unverified_v1=True` and save it to convert it.
-- Incompatible: `QPUDataArtifact.from_json` and `read_qpu_data_artifact` refuse a record over 32 MiB, which is about 1100
-  oscillators. Release 1.6.0 read records of any size.
-- Stricter than 1.6.0: an FMI step must advance time. The Remanentia bridge raises an error on HTTP 401 and 403 instead
-  of returning cached values. MQTT collection raises an error on a message it cannot decode. The `quantum` and `scpn-all`
-  extras need `scpn-quantum-control` 0.9.3 or later.
-- The QueueWaves image built from `docker/Dockerfile.queuewaves` of releases 0.6.0 to 1.6.0 does not start. Build it
-  again from this release.
-- The file `sbom.json` of releases 0.5.4 to 1.6.0 lists the tools of the release build instead of the package's
-  dependencies. Do not use it for an audit.
-- The semantic-versioning guarantee covers the 29 names in `scpn_phase_orchestrator.__all__`. The size limit touches one
-  of them, `QPUDataArtifact`; the definitions of the other 28 are the same as in 1.6.0. The three incompatible changes
-  close security gaps and are therefore in a minor release.
 
 ### Changed — 2026-12-23 — every dependency, tool and runtime at its newest compatible version
 
