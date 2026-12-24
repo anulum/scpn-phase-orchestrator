@@ -22,6 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connections, frees the port and waits for both; before, the port stayed in use.
 - A broadcast that JSON cannot express leaves a warning in the log. It used to disappear without a trace.
 
+### Fixed — 2026-12-23 — the SYNAPSE_CHANNEL bridge survives the end of its connection
+
+- `SynapseChannelBridge.listen_once` raised the exception of the WebSocket library when the hub closed the connection. It
+  now logs `synapse.listen_once_connection_closed` and returns; the new property `connected` is then `False` and
+  `connect` opens a new connection. `connect` on a connected bridge closes the earlier connection.
+- Heartbeat intervals are measured with a clock that never runs backwards. A correction of the system time could give a
+  negative interval and a wrong phase.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

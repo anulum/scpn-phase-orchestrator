@@ -243,7 +243,6 @@ class SynapseChannelBridge:
             name: AgentState() for name in self._agents
         }
         self._ws: Any = None
-        self._running = False
         self._n = len(self._agents)
 
     @property
@@ -257,8 +256,23 @@ class SynapseChannelBridge:
         """
         return self._n
 
+    @property
+    def connected(self) -> bool:
+        """Return whether the bridge holds a connection to the hub.
+
+        Returns
+        -------
+        bool
+            ``False`` before ``connect``, after ``close`` and after
+            ``listen_once`` found that the connection has ended.
+        """
+        return self._ws is not None
+
     async def connect(self) -> None:
-        """Connect to SYNAPSE_CHANNEL hub and start listening.
+        """Connect to the SYNAPSE_CHANNEL hub and register as an observer.
+
+        An earlier connection of this bridge is closed first. The agents keep
+        their state.
 
         Raises
         ------
@@ -270,9 +284,10 @@ class SynapseChannelBridge:
         except ImportError:
             raise ImportError("websockets required: pip install websockets") from None
 
-        self._ws = await websockets.connect(self._uri)
+        await self.close()
+        ws = await websockets.connect(self._uri)
         # Register as observer
-        await self._ws.send(
+        await ws.send(
             json.dumps(
                 {
                     "type": "chat",
@@ -282,12 +297,19 @@ class SynapseChannelBridge:
                 }
             )
         )
-        self._running = True
+        self._ws = ws
 
     async def listen_once(self) -> None:
-        """Process one message from the hub."""
+        """Process one message from the hub, or return after one second.
+
+        Without a connection the call returns at once. When the connection has
+        ended, the call logs it and ``connected`` turns ``False``; the caller
+        can then ``connect`` again.
+        """
         if self._ws is None:
             return
+        from websockets.exceptions import ConnectionClosed
+
         try:
             raw = await asyncio.wait_for(self._ws.recv(), timeout=1.0)
             msg = _loads_hub_json(raw)
@@ -297,11 +319,14 @@ class SynapseChannelBridge:
         except (json.JSONDecodeError, ValueError):
             logger.warning("synapse.listen_once_invalid_json")
             return
-        except (ConnectionError, OSError, RuntimeError) as exc:
+        except ConnectionClosed:
+            logger.warning("synapse.listen_once_connection_closed")
+            self._ws = None
+        except (OSError, RuntimeError) as exc:
             logger.warning(
                 "synapse.listen_once_transport_error: %s", type(exc).__name__
             )
-            return  # connection error — caller should retry
+            return  # the connection stays; the caller can listen again
 
     def _process_message(self, msg: object) -> None:
         """Process an incoming SYNAPSE hub message."""
@@ -311,7 +336,7 @@ class SynapseChannelBridge:
 
         sender = cast(str, message["sender"])
         msg_type = cast(str, message["type"])
-        now = time.time()
+        now = time.monotonic()  # intervals must not follow changes of the clock
 
         if sender not in self._agent_idx:
             return
@@ -414,7 +439,7 @@ class SynapseChannelBridge:
         return summary
 
     async def close(self) -> None:
-        """Stop the bridge and close the active hub WebSocket connection."""
-        self._running = False
-        if self._ws:
-            await self._ws.close()
+        """Close the connection to the hub if there is one."""
+        ws, self._ws = self._ws, None
+        if ws is not None:
+            await ws.close()
