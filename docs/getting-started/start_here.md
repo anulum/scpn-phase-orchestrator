@@ -167,7 +167,8 @@ or sector correlations.
 - R spikes precede volatility events (empirical observation, not
   guaranteed — use as a signal, not a predictor).
 - Boundary observer: VIX threshold (hard), correlation breakdown (soft).
-- `sync_warning()`: early warning when R exceeds historical norms.
+- `sync_warning()`: marks where the mean of the last R values crosses a
+  threshold upwards.
 
 **Install:** `pip install scpn-phase-orchestrator`
 

@@ -160,6 +160,30 @@ class TestSyncWarning:
         with pytest.raises(ValueError, match="lookback"):
             sync_warning(np.ones(10), lookback=0)
 
+    @pytest.mark.parametrize("lookback", [1, 2, 5, 10, 20])
+    def test_warning_comes_when_the_past_mean_crosses(self, lookback: int) -> None:
+        """After a step the mean needs more than two thirds of new samples."""
+        R = np.r_[np.full(50, 0.3), np.full(50, 0.9)]
+        new_samples = int(np.floor(lookback * 0.4 / 0.6)) + 1
+        warned = np.flatnonzero(sync_warning(R, threshold=0.7, lookback=lookback))
+        assert warned.tolist() == [50 + new_samples - 1]
+
+    def test_later_samples_never_change_an_earlier_warning(self) -> None:
+        """A monitor that sees only the past gives the same marks."""
+        R = np.random.default_rng(7).random(120)
+        full = sync_warning(R, threshold=0.5, lookback=6)
+        assert full.any()
+        for end in range(1, R.size + 1):
+            seen = sync_warning(R[:end], threshold=0.5, lookback=6)
+            assert np.array_equal(seen, full[:end])
+
+    @pytest.mark.parametrize("level", [0.7, 0.9])
+    @pytest.mark.parametrize("lookback", [1, 3, 7, 10, 99, 100, 101])
+    def test_constant_series_never_crosses(self, level: float, lookback: int) -> None:
+        """Neither the start nor rounding at the threshold is a crossing."""
+        R = np.full(100, level)
+        assert not sync_warning(R, threshold=0.7, lookback=lookback).any()
+
 
 class TestMarketPipelineWiring:
     """Pipeline: market returns → extract_phase → R → regime detection."""

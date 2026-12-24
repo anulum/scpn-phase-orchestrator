@@ -399,6 +399,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   demanded positive damping. Without the Rust extension an undamped network therefore raised `ValueError` as soon as one
   of these kernels was the fastest one available. Negative damping is still refused.
 
+### Fixed — 2026-12-23 — the synchronisation warning looks at the past only
+
+- `sync_warning` averaged `R` over a window centred on the current sample, although its page and docstring define a mean
+  of the last `lookback` samples. After a step from 0.3 to 0.9 with `lookback=10` it warned at the third new sample,
+  four samples before the mean of the past reaches the threshold; a live monitor cannot give that warning.
+- Outside the series the window was filled with zeros, so a constantly high `R` produced a warning at the start. A
+  warning now needs two complete windows, and a constant series never produces one.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

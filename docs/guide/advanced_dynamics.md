@@ -179,7 +179,7 @@ from scpn_phase_orchestrator.upde.market import (
 phases = extract_phase(returns_matrix)  # Hilbert transform
 R = market_order_parameter(phases)       # R(t) across assets
 regimes = detect_regimes(R)              # 0=desync, 1=transition, 2=sync
-warnings = sync_warning(R, threshold=0.7)  # crash early warning
+warnings = sync_warning(R, threshold=0.7)  # upward crossings of the mean R
 ```
 
 ::: scpn_phase_orchestrator.upde.market

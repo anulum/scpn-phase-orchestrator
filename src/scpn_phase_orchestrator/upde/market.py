@@ -544,6 +544,10 @@ def sync_warning(
 ) -> BoolArray:
     """Detect synchronisation warnings where smoothed ``R`` crosses up.
 
+    The mean at time ``t`` covers the samples ``t - lookback + 1`` to ``t``
+    only, so a warning never depends on later samples. The first ``lookback``
+    samples cannot carry one: a crossing needs two complete windows.
+
     Parameters
     ----------
     R : FloatArray
@@ -561,13 +565,13 @@ def sync_warning(
     R = _validate_signal_vector(R, name="R")
     threshold = _validate_finite_float(threshold, name="threshold")
     lookback = _validate_positive_int(lookback, name="lookback")
-    if lookback > 1:
-        kernel = np.ones(lookback) / lookback
-        R_smooth = np.convolve(R, kernel, mode="same")
-    else:
-        R_smooth = R
     warnings = np.zeros(len(R), dtype=bool)
-    for t in range(1, len(R)):
-        if R_smooth[t] >= threshold and R_smooth[t - 1] < threshold:
-            warnings[t] = True
+    if lookback >= len(R):
+        return warnings
+    windows = np.lib.stride_tricks.sliding_window_view(R, lookback)
+    # The bounds keep a constant window exactly at its value, so rounding of
+    # the mean cannot fake a crossing.
+    smoothed = np.clip(windows.mean(axis=1), windows.min(axis=1), windows.max(axis=1))
+    above = smoothed >= threshold
+    warnings[lookback:] = above[1:] & ~above[:-1]
     return warnings

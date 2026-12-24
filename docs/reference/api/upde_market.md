@@ -110,7 +110,10 @@ $$
 $$
 
 Warning fires at time $t$ when $\bar{R}(t) \geq \theta$ and
-$\bar{R}(t-1) < \theta$.
+$\bar{R}(t-1) < \theta$. The mean covers past samples only, so the warning at
+$t$ is the one that a live monitor would give. Both means need a complete
+window: the first $L$ samples never carry a warning, and a series that starts
+above the threshold has not crossed it.
 
 ### 1.6 Empirical Evidence
 
@@ -292,7 +295,7 @@ is $O(T \cdot W \cdot N^2)$.
 ### 4.3 Vectorised Implementation
 
 The Python fallback uses fully vectorised NumPy operations — no Python
-loops except in `sync_warning` (sequential threshold crossing detection).
+loops over timesteps except in `market_plv` (one pass per window).
 
 ---
 
@@ -503,7 +506,7 @@ for name, indices in sectors.items():
 |-----------|------|---------|-------------|
 | `R` | `(T,)` | — | Order parameter |
 | `threshold` | `float` | `0.7` | Warning level |
-| `lookback` | `int` | `10` | Smoothing window |
+| `lookback` | `int` | `10` | Number of past samples in the mean, current one included |
 | **Returns** | `(T,)` bool | | True at crossing events |
 
 ---
@@ -547,7 +550,7 @@ Rust provides >10x speedup via Rayon parallelisation over time windows.
 | `market_order_parameter` | $O(T N)$ | $O(T)$ |
 | `market_plv` | $O(T W N^2)$ | $O(T N^2)$ |
 | `detect_regimes` | $O(T)$ | $O(T)$ |
-| `sync_warning` | $O(T)$ | $O(T)$ |
+| `sync_warning` | $O(T L)$ | $O(T)$ |
 
 ---
 
