@@ -597,5 +597,7 @@ def test_native_measurement_contracts_run_in_prepared_jobs() -> None:
             assert "from juliacall import Main" in preceding
         else:
             assert "--target-cpu x86-64" in preceding
-            assert 'out="mojo"' in preceding
+            # Every program is built next to its source, where the package looks.
+            assert "mojo/*.mojo | xargs" in preceding
+            assert '-o "${1%.mojo}_mojo"' in preceding
     assert routed == native

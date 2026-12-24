@@ -376,16 +376,14 @@ jobs:
       - name: Compile every Mojo accelerator
         run: |
           . .venv/bin/activate
-          out="mojo"
-          fail=0
-          for src in mojo/*.mojo; do
-            name="$(basename "$src" .mojo)"
-            if ! mojo build "$src" --target-cpu x86-64 -o "$out/${name}_mojo" -Xlinker -lm; then
-              echo "::error file=${src}::mojo build failed"
-              fail=1
-            fi
-          done
-          exit "$fail"
+          build() {
+            mojo build "$1" --target-cpu x86-64 -o "${1%.mojo}_mojo" -Xlinker -lm && return
+            echo "::error file=$1::mojo build failed"
+            return 1
+          }
+          export -f build
+          # Four at a time; xargs builds the rest after a failure and then fails itself.
+          printf '%s\0' mojo/*.mojo | xargs -0 -P 4 -I{} bash -c "build {}"
       - name: Install Hodge LAPACK runtime
         run: |
           # The runner image's packages.microsoft.com source is not needed here, and an
