@@ -207,6 +207,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The push hook with `SPO_PREPUSH_FULL=1` ended before its secret scan and its lint. Both now run in every push.
 - The push hook finds the Python of a virtual environment on Windows too. It used to start whatever `python3` was there.
 
+### Fixed — 2026-12-23 — the Phase-SINDy coverage check keeps other coverage data
+
+- `tools/phase_sindy_coverage.py` erased the data file that `COVERAGE_FILE` names, or `.coverage` in the working
+  directory. It now keeps its own analysis in memory.
+
 ### Changed — 2026-12-23 — CI builds the Mojo programs four at a time
 
 - The job `mojo-backend` compiled the 35 programs one after another. A program that does not compile is still reported

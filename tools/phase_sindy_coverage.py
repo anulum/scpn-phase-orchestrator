@@ -103,7 +103,8 @@ def verify_reports(
         raise ValueError("Python branch measurement is required")
     files = _object(python.get("files"))
     exclusions: dict[str, object] = {}
-    analysis = Coverage.current() or Coverage()
+    # Kept in memory: a data file would replace the one of a run in progress.
+    analysis = Coverage.current() or Coverage(data_file=None)
     for filename, raw in _object(policy.get("python")).items():
         expected = _object(raw)
         source = root / filename

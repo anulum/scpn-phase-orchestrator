@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from coverage import CoverageData
 
 from tools.phase_sindy_coverage import verify_reports
 
@@ -94,6 +95,39 @@ def test_public_api_and_cli_return_the_same_real_admission() -> None:
     result = _run(FIXTURES / "python.json", FIXTURES / "native.json")
     assert result.returncode == 0
     assert json.loads(json.dumps(direct)) == json.loads(result.stdout)
+
+
+def test_the_data_of_a_running_measurement_is_kept(tmp_path: Path) -> None:
+    """The command leaves the data file alone that the environment names."""
+    program = tmp_path / "measured.py"
+    program.write_text("value = 1\n", encoding="utf-8")
+    data = tmp_path / "measured.data"
+    environment = os.environ | {
+        "COVERAGE_FILE": str(data),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    environment.pop("COVERAGE_PROCESS_CONFIG", None)
+    for command in (
+        ["-m", "coverage", "run", "--rcfile=", str(program)],
+        [
+            str(ROOT / "tools/phase_sindy_coverage.py"),
+            "--python-report",
+            str(FIXTURES / "python.json"),
+            "--native-report",
+            str(FIXTURES / "native.json"),
+        ],
+    ):
+        subprocess.run(
+            [sys.executable, *command],
+            cwd=ROOT,
+            env=environment,
+            capture_output=True,
+            timeout=30,
+            check=True,
+        )
+    measured = CoverageData(basename=str(data))
+    measured.read()
+    assert measured.measured_files() == {str(program)}
 
 
 def test_native_path_separator_does_not_change_admission(tmp_path: Path) -> None:
