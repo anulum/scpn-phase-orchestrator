@@ -247,7 +247,9 @@ ControlAction(
 ### Scope Resolution
 
 - `"global"` — applies to all oscillators / all matrix entries.
-- `"layer_{n}"` — applies to oscillators in SCPN hierarchy layer n.
+- `"layer_{n}"` — applies to oscillators in SCPN hierarchy layer n. A `K` action
+  of a run scales the couplings within the layer and those that join it to other
+  layers.
 
 The `ActuationMapper` resolves scope to specific matrix indices. The
 `ActionProjector` clips values to bounds and enforces rate limits

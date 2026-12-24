@@ -339,6 +339,30 @@ def _ttl_steps(ttl_s: float, sample_period_s: float) -> int:
     return max(0, math.ceil(ttl_s / sample_period_s - 1e-9))
 
 
+def _scale_layer_coupling(
+    knm: FloatArray,
+    scope: str,
+    value: float,
+    layer_osc_ranges: dict[int, list[int]],
+) -> FloatArray:
+    """Return ``knm`` with every coupling of one layer scaled by ``1 + value``.
+
+    The couplings of a layer are those between its oscillators and those that
+    join them to other layers, in both directions. Each is scaled once.
+    """
+    members = {f"layer_{index}": ids for index, ids in layer_osc_ranges.items()}
+    if scope not in members:
+        raise ValueError(
+            f"control action scope {scope!r} names no layer of the binding; "
+            f"layers: {sorted(members)}"
+        )
+    of_layer = np.zeros(knm.shape, dtype=np.bool_)
+    of_layer[members[scope], :] = True
+    of_layer[:, members[scope]] = True
+    scaled: FloatArray = np.where(of_layer, knm * (1.0 + value), knm)
+    return scaled
+
+
 def _objective_r(
     phases: FloatArray,
     layer_indices: list[int],
@@ -817,13 +841,10 @@ def simulate(
                         knm_r=coupling.knm_r,
                     )
                 elif act.scope.startswith("layer_"):
-                    idx = int(act.scope.split("_", 1)[1])
-                    new_knm = coupling.knm.copy()
-                    new_knm[idx, :] *= 1.0 + act.value
-                    new_knm[:, idx] *= 1.0 + act.value
-                    new_knm[idx, idx] = 0.0
                     coupling = CouplingState(
-                        knm=new_knm,
+                        knm=_scale_layer_coupling(
+                            coupling.knm, act.scope, act.value, layer_osc_ranges
+                        ),
                         alpha=coupling.alpha,
                         active_template=coupling.active_template,
                         knm_r=coupling.knm_r,

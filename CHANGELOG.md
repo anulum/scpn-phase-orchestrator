@@ -298,6 +298,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the coupling cut that amount or left the edge as it was. `grown_edges` and `shrunk_edges` now hold the change of
   the returned coupling, and an edge that did not move is not listed.
 
+### Fixed — 2026-12-23 — a K action on a layer reaches that layer
+
+- Incompatible: a control action on `K` with the scope `layer_n` scales the couplings within layer n and those that
+  join it to other layers. A run used the number of the layer as the number of an oscillator and scaled the couplings
+  of oscillator n. Both agree only if every layer up to n has one oscillator.
+- A layer that the binding does not have raises `ValueError` and names the known layers.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
