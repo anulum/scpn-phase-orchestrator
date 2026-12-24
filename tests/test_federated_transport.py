@@ -6,6 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Federated transport tests
 
+"""Envelopes, replay and deployment preflight of the federated transport.
+
+The replay ledger and the text, flag and hash checks of
+``scpn_phase_orchestrator.supervisor._federated_transport_records`` are reached
+through the public functions of the two modules that share them.
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -15,14 +22,20 @@ from dataclasses import replace
 
 import pytest
 
+from scpn_phase_orchestrator.supervisor import (
+    federated_transport,
+    federated_transport_preflight,
+)
 from scpn_phase_orchestrator.supervisor.federated_transport import (
-    FederatedTransportDeploymentPreflightManifest,
     FederatedTransportEnvelope,
     FederatedTransportReplayLedger,
     build_signed_transport_envelopes,
-    build_transport_deployment_preflight_manifest,
     replay_federated_transport_batch,
     validate_federated_transport_batch,
+)
+from scpn_phase_orchestrator.supervisor.federated_transport_preflight import (
+    FederatedTransportDeploymentPreflightManifest,
+    build_transport_deployment_preflight_manifest,
     validate_transport_deployment_preflight_manifest,
 )
 
@@ -208,6 +221,15 @@ def _replay_ledger() -> FederatedTransportReplayLedger:
 
 def _as_json(record: dict[str, object]) -> str:
     return json.dumps(record, allow_nan=False)
+
+
+@pytest.mark.parametrize("name", federated_transport_preflight.__all__)
+def test_transport_module_still_offers_the_preflight_names(name: str) -> None:
+    """The names of the preflight module can be imported from the transport module."""
+    assert name in federated_transport.__all__
+    assert getattr(federated_transport, name) is getattr(
+        federated_transport_preflight, name
+    )
 
 
 def test_transport_preflight_manifest_is_deterministic_and_review_only() -> None:
