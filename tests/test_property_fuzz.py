@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
@@ -21,6 +22,12 @@ TWO_PI = 2.0 * np.pi
 _FINITE = st.floats(
     min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False
 )
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _started_pac_backends() -> None:
+    """Start the backends first; the time limits below are for the calculation."""
+    modulation_index(np.array([0.5, 2.5]), np.array([1.0, 2.0]), 4)
 
 
 # ─── Stuart-Landau invariants ────────────────────────────────────────
