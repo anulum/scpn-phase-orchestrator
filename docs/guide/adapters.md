@@ -528,7 +528,9 @@ instant = prom.fetch_instant("up")
   server verification enabled; pass `ca_cert_path` for a deployment CA bundle,
   or omit it only when the operating-system trust store contains the server CA.
 - Plain Modbus TCP (`ModbusAdapter`) is a local-lab or isolated-network adapter.
-  Do not use it for production writes across routable networks.
+  Do not use it for production writes across routable networks. Its
+  `read_holding_registers()` raises `ConnectionError` when the device refuses a
+  read; it never returns values that the device did not send.
 - QueueWaves network endpoints: use `security.mode: production`,
   `api_key_env`, and positive `security.rate_limit_per_minute`.
 - Prometheus access: terminate auth at a reverse proxy and inject

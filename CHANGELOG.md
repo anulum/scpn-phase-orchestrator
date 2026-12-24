@@ -41,6 +41,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `full` extra asks for pymodbus 3.8.6 or later (before: 3.5). Older releases leave out the Modbus/TCP header in TLS
   connections or report an open connection as closed.
 
+### Fixed — 2026-12-23 — the plain Modbus adapter does not invent values
+
+- Incompatible: `ModbusAdapter.read_holding_registers` raises `ConnectionError` when the device refuses the read. It used
+  to return zeros, which nobody could tell from measured values.
+- `ModbusAdapter.connect` raises `ConnectionError` if nobody answers. It used to return as if the connection were open.
+- A lost connection raises `ConnectionError`. Addresses, values and counts outside the limits of the protocol raise
+  `ValueError` before anything is sent.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

@@ -17,14 +17,17 @@ SCADA: Modbus TCP via pymodbus. Install: pip install pymodbus
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from importlib import import_module
 from numbers import Integral
 from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._validation import non_negative_int
 from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
+    require_register_number,
     require_tcp_port,
 )
 
@@ -49,18 +52,9 @@ def _positive_int(value: object, *, field: str) -> int:
     return int(value)
 
 
-def _non_negative_int(value: object, *, field: str) -> int:
-    """Return ``value`` as a non-negative integer, else raise ``ValueError``."""
-    if isinstance(value, bool) or not isinstance(value, Integral) or value < 0:
-        if field == "address":
-            raise ValueError("address must be >= 0")
-        raise ValueError(f"{field} must be a non-negative integer")
-    return int(value)
-
-
 def _channel_index(value: object, *, n_channels: int) -> int:
     """Return the validated hardware channel index, else raise."""
-    idx = _non_negative_int(value, field="channel_idx")
+    idx = non_negative_int(value, name="channel_idx")
     if idx >= n_channels:
         raise ValueError("channel_idx must be within configured channel range")
     return idx
@@ -108,6 +102,7 @@ try:
 except ImportError:
     HAS_BRAINFLOW = False
 
+_EXCHANGE_ERRORS: tuple[type[Exception], ...] = (OSError,)
 try:
     # type ignore: pymodbus is optional for hardware adapter deployments.
     from pymodbus.client import (  # type: ignore[import-not-found]
@@ -115,6 +110,7 @@ try:
     )
 
     ModbusTcpClient: Any = _PymodbusTcpClient
+    _EXCHANGE_ERRORS += (import_module("pymodbus.exceptions").ModbusException,)
     HAS_MODBUS = True  # pragma: no cover
 except ImportError:
     ModbusTcpClient = None
@@ -397,7 +393,7 @@ class SimulatedBoardAdapter:
         return np.array([np.sin(2.0 * np.pi * f * t) for f in self._freqs])
 
 
-class ModbusAdapter:  # pragma: no cover
+class ModbusAdapter:
     """Reads SCADA/PLC registers via Modbus TCP for industrial control.
 
     Usage:
@@ -415,18 +411,21 @@ class ModbusAdapter:  # pragma: no cover
         self._host = host_text
         self._port = require_tcp_port(port, field="Modbus port")
         self._client = ModbusTcpClient(host_text, port=self._port)
-        self._connected = False
 
     def connect(self) -> None:
-        """Open Modbus TCP connection."""
-        self._client.connect()
-        self._connected = True
+        """Open Modbus TCP connection.
+
+        Raises
+        ------
+        ConnectionError
+            If the device does not accept the connection.
+        """
+        if not self._client.connect():
+            raise ConnectionError("Modbus connection failed")
 
     def disconnect(self) -> None:
         """Close Modbus TCP connection if open."""
-        if self._connected:
-            self._client.close()
-            self._connected = False
+        self._client.close()
 
     def read_holding_registers(self, address: int, count: int = 1) -> FloatArray:
         """Read holding registers, return as float64 array.
@@ -434,20 +433,32 @@ class ModbusAdapter:  # pragma: no cover
         Parameters
         ----------
         address : int
-            Modbus register address.
+            Modbus register address, 0 to 65535.
         count : int
-            Number of registers to read.
+            Number of registers to read, 1 to 125.
 
         Returns
         -------
         FloatArray
             The register values as a float64 array.
+
+        Raises
+        ------
+        ConnectionError
+            If the connection fails or the device returns a Modbus error frame.
+        ValueError
+            If the address or the count is out of range.
         """
-        address = _non_negative_int(address, field="address")
+        address = require_register_number(address, field="address")
         count = _positive_int(count, field="count")
-        result = self._client.read_holding_registers(address, count=count)
+        if count > 125:
+            raise ValueError("count must be at most 125")
+        try:
+            result = self._client.read_holding_registers(address, count=count)
+        except _EXCHANGE_ERRORS:
+            raise ConnectionError(f"Modbus read failed at address {address}") from None
         if result.isError():
-            return np.zeros(count)
+            raise ConnectionError(f"Modbus read error at address {address}: {result}")
         return np.array(result.registers, dtype=np.float64)
 
     def write_register(self, address: int, value: int) -> bool:
@@ -456,22 +467,26 @@ class ModbusAdapter:  # pragma: no cover
         Parameters
         ----------
         address : int
-            Modbus register address.
+            Modbus register address, 0 to 65535.
         value : int
-            Register value to write.
+            Register value to write, 0 to 65535.
 
         Returns
         -------
         bool
-            ``True`` when the write succeeds.
+            ``True`` when the write succeeds, ``False`` when the device refuses it.
 
         Raises
         ------
+        ConnectionError
+            If the connection fails, so that the outcome is unknown.
         ValueError
-            If the value is out of range.
+            If the address or the value is out of range.
         """
-        address = _non_negative_int(address, field="address")
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("value must be an integer")
-        result = self._client.write_register(address, value)
+        address = require_register_number(address, field="address")
+        value = require_register_number(value, field="value")
+        try:
+            result = self._client.write_register(address, value)
+        except _EXCHANGE_ERRORS:
+            raise ConnectionError(f"Modbus write failed at address {address}") from None
         return not result.isError()

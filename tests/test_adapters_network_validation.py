@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 from hypothesis import given
@@ -21,6 +20,9 @@ from scpn_phase_orchestrator.adapters._schema import (
     require_tcp_port,
     require_waveform_extractor_type,
 )
+from scpn_phase_orchestrator.adapters.hardware_io import ModbusAdapter
+from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
+from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
 
 
 @given(
@@ -86,71 +88,36 @@ def test_require_waveform_extractor_type_rejects_non_waveform_extractors(
         require_waveform_extractor_type(extractor_type, field="extractor_type")
 
 
-def test_modbus_adapter_host_validation_is_schema_backed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import scpn_phase_orchestrator.adapters.hardware_io as hardware_io
-
-    monkeypatch.setattr(hardware_io, "HAS_MODBUS", True)
-    monkeypatch.setattr(
-        hardware_io,
-        "ModbusTcpClient",
-        lambda *args, **kwargs: MagicMock(),
-    )
-
+def test_modbus_adapter_host_validation_is_schema_backed() -> None:
     with pytest.raises(ValueError, match="Modbus host"):
-        hardware_io.ModbusAdapter("   ", port=502)
+        ModbusAdapter("   ", port=502)
 
 
-def test_modbus_adapter_port_validation_is_schema_backed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import scpn_phase_orchestrator.adapters.hardware_io as hardware_io
-
-    monkeypatch.setattr(hardware_io, "HAS_MODBUS", True)
-    monkeypatch.setattr(
-        hardware_io,
-        "ModbusTcpClient",
-        lambda *args, **kwargs: MagicMock(),
-    )
-
+def test_modbus_adapter_port_validation_is_schema_backed() -> None:
     with pytest.raises(ValueError, match="Modbus port"):
-        hardware_io.ModbusAdapter("plc.local", port=70000)
+        ModbusAdapter("plc.local", port=70000)
 
 
 def test_redis_store_schema_rejects_invalid_host() -> None:
-    from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
-
     with pytest.raises(ValueError, match="Redis host"):
-        RedisStateStore(host="", client=MagicMock())
+        RedisStateStore(host="")
 
 
 def test_redis_store_schema_rejects_invalid_port() -> None:
-    from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
-
     with pytest.raises(ValueError, match="Redis port"):
-        RedisStateStore(port=0, client=MagicMock())
+        RedisStateStore(port=0)
 
 
 def test_redis_store_schema_rejects_negative_db() -> None:
-    from scpn_phase_orchestrator.adapters.redis_store import RedisStateStore
-
     with pytest.raises(ValueError, match="Redis db"):
-        RedisStateStore(db=-1, client=MagicMock())
+        RedisStateStore(db=-1)
 
 
-def test_secure_modbus_adapter_fuzzes_invalid_host(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    import scpn_phase_orchestrator.adapters.modbus_tls as modbus_tls
-
+def test_secure_modbus_adapter_refuses_a_blank_host(tmp_path: Path) -> None:
     cert = tmp_path / "client.pem"
     key = tmp_path / "client.key"
     cert.write_text("dummy")
     key.write_text("dummy")
 
-    # Keep no real network/TLS side effects here.
-    monkeypatch.setattr(modbus_tls, "ModbusTlsClient", MagicMock())
     with pytest.raises(ValueError, match="Modbus host"):
-        modbus_tls.SecureModbusAdapter("   ", 802, cert, key)
+        SecureModbusAdapter("   ", 802, cert, key)
