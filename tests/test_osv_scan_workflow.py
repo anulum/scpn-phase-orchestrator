@@ -157,6 +157,29 @@ def test_every_suppression_is_dated_reasoned_and_matches_pip_audit() -> None:
         assert "no fixed release" in entry["reason"]
 
 
+def _requirement_lines(name: str) -> set[str]:
+    """Return the requirements of a file, without comments and options."""
+    lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+    return {line for line in lines if line and not line.startswith(("#", "-r "))}
+
+
+def test_the_requirement_files_repeat_the_declared_ranges() -> None:
+    """A floor raised in ``pyproject.toml`` alone would leave an old one elsewhere."""
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        payload = tomllib.load(handle)
+    runtime = set(payload["project"]["dependencies"])
+    extras = payload["project"]["optional-dependencies"]
+    assert runtime <= _requirement_lines("requirements/fusion-exchange.in")
+    assert runtime <= _requirement_lines("requirements.txt")
+    assert _requirement_lines("requirements.txt") <= runtime | set(extras["server"])
+    assert set(extras["dev"]) <= _requirement_lines("requirements-dev.txt")
+    build = set(payload["build-system"]["requires"])
+    assert build == _requirement_lines("requirements/build-tools.in")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    (starlette,) = re.findall(r"`(starlette[<>=][^`]*)`", readme)
+    assert starlette in extras["server"]
+
+
 def test_dev_requirements_carry_the_security_floors() -> None:
     """Open-ended floors lift three transitive packages above their advisories.
 

@@ -213,7 +213,7 @@ Adapters for production monitoring and tracing.
 Exports SPO metrics and traces to any OTLP-compatible backend
 through the providers that the process sets up; see the
 [production guide](../../guide/production.md#opentelemetry). Requires the `otel`
-extra (`opentelemetry-api` and `opentelemetry-sdk` 1.23 or later).
+extra (`opentelemetry-api` and `opentelemetry-sdk` 1.45.2 or later).
 
 **OTelExporter API:**
 

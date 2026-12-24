@@ -327,7 +327,7 @@ boundary visible from the start.
 
 ## Security and Formal Boundary Notes
 
-- FastAPI/Starlette surfaces require `starlette>=1.0.1,<2.0`; QueueWaves
+- FastAPI/Starlette surfaces require `starlette>=1.11.2,<2.0`; QueueWaves
   production endpoints authenticate the matched route dependency and do not use
   `request.url.path` for authorization decisions.
 - Binding specs are declarative data. `spo validate --security <spec>` adds a

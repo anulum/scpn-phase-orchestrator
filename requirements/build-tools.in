@@ -6,5 +6,5 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Python package build tool inputs
 
-setuptools>=83.0
+setuptools>=84.1.0
 wheel

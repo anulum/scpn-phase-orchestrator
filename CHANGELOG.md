@@ -69,7 +69,9 @@ Incompatible: written formats.
 
 Installation:
 
-- The extra `full` needs pymodbus 3.8.6 or later, `otel` OpenTelemetry 1.23 or later, `quantum` and `scpn-all`
+- Older releases of several packages are refused, because they have published faults; the section of 2026-12-24 on the
+  declared ranges names them.
+- The extra `full` needs pymodbus 3.8.6 or later, `otel` OpenTelemetry 1.45.2 or later, `quantum` and `scpn-all`
   `scpn-quantum-control` 0.9.3 or later. New extras: `redis`, `lsl` and `brainflow`.
 - The QueueWaves image built from `docker/Dockerfile.queuewaves` of releases 0.6.0 to 1.6.0 does not start. Build it
   again from this release.
@@ -81,6 +83,20 @@ The semantic-versioning guarantee covers the 29 names in `scpn_phase_orchestrato
 integrated a wrong time and is corrected. `QPUDataArtifact` has the size limit. `AuditLogger` has two new optional
 arguments. The definitions of the other 24 are the same. The other incompatible changes concern names outside this
 guarantee.
+
+### Security — 2026-12-24 — the declared ranges start at repaired releases
+
+- The ranges in `pyproject.toml` admitted releases with published faults, so an environment that held one could keep it.
+  Lowest releases now: `urllib3` 2.8.1; for `server` and `queuewaves` `fastapi` 0.163.2 and `starlette` 1.11.2; for
+  `queuewaves` `websockets` 17.4; for `studio` `streamlit` 1.54 and `gitpython` 3.2.1; for `otel` OpenTelemetry 1.45.2;
+  for `notebook` `jupyterlab` 4.6.7, `jupyter-server` 2.21.3 and `tornado` 6.6.2.
+- Both HTTP servers declare header parameters, which FastAPI from 0.123.2 to before 0.157 can process in quadratic time.
+- For development `filelock`, `httpx2`, `mistune`, `mkdocs-material`, `msgpack` and `pymdown-extensions` are raised as
+  well, and `setuptools` for the build. The lock files held repaired releases already.
+- No repaired release exists yet for `anyio` 4.16.0 and `brainflow` 5.24.0. SPO does not call `run_process` or
+  `open_process` of AnyIO. The faults of BrainFlow concern its WiFi Shield boards, which `BrainFlowAdapter` cannot open.
+- The README named Starlette 1.0.1 as the lowest release. A test now compares it and the requirement files with
+  `pyproject.toml`.
 
 ### Fixed — 2026-12-23 — the coupling graph shows both directions
 
@@ -170,7 +186,7 @@ guarantee.
   left the process. The new example was run against an OTLP receiver, which got the three metrics and the span.
 - The adapter reference listed four metrics that the exporter never records. It now names `spo.r_global`,
   `spo.stability_proxy` and `spo.steps_total`.
-- The `otel` extra asks for OpenTelemetry 1.23 or later (before: 1.20). `OTelExporter` fails with 1.20 and 1.22, which
+- The `otel` extra no longer admits OpenTelemetry 1.20 and 1.22. `OTelExporter` fails with them, because they
   have no gauge for direct values.
 
 ### Fixed — 2026-12-23 — the Redis store checks the host name and does not wait without end
