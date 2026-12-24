@@ -365,8 +365,8 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 |---|---:|
 | Package version | 1.7.0 |
 | Public API exports | 29 |
-| Python package modules | 777 |
-| Core Engine modules | 368 |
+| Python package modules | 779 |
+| Core Engine modules | 370 |
 | Runtime/Serving modules | 160 |
 | Integration modules | 38 |
 | Research/Experimental modules | 204 |

@@ -101,7 +101,6 @@ oversight. Two facts establish that:
    |---|---|---|
    | `upde/moving_frame` | ~1120 | One moving-frame UPDE solver engine plus its run entry points and state; the engine's methods share state. |
    | `upde/pha_c_formal_obligation` | ~1110 | One PHA-C kinematic proof obligation — its construction, verification, and serialisation with the kinematic sub-checks. |
-   | `supervisor/federated_transport` | ~1100 | One signed-transport lifecycle (build → validate → replay) over a shared hashing/normalisation core, with a deployment-preflight feature; the envelope, replay ledger, and ~20 helpers are densely shared. |
    | `monitor/twin_confidence` | ~1145 | One twin-confidence divergence → calibration → scoring → summary pipeline. Prometheus exposition is separate in `monitor/twin_confidence_export`, with the existing public import retained. |
    | `runtime/cli/plugins/scheduler_control` | ~1050 | One CLI command group — the scheduler-control sub-commands over shared payload loaders. |
    | `nn/functional` | ~1015 | The flat `nn.functional` namespace of integrator and metric primitives (Kuramoto / Winfree / simplicial / Stuart–Landau steps, order parameter, PLV, …), kept flat by the conventional functional-namespace contract. |

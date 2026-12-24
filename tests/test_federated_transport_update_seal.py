@@ -104,6 +104,28 @@ def test_aggregator_records_are_transported() -> None:
         ]
 
 
+def test_equal_updates_get_different_identifiers_and_a_digest_as_parent() -> None:
+    """Two guards of the builder rest on this: no parent is refused, no id repeats.
+
+    The identifier holds the position in the batch, and a parent is the zero hash
+    or the hash of the node's envelope before.
+    """
+    records = [deepcopy(record) for record in _node_records() for _ in range(40)]
+    records += _node_records()
+
+    envelopes = build_signed_transport_envelopes(records)
+
+    assert len({envelope.envelope_id for envelope in envelopes}) == len(records) == 123
+    last: dict[str, str] = {}
+    for envelope in envelopes:
+        parent = envelope.parent_envelope_hash
+        assert parent == last.get(envelope.node_id, "0" * 64)
+        assert len(parent) == 64
+        assert set(parent) <= set("0123456789abcdef")
+        last[envelope.node_id] = envelope.envelope_hash
+    assert validate_federated_transport_batch(envelopes) == envelopes
+
+
 @pytest.mark.parametrize("payload", ["1e999", "-1e999", "NaN"])
 def test_nonfinite_json_batch_identifier_refusal_preserves_sealed_updates(
     payload: str,

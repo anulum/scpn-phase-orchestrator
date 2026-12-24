@@ -1345,6 +1345,8 @@ compute the digests. Authenticate the sender in the transport itself.
 
 ::: scpn_phase_orchestrator.supervisor.federated_transport
 
+::: scpn_phase_orchestrator.supervisor.federated_transport_preflight
+
 ## Information Geometry and Lineage
 
 Information-geometric control proposals, static scenario examples, and

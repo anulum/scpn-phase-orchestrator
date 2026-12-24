@@ -18,6 +18,24 @@ from dataclasses import dataclass
 from numbers import Integral, Real
 from typing import TypedDict
 
+from scpn_phase_orchestrator.supervisor._federated_transport_records import (
+    _ALLOWED_SCHEMA_NAMES,
+    _ALLOWED_SCHEMA_VERSIONS,
+    _DEFAULT_SCHEMA_NAME,
+    _DEFAULT_SCHEMA_VERSION,
+    FederatedTransportReplayLedger,
+    _bool,
+    _is_sha256,
+    _sorted_repr,
+    _stable_hash,
+    _text,
+)
+from scpn_phase_orchestrator.supervisor.federated_transport_preflight import (
+    FederatedTransportDeploymentPreflightManifest,
+    build_transport_deployment_preflight_manifest,
+    validate_transport_deployment_preflight_manifest,
+)
+
 __all__ = [
     "FederatedTransportEnvelope",
     "FederatedTransportReplayLedger",
@@ -30,12 +48,6 @@ __all__ = [
 ]
 
 
-_DEFAULT_SCHEMA_NAME = "federated_transport_envelope"
-_DEFAULT_SCHEMA_VERSION = "0.1.0"
-_ALLOWED_SCHEMA_NAMES = {_DEFAULT_SCHEMA_NAME}
-_ALLOWED_SCHEMA_VERSIONS = {_DEFAULT_SCHEMA_VERSION}
-_ALLOWED_TRANSPORTS = {"jsonl", "rest", "grpc", "kafka"}
-_LIVE_TRANSPORTS = {"rest", "grpc", "kafka"}
 _ZERO_SHA256 = "0" * 64
 _ALLOWED_UPDATE_KEYS = {
     "node_id",
@@ -51,17 +63,6 @@ _ALLOWED_UPDATE_KEYS = {
     "update_hash",
 }
 _FORBIDDEN_UPDATE_SUBSTRINGS = ("raw_time_series", "raw_data_series", "raw_data")
-_ALLOWED_TRANSPORT_DECLARATION_KEYS = {
-    "transport",
-    "endpoint",
-    "owner",
-    "auth_policy",
-    "tls",
-    "secure_channel",
-    "replay_supported",
-    "local_path_evidence",
-    "operator_approved",
-}
 
 
 class _NormalisedUpdateRecord(TypedDict):
@@ -79,19 +80,6 @@ class _NormalisedUpdateRecord(TypedDict):
     policy_delta: tuple[tuple[str, float], ...]
     update_hash: str
     payload: tuple[tuple[str, object], ...]
-
-
-class _NormalisedTransportDeclaration(TypedDict):
-    """Normalised, validated federated transport declaration."""
-
-    transport: str
-    endpoint: str
-    owner: str
-    auth_policy: str
-    secure_channel: bool
-    replay_supported: bool
-    local_path_evidence: str
-    operator_approved: bool
 
 
 @dataclass(frozen=True)
@@ -140,86 +128,6 @@ class FederatedTransportEnvelope:
             "transport_execution_permitted": self.transport_execution_permitted,
             "raw_data_export_permitted": self.raw_data_export_permitted,
             "operator_review_required": self.operator_review_required,
-        }
-
-
-@dataclass(frozen=True)
-class FederatedTransportReplayLedger:
-    """Replay result for an ordered transport batch."""
-
-    schema_name: str
-    schema_version: str
-    batch_id: str
-    envelope_count: int
-    envelope_ids: tuple[str, ...]
-    node_last_sequences: tuple[tuple[str, int], ...]
-    replay_hash: str
-
-    def to_audit_record(self) -> dict[str, object]:
-        """Return JSON-safe replay evidence.
-
-        Returns
-        -------
-        dict[str, object]
-            Return JSON-safe replay evidence.
-        """
-        return {
-            "schema_name": self.schema_name,
-            "schema_version": self.schema_version,
-            "batch_id": self.batch_id,
-            "envelope_count": self.envelope_count,
-            "envelope_ids": list(self.envelope_ids),
-            "node_last_sequences": [list(pair) for pair in self.node_last_sequences],
-            "replay_hash": self.replay_hash,
-        }
-
-
-@dataclass(frozen=True)
-class FederatedTransportDeploymentPreflightManifest:
-    """Deterministic, review-only preflight manifest for transport deployment."""
-
-    schema_name: str
-    schema_version: str
-    batch_id: str
-    preflight_id: str
-    transport: str
-    transport_endpoint: str
-    transport_audit_record: tuple[tuple[str, object], ...]
-    transport_audit_hash: str
-    replay_ledger_hash: str
-    transport_execution_permitted: bool
-    raw_data_export_permitted: bool
-    operator_review_required: bool
-    non_actuating: bool
-    preflight_signature: str
-    preflight_hash: str
-
-    def to_audit_record(self) -> dict[str, object]:
-        """Return JSON-safe preflight audit evidence.
-
-        Returns
-        -------
-        dict[str, object]
-            Return JSON-safe preflight audit evidence.
-        """
-        return {
-            "schema_name": self.schema_name,
-            "schema_version": self.schema_version,
-            "batch_id": self.batch_id,
-            "preflight_id": self.preflight_id,
-            "transport": self.transport,
-            "transport_endpoint": self.transport_endpoint,
-            "transport_audit_record": [
-                [key, value] for key, value in self.transport_audit_record
-            ],
-            "transport_audit_hash": self.transport_audit_hash,
-            "replay_ledger_hash": self.replay_ledger_hash,
-            "transport_execution_permitted": self.transport_execution_permitted,
-            "raw_data_export_permitted": self.raw_data_export_permitted,
-            "operator_review_required": self.operator_review_required,
-            "non_actuating": self.non_actuating,
-            "preflight_signature": self.preflight_signature,
-            "preflight_hash": self.preflight_hash,
         }
 
 
@@ -291,7 +199,7 @@ def build_signed_transport_envelopes(
         node_sequence_counters[node_id] = node_sequence
 
         parent_hash = node_parent_hashes.get(node_id, _ZERO_SHA256)
-        if not _is_sha256(parent_hash):
+        if not _is_sha256(parent_hash):  # pragma: no cover - zero or an own digest
             raise ValueError(f"invalid parent hash for node '{node_id}'")
 
         envelope_id = _build_envelope_id(
@@ -304,7 +212,7 @@ def build_signed_transport_envelopes(
             parent_hash=parent_hash,
             node_update_hash=record["update_hash"],
         )
-        if envelope_id in seen_envelope_ids:
+        if envelope_id in seen_envelope_ids:  # pragma: no cover - holds the position
             raise ValueError(f"duplicate envelope id generated for record {position}")
         seen_envelope_ids.add(envelope_id)
 
@@ -518,360 +426,6 @@ def replay_federated_transport_batch(
         envelope_ids=tuple(envelope.envelope_id for envelope in validated),
         node_last_sequences=node_last,
         replay_hash=replay_hash,
-    )
-
-
-def build_transport_deployment_preflight_manifest(
-    transport_declaration: Mapping[str, object],
-    *,
-    replay_ledger: FederatedTransportReplayLedger,
-    schema_name: str = _DEFAULT_SCHEMA_NAME,
-    schema_version: str = _DEFAULT_SCHEMA_VERSION,
-    batch_id: str | None = None,
-) -> FederatedTransportDeploymentPreflightManifest:
-    """Build deterministic transport preflight evidence.
-
-    Parameters
-    ----------
-    transport_declaration : Mapping[str, object]
-        The transport declaration to preflight.
-    replay_ledger : FederatedTransportReplayLedger
-        The replay ledger for the transport batch.
-    schema_name : str
-        Transport schema name.
-    schema_version : str
-        Transport schema version.
-    batch_id : str | None
-        Identifier of the transport batch, or ``None``.
-
-    Returns
-    -------
-    FederatedTransportDeploymentPreflightManifest
-        The transport deployment preflight manifest.
-
-    Raises
-    ------
-    ValueError
-        If the transport declaration or ledger is invalid.
-    """
-    if schema_name not in _ALLOWED_SCHEMA_NAMES:
-        raise ValueError(
-            f"schema_name must be one of {_sorted_repr(_ALLOWED_SCHEMA_NAMES)}"
-        )
-    if schema_version not in _ALLOWED_SCHEMA_VERSIONS:
-        raise ValueError(
-            f"schema_version must be one of {_sorted_repr(_ALLOWED_SCHEMA_VERSIONS)}"
-        )
-    if not isinstance(replay_ledger, FederatedTransportReplayLedger):
-        raise ValueError("replay_ledger must be a FederatedTransportReplayLedger")
-    if replay_ledger.schema_name != schema_name:
-        raise ValueError("replay_ledger.schema_name must match schema_name")
-    if replay_ledger.schema_version != schema_version:
-        raise ValueError("replay_ledger.schema_version must match schema_version")
-    if replay_ledger.batch_id == "":
-        raise ValueError("replay_ledger.batch_id must be non-empty")
-    if not _is_sha256(replay_ledger.replay_hash):
-        raise ValueError("replay_ledger.replay_hash must be a SHA-256 digest")
-
-    normalised_declaration = _normalise_transport_declaration(
-        _normalise_transport_input(transport_declaration)
-    )
-
-    resolved_batch_id = _text(batch_id or replay_ledger.batch_id, "batch_id")
-    if resolved_batch_id != replay_ledger.batch_id:
-        raise ValueError("batch_id must match replay_ledger.batch_id")
-
-    transport_audit_record = tuple(
-        (key, value)
-        for key, value in (
-            ("transport", normalised_declaration["transport"]),
-            ("endpoint", normalised_declaration["endpoint"]),
-            ("owner", normalised_declaration["owner"]),
-            ("auth_policy", normalised_declaration["auth_policy"]),
-            ("secure_channel", normalised_declaration["secure_channel"]),
-            ("replay_supported", normalised_declaration["replay_supported"]),
-            ("operator_approved", normalised_declaration["operator_approved"]),
-            ("local_path_evidence", normalised_declaration["local_path_evidence"]),
-        )
-    )
-    transport_audit_hash = _stable_hash(
-        {
-            "transport_audit_record": [list(pair) for pair in transport_audit_record],
-            "replay_ledger_hash": replay_ledger.replay_hash,
-        }
-    )
-    preflight_signature = _build_transport_preflight_signature(
-        schema_name=schema_name,
-        schema_version=schema_version,
-        batch_id=resolved_batch_id,
-        transport=normalised_declaration["transport"],
-        transport_endpoint=normalised_declaration["endpoint"],
-        transport_audit_record=transport_audit_record,
-        replay_ledger_hash=replay_ledger.replay_hash,
-        transport_execution_permitted=False,
-        raw_data_export_permitted=False,
-        operator_review_required=True,
-        non_actuating=True,
-    )
-    preflight_id = _stable_hash(
-        {
-            "schema_name": schema_name,
-            "schema_version": schema_version,
-            "batch_id": resolved_batch_id,
-            "transport_audit_hash": transport_audit_hash,
-            "replay_ledger_hash": replay_ledger.replay_hash,
-            "transport_endpoint": normalised_declaration["endpoint"],
-        }
-    )
-    preflight_hash = _stable_hash(
-        {
-            "preflight_id": preflight_id,
-            "preflight_signature": preflight_signature,
-            "transport_audit_hash": transport_audit_hash,
-        }
-    )
-
-    manifest = FederatedTransportDeploymentPreflightManifest(
-        schema_name=schema_name,
-        schema_version=schema_version,
-        batch_id=resolved_batch_id,
-        preflight_id=preflight_id,
-        transport=normalised_declaration["transport"],
-        transport_endpoint=normalised_declaration["endpoint"],
-        transport_audit_record=transport_audit_record,
-        transport_audit_hash=transport_audit_hash,
-        replay_ledger_hash=replay_ledger.replay_hash,
-        transport_execution_permitted=False,
-        raw_data_export_permitted=False,
-        operator_review_required=True,
-        non_actuating=True,
-        preflight_signature=preflight_signature,
-        preflight_hash=preflight_hash,
-    )
-    return validate_transport_deployment_preflight_manifest(manifest)
-
-
-def validate_transport_deployment_preflight_manifest(
-    manifest: FederatedTransportDeploymentPreflightManifest,
-) -> FederatedTransportDeploymentPreflightManifest:
-    """Validate deterministic transport preflight manifest content and hashes.
-
-    Parameters
-    ----------
-    manifest : FederatedTransportDeploymentPreflightManifest
-        The manifest to validate.
-
-    Returns
-    -------
-    FederatedTransportDeploymentPreflightManifest
-        The validated transport preflight manifest.
-
-    Raises
-    ------
-    ValueError
-        If the manifest content or hashes are invalid.
-    """
-    if not isinstance(manifest, FederatedTransportDeploymentPreflightManifest):
-        raise ValueError(
-            "manifest must be a FederatedTransportDeploymentPreflightManifest"
-        )
-
-    if manifest.schema_name not in _ALLOWED_SCHEMA_NAMES:
-        raise ValueError(
-            f"schema_name must be one of {_sorted_repr(_ALLOWED_SCHEMA_NAMES)}"
-        )
-    if manifest.schema_version not in _ALLOWED_SCHEMA_VERSIONS:
-        raise ValueError(
-            f"schema_version must be one of {_sorted_repr(_ALLOWED_SCHEMA_VERSIONS)}"
-        )
-    if manifest.batch_id == "":
-        raise ValueError("batch_id must be non-empty")
-    if not _is_sha256(manifest.replay_ledger_hash):
-        raise ValueError("replay_ledger_hash must be a SHA-256 digest")
-    if not _is_sha256(manifest.transport_audit_hash):
-        raise ValueError("transport_audit_hash must be a SHA-256 digest")
-    if not _is_sha256(manifest.preflight_signature):
-        raise ValueError("preflight_signature must be a SHA-256 digest")
-    if not _is_sha256(manifest.preflight_hash):
-        raise ValueError("preflight_hash must be a SHA-256 digest")
-
-    if manifest.transport_execution_permitted is not False:
-        raise ValueError("transport_execution_permitted must be False")
-    if manifest.raw_data_export_permitted is not False:
-        raise ValueError("raw_data_export_permitted must be False")
-    if manifest.operator_review_required is not True:
-        raise ValueError("operator_review_required must be True")
-    if manifest.non_actuating is not True:
-        raise ValueError("non_actuating must be True")
-
-    declaration_from_record = dict(manifest.transport_audit_record)
-    if declaration_from_record.get("transport") != manifest.transport:
-        raise ValueError("transport mismatch")
-    if declaration_from_record.get("endpoint") != manifest.transport_endpoint:
-        raise ValueError("transport_endpoint mismatch")
-    _normalise_transport_declaration(declaration_from_record)
-    expected_signature = _build_transport_preflight_signature(
-        schema_name=manifest.schema_name,
-        schema_version=manifest.schema_version,
-        batch_id=manifest.batch_id,
-        transport=manifest.transport,
-        transport_endpoint=manifest.transport_endpoint,
-        transport_audit_record=manifest.transport_audit_record,
-        replay_ledger_hash=manifest.replay_ledger_hash,
-        transport_execution_permitted=manifest.transport_execution_permitted,
-        raw_data_export_permitted=manifest.raw_data_export_permitted,
-        operator_review_required=manifest.operator_review_required,
-        non_actuating=manifest.non_actuating,
-    )
-    if manifest.preflight_signature != expected_signature:
-        raise ValueError("preflight_signature mismatch")
-
-    expected_transport_audit_hash = _stable_hash(
-        {
-            "transport_audit_record": [
-                list(pair) for pair in manifest.transport_audit_record
-            ],
-            "replay_ledger_hash": manifest.replay_ledger_hash,
-        }
-    )
-    if manifest.transport_audit_hash != expected_transport_audit_hash:
-        raise ValueError("transport_audit_hash mismatch")
-
-    expected_preflight_id = _stable_hash(
-        {
-            "schema_name": manifest.schema_name,
-            "schema_version": manifest.schema_version,
-            "batch_id": manifest.batch_id,
-            "transport_audit_hash": manifest.transport_audit_hash,
-            "replay_ledger_hash": manifest.replay_ledger_hash,
-            "transport_endpoint": manifest.transport_endpoint,
-        }
-    )
-    if manifest.preflight_id != expected_preflight_id:
-        raise ValueError("preflight_id mismatch")
-
-    expected_hash = _stable_hash(
-        {
-            "preflight_id": manifest.preflight_id,
-            "preflight_signature": manifest.preflight_signature,
-            "transport_audit_hash": manifest.transport_audit_hash,
-        }
-    )
-    if manifest.preflight_hash != expected_hash:
-        raise ValueError("preflight_hash mismatch")
-
-    return manifest
-
-
-def _normalise_transport_input(
-    transport_declaration: Mapping[str, object] | object,
-) -> Mapping[str, object]:
-    """Return the normalised transport input, else raise."""
-    if not isinstance(transport_declaration, Mapping):
-        raise ValueError("transport declaration must be a mapping")
-    return transport_declaration
-
-
-def _normalise_transport_declaration(
-    raw: Mapping[str, object],
-) -> _NormalisedTransportDeclaration:
-    """Return the normalised transport declaration, else raise."""
-    for key in raw:
-        if not isinstance(key, str):
-            raise ValueError("transport declaration keys must be text")
-        if key not in _ALLOWED_TRANSPORT_DECLARATION_KEYS:
-            raise ValueError(f"unsupported transport declaration key: {key}")
-
-    transport = _text(raw.get("transport"), "transport").lower()
-    if transport not in _ALLOWED_TRANSPORTS:
-        raise ValueError(
-            f"transport must be one of {_sorted_repr(_ALLOWED_TRANSPORTS)}"
-        )
-    endpoint = _text(raw.get("endpoint"), "endpoint")
-
-    replay_supported = _bool(raw.get("replay_supported", False), "replay_supported")
-    operator_approved = _bool(raw.get("operator_approved", False), "operator_approved")
-    tls = raw.get("tls")
-    secure_channel = raw.get("secure_channel")
-    if tls is not None and secure_channel is not None:
-        tls_bool = _bool(tls, "tls")
-        secure_bool = _bool(secure_channel, "secure_channel")
-        if tls_bool != secure_bool:
-            raise ValueError("tls and secure_channel values must match")
-        secure_channel_value = tls_bool
-    elif tls is not None:
-        secure_channel_value = _bool(tls, "tls")
-    elif secure_channel is not None:
-        secure_channel_value = _bool(secure_channel, "secure_channel")
-    else:
-        secure_channel_value = False
-
-    if transport in _LIVE_TRANSPORTS:
-        owner = _text(raw.get("owner"), "owner")
-        auth_policy = _text(raw.get("auth_policy"), "auth_policy")
-        if not operator_approved:
-            raise ValueError("operator approval is required for live transport")
-        if not replay_supported:
-            raise ValueError("replay support must be true for live transport")
-        if not secure_channel_value:
-            raise ValueError("live transport must use TLS or secure_channel")
-        local_path_evidence = ""
-    else:
-        owner = ""
-        auth_policy = ""
-        if raw.get("owner") not in (None, ""):
-            raise ValueError("owner is not permitted for jsonl transport")
-        if raw.get("auth_policy") not in (None, ""):
-            raise ValueError("auth_policy is not permitted for jsonl transport")
-        if "tls" in raw or raw.get("secure_channel") not in (None, False):
-            raise ValueError("TLS is not applicable to jsonl transport")
-        if not replay_supported:
-            raise ValueError("jsonl transport must declare replay support")
-        local_path_evidence = _text(
-            raw.get("local_path_evidence"), "local_path_evidence"
-        )
-
-    return {
-        "transport": transport,
-        "endpoint": endpoint,
-        "owner": owner,
-        "auth_policy": auth_policy,
-        "secure_channel": secure_channel_value,
-        "replay_supported": replay_supported,
-        "local_path_evidence": local_path_evidence,
-        "operator_approved": operator_approved,
-    }
-
-
-def _build_transport_preflight_signature(
-    *,
-    schema_name: str,
-    schema_version: str,
-    batch_id: str,
-    transport: str,
-    transport_endpoint: str,
-    transport_audit_record: tuple[tuple[str, object], ...],
-    replay_ledger_hash: str,
-    transport_execution_permitted: bool,
-    raw_data_export_permitted: bool,
-    operator_review_required: bool,
-    non_actuating: bool,
-) -> str:
-    """Return the transport preflight signature."""
-    return _stable_hash(
-        {
-            "schema_name": schema_name,
-            "schema_version": schema_version,
-            "batch_id": batch_id,
-            "transport": transport,
-            "transport_endpoint": transport_endpoint,
-            "transport_audit_record": [list(pair) for pair in transport_audit_record],
-            "replay_ledger_hash": replay_ledger_hash,
-            "transport_execution_permitted": transport_execution_permitted,
-            "raw_data_export_permitted": raw_data_export_permitted,
-            "operator_review_required": operator_review_required,
-            "non_actuating": non_actuating,
-        }
     )
 
 
@@ -1097,15 +651,6 @@ def _string_tuple(raw: object, name: str) -> tuple[str, ...]:
     return tuple(_text(value, f"{name} item") for value in raw)
 
 
-def _text(value: object, name: str) -> str:
-    """Return ``value`` as a non-empty string, else raise ``ValueError``."""
-    if not isinstance(value, str):
-        raise ValueError(f"{name} must be a text value")
-    if not value:
-        raise ValueError(f"{name} must be non-empty")
-    return value
-
-
 def _sha256_text(value: object, name: str) -> str:
     """Return the SHA-256 hex digest of the text."""
     return _text(value, name) if _is_sha256(value) else _raise_sha256(name)
@@ -1114,13 +659,6 @@ def _sha256_text(value: object, name: str) -> str:
 def _raise_sha256(name: str) -> str:
     """Raise a validation error for an invalid SHA-256 digest."""
     raise ValueError(f"{name} must be a 64-character hex SHA-256 digest")
-
-
-def _bool(value: object, name: str) -> bool:
-    """Return ``value`` as a real boolean, else raise ``ValueError``."""
-    if not isinstance(value, bool):
-        raise ValueError(f"{name} must be a boolean")
-    return value
 
 
 def _int(value: object, name: str) -> int:
@@ -1143,15 +681,6 @@ def _finite_float(value: object, name: str) -> float:
     return value_float
 
 
-def _is_sha256(value: object) -> bool:
-    """Return whether ``value`` is a SHA-256 hex digest."""
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(ch in "0123456789abcdef" for ch in value)
-    )
-
-
 def _group_last_sequence(
     envelopes: Sequence[FederatedTransportEnvelope],
 ) -> dict[str, int]:
@@ -1160,44 +689,3 @@ def _group_last_sequence(
     for envelope in envelopes:
         node_last[envelope.node_id] = envelope.node_sequence
     return node_last
-
-
-def _sorted_repr(items: set[str] | frozenset[str]) -> str:
-    """Return a stable sorted representation of the value."""
-    return ", ".join(sorted(items))
-
-
-def _stable_hash(payload: object) -> str:
-    """Return a stable SHA-256 hash of the inputs."""
-    return hashlib.sha256(_stable_json(payload).encode("utf-8")).hexdigest()
-
-
-def _stable_json(payload: object) -> str:
-    """Return the canonical JSON string of the value."""
-    return json.dumps(
-        _to_json_ready(payload),
-        sort_keys=True,
-        separators=(",", ":"),
-        allow_nan=False,
-    )
-
-
-def _to_json_ready(value: object) -> object:
-    """Return ``value`` as a JSON-ready object."""
-    if isinstance(value, Mapping):
-        return {
-            str(key): _to_json_ready(item)
-            for key, item in sorted(value.items(), key=lambda item: str(item[0]))
-        }
-    if isinstance(value, tuple):
-        return [_to_json_ready(item) for item in value]
-    if isinstance(value, list):
-        return [_to_json_ready(item) for item in value]
-    if isinstance(value, Real) and not isinstance(value, bool):
-        number = float(value)
-        if not math.isfinite(number):
-            raise ValueError("numbers in transport records must be finite")
-        return number
-    if isinstance(value, (str, int, bool, type(None))):
-        return value
-    raise ValueError("transport payload contains unsupported JSON type")

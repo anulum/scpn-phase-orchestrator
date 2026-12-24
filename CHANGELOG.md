@@ -426,6 +426,8 @@ guarantee.
 - The documentation called `envelope_signature` and `preflight_signature` signatures. They are SHA-256 digests without
   a key: they reveal a changed field but do not prove who built the record. The pages, the command help and the
   reference say so.
+- The deployment preflight now lives in `supervisor.federated_transport_preflight`. Its names can still be imported from
+  `supervisor.federated_transport`.
 
 ### Security — 2026-12-23 — a runtime certificate needs a required property
 
