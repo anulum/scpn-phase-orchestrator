@@ -588,6 +588,7 @@ target, and the adapter refuses such a result with a `ValueError`.
 For network/file-bound adapters, keep transport inputs explicit and bounded:
 
 ```python
+import os
 from pathlib import Path
 from scpn_phase_orchestrator.adapters import SecureModbusAdapter
 from scpn_phase_orchestrator.adapters import RedisStateStore
@@ -609,6 +610,8 @@ store = RedisStateStore(
     port=6379,
     db=0,
     key="spo:sim_state",
+    password=os.environ["REDIS_PASSWORD"],
+    ssl_ca_certs=Path("/etc/scada/pki/ca.pem"),
 )
 
 rate_limit = env_int("SPO_ADAPTER_RATE_LIMIT_PER_MINUTE", 120)
@@ -628,6 +631,8 @@ Install extras to pull in adapter-specific packages:
 pip install scpn-phase-orchestrator[plasma]    # scpn-control
 pip install scpn-phase-orchestrator[quantum]   # scpn-quantum-control
 pip install scpn-phase-orchestrator[otel]      # opentelemetry-api + opentelemetry-sdk
+pip install scpn-phase-orchestrator[lsl]       # pylsl
+pip install scpn-phase-orchestrator[redis]     # redis
 ```
 
 The `[fusion]` extra installs `scpn-fusion`, the public PyPI distribution of the

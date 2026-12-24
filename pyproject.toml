@@ -99,6 +99,7 @@ lsl = ["pylsl>=1.18,<2.0"]
 mqtt = ["paho-mqtt>=2.0,<3.0"]
 pqc = ["cryptography>=50,<51"] # ML-DSA (FIPS 204) audit-chain seal
 plot = ["matplotlib>=3.7,<4.0"]
+redis = ["redis>=5.0,<9.0"]
 julia = ["juliacall>=0.9,<0.10"]
 notebook = [
     "jupyter>=1.0,<2.0",
@@ -148,6 +149,7 @@ dev = [
     "defusedxml>=0.7.1,<1.0", # reads the model description in the FMI tests
     "opentelemetry-sdk>=1.23,<2.0", # receives what the exporter records in its tests
     "pylsl>=1.18,<2.0", # sends the streams that the tests of the LSL bridge read
+    "redis>=5.0,<9.0", # the client that the tests of the state store use
     "types-defusedxml>=0.7.0.20260504,<0.8",
     "types-jsonschema==4.26.0.20261223",
     "types-protobuf>=7.35,<8.0",
@@ -474,9 +476,8 @@ DEP001 = [
     # External runtimes that the operator installs.
     "lava",
     "sc_neurocore",
-    # Until 2027-01-31: ordinary packages that still need an extra of their own.
+    # Until 2027-01-31: an ordinary package that still needs an extra of its own.
     "brainflow",
-    "redis",
 ]
 # Declared without an import that deptry sees.
 DEP002 = [

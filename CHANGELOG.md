@@ -98,6 +98,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `otel` extra asks for OpenTelemetry 1.23 or later (before: 1.20). `OTelExporter` fails with 1.20 and 1.22, which
   have no gauge for direct values.
 
+### Fixed — 2026-12-23 — the Redis store checks the host name and does not wait without end
+
+- With a `redis` client before 6.0 `RedisStateStore` accepted a TLS certificate that its authority had issued for another
+  host. It now always checks the host name.
+- A server that accepted the connection and did not answer held a call without a limit with such a client, and for 58
+  seconds with version 8.2.1. The new parameter `timeout_s` (5 seconds by default) limits each of at most two attempts.
+- Incompatible: the errors of the package `redis`, which are not the builtin ones, no longer escape. A server that does
+  not answer or refuses the password raises `ConnectionError`, a refused command `RuntimeError`.
+- Added the extra `redis`. The example in the adapter guide lacked the password and the CA bundle that the store requires.
+
 ### Fixed — 2026-12-23 — the LSL bridge reports a phase only when there is one
 
 - After the end of a stream `LSLBCIBridge` went on returning the last phase, also after `stop()`, and used one processor

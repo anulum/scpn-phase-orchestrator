@@ -80,6 +80,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `otel` | `opentelemetry-api`, `opentelemetry-sdk` | OpenTelemetry tracing adapter |
 | `lsl` | `pylsl` | Lab Streaming Layer input (`adapters.lsl_bci_bridge`) |
 | `plot` | `matplotlib` | Coherence plots and reporting |
+| `redis` | `redis` | Shared state store (`adapters.redis_store`) |
 | `notebook` | `jupyter`, `nbconvert`, `matplotlib` | Notebook demos |
 | `scpn-all` | the `rust`, `quantum`, `plasma` and `fusion` extras (`spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion`) | All SCPN ecosystem packages |
 
@@ -89,7 +90,6 @@ what is missing:
 | Package | Install | Used by |
 |---------|---------|---------|
 | `brainflow` | `pip install brainflow` | EEG, PPG and EMG board input (`adapters.hardware_io`) |
-| `redis` | `pip install redis` | Shared state store (`adapters.redis_store`) |
 | `sc_neurocore` | `pip install sc-neurocore` | Spiking neuron bridge (`adapters.neurocore_bridge`) |
 | `lava` | external runtime, managed by the operator | Lava process hand-off (`adapters.snn_bridge`) |
 

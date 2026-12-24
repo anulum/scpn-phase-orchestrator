@@ -267,7 +267,10 @@ OpenTelemetry adapter.
 ### Redis Store
 
 Optional Redis-backed state exchange for deployments that need shared runtime
-state outside the local process.
+state outside the local process. Install it with the extra `redis`. A server on
+another host needs TLS, a CA bundle, a certificate that is valid for the host name,
+and a password. A server that does not answer raises `ConnectionError`, a refused
+command `RuntimeError`.
 
 ::: scpn_phase_orchestrator.adapters.redis_store
 

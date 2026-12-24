@@ -11,7 +11,7 @@
     "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py::read_scpn_upde_import_v2": 11,
     "src/scpn_phase_orchestrator/adapters/quantum_control_bridge.py::read_scpn_upde_import_v2_pre_matrix": 11,
     "src/scpn_phase_orchestrator/adapters/quantum_import_receipt.py::verify_import_receipt_against_source": 15,
-    "src/scpn_phase_orchestrator/adapters/redis_store.py::RedisStateStore.__init__": 14,
+    "src/scpn_phase_orchestrator/adapters/redis_store.py::RedisStateStore.__init__": 11,
     "src/scpn_phase_orchestrator/adapters/synapse_channel_bridge.py::AgentState.__post_init__": 14,
     "src/scpn_phase_orchestrator/apps/queuewaves/pipeline.py::PhaseComputePipeline.tick": 14,
     "src/scpn_phase_orchestrator/apps/queuewaves/server.py::create_app": 44,

@@ -5,14 +5,14 @@
     "domainpacks": 36,
     "github_workflows": 26,
     "integration_modules": 38,
-    "optional_extras": 25,
+    "optional_extras": 26,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
     "python_package_modules": 775,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1186
+    "test_files": 1187
   },
   "documentation": {
     "public_pages": [
@@ -378,6 +378,7 @@
       "pqc",
       "quantum",
       "queuewaves",
+      "redis",
       "rust",
       "scpn-all",
       "server",
@@ -2021,6 +2022,7 @@
       "tests/phase_stream_server.py",
       "tests/plugin_execution_fixtures.py",
       "tests/prometheus_range_server.py",
+      "tests/redis_server.py",
       "tests/replay_measurement_evaluator.py",
       "tests/scheduler_control_fixtures.py",
       "tests/sealing.py",
