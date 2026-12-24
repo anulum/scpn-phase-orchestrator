@@ -9,12 +9,13 @@
 from __future__ import annotations
 
 import json
-import urllib.error
-import urllib.request
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Literal, NoReturn, TypeVar
+from typing import TypeVar
 
 import pytest
 import yaml
@@ -251,18 +252,73 @@ class TestStaticJSONProvider:
         )
 
 
-class _FakeHTTPResponse:
-    def __init__(self, body: bytes) -> None:
-        self._body = body
+@dataclass(frozen=True)
+class _Request:
+    """One request as it arrived at a gateway."""
 
-    def __enter__(self) -> _FakeHTTPResponse:
-        return self
+    method: str
+    path: str
+    headers: dict[str, str]
+    body: bytes
 
-    def __exit__(self, *exc: object) -> Literal[False]:
-        return False
 
-    def read(self) -> bytes:
-        return self._body
+@dataclass
+class _Gateway:
+    """What a gateway answers, and the requests that it received."""
+
+    port: int = 0
+    status: int = 200
+    location: str | None = None
+    answer: bytes = b'{"text": "answered"}'
+    delay_s: float = 0.0
+    seen: list[_Request] = field(default_factory=list)
+
+
+@contextmanager
+def _gateway() -> Iterator[_Gateway]:
+    """Serve HTTP on a free local port until the block ends."""
+    gateway = _Gateway()
+    released = threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def _answer(self) -> None:
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            gateway.seen.append(
+                _Request(self.command, self.path, dict(self.headers), body)
+            )
+            released.wait(gateway.delay_s)
+            with suppress(ConnectionError):  # the client may have given up
+                self.send_response(gateway.status)
+                if gateway.location is not None:
+                    self.send_header("Location", gateway.location)
+                self.send_header("Content-Length", str(len(gateway.answer)))
+                self.end_headers()
+                self.wfile.write(gateway.answer)
+
+        do_GET = do_POST = _answer
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the output of the tests clean."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    gateway.port = server.server_port
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield gateway
+    finally:
+        released.set()
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.fixture
+def gateway(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Gateway]:
+    """A gateway that no proxy of the environment stands in front of."""
+    monkeypatch.setenv("NO_PROXY", "*")
+    with _gateway() as served:
+        yield served
 
 
 class TestLocalHTTPProvider:
@@ -291,43 +347,110 @@ class TestLocalHTTPProvider:
         with pytest.raises(ValueError, match=match):
             self._provider(**overrides).complete("prompt")
 
-    def test_complete_returns_extracted_content(
-        self, monkeypatch: pytest.MonkeyPatch
+    def test_complete_posts_the_prompt_and_returns_the_text(
+        self, gateway: _Gateway
     ) -> None:
-        captured: dict[str, object] = {}
-
-        def fake_urlopen(
-            request: urllib.request.Request, timeout: float
-        ) -> _FakeHTTPResponse:
-            captured["timeout"] = timeout
-            captured["authorization"] = request.headers.get("Authorization")
-            captured["method"] = request.get_method()
-            body = json.dumps(
-                {"choices": [{"message": {"content": "SCAFFOLD_JSON"}}]}
-            ).encode("utf-8")
-            return _FakeHTTPResponse(body)
-
-        monkeypatch.setattr(
-            llm_module, "http_opener", lambda: SimpleNamespace(open=fake_urlopen)
+        gateway.answer = json.dumps(
+            {"choices": [{"message": {"content": "SCAFFOLD_JSON"}}]}
+        ).encode("utf-8")
+        provider = self._provider(
+            endpoint=f"http://127.0.0.1:{gateway.port}/v1/chat", api_key="secret-token"
         )
-        provider = self._provider(api_key="secret-token", timeout_s=12.0)
 
         assert provider.complete("describe the plant") == "SCAFFOLD_JSON"
-        assert captured["timeout"] == 12.0
-        assert captured["authorization"] == "Bearer secret-token"
-        assert captured["method"] == "POST"
+        (request,) = gateway.seen
+        assert (request.method, request.path) == ("POST", "/v1/chat")
+        assert request.headers["Authorization"] == "Bearer secret-token"
+        assert request.headers["Content-Type"] == "application/json"
+        sent = json.loads(request.body)
+        assert sent["model"] == "scpn-model"
+        assert sent["temperature"] == 0.0
+        assert sent["messages"][-1] == {"role": "user", "content": "describe the plant"}
 
-    def test_complete_wraps_transport_failure(
+    def test_no_key_sends_no_authorization(self, gateway: _Gateway) -> None:
+        self._provider(endpoint=f"http://127.0.0.1:{gateway.port}/").complete("prompt")
+        assert "Authorization" not in gateway.seen[0].headers
+
+    @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+    def test_a_redirect_is_refused_and_the_key_stays(
+        self, gateway: _Gateway, status: int
+    ) -> None:
+        """Until 1.6.0 the host named by a 301, 302 or 303 received the key."""
+        with _gateway() as other:
+            gateway.status = status
+            gateway.location = f"http://localhost:{other.port}/v1/chat"
+            provider = self._provider(
+                endpoint=f"http://127.0.0.1:{gateway.port}/", api_key="secret-token"
+            )
+            with pytest.raises(RuntimeError, match=f"HTTP Error {status}"):
+                provider.complete("prompt")
+        assert len(gateway.seen) == 1
+        assert other.seen == []
+
+    @pytest.mark.parametrize("status", [401, 429, 500])
+    def test_a_refusal_is_a_runtime_error(self, gateway: _Gateway, status: int) -> None:
+        gateway.status = status
+        provider = self._provider(endpoint=f"http://127.0.0.1:{gateway.port}/")
+        with pytest.raises(RuntimeError, match=f"HTTP Error {status}"):
+            provider.complete("prompt")
+
+    def test_a_gateway_that_does_not_answer_in_time(self, gateway: _Gateway) -> None:
+        gateway.delay_s = 60.0
+        provider = self._provider(
+            endpoint=f"http://127.0.0.1:{gateway.port}/", timeout_s=0.2
+        )
+        with pytest.raises(RuntimeError, match="request failed: .*timed out"):
+            provider.complete("prompt")
+
+    def test_an_unreachable_gateway_is_a_runtime_error(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def fail(request: urllib.request.Request, timeout: float) -> NoReturn:
-            raise urllib.error.URLError("connection refused")
-
-        monkeypatch.setattr(
-            llm_module, "http_opener", lambda: SimpleNamespace(open=fail)
-        )
+        monkeypatch.setenv("NO_PROXY", "*")
+        with _gateway() as closed:
+            port = closed.port
         with pytest.raises(RuntimeError, match="request failed"):
-            self._provider().complete("prompt")
+            self._provider(endpoint=f"http://127.0.0.1:{port}/").complete("prompt")
+
+    def test_the_representation_leaves_the_key_out(self) -> None:
+        provider = self._provider(api_key="secret-token")
+        assert provider.api_key == "secret-token"
+        assert "secret-token" not in repr(provider)
+        assert "scpn-model" in repr(provider)
+
+    @pytest.mark.parametrize(
+        ("answer", "expected"),
+        [
+            ("already text", "already text"),
+            ({"text": "from-text"}, "from-text"),
+            ({"content": "from-content"}, "from-content"),
+            ({"choices": [{"message": {"content": "from-message"}}]}, "from-message"),
+            ({"choices": [{"text": "from-choice-text"}]}, "from-choice-text"),
+        ],
+    )
+    def test_every_accepted_form_of_an_answer(
+        self, gateway: _Gateway, answer: object, expected: str
+    ) -> None:
+        gateway.answer = json.dumps(answer).encode("utf-8")
+        provider = self._provider(endpoint=f"http://127.0.0.1:{gateway.port}/")
+        assert provider.complete("prompt") == expected
+
+    @pytest.mark.parametrize(
+        ("answer", "match"),
+        [
+            (123, "must be a JSON mapping or string"),
+            ({}, "does not contain completion text"),
+            ({"choices": []}, "does not contain completion text"),
+            ({"choices": ["x"]}, "does not contain completion text"),
+            ({"choices": [{}]}, "does not contain completion text"),
+        ],
+    )
+    def test_an_answer_without_a_text_is_refused(
+        self, gateway: _Gateway, answer: object, match: str
+    ) -> None:
+        gateway.answer = json.dumps(answer).encode("utf-8")
+        provider = self._provider(endpoint=f"http://127.0.0.1:{gateway.port}/")
+        with pytest.raises(ValueError, match=match):
+            provider.complete("prompt")
 
 
 class TestConfiguredProvider:
@@ -511,28 +634,7 @@ class TestPayloadValidation:
             _propose(payload)
 
 
-class TestCompletionAndYamlHelpers:
-    @pytest.mark.parametrize(
-        ("payload", "expected"),
-        [
-            ("already text", "already text"),
-            ({"text": "from-text"}, "from-text"),
-            ({"content": "from-content"}, "from-content"),
-            ({"choices": [{"message": {"content": "from-message"}}]}, "from-message"),
-            ({"choices": [{"text": "from-choice-text"}]}, "from-choice-text"),
-        ],
-    )
-    def test_extract_completion_text(self, payload: object, expected: str) -> None:
-        assert llm_module._extract_completion_text(payload) == expected
-
-    @pytest.mark.parametrize(
-        "payload",
-        [123, {}, {"choices": []}, {"choices": ["x"]}, {"choices": [{}]}],
-    )
-    def test_extract_completion_text_rejects(self, payload: object) -> None:
-        with pytest.raises(ValueError):
-            llm_module._extract_completion_text(payload)
-
+class TestYamlHelpers:
     @pytest.mark.parametrize(
         ("value", "expected"),
         [

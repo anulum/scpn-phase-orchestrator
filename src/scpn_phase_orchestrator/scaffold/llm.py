@@ -29,7 +29,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -201,11 +201,15 @@ class StaticJSONScaffoldProvider:
 
 @dataclass(frozen=True)
 class LocalHTTPScaffoldProvider:
-    """HTTP provider for local or private chat-completions-compatible gateways."""
+    """HTTP provider for local or private chat-completions-compatible gateways.
+
+    The key goes to ``endpoint`` only: a redirect is an error, whatever host it
+    names, and the representation of a provider leaves the key out.
+    """
 
     endpoint: str
     model: str
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     timeout_s: float = 30.0
     provider_name: str = "local-http"
 
@@ -238,7 +242,8 @@ class LocalHTTPScaffoldProvider:
         ValueError
             If the inputs are invalid or inconsistent.
         RuntimeError
-            If the endpoint is unreachable or its answer is cut off.
+            If the endpoint is unreachable, refuses or redirects the request, or
+            its answer is cut off.
         """
         if not self.endpoint:
             raise ValueError("endpoint must be non-empty")
@@ -272,7 +277,8 @@ class LocalHTTPScaffoldProvider:
             method="POST",
         )
         try:
-            with http_opener().open(request, timeout=self.timeout_s) as response:
+            opener = http_opener(follow_redirects=False)
+            with opener.open(request, timeout=self.timeout_s) as response:
                 raw = response.read().decode("utf-8")
         except (http.client.HTTPException, OSError) as exc:
             raise RuntimeError(f"LLM scaffold provider request failed: {exc}") from exc

@@ -20,6 +20,8 @@ Security and safety; update every installation that uses one of these:
   `server_certificate`.
 - `RedisStateStore` of releases 0.6.0 to 1.6.0 accepted a TLS certificate issued for another host, if a `redis` client
   before 6.0 was installed.
+- `LocalHTTPScaffoldProvider` of releases 0.6.0 to 1.6.0 followed redirects and sent the API key along, also to another
+  host. A redirect is now an error: set `SPO_LLM_ENDPOINT` to the final address.
 - `PlasmaControlBridge.import_lyapunov_verdict` could report a state as stable that the guard of scpn-control had
   refused.
 - `build_runtime_control_certificate` could return `verified_non_actuating` without any passed check, and
@@ -626,6 +628,13 @@ guarantee.
   drift moved every dominant frequency to the lowest bin. A channel set that holds only offsets and drifts is refused.
 - The calibration page removes the mean in its step-by-step example, and the subsystem page no longer says that the
   pipeline runs a Dynamic Mode Decomposition.
+
+### Security — 2026-12-24 — the key of the scaffold provider stays with its endpoint
+
+- `LocalHTTPScaffoldProvider` refuses every redirect. When the gateway answered with 301, 302 or 303, the host that the
+  answer named received a request with the header `Authorization` and could supply the proposal. The releases 0.6.0 to
+  1.6.0 are affected when `SPO_LLM_API_KEY` or `api_key` is set.
+- The representation of the provider no longer shows the key.
 
 ### Fixed — 2026-12-24 — a Poincaré section of an empty trajectory
 

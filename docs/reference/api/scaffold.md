@@ -474,6 +474,12 @@ Connection failures are wrapped as runtime failures.
 
 Timeout failures are wrapped as runtime failures.
 
+An optional key is sent as `Authorization: Bearer <key>`, to the endpoint only.
+
+A redirect is a runtime failure, so the key never reaches another host.
+
+The representation of a provider does not contain the key.
+
 The provider extracts completion text from common response shapes.
 
 It accepts a direct string payload.
@@ -505,6 +511,8 @@ Live use should still require human review before execution.
 It reads `SPO_LLM_ENDPOINT`.
 
 It reads `SPO_LLM_MODEL`.
+
+It reads the optional key `SPO_LLM_API_KEY`.
 
 It applies the timeout from `LLMScaffoldConfig`.
 
