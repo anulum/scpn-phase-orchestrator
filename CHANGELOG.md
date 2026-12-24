@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   12.9 GiB; the calculation now takes 3 s on one thread.
 - `betti_one` counts the ranks from the same eigenvalues as the projections.
 
+### Fixed — 2026-12-23 — the Mojo programs find LAPACK on every Linux distribution
+
+- `mojo/hodge.mojo` and `mojo/spectral.mojo` opened `liblapack.so.3` at its Debian path. They now give the system loader
+  only the name of the library.
+
 ### Fixed — 2026-12-23 — two repository checks
 
 - `tools/check_test_module_linkage.py` compared names as text, so `supervisor.formal_export` in a test also counted for

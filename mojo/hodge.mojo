@@ -45,7 +45,7 @@ def psd_pinv_apply(mat: List[Float64], dim: Int, vec: List[Float64]) raises -> L
     for i in range(dim * dim):
         a.append(mat[i])
 
-    var lib = OwnedDLHandle("/usr/lib/x86_64-linux-gnu/liblapack.so.3")
+    var lib = OwnedDLHandle("liblapack.so.3")
     var jobz = List[Int8](capacity=1); jobz.append(Int8(ord("V")))
     var uplo = List[Int8](capacity=1); uplo.append(Int8(ord("U")))
     var n_c = List[Int32](capacity=1); n_c.append(Int32(dim))

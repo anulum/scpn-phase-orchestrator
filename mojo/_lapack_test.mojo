@@ -42,7 +42,7 @@ from std.collections import List
 
 def main() raises:
     var lib = OwnedDLHandle(
-        "/usr/lib/x86_64-linux-gnu/liblapack.so.3",
+        "liblapack.so.3",
     )
 
     var m = List[Int32](capacity=1); m.append(4)

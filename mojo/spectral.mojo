@@ -53,7 +53,7 @@ def spectral_eig(
 
     # LAPACK FFI (pattern validated in _lapack_test.mojo).
     var lib = OwnedDLHandle(
-        "/usr/lib/x86_64-linux-gnu/liblapack.so.3",
+        "liblapack.so.3",
     )
 
     var jobz = List[Int8](capacity=1); jobz.append(Int8(ord("V")))
