@@ -12,6 +12,9 @@ All backends agree with the Python reference within:
 
 * Rust / Julia / Go — 1e-12 (shared f64).
 * Mojo — 1e-9 (subprocess text round-trip).
+
+The refusals of scpn_phase_orchestrator.monitor._chimera_validation are reached
+through these public backends.
 """
 
 from __future__ import annotations

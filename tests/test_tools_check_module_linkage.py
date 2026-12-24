@@ -8,12 +8,13 @@
 
 """Unit tests for ``tools/check_test_module_linkage.py``.
 
-The guard enforces that every source module has at least one direct
-mention in the test corpus (via dotted import path or matching
-``test_<stem>`` reference). Scratch repos under tmp_path exercise the
-four behavioural branches:
+The guard enforces that a test file reaches every source module directly: by
+an import, by the complete dotted path in a string or in its opening
+docstring, or by its own name. Scratch repos under tmp_path exercise the
+behavioural branches:
 
-* Linked module (by import path or by test_<stem>) is not flagged.
+* Linked module is not flagged; a partial name, a comment, a function name or
+  another docstring does not link it.
 * Fully unlinked module is flagged unless allowlisted.
 * Stale allowlist entry (module now has tests) fails unless the
   ``--allow-stale-allowlist`` flag is passed.
@@ -25,6 +26,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -122,10 +124,67 @@ def test_linked_by_test_stem(tmp_path: Path) -> None:
     assert unlinked == []
 
 
-def test_unlinked_module_reported(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("import scpn_phase_orchestrator.upde.engine as e\n", id="import"),
+        pytest.param(
+            "from scpn_phase_orchestrator.upde import engine\n", id="from-package"
+        ),
+        pytest.param(
+            'CODE = "import scpn_phase_orchestrator.upde.engine"\n', id="used-string"
+        ),
+        pytest.param(
+            '"""Reach scpn_phase_orchestrator.upde.engine by its callers."""\n',
+            id="opening-docstring",
+        ),
+    ],
+)
+def test_exact_reference_links_the_module(tmp_path: Path, body: str) -> None:
+    src_root = _scratch_package(tmp_path, ["upde/engine.py"])
+    test_root = _scratch_tests(tmp_path, {"test_other.py": body})
+    assert mod.collect_unlinked_modules(source_root=src_root, test_root=test_root) == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(
+            "from scpn_phase_orchestrator.upde.engine_export import X\n",
+            id="longer-module-name",
+        ),
+        pytest.param("from scpn_phase_orchestrator.upde import X\n", id="package"),
+        pytest.param("from .upde import engine\n", id="relative-import"),
+        pytest.param(
+            "from other.scpn_phase_orchestrator.upde.engine import X\n",
+            id="other-package",
+        ),
+        pytest.param("# scpn_phase_orchestrator.upde.engine\n", id="comment"),
+        pytest.param("def test_engine() -> None: ...\n", id="function-name"),
+        pytest.param(
+            "def test_it() -> None:\n"
+            '    """See scpn_phase_orchestrator.upde.engine."""\n',
+            id="function-docstring",
+        ),
+    ],
+)
+def test_near_reference_does_not_link_the_module(tmp_path: Path, body: str) -> None:
+    src_root = _scratch_package(tmp_path, ["upde/engine.py"])
+    test_root = _scratch_tests(tmp_path, {"test_engine_export.py": body})
+    assert mod.collect_unlinked_modules(source_root=src_root, test_root=test_root) == [
+        "src/scpn_phase_orchestrator/upde/engine.py"
+    ]
+
+
+def test_linked_by_package_and_module_in_the_file_name(tmp_path: Path) -> None:
+    src_root = _scratch_package(tmp_path, ["upde/engine.py", "monitor/engine.py"])
+    test_root = _scratch_tests(tmp_path, {"test_upde_engine.py": "x = 1\n"})
+    assert mod.collect_unlinked_modules(source_root=src_root, test_root=test_root) == [
+        "src/scpn_phase_orchestrator/monitor/engine.py"
+    ]
+
+
+def test_unlinked_module_reported(tmp_path: Path) -> None:
     src_root = _scratch_package(tmp_path, ["upde/engine.py", "monitor/orphan.py"])
     test_root = _scratch_tests(
         tmp_path,
@@ -236,12 +295,33 @@ def test_main_pass_when_everything_linked(
     assert "Untested-module guard passed" in capsys.readouterr().out
 
 
+def test_command_line_reads_paths_from_the_repository(tmp_path: Path) -> None:
+    """A relative path belongs to the repository, not to the current folder."""
+    src_root = _scratch_package(tmp_path, ["upde/engine.py"])
+    test_root = _scratch_tests(tmp_path, {"test_engine.py": "x = 1\n"})
+    arguments = [
+        "--source-root",
+        str(src_root),
+        "--test-root",
+        str(test_root),
+        "--allowlist",
+        "tools/untested_module_allowlist.json",
+    ]
+    assert mod.main(arguments) == 0
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), *arguments],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Untested-module guard passed" in done.stdout
+
+
 def test_main_fails_on_unexpected_module(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(mod, "REPO_ROOT", tmp_path)
     src_root = _scratch_package(tmp_path, ["upde/orphan.py"])
     test_root = _scratch_tests(tmp_path, {})
     allow = tmp_path / "allow.json"

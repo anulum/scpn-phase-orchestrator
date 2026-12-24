@@ -7,13 +7,32 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Test module linkage checker
 
-"""Guard against source modules with no direct test linkage."""
+"""Guard against source modules with no direct test linkage.
+
+A module is linked when a test file
+
+* imports it or a name from it,
+* names its complete dotted path in a string that it uses, such as the program
+  of a child process,
+* declares the complete dotted path in its opening docstring, as the tests do
+  that reach a private module through its public callers, or
+* is named after it: ``test_<module>.py`` or ``test_<package>_<module>.py``.
+
+A longer name that only starts the same way, a comment, the name of a test
+function and any other docstring do not link a module.
+"""
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
+import re
+from collections.abc import Iterator
 from pathlib import Path
+
+PACKAGE = "scpn_phase_orchestrator"
+DOTTED_PATH = re.compile(rf"(?<![\w.]){PACKAGE}(?:\.\w+)+")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SOURCE_ROOT = REPO_ROOT / "src" / "scpn_phase_orchestrator"
@@ -39,14 +58,49 @@ def collect_source_modules(source_root: Path) -> list[Path]:
 
 def _module_import_path(source_root: Path, module_path: Path) -> str:
     rel = module_path.relative_to(source_root).with_suffix("")
-    return "scpn_phase_orchestrator." + ".".join(rel.parts)
+    return f"{PACKAGE}." + ".".join(rel.parts)
 
 
-def _build_test_corpus(test_root: Path) -> str:
-    parts: list[str] = []
+def _texts(tree: ast.Module) -> Iterator[str]:
+    """Yield the opening docstring, the imports and the strings in use."""
+    yield ast.get_docstring(tree) or ""
+    unused: set[int] = set()
+    for node in ast.walk(tree):  # a statement comes before its value
+        if isinstance(node, ast.Expr):
+            unused.add(id(node.value))
+        elif isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            yield from (f"{node.module}.{alias.name}" for alias in node.names)
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and id(node) not in unused
+        ):
+            yield node.value
+
+
+def collect_linked_names(test_root: Path) -> set[str]:
+    """Return every dotted path that the test files reach, with its parents.
+
+    Parameters
+    ----------
+    test_root : Path
+        Folder whose ``test_*.py`` files are read.
+
+    Returns
+    -------
+    set[str]
+        Complete dotted paths below the package.
+    """
+    names: set[str] = set()
     for path in sorted(test_root.rglob("test_*.py")):
-        parts.append(path.read_text(encoding="utf-8", errors="ignore"))
-    return "\n".join(parts)
+        for text in _texts(ast.parse(path.read_text(encoding="utf-8"), str(path))):
+            for name in DOTTED_PATH.findall(text):
+                while "." in name:
+                    names.add(name)
+                    name = name.rpartition(".")[0]
+    return names
 
 
 def collect_unlinked_modules(
@@ -54,16 +108,29 @@ def collect_unlinked_modules(
     source_root: Path,
     test_root: Path,
 ) -> list[str]:
-    corpus = _build_test_corpus(test_root)
+    """Return the modules that no test file reaches directly.
+
+    Parameters
+    ----------
+    source_root : Path
+        Folder of the package, ``<repository>/src/scpn_phase_orchestrator``.
+    test_root : Path
+        Folder of the tests.
+
+    Returns
+    -------
+    list[str]
+        Paths relative to the repository of ``source_root``, sorted.
+    """
+    names = collect_linked_names(test_root)
+    files = {path.name for path in test_root.rglob("test_*.py")}
     unlinked: list[str] = []
     for module_path in collect_source_modules(source_root):
-        import_path = _module_import_path(source_root, module_path)
         stem = module_path.stem
-        if import_path in corpus:
+        dedicated = {f"test_{stem}.py", f"test_{module_path.parent.name}_{stem}.py"}
+        if _module_import_path(source_root, module_path) in names or dedicated & files:
             continue
-        if f"test_{stem}" in corpus:
-            continue
-        unlinked.append(module_path.relative_to(REPO_ROOT).as_posix())
+        unlinked.append(module_path.relative_to(source_root.parents[1]).as_posix())
     return sorted(unlinked)
 
 

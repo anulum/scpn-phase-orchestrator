@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer of zeros was accepted. The accepted difference is now measured by the largest flow. For a largest flow of 1 it
   is the same as before.
 
+### Fixed — 2026-12-23 — two repository checks
+
+- `tools/check_test_module_linkage.py` compared names as text, so `supervisor.formal_export` in a test also counted for
+  `supervisor.formal`. It now reads the imports, the strings in use and the opening docstring of every test file and
+  compares complete names. Three test files name the module that they test.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

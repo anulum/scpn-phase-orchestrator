@@ -10,7 +10,8 @@
 
 The report must restate the sealed bundle verbatim (coverage rollup, per-standard
 clause conformance, evidence inventory) under the disclaimer and anchored to the
-bundle hash, deterministically and without introducing any new claim.
+bundle hash, deterministically and without introducing any new claim. The package
+of scpn_phase_orchestrator.assurance.certification seals the same report.
 """
 
 from __future__ import annotations

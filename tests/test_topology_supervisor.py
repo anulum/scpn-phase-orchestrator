@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Topology supervisor tests
 
+"""Test scpn_phase_orchestrator.supervisor.topology by the public supervisor."""
+
 from __future__ import annotations
 
 import json
