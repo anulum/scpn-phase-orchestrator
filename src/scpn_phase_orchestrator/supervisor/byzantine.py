@@ -15,6 +15,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from hashlib import sha256
+from numbers import Integral
 
 __all__ = ["build_bft_meta_orchestrator_manifest", "sign_policy_proposal"]
 
@@ -78,6 +79,11 @@ def build_bft_meta_orchestrator_manifest(
 ) -> dict[str, object]:
     """Build a review-only three-node BFT consensus manifest.
 
+    Nodes agree when they signed the same payload on the same previous audit
+    record. A proposal that fails its check says nothing about the node it
+    names, so it does not take the place of that node's own proposal. A node
+    that signed two different proposals has no vote, whatever their order.
+
     Parameters
     ----------
     proposals : Sequence[Mapping[str, object]]
@@ -97,29 +103,21 @@ def build_bft_meta_orchestrator_manifest(
     ValueError
         If the proposals fail signature or quorum checks.
     """
+    if isinstance(quorum, bool) or not isinstance(quorum, Integral):
+        raise ValueError(f"quorum must be an integer, got {quorum!r}")
     if quorum < 1:
         raise ValueError("quorum must be >= 1")
+    quorum = int(quorum)
     if isinstance(proposals, Mapping) or not proposals:
         raise ValueError("proposals must be a non-empty sequence")
     if isinstance(keyring, Sequence) or not keyring:
         raise ValueError("keyring must be a non-empty mapping")
 
-    verified: list[dict[str, object]] = []
-    rejected: list[dict[str, object]] = []
-    blocked_reasons: list[str] = []
-    seen_nodes: set[str] = set()
-    for proposal in proposals:
-        record = _verify_proposal(proposal, keyring)
-        node_id = str(record["node_id"])
-        if node_id in seen_nodes:
-            record["valid"] = False
-            record["reason"] = f"{node_id} duplicate proposal"
-        seen_nodes.add(node_id)
-        if record["valid"] is True:
-            verified.append(record)
-        else:
-            rejected.append(record)
-            blocked_reasons.append(str(record["reason"]))
+    records = [_verify_proposal(proposal, keyring) for proposal in proposals]
+    _withhold_repeated_votes(records)
+    verified = [record for record in records if record["valid"] is True]
+    rejected = [record for record in records if record["valid"] is not True]
+    blocked_reasons = [str(record["reason"]) for record in rejected]
 
     accepted_group = _accepted_quorum_group(verified, quorum)
     if accepted_group is None:
@@ -139,7 +137,9 @@ def build_bft_meta_orchestrator_manifest(
     rejected_node_ids = sorted(
         [*(str(record["node_id"]) for record in rejected), *non_winning]
     )
-    consensus_hash = str(accepted_group[0]["payload_hash"]) if accepted_group else ""
+    consensus_hash, previous_audit_hash = (
+        _position(accepted_group[0]) if accepted_group else ("", "")
+    )
     audit_chain_hash = _audit_chain_hash(accepted_group)
     manifest: dict[str, object] = {
         "manifest_kind": "bft_meta_orchestrator_manifest",
@@ -150,6 +150,7 @@ def build_bft_meta_orchestrator_manifest(
         "accepted_node_ids": accepted_node_ids,
         "rejected_node_ids": rejected_node_ids,
         "consensus_hash": consensus_hash,
+        "previous_audit_hash": previous_audit_hash,
         "audit_chain_hash": audit_chain_hash,
         "blocked_reasons": _dedupe(blocked_reasons),
         "actuation_permitted": False,
@@ -162,6 +163,23 @@ def build_bft_meta_orchestrator_manifest(
     canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
     manifest["manifest_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return manifest
+
+
+def _withhold_repeated_votes(records: list[dict[str, object]]) -> None:
+    """Leave each node one vote, and none if it signed different proposals.
+
+    A record that did not verify says nothing about the node it names.
+    """
+    signed: dict[str, list[dict[str, object]]] = {}
+    for record in records:
+        if record["valid"] is True:
+            signed.setdefault(str(record["node_id"]), []).append(record)
+    for node_id, votes in signed.items():
+        conflicting = len({_position(vote) for vote in votes}) > 1
+        for vote in votes if conflicting else votes[1:]:
+            vote["valid"] = False
+            reason = "conflicting proposals" if conflicting else "duplicate proposal"
+            vote["reason"] = f"{node_id} {reason}"
 
 
 def _verify_proposal(
@@ -182,7 +200,7 @@ def _verify_proposal(
     )
     signature = _require_hash(proposal.get("signature"), "signature")
     signing_key = keyring.get(node_id)
-    if not isinstance(signing_key, str) or not signing_key:
+    if not isinstance(signing_key, str) or not signing_key.strip():
         return {
             "node_id": node_id,
             "payload_hash": payload_hash,
@@ -199,8 +217,9 @@ def _verify_proposal(
             "valid": False,
             "reason": f"{node_id} payload hash mismatch",
         }
+    # sign_policy_proposal() signs with the key without surrounding whitespace.
     expected_signature = hmac.new(
-        signing_key.encode("utf-8"),
+        signing_key.strip().encode("utf-8"),
         _signature_payload(node_id, payload_hash, previous_audit_hash).encode("utf-8"),
         sha256,
     ).hexdigest()
@@ -221,17 +240,22 @@ def _verify_proposal(
     }
 
 
+def _position(record: Mapping[str, object]) -> tuple[str, str]:
+    """Return what a node signed: the payload and the audit record before it."""
+    return str(record["payload_hash"]), str(record["previous_audit_hash"])
+
+
 def _accepted_quorum_group(
     verified: Sequence[Mapping[str, object]],
     quorum: int,
 ) -> list[Mapping[str, object]] | None:
     """Return the accepted quorum group for the proposals, if any."""
-    by_hash: dict[str, list[Mapping[str, object]]] = {}
+    by_position: dict[tuple[str, str], list[Mapping[str, object]]] = {}
     for record in verified:
-        by_hash.setdefault(str(record["payload_hash"]), []).append(record)
+        by_position.setdefault(_position(record), []).append(record)
     groups = sorted(
-        by_hash.values(),
-        key=lambda group: (-len(group), str(group[0]["payload_hash"])),
+        by_position.values(),
+        key=lambda group: (-len(group), _position(group[0])),
     )
     for group in groups:
         if len(group) >= quorum:

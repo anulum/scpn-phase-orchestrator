@@ -149,6 +149,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one token used to enable the transition, and `PetriNet.simulate` then ended with an error; the Rust net fired and took
   the token once. Both now need two tokens.
 
+### Fixed — 2026-12-23 — a forged proposal does not take a node's vote
+
+- `build_bft_meta_orchestrator_manifest` counted a proposal with a wrong signature as the vote of the node it named and
+  rejected that node's own proposal as a duplicate. Unverified proposals no longer count for or against a node.
+- A node that signs two different proposals has no vote; before, the first one counted. Votes form a quorum only for the
+  same payload after the same `previous_audit_hash`, which the manifest now contains.
+- `quorum` must be an integer; `True` and `1.5` are refused. A key with surrounding whitespace verifies the signatures
+  that `sign_policy_proposal` makes with it.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

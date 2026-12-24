@@ -286,8 +286,11 @@ underlying sync ledger.
 
 `build_bft_meta_orchestrator_manifest()` turns signed child-supervisor policy
 proposals into an offline quorum-review manifest. The manifest records the
-winning payload hash, accepted and rejected node IDs, hash-linked audit parent,
-blocked reasons when quorum is absent, and a canonical manifest hash.
+winning payload hash and `previous_audit_hash`, the audit hash it follows,
+accepted and rejected node IDs, blocked reasons, and a canonical manifest hash.
+A quorum needs the same payload after the same audit hash. An unverified record
+does not use up the vote of the node it names, and a node that signed different
+proposals has no vote.
 
 The helper verifies HMAC-SHA256 proposal signatures against a supplied keyring,
 but it does not open network transport or permit direct actuation. Accepted

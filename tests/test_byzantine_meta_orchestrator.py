@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -397,3 +398,76 @@ def test_build_bft_meta_orchestrator_manifest_treats_malformed_hash_as_invalid()
 
     with pytest.raises(ValueError, match="payload_hash"):
         build_bft_meta_orchestrator_manifest([proposal], keyring, quorum=1)
+
+
+_KEYS = {"node-a": "alpha", "node-b": "bravo", "node-c": "charlie"}
+_HOLD = {"policy": "hold", "actuation": False}
+
+
+def _proposals(
+    payload: dict[str, object], parent_hash: str = "a" * 64
+) -> list[dict[str, object]]:
+    """Return one signed proposal of every node."""
+    return [
+        sign_policy_proposal(node, payload, parent_hash, key)
+        for node, key in _KEYS.items()
+    ]
+
+
+@pytest.mark.parametrize("forged_first", [True, False])
+def test_a_forged_proposal_does_not_take_the_vote_of_the_node_it_names(
+    forged_first: bool,
+) -> None:
+    signed = _proposals(_HOLD)
+    forged = {**signed[0], "signature": "f" * 64}
+    proposals = [forged, *signed] if forged_first else [*signed, forged]
+
+    manifest = build_bft_meta_orchestrator_manifest(proposals, _KEYS, quorum=3)
+
+    assert manifest["status"] == "accepted"
+    assert manifest["accepted_node_ids"] == ["node-a", "node-b", "node-c"]
+    assert manifest["blocked_reasons"] == ["node-a signature verification failed"]
+
+
+def test_a_node_that_signed_two_different_proposals_has_no_vote() -> None:
+    signed = _proposals(_HOLD)
+    other = sign_policy_proposal(
+        "node-a", {"policy": "raise"}, "a" * 64, _KEYS["node-a"]
+    )
+
+    first = build_bft_meta_orchestrator_manifest([other, *signed], _KEYS, quorum=2)
+    last = build_bft_meta_orchestrator_manifest([*signed, other], _KEYS, quorum=2)
+
+    assert first == last
+    assert first["accepted_node_ids"] == ["node-b", "node-c"]
+    assert first["blocked_reasons"] == ["node-a conflicting proposals"]
+
+
+def test_the_same_payload_on_different_audit_records_is_no_agreement() -> None:
+    current, replayed = "a" * 64, "b" * 64
+    proposals = [*_proposals(_HOLD, current)[:2], _proposals(_HOLD, replayed)[2]]
+
+    accepted = build_bft_meta_orchestrator_manifest(proposals, _KEYS, quorum=2)
+    blocked = build_bft_meta_orchestrator_manifest(proposals, _KEYS, quorum=3)
+
+    assert accepted["accepted_node_ids"] == ["node-a", "node-b"]
+    assert accepted["rejected_node_ids"] == ["node-c"]
+    assert accepted["previous_audit_hash"] == current
+    assert blocked["status"] == "blocked"
+    assert blocked["previous_audit_hash"] == ""
+    assert blocked["blocked_reasons"] == ["valid quorum not reached"]
+
+
+def test_a_key_read_with_its_line_break_signs_and_verifies() -> None:
+    keyring = {"node-a": "alpha\n"}
+    proposal = sign_policy_proposal("node-a", _HOLD, "a" * 64, keyring["node-a"])
+
+    manifest = build_bft_meta_orchestrator_manifest([proposal], keyring, quorum=1)
+
+    assert manifest["status"] == "accepted"
+
+
+@pytest.mark.parametrize("quorum", [True, 1.5, "2"])
+def test_a_quorum_that_is_no_integer_is_refused(quorum: Any) -> None:
+    with pytest.raises(ValueError, match="quorum must be an integer"):
+        build_bft_meta_orchestrator_manifest(_proposals(_HOLD), _KEYS, quorum=quorum)

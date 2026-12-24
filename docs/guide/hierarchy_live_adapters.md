@@ -106,8 +106,15 @@ manifest = build_bft_meta_orchestrator_manifest(
 ```
 
 The manifest verifies proposal signatures, payload hashes, parent audit hashes,
-and quorum agreement. It reports the winning policy hash, accepted nodes,
-rejected nodes, blocked reasons, and a hash-linked audit-chain digest.
+and quorum agreement. It reports the winning policy hash and the audit hash it
+follows, accepted nodes, rejected nodes, blocked reasons, and a hash-linked
+audit-chain digest.
+
+Votes agree only on the same policy after the same parent audit hash. A record
+whose signature does not verify says nothing about the node it names, so it
+cannot take that node's vote. A node that signs the same proposal twice has one
+vote; a node that signs different proposals has none.
+
 `actuation_permitted` and `network_opened` remain false; accepted proposals still
 have to pass the normal supervisor review gate before use.
 
