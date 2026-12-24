@@ -329,6 +329,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The reference of `run_offline_evolutionary_supervisor_search` says what the search does: no candidate is run, and
   every generation starts from the parent policy.
 
+### Fixed — 2026-12-23 — records of Petri net and topology mutations name the real change
+
+- The Petri net mutations recorded another arc than the one that was added, and the list of all guards after a changed
+  guard weight was empty. The search for a free arc could miss one that exists. `candidate_hash` follows from the
+  record.
+- A token bound that the limits leave as it was is blocked with `token_bound_unchanged` and no longer offered as a
+  change.
+- Incompatible: a net with two places, two transitions or two guards of one name raises `ValueError`.
+- The communities in the record of a bridge stand in the order of its nodes. `max_add_candidates` must be a positive
+  integer; `True` and `2.5` were accepted.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

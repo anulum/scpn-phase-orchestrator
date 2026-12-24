@@ -171,3 +171,19 @@ def test_inputs_fail_closed_for_malformed_records() -> None:
             generation_count=1,
             population_size=1,
         )
+
+
+def test_a_bridge_names_the_community_of_each_of_its_nodes() -> None:
+    community = {0: "z", 1: "a", 2: "z"}
+    report = run_offline_evolutionary_topology_mutation_search(
+        [{"node_id": node, "community": name} for node, name in community.items()],
+        [{"source": 0, "target": 2, "weight": 0.5}],
+        generation_count=1,
+        population_size=8,
+    )
+
+    assert "community_bridge" in {c.plan.operation for c in report.candidates}
+    for candidate in report.candidates:
+        plan = candidate.plan
+        nodes = (community[plan.node_a], community[plan.node_b])
+        assert plan.source_communities == nodes

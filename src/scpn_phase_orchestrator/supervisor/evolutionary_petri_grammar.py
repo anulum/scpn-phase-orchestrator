@@ -68,6 +68,15 @@ def _validate_guard_metric(value: object) -> str:
     return _validate_name(value, field="guard metric")
 
 
+def _require_unique(names: Sequence[str], *, field: str) -> None:
+    """Raise ``ValueError`` naming the first of ``names`` that is repeated."""
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            raise ValueError(f"{field} {name!r} is repeated")
+        seen.add(name)
+
+
 def _build_stable_hash(payload: Mapping[str, Any] | object) -> str:
     """Return a stable SHA-256 hash of the inputs."""
     clean: object
@@ -103,6 +112,12 @@ class _PetriNetTransition:
 
     name: str
     guard_weights: tuple[tuple[str, float], ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a metric that is guarded twice."""
+        _require_unique(
+            [metric for metric, _ in self.guard_weights], field="guard metric"
+        )
 
     def to_record(self) -> dict[str, object]:
         """Return the JSON-safe record for this Petri element."""
@@ -140,6 +155,14 @@ class _PetriNetSpec:
     places: tuple[_PetriNetPlace, ...]
     transitions: tuple[_PetriNetTransition, ...]
     arcs: tuple[_PetriNetArc, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse names that would make a mutation ambiguous."""
+        _require_unique([place.name for place in self.places], field="place name")
+        _require_unique(
+            [transition.name for transition in self.transitions],
+            field="transition name",
+        )
 
     def to_record(self) -> dict[str, object]:
         """Return the JSON-safe record for this Petri element."""
@@ -384,10 +407,13 @@ def run_offline_evolutionary_petri_mutation_grammar(
                 )
             else:  # pragma: no cover - defensive guard for typing completeness
                 raise ValueError(f"unsupported mutation type {mutation_type}")
+            candidate = replace(
+                candidate,
+                candidate_id=f"g{generation + 1:03d}-c{local_index + 1:03d}",
+            )
             candidates.append(
                 replace(
                     candidate,
-                    candidate_id=f"g{generation + 1:03d}-c{local_index + 1:03d}",
                     candidate_hash=_build_stable_hash(candidate.to_audit_record()),
                 )
             )
@@ -785,8 +811,6 @@ def _build_add_arc_candidate(
         candidate_tuple = _first_free_arc_tuple(
             spec,
             start=candidate_tuple,
-            config=config,
-            prefer_direction=direction,
         )
 
     if candidate_tuple is None:
@@ -820,16 +844,16 @@ def _build_add_arc_candidate(
         mutation_kind="add_arc",
         blocked_reasons=(),
         before={
-            "place": selected_place,
-            "transition": selected_transition,
-            "direction": direction,
+            "place": after_arc.place,
+            "transition": after_arc.transition,
+            "direction": after_arc.direction,
             "arc_weight": None,
             "arcs": [arc.to_record() for arc in spec.arcs],
         },
         after={
-            "place": selected_place,
-            "transition": selected_transition,
-            "direction": direction,
+            "place": after_arc.place,
+            "transition": after_arc.transition,
+            "direction": after_arc.direction,
             "arc_weight": weight,
             "arcs": sorted(
                 new_arcs,
@@ -850,30 +874,26 @@ def _first_free_arc_tuple(
     spec: _PetriNetSpec,
     *,
     start: tuple[str, str, Literal["input", "output"]],
-    config: EvolutionaryPetriMutationConfig,
-    prefer_direction: Literal["input", "output"],
 ) -> tuple[str, str, Literal["input", "output"]] | None:
-    """Return the first unused place-transition arc tuple."""
-    transitions = [transition.name for transition in spec.transitions]
-    places = [place.name for place in spec.places]
-    if prefer_direction == "input":
-        direction_cycle: tuple[Literal["input", "output"], ...] = (
-            prefer_direction,
-            "output",
-            "input",
-        )
-    else:
-        direction_cycle = (prefer_direction, "input", "output")
-    occupied = {(arc.place, arc.transition, arc.direction): None for arc in spec.arcs}
+    """Return the first free arc after ``start``, arcs of its direction first."""
+    place, transition, direction = start
+    places = _rotated([item.name for item in spec.places], place)
+    transitions = _rotated([item.name for item in spec.transitions], transition)
+    other: Literal["input", "output"] = "output" if direction == "input" else "input"
+    occupied = {(arc.place, arc.transition, arc.direction) for arc in spec.arcs}
+    arcs = (
+        (free_place, free_transition, way)
+        for way in (direction, other)
+        for free_transition in transitions
+        for free_place in places
+    )
+    return next((arc for arc in arcs if arc not in occupied), None)
 
-    for base in range(len(places) * len(transitions) * 2):
-        direction = direction_cycle[base % len(direction_cycle)]
-        place = places[(base + len(start[0])) % len(places)]
-        transition = transitions[(base * 2 + len(start[1])) % len(transitions)]
-        key = (place, transition, direction)
-        if key not in occupied:
-            return place, transition, direction
-    return None
+
+def _rotated(names: list[str], first: str) -> list[str]:
+    """Return ``names`` in their cyclic order from ``first`` on."""
+    index = names.index(first)
+    return names[index:] + names[:index]
 
 
 def _build_guard_weight_candidate(
@@ -944,13 +964,9 @@ def _build_guard_weight_candidate(
             "metric": metric_id,
             "weight": after,
             "all_guards": [
-                {"metric": m, "weight": float(w) if m != metric_id else float(after)}
-                for m, w in transition.guard_weights
-                if guard_candidates
-            ]
-            or [{"metric": metric_id, "weight": after}]
-            if not guard_candidates
-            else [],
+                {"metric": m, "weight": w}
+                for m, w in {**dict(guard_candidates), metric_id: after}.items()
+            ],
         },
         mutation_delta=float(after - previous),
         candidate_hash="",
@@ -986,13 +1002,10 @@ def _build_token_bound_candidate(
     after_bound = place.token_bound + delta * magnitude
     if after_bound < 0:
         after_bound = 0
-    new_place = _PetriNetPlace(name=place.name, token_bound=after_bound)
-
-    new_places = [p.to_record() for p in places if p.name != place.name]
-    if new_place.to_record() not in new_places:
-        new_places.append(new_place.to_record())
 
     blocked_reasons: tuple[str, ...] = ()
+    if after_bound == place.token_bound:
+        blocked_reasons = ("token_bound_unchanged",)
     if after_bound > config.max_token_bound:
         blocked_reasons = ("token_bound_exceeds_policy_max",)
 
@@ -1004,7 +1017,7 @@ def _build_token_bound_candidate(
         mutation_kind="bounds",
         blocked_reasons=blocked_reasons,
         before={"place": place.name, "token_bound": place.token_bound},
-        after={"place": new_place.name, "token_bound": new_place.token_bound},
+        after={"place": place.name, "token_bound": after_bound},
         mutation_delta=float(after_bound - place.token_bound),
         candidate_hash="",
     )

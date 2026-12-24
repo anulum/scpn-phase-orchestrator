@@ -58,8 +58,7 @@ class TopologyMutationConfig:
         _require_non_negative_float(self.edge_add_base_weight, "edge_add_base_weight")
         if self.min_edge_weight > self.max_edge_weight:
             raise ValueError("min_edge_weight must not exceed max_edge_weight")
-        if self.max_add_candidates <= 0:
-            raise ValueError("max_add_candidates must be a positive integer")
+        _require_positive_int(self.max_add_candidates, "max_add_candidates")
 
 
 @dataclass(frozen=True)
@@ -688,7 +687,7 @@ def _build_community_bridge_axes(
                 operation="community_bridge",
                 nodes=axis_pair,
                 source_weight=0.0,
-                communities=(left_label, right_label),
+                communities=_node_communities(axis_pair, nodes),
             )
         )
     return tuple(axes)

@@ -48,6 +48,14 @@ class TestConfigGuards:
                 {"max_add_candidates": 0},
                 "max_add_candidates must be a positive integer",
             ),
+            (
+                {"max_add_candidates": True},
+                "max_add_candidates must be a positive integer",
+            ),
+            (
+                {"max_add_candidates": 2.5},
+                "max_add_candidates must be a positive integer",
+            ),
             ({"generation_count": 1.5}, "generation_count must be a positive integer"),
             ({"generation_count": 0}, "generation_count must be a positive integer"),
             ({"mutation_step": 0.0}, "mutation_step must be a positive finite number"),

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from typing import TypeVar
@@ -425,3 +426,129 @@ def test_token_bound_above_policy_max_is_blocked() -> None:
     assert blocked
     assert all(c.mutation_type == "token_bound" for c in blocked)
     assert all(not c.accepted for c in blocked)
+
+
+_NET: dict[str, object] = {
+    "places": ["a", "b"],
+    "transitions": [{"name": "t", "guard_weights": {"R": 0.5, "Q": 0.2}}, "u"],
+    "arcs": [("a", "t", "input"), ("b", "t", "output"), ("a", "u", "input")],
+}
+
+
+def test_a_guard_mutation_keeps_the_other_guards() -> None:
+    plan = run_offline_evolutionary_petri_mutation_grammar(_NET, generation_count=3)
+    changed = [
+        c
+        for c in plan.candidates
+        if c.mutation_type == "guard_weight" and c.mutation_target == "t"
+    ]
+
+    assert changed
+    for candidate in changed:
+        before = _weights(candidate.before["all_guards"])
+        after = _weights(candidate.after["all_guards"])
+        metric = str(candidate.after["metric"])
+        assert before == {"Q": 0.2, "R": 0.5}
+        assert after == {**before, metric: candidate.after["weight"]}
+        assert after != before
+
+
+def test_the_record_names_the_arc_that_was_added() -> None:
+    plan = run_offline_evolutionary_petri_mutation_grammar(_NET, generation_count=3)
+    added = [c for c in plan.candidates if c.mutation_type == "add_arc"]
+
+    assert len(added) == 6
+    for candidate in added:
+        old, new = candidate.before["arcs"], candidate.after["arcs"]
+        assert isinstance(old, list)
+        assert isinstance(new, list)
+        (arc,) = [arc for arc in new if arc not in old]
+        named = {key: candidate.after[key] for key in ("place", "transition")}
+        assert named == {key: arc[key] for key in named}
+        assert candidate.after["direction"] == arc["direction"]
+        assert candidate.after["arc_weight"] == arc["weight"]
+        assert candidate.mutation_target == arc["place"]
+
+
+@pytest.mark.parametrize("transition_count", [1, 2, 3, 4])
+@pytest.mark.parametrize("place_count", [1, 2, 3, 4])
+def test_the_only_free_arc_is_found(place_count: int, transition_count: int) -> None:
+    places = [f"p{index}" for index in range(place_count)]
+    transitions = [f"t{index}" for index in range(transition_count)]
+    arcs = [(p, t, d) for p in places for t in transitions for d in ("input", "output")]
+    for free in arcs:
+        plan = run_offline_evolutionary_petri_mutation_grammar(
+            {
+                "places": places,
+                "transitions": transitions,
+                "arcs": [arc for arc in arcs if arc != free],
+            },
+            generation_count=1,
+            candidates_per_generation=1,
+        )
+        after = plan.candidates[0].after
+        assert (after["place"], after["transition"], after["direction"]) == free
+
+
+def test_a_candidate_hash_follows_from_its_record() -> None:
+    plan = run_offline_evolutionary_petri_mutation_grammar(_NET)
+
+    for candidate in plan.candidates:
+        record = candidate.to_audit_record()
+        claimed = record.pop("candidate_hash")
+        text = json.dumps(record, separators=(",", ":"), sort_keys=True)
+        assert hashlib.sha256(text.encode("utf-8")).hexdigest() == claimed
+
+
+def test_an_unchanged_token_bound_is_no_proposal() -> None:
+    plan = run_offline_evolutionary_petri_mutation_grammar(
+        {"places": [{"name": "a", "token_bound": 0}], "transitions": ["t"]}
+    )
+    unchanged = [c for c in plan.candidates if c.before == c.after]
+
+    assert unchanged
+    for candidate in unchanged:
+        assert candidate.blocked_reasons == ("token_bound_unchanged",)
+        assert candidate.candidate_id != plan.best_candidate_id
+
+
+@pytest.mark.parametrize(
+    ("net", "message"),
+    [
+        ({"places": ["a", "a"], "transitions": ["t"]}, "place name 'a' is repeated"),
+        ({"places": ["a"], "transitions": ["t", "t"]}, "transition name 't' is"),
+        (
+            [
+                {"kind": "place", "name": "a"},
+                {"kind": "place", "name": "a", "token_bound": 7},
+                {"kind": "transition", "name": "t"},
+            ],
+            "place name 'a' is repeated",
+        ),
+        (
+            {
+                "places": ["a"],
+                "transitions": [
+                    {
+                        "name": "t",
+                        "guard_weights": [
+                            {"metric": "R", "weight": 0.1},
+                            {"metric": "R", "weight": 0.9},
+                        ],
+                    }
+                ],
+            },
+            "guard metric 'R' is repeated",
+        ),
+    ],
+)
+def test_repeated_names_are_refused(
+    net: dict[str, object] | list[object], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        run_offline_evolutionary_petri_mutation_grammar(net)
+
+
+def _weights(guards: object) -> dict[str, float]:
+    assert isinstance(guards, list)
+    return {guard["metric"]: guard["weight"] for guard in guards}
