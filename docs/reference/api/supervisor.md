@@ -1294,6 +1294,15 @@ or safe actuation.
 Offline-only evolutionary search, grammar, policy DSL, topology mutation, and
 example builders used for non-actuating supervisor review workflows.
 
+These builders enumerate small changes of a parent; they do not run them.
+`run_offline_evolutionary_supervisor_search` scores each candidate with the
+replays and the trace of the parent less half the size of its mutation, and each
+generation starts from the parent again. An accepted candidate is a proposal for
+a replay of its own, not a result of one.
+
+The text of a rule in the policy DSL reads back as the same numbers, so a
+candidate differs from its source in the mutated value only.
+
 ::: scpn_phase_orchestrator.supervisor.evolutionary_examples
 
 ::: scpn_phase_orchestrator.supervisor.evolutionary_petri_grammar

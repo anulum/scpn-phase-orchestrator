@@ -321,6 +321,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `build_intergenerational_policy_inheritance_history` refuses a manifest that inherits a child the lineage does not
   hold. It carries the signatures over and does not verify them, because it has no key; the reference says so.
 
+### Fixed — 2026-12-23 — the text of a mutated policy keeps the other numbers
+
+- The policy text of a candidate rounded every number to 12 digits. A rule that the mutation did not touch could
+  change, for example from `R > 0.9999999999999` to `R > 1`, which no order parameter meets. Numbers are now written
+  so that they read back unchanged.
+- The reference of `run_offline_evolutionary_supervisor_search` says what the search does: no candidate is run, and
+  every generation starts from the parent policy.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

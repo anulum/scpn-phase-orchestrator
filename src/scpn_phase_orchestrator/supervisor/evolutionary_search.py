@@ -218,18 +218,24 @@ def run_offline_evolutionary_supervisor_search(
 
     Returns review-only candidates plus guards that block any live merge/hot patch.
 
+    No candidate is run. The replays and the trace are those of the parent, so
+    all candidates share one robustness and one replay record, and the fitness is
+    the mean replay reward less half the size of the mutation. Every generation
+    mutates the parent anew. The best candidate is therefore the accepted one
+    with the smallest mutation.
+
     Parameters
     ----------
     parent_policy : Mapping[str, object]
         The parent policy genome.
     audit_replays : Sequence[Mapping[str, object]]
-        Audit replay records used to score candidates.
+        Audit replay records of the parent policy.
     stl_spec : str
         An STL specification string used as a safety gate.
     trace : Mapping[str, Sequence[object]]
         Signal trace keyed by variable name, each a sequence of floats.
     generation_count : int
-        Number of search generations.
+        Number of passes over the parent policy; none builds on another.
     population_size : int
         Number of candidates per generation.
     mutation_step : float

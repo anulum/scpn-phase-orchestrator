@@ -632,8 +632,9 @@ def _require_finite_positive(value: float, label: str) -> None:
 
 
 def _format_float(value: float) -> str:
-    """Return a stable string rendering of a float."""
-    return f"{value:.12g}"
+    """Return a stable string rendering that reads back as the same float."""
+    short = f"{value:.12g}"
+    return short if float(short) == value else repr(float(value))
 
 
 def _stable_hash(payload: Mapping[str, object]) -> str:

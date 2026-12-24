@@ -16,6 +16,7 @@ import pytest
 
 from scpn_phase_orchestrator.supervisor.evolutionary_policy_dsl import (
     PolicyMutationCandidate,
+    PolicyRule,
     parse_policy_dsl,
     run_offline_evolutionary_policy_dsl_search,
 )
@@ -218,6 +219,35 @@ def test_search_rejects_invalid_search_parameters(
         _call(
             run_offline_evolutionary_policy_dsl_search, _sample_dsl(), **base
         )  # deliberately invalid kwargs
+
+
+def test_a_candidate_changes_only_the_value_its_plan_names() -> None:
+    source = (
+        "rule keep: if R > 0.9999999999999 then set K = 1e-05\n"
+        "rule tune: if R < 0.4 then set zeta = 0.2"
+    )
+    rules = {rule.name: rule for rule in parse_policy_dsl(source)}
+    report = run_offline_evolutionary_policy_dsl_search(
+        source, generation_count=3, population_size=8, mutation_step=0.1 / 3.0
+    )
+
+    assert parse_policy_dsl(report.source_policy_dsl) == tuple(rules.values())
+    for candidate in report.candidates:
+        plan = candidate.mutation_plan
+        for rule in parse_policy_dsl(candidate.candidate_policy_dsl):
+            before, after = _values(rules[rule.name]), _values(rule)
+            changed = {key for key in before if before[key] != after[key]}
+            if rule.name != plan.rule_name:
+                assert changed == set()
+                continue
+            key = (plan.component, plan.component_index)
+            assert changed == {key}
+            assert after[key] == plan.mutated_value
+
+
+def _values(rule: PolicyRule) -> dict[tuple[str, int], float]:
+    values = {("condition", i): c.threshold for i, c in enumerate(rule.conditions)}
+    return {**values, ("action", 0): rule.action.value}
 
 
 def test_search_blocks_candidate_pushing_threshold_outside_unit_interval() -> None:
