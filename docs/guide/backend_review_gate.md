@@ -139,9 +139,10 @@ Reviewed on 2026-12-22. Go, Julia and Mojo are each classified as `demote`: they
 [local order](../reference/data/chimera_real_runtime_benchmark_2026-10-07.json),
 [delay](../reference/data/delay_real_runtime_2026-10-20.json),
 [dimension](../reference/data/dimension_real_runtime_2026-10-23.json) and
-[embedding](../reference/data/embedding_real_runtime_2026-10-29.json) ran all five paths, and their native sources are
-the ones in this release. The other kernels have parity tests in the hosted jobs, but no stored comparison that is
-bound to today's sources.
+[embedding](../reference/data/embedding_real_runtime_2026-10-29.json) ran all five paths. Their Go, Julia and Rust
+kernels are the ones in this release. The Mojo programs were ported to Mojo 1.3 on 2026-12-23, after these runs; the
+hosted Mojo job compares the ported programs of these six kernels with the reference. The other kernels have parity
+tests in the hosted jobs, but no stored comparison that is bound to today's sources.
 
 **Benefit.** No comparison shows a lasting gain over Rust. Go and Julia are faster than Rust in a few small cases, such
 as delay with 16 oscillators, and slower in most. Mojo is slower than Rust and than Python in every stored comparison,
