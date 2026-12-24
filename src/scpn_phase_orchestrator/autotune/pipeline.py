@@ -25,6 +25,7 @@ from typing import TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.signal import detrend
 
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator.autotune.coupling_est import estimate_coupling
@@ -55,6 +56,8 @@ def identify_binding_spec(
 ) -> AutoTuneResult:
     """Full auto-tune pipeline: raw multichannel data → coupling parameters.
 
+    0. Offset and linear trend of each channel are removed, because the Hilbert
+       phase of a signal that does not oscillate about zero is not its phase
     1. Phase extraction (Hilbert) per channel → ω_i
     2. Coupling estimation (least squares) → K_ij
     3. K_c estimate from universal prior
@@ -87,7 +90,8 @@ def identify_binding_spec(
         raise ValueError(f"time_series needs >= 4 samples, got {n_t}")
     if not np.all(np.isfinite(data)):
         raise ValueError("time_series must contain only finite values")
-    if not np.any(np.abs(data - data.mean(axis=1, keepdims=True)) > 0.0):
+    data = _oscillating_part(data)
+    if not np.any(data):
         raise ValueError("time_series must contain non-zero temporal dynamics")
 
     if n_layers is None:
@@ -132,6 +136,18 @@ def identify_binding_spec(
         dominant_freqs=dominant_freqs,
         K_c_estimate=kc_result.K_c_estimate,
     )
+
+
+def _oscillating_part(data: FloatArray) -> FloatArray:
+    """Return the channels without offset and trend; one that has no more is zero."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        rest: FloatArray = np.asarray(detrend(data, axis=1), dtype=np.float64)
+    if not np.all(np.isfinite(rest)):
+        raise ValueError("time_series is too large to remove its trend")
+    size = np.abs(data).max(axis=1)
+    rounding = 4.0 * np.finfo(np.float64).eps * data.shape[1] * size
+    rest[np.abs(rest).max(axis=1) <= rounding] = 0.0
+    return rest
 
 
 def _real_time_series(time_series: object) -> FloatArray:

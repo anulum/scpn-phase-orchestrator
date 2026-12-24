@@ -39,6 +39,23 @@ def _multi_sine(freqs: list[float], fs: float, duration: float) -> np.ndarray:
     return np.array([np.sin(2 * np.pi * f * t) for f in freqs])
 
 
+def _network_signals(coupling: np.ndarray, fs: float, samples: int) -> np.ndarray:
+    """Return the cosines of a noisy Kuramoto network with the given coupling."""
+    rng = np.random.default_rng(69)
+    omegas = 2.0 * np.pi * np.array([1.0, 1.3, 1.7])
+    phases = rng.uniform(0.0, 2.0 * np.pi, 3)
+    steps = 5
+    dt = 1.0 / fs / steps
+    recorded = np.empty((3, samples))
+    for sample in range(samples):
+        recorded[:, sample] = np.cos(phases)
+        for _ in range(steps):
+            pull = np.sum(coupling * np.sin(phases - phases[:, None]), axis=1)
+            phases = phases + dt * (omegas + pull)
+            phases += 0.3 * np.sqrt(dt) * rng.normal(size=3)
+    return recorded
+
+
 class TestAutoTunePipeline:
     def test_returns_result(self) -> None:
         data = _multi_sine([5.0, 10.0, 20.0], fs=200.0, duration=1.0)
@@ -125,9 +142,33 @@ class TestAutoTunePipeline:
         with pytest.raises(ValueError, match="fs"):
             _call(identify_binding_spec, data, fs=fs)
 
-    def test_rejects_no_temporal_dynamics(self) -> None:
+    @pytest.mark.parametrize(
+        "channel", [np.ones(32), 300.0 + 0.1 * np.arange(32), np.zeros(32)]
+    )
+    def test_rejects_no_temporal_dynamics(self, channel: np.ndarray) -> None:
+        """A constant, a drift and silence hold no oscillation."""
         with pytest.raises(ValueError, match="non-zero temporal dynamics"):
-            identify_binding_spec(np.ones((2, 32)), fs=200.0)
+            identify_binding_spec(np.array([channel, channel]), fs=200.0)
+
+    def test_rejects_values_whose_trend_is_not_finite(self) -> None:
+        data = np.array([[1.7e308, -1.7e308] * 16])
+        with pytest.raises(ValueError, match="too large"):
+            identify_binding_spec(data, fs=200.0)
+
+    @pytest.mark.parametrize("disturbance", ["none", "offset", "drift"])
+    def test_coupling_of_a_known_network_is_found(self, disturbance: str) -> None:
+        """A sensor's offset and drift must not decide the coupling."""
+        coupling = np.array([[0.0, 0.8, 0.0], [0.3, 0.0, 0.6], [0.0, 0.9, 0.0]])
+        signals = _network_signals(coupling, fs=50.0, samples=3000)
+        if disturbance == "offset":
+            signals += np.array([[300.0], [-5.0], [1.0]])
+        elif disturbance == "drift":
+            signals += np.array([[0.002], [-0.01], [0.03]]) * np.arange(3000)
+        found = identify_binding_spec(signals, fs=50.0).knm
+        beside = ~np.eye(3, dtype=bool)
+        error = np.sqrt(np.mean((found - coupling)[beside] ** 2))
+        assert error < 0.2
+        assert np.sqrt(np.mean(coupling[beside] ** 2)) > 0.5
 
 
 class TestAutoTunePipelineWiring:

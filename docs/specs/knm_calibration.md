@@ -252,12 +252,13 @@ from scpn_phase_orchestrator.autotune import (
 )
 
 fs = 256.0
-channels = [extract_phases(signal, fs=fs) for signal in raw_signals]
+centred = raw_signals - raw_signals.mean(axis=1, keepdims=True)
+channels = [extract_phases(signal, fs=fs) for signal in centred]
 frequencies = identify_frequencies(raw_signals, fs=fs)
 omegas = 2 * np.pi * np.array([c.dominant_freq for c in channels])
 K_est = estimate_coupling(np.array([c.phases for c in channels]), omegas, dt=1.0 / fs)
 
-# or in one call
+# or in one call, which also removes a linear trend
 result = identify_binding_spec(raw_signals, fs=fs)
 ```
 

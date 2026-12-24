@@ -16,9 +16,11 @@ or server.
 
 ## Processing model
 
-`identify_binding_spec` chains: phase extraction → frequency identification by
-exact Dynamic Mode Decomposition → least-squares coupling estimation → critical-
-coupling prior. `PhaseSINDy` performs sparse symbolic regression over a
+`identify_binding_spec` chains: removal of the offset and linear trend of each
+channel → phase extraction, with the dominant frequency of each channel →
+least-squares coupling estimation → critical-coupling prior. Frequency
+identification by exact Dynamic Mode Decomposition is a function of its own,
+`identify_frequencies`. `PhaseSINDy` performs sparse symbolic regression over a
 trigonometric library. RL-style policy search, learner generators
 (PPO/SAC/hybrid), knob attribution, and a candidate-safety certificate round out
 the lane.

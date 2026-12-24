@@ -539,6 +539,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `StrangeLoopSupervisor` could return 2π for a phase just below zero, which the range `[0, 2π)` excludes. They
   return 0 there now.
 
+### Fixed — 2026-12-24 — coupling estimated from signals with an offset or a drift
+
+- `identify_binding_spec` removes the offset and the linear trend of each channel before it extracts phases. The Hilbert
+  phase of a signal that does not oscillate about zero is not its phase: on a network of known coupling an offset of
+  five amplitudes raised the error of the estimate from 0.11 to 1.12, twice the size of the coupling itself, and a
+  drift moved every dominant frequency to the lowest bin. A channel set that holds only offsets and drifts is refused.
+- The calibration page removes the mean in its step-by-step example, and the subsystem page no longer says that the
+  pipeline runs a Dynamic Mode Decomposition.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
