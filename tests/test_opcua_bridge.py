@@ -522,7 +522,10 @@ async def test_read_live_rejects_negative_interval(open_server: Endpoint) -> Non
 
 
 async def test_read_live_accepts_a_client_of_another_library() -> None:
-    """The documented protocol is ``get_node`` with text and ``read_value``."""
+    """The documented protocol is ``get_node`` with text and ``read_value``.
+
+    Without a pause between the samples the clock of the machine has no part.
+    """
 
     class Node:
         """A reading of a client that keeps its nodes by text."""
@@ -541,7 +544,9 @@ async def test_read_live_accepts_a_client_of_another_library() -> None:
             """Return the node with the configured text."""
             return {"ns=2;i=4": Node(1.0), "ns=2;i=5": Node(2.0)}[node_id]
 
-    samples = await _bridge().read_live(OtherClient(), samples_per_tag=2)
+    samples = await _bridge().read_live(
+        OtherClient(), samples_per_tag=2, interval_s=0.0
+    )
     assert samples == {"temp": [1.0, 1.0], "flow": [2.0, 2.0]}
 
 
