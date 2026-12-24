@@ -108,7 +108,11 @@ def network_graph_json(
     """Generate D3 force-directed graph JSON from coupling matrix.
 
     Returns JSON with {nodes: [...], links: [...]} for D3.js consumption.
-    Edges below threshold are omitted.
+    A pair whose two weights agree to the four decimals shown has one link
+    from the lower to the higher index. Any other pair has one link per
+    direction, marked ``"directed": true``. ``K_ij`` scales the influence of
+    ``j`` on ``i``, so its link runs from ``j`` to ``i``. Weights whose
+    magnitude does not exceed the threshold are omitted.
 
     Parameters
     ----------
@@ -119,7 +123,7 @@ def network_graph_json(
     R_values : list[float] | None
         Order-parameter values.
     threshold : float
-        Decision threshold.
+        Largest magnitude of a weight that is not shown.
 
     Returns
     -------
@@ -152,18 +156,24 @@ def network_graph_json(
             }
         )
 
-    links = []
+    links: list[dict[str, int | float | bool]] = []
     for i in range(n):
         for j in range(i + 1, n):
-            w = float(knm[i, j])
-            if abs(w) > threshold:
-                links.append(
-                    {
-                        "source": i,
-                        "target": j,
-                        "weight": round(w, 4),
-                    }
-                )
+            onto_i, onto_j = float(knm[i, j]), float(knm[j, i])
+            if round(onto_i, 4) == round(onto_j, 4):
+                if max(abs(onto_i), abs(onto_j)) > threshold:
+                    links.append({"source": i, "target": j, "weight": round(onto_i, 4)})
+                continue
+            for source, target, weight in ((j, i, onto_i), (i, j, onto_j)):
+                if abs(weight) > threshold:
+                    links.append(
+                        {
+                            "source": source,
+                            "target": target,
+                            "weight": round(weight, 4),
+                            "directed": True,
+                        }
+                    )
 
     return json.dumps({"nodes": nodes, "links": links}, indent=2)
 

@@ -15,6 +15,7 @@ from typing import TypeVar, get_type_hints
 import numpy as np
 import pytest
 
+from scpn_phase_orchestrator.upde.engine import UPDEEngine
 from scpn_phase_orchestrator.visualization.network import (
     coupling_heatmap_json,
     network_graph_json,
@@ -88,6 +89,66 @@ class TestNetworkGraph:
         np.fill_diagonal(knm, 0.0)
         with pytest.raises(ValueError, match="layer_names must be non-empty strings"):
             network_graph_json(knm, layer_names=["A", "   "])
+
+    @pytest.mark.parametrize(
+        ("onto_first", "onto_second", "links"),
+        [
+            pytest.param(
+                0.0,
+                0.7,
+                [{"source": 0, "target": 1, "weight": 0.7, "directed": True}],
+                id="only the first acts",
+            ),
+            pytest.param(
+                0.7,
+                0.0,
+                [{"source": 1, "target": 0, "weight": 0.7, "directed": True}],
+                id="only the second acts",
+            ),
+            pytest.param(
+                0.2,
+                -0.9,
+                [
+                    {"source": 1, "target": 0, "weight": 0.2, "directed": True},
+                    {"source": 0, "target": 1, "weight": -0.9, "directed": True},
+                ],
+                id="two weights",
+            ),
+            pytest.param(
+                0.5,
+                0.5 + 1e-9,
+                [{"source": 0, "target": 1, "weight": 0.5}],
+                id="equal as shown",
+            ),
+            pytest.param(
+                0.01,
+                0.010000001,
+                [{"source": 0, "target": 1, "weight": 0.01}],
+                id="one side above the threshold",
+            ),
+        ],
+    )
+    def test_links_show_who_acts_on_whom(
+        self,
+        onto_first: float,
+        onto_second: float,
+        links: list[dict[str, int | float | bool]],
+    ) -> None:
+        """``K_ij`` scales the influence of ``j`` on ``i``; neither side is lost."""
+        knm = np.array([[0.0, onto_first], [onto_second, 0.0]])
+        assert json.loads(network_graph_json(knm))["links"] == links
+
+    def test_link_direction_agrees_with_the_solver(self) -> None:
+        """The target of a one-way link is the oscillator that the solver moves."""
+        knm = np.array([[0.0, 0.0, 0.8], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
+        (link,) = json.loads(network_graph_json(knm))["links"]
+        before = np.array([0.0, 0.0, 1.0])
+        after = UPDEEngine(3, dt=0.01).step(
+            before, np.zeros(3), knm, 0.0, 0.0, np.zeros((3, 3))
+        )
+        moved = np.flatnonzero(np.abs(after - before) > 1e-9)
+        assert moved.tolist() == [link["target"]]
+        assert link["source"] == 2
 
     def test_empty_coupling_matrix_has_no_nodes_or_links(self) -> None:
         data = json.loads(network_graph_json(np.empty((0, 0))))
@@ -375,8 +436,6 @@ class TestVisualizationPipelineWiring:
 
     def test_engine_state_to_visualization(self) -> None:
         """Engine phases + K_nm → network_graph_json + phase_wheel_json."""
-        from scpn_phase_orchestrator.upde.engine import UPDEEngine
-
         n = 4
         eng = UPDEEngine(n, dt=0.01)
         rng = np.random.default_rng(0)

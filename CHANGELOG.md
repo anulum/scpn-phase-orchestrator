@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-23 — the coupling graph shows both directions
+
+- `network_graph_json` read only the upper triangle of the coupling matrix, so an influence of a lower-numbered
+  oscillator on a higher-numbered one was missing from the graph. Both weights of a pair are now read. Two equal weights
+  give the same single link as before. Different weights give one link per direction with `"directed": true`; the link
+  runs from the oscillator that acts to the one that is moved.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

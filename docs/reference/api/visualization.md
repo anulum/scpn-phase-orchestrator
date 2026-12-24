@@ -155,21 +155,28 @@ Output contract:
 - the JSON object has `nodes` and `links`,
 - every node has `id`, `name`, and `R`,
 - every link has `source`, `target`, and `weight`,
+- a link of a pair with two different weights also has `directed`, which is
+  `true`,
 - default names are `L0`, `L1`, and so on,
 - default `R` values are zero,
 - values are rounded for stable presentation.
 
 ### Graph edge rule
 
-`network_graph_json` iterates over upper-triangular matrix pairs.
-For each pair `(i, j)` with `j > i`, it reads `knm[i, j]`.
-A link is emitted only when `abs(knm[i, j]) > threshold`.
+`network_graph_json` reads both weights of every pair `(i, j)` with `j > i`.
+
+- If `knm[i, j]` and `knm[j, i]` agree to the four decimals shown, the pair has
+  one link from `i` to `j`.
+- Otherwise each weight has its own link with `"directed": true`. `knm[i, j]`
+  scales the influence of `j` on `i`, so its link runs from `j` to `i`.
+
+A link is emitted only when the magnitude of its weight exceeds `threshold`.
 The threshold is exclusive.
 A weight exactly equal to the threshold is omitted.
 
-This graph is a compact undirected presentation view over the upper triangle.
-It is not a full directed coupling audit.
-Use domain-specific coupling reports when every directed edge must be preserved.
+The graph shows rounded weights and leaves out the diagonal and everything up to
+the threshold. Use `coupling_heatmap_json` or the coupling reports when every
+entry matters.
 
 ### Graph example
 
@@ -199,6 +206,10 @@ data = json.loads(
 
 assert len(data["nodes"]) == 3
 assert len(data["links"]) == 2
+
+knm[0, 2] = 0.3  # S acts on P, and P does not act on S
+one_way = json.loads(network_graph_json(knm))["links"]
+assert {"source": 2, "target": 0, "weight": 0.3, "directed": True} in one_way
 ```
 
 ## coupling_heatmap_json
