@@ -36,6 +36,7 @@ import importlib.util
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from numbers import Real
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -68,6 +69,7 @@ _VALID_SECURITY_POLICIES = frozenset(
     {"None", "Basic256Sha256", "Aes128Sha256RsaOaep", "Aes256Sha256RsaPss"}
 )
 _VALID_SECURITY_MODES = frozenset({"None", "Sign", "SignAndEncrypt"})
+_PEM = b"-----BEGIN "
 
 
 def _finite_real(value: object, *, field_name: str) -> float:
@@ -100,6 +102,39 @@ def _is_asyncua_client(client: object) -> bool:
     from asyncua import Client as AsyncuaClient
 
     return isinstance(client, AsyncuaClient)
+
+
+async def _secure(client: Client, config: OpcUaBridgeConfig) -> None:
+    """Give ``client`` the certificates, policy and mode of ``config``."""
+    from asyncua import ua
+    from asyncua.crypto import security_policies, uacrypto
+    from cryptography import x509
+
+    def located(path: str | None) -> tuple[str, str]:
+        """Return a file and its format, which the name need not tell."""
+        file = Path(str(path))
+        return str(file), "pem" if _PEM in file.read_bytes() else "der"
+
+    certificate = located(config.client_certificate)
+    own = await uacrypto.load_certificate(*certificate)
+    # Servers compare the application URI of a client with its certificate.
+    names = [
+        name.value
+        for extension in own.extensions
+        if isinstance(extension.value, x509.SubjectAlternativeName)
+        for name in extension.value
+        if isinstance(name, x509.UniformResourceIdentifier)
+    ]
+    if not names:
+        raise ValueError("client_certificate names no application URI")
+    client.application_uri = names[0]
+    await client.set_security(
+        getattr(security_policies, f"SecurityPolicy{config.security_policy}"),
+        certificate=uacrypto.CertProperties(*certificate),
+        private_key=uacrypto.CertProperties(*located(config.client_private_key)),
+        server_certificate=uacrypto.CertProperties(*located(config.server_certificate)),
+        mode=ua.MessageSecurityMode[config.security_mode],
+    )
 
 
 @dataclass(frozen=True)
@@ -180,11 +215,19 @@ class OpcUaBridgeConfig:
     tags : tuple[OpcUaTag, ...]
         The tags to read; node identifiers and oscillator names must be unique.
     security_policy : str
-        OPC-UA security policy (default ``"None"``).
+        OPC-UA security policy (default ``"None"``: neither signed nor encrypted).
     security_mode : str
-        Message security mode (default ``"None"``).
+        Message security mode (default ``"None"``). Policy and mode are either
+        both ``"None"`` or both set.
     request_timeout_s : float
         Per-request timeout in seconds for the live client.
+    client_certificate, client_private_key : str or None
+        Files, PEM or DER, with the certificate of this client and its key
+        without a password. The certificate names the application URI. A
+        security policy needs both.
+    server_certificate : str or None
+        File with the certificate of the server. A security policy needs it,
+        because a certificate taken from the open connection proves nothing.
     """
 
     endpoint_url: str
@@ -192,6 +235,9 @@ class OpcUaBridgeConfig:
     security_policy: str = "None"
     security_mode: str = "None"
     request_timeout_s: float = 4.0
+    client_certificate: str | None = None
+    client_private_key: str | None = None
+    server_certificate: str | None = None
 
     def __post_init__(self) -> None:
         require_non_empty_str(self.endpoint_url, field="endpoint_url")
@@ -199,6 +245,17 @@ class OpcUaBridgeConfig:
             raise ValueError("endpoint_url must use the opc.tcp:// scheme")
         if not self.tags:
             raise ValueError("at least one tag must be declared")
+        self._require_security_settings()
+        _positive_real(self.request_timeout_s, field_name="request_timeout_s")
+        node_ids = [tag.node_id for tag in self.tags]
+        if len(set(node_ids)) != len(node_ids):
+            raise ValueError("tag node_ids must be unique")
+        names = [tag.name for tag in self.tags]
+        if len(set(names)) != len(names):
+            raise ValueError("tag names must be unique")
+
+    def _require_security_settings(self) -> None:
+        """Refuse a policy without the mode and the files it needs, and the reverse."""
         if self.security_policy not in _VALID_SECURITY_POLICIES:
             raise ValueError(
                 f"security_policy must be one of {sorted(_VALID_SECURITY_POLICIES)}"
@@ -207,13 +264,18 @@ class OpcUaBridgeConfig:
             raise ValueError(
                 f"security_mode must be one of {sorted(_VALID_SECURITY_MODES)}"
             )
-        _positive_real(self.request_timeout_s, field_name="request_timeout_s")
-        node_ids = [tag.node_id for tag in self.tags]
-        if len(set(node_ids)) != len(node_ids):
-            raise ValueError("tag node_ids must be unique")
-        names = [tag.name for tag in self.tags]
-        if len(set(names)) != len(names):
-            raise ValueError("tag names must be unique")
+        if (self.security_policy == "None") != (self.security_mode == "None"):
+            raise ValueError("security_policy and security_mode must be set together")
+        for name in ("client_certificate", "client_private_key", "server_certificate"):
+            if self.secured:
+                require_non_empty_str(getattr(self, name), field=name)
+            elif getattr(self, name) is not None:
+                raise ValueError(f"{name} has no use without a security_policy")
+
+    @property
+    def secured(self) -> bool:
+        """Return whether messages are signed, and encrypted if the mode says so."""
+        return self.security_policy != "None"
 
     def to_audit_record(self) -> dict[str, object]:
         """Return a JSON-safe audit mapping of the configuration.
@@ -228,6 +290,8 @@ class OpcUaBridgeConfig:
             "tags": [tag.to_audit_record() for tag in self.tags],
             "security_policy": self.security_policy,
             "security_mode": self.security_mode,
+            "client_certificate": self.client_certificate,
+            "server_certificate": self.server_certificate,
             "request_timeout_s": self.request_timeout_s,
         }
 
@@ -371,8 +435,42 @@ class OpcUaPhaseBridge:
         Raises
         ------
         RuntimeError
-            If the optional ``asyncua`` dependency is not installed.
+            If the optional ``asyncua`` dependency is not installed, or if the
+            configuration has a security policy. Reading the certificates needs
+            the event loop, so :meth:`prepare_client` makes a secured client.
         """
+        if self.config.secured:
+            raise RuntimeError("await prepare_client() to connect with security")
+        return self._open_client()
+
+    async def prepare_client(self) -> Client:
+        """Create a (not yet connected) client with the configured security.
+
+        Returns
+        -------
+        asyncua.Client
+            A client that connects with exactly the configured security policy
+            and mode, and only to the server with the configured certificate.
+
+        Raises
+        ------
+        RuntimeError
+            If the optional ``asyncua`` dependency is not installed.
+        OSError
+            If a certificate or key file cannot be read.
+        ValueError
+            If a file holds no certificate or key, or if the client certificate
+            names no application URI.
+        TypeError
+            If the key needs a password.
+        """
+        client = self._open_client()
+        if self.config.secured:
+            await _secure(client, self.config)
+        return client
+
+    def _open_client(self) -> Client:
+        """Return a client without security for the endpoint."""
         if not HAS_ASYNCUA:
             raise RuntimeError(
                 "asyncua is not installed; install the 'opcua' extra to read live"
@@ -477,9 +575,13 @@ class OpcUaPhaseBridge:
         Raises
         ------
         RuntimeError
-            If the optional ``asyncua`` dependency is not installed.
+            If the optional ``asyncua`` dependency is not installed, or with the
+            library's own subclass if the server refuses a request.
+        OSError
+            If the server cannot be reached. A server without the key of the
+            configured certificate does not answer: ``TimeoutError``.
         """
-        client = self.connect()
+        client = await self.prepare_client()
         async with client:
             return await self.read_live(
                 client,

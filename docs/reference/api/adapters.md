@@ -298,6 +298,21 @@ the tag's declared waveform extractor (`hilbert`/`physical`, `wavelet`, or
 `samples_per_tag` values per tag, and disconnects; `read_live` reads from an
 already-connected client. The bridge never writes to the server.
 
+Without a security policy the connection is neither signed nor encrypted. A
+secured connection names the policy, the mode and three files, and the bridge
+connects with exactly these or not at all:
+
+| Setting | Values |
+|---|---|
+| `security_policy` | `Basic256Sha256`, `Aes128Sha256RsaOaep`, `Aes256Sha256RsaPss` |
+| `security_mode` | `Sign`, `SignAndEncrypt` |
+| `client_certificate`, `client_private_key` | certificate with the application URI, and its key without a password |
+| `server_certificate` | certificate of the expected server |
+
+`collect_live` applies them. For a connection you keep open, use
+`client = await bridge.prepare_client()`; the synchronous `connect()` refuses a
+secured configuration.
+
 ```python
 from scpn_phase_orchestrator.adapters import OpcUaTag, OpcUaPhaseBridge
 

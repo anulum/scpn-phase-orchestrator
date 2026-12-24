@@ -475,6 +475,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `MqttTag` refuses wildcards, shared subscriptions and names no broker can carry. Such a tag never received a sample.
 - The example in the adapter reference asked for 12.8 s of samples within the time limit of 10 s.
 
+### Security — 2026-12-23 — the OPC UA bridge connected without the configured security
+
+- `OpcUaPhaseBridge` checked `security_policy` and `security_mode` and wrote them into its audit record, but opened
+  every connection without signature and encryption. It now connects with exactly the configured policy and mode, and
+  only to the server whose certificate is configured. All earlier releases with the bridge are affected.
+- `OpcUaBridgeConfig` has the new fields `client_certificate`, `client_private_key` and `server_certificate`, and
+  `OpcUaPhaseBridge.prepare_client` makes a client for a secured connection that you keep open.
+- Upgrade note: a configuration with a security policy needs all three files, and `connect()` refuses it. Policy and
+  mode must be set together. Without a policy nothing changes, except two new fields in the audit record.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
