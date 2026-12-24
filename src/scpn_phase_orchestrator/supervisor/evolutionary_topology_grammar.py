@@ -381,7 +381,7 @@ def run_offline_evolutionary_topology_mutation_search(
                 if not blocked_reasons:
                     next_edges[axis.nodes] = candidate_weight
 
-            else:
+            else:  # pragma: no cover - the axes hold the four operations above
                 raise ValueError(f"unsupported mutation operation: {axis.operation}")
 
             mutation_delta = (
@@ -753,7 +753,7 @@ def _coerce_json_safe(value: Any) -> Any:
     """Return ``value`` as a JSON-safe value, else raise."""
     if isinstance(value, Mapping):
         return {str(key): _coerce_json_safe(value[key]) for key in sorted(value)}
-    if isinstance(value, tuple):
+    if isinstance(value, tuple):  # pragma: no cover - audit records hold lists
         return [_coerce_json_safe(item) for item in value]
     if isinstance(value, list):
         return [_coerce_json_safe(item) for item in value]

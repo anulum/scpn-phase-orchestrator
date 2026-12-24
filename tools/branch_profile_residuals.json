@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "thresholds_sha256": "8de6ad4f9cb851f6039ad94e44f39e34a55276a1095cc36c69ea9963769ebe14",
+  "thresholds_sha256": "2c844341d0668e5ecdd6382368d4baad8829b6aed25ca364c40576772f4d8e6c",
   "files": {
     "src/scpn_phase_orchestrator/coupling/ei_balance.py": {
       "source_sha256": "257d9f9b8a3f69c3761a92cb5b161fd5792fbd1627d65125999603f12f3d2893",
@@ -80,39 +80,39 @@
       }
     },
     "src/scpn_phase_orchestrator/upde/sparse_engine.py": {
-      "source_sha256": "c6aa5665e7d0062ca16b4f9ba2d3148297d5baed61111a797bcc852810a99775",
+      "source_sha256": "621e914e87053d4ae5225fd827d30f986a08ed312f91f98346cfbe16521c3f5a",
       "lines": [
-        184,
         185,
-        425,
+        186,
         426,
-        434,
-        440
+        427,
+        435,
+        441
       ],
       "branches": [
         [
-          424,
-          425
+          425,
+          426
         ],
         [
-          430,
-          434
+          431,
+          435
         ],
         [
-          439,
-          440
+          440,
+          441
         ]
       ],
       "line_hashes": {
-        "184": "080c9529c93d687e47a30c60ba196ff829d22a4d7bcc81e9cfb919999b02d8f5",
-        "185": "0eec50c965441e0e15d7f27d793d1e8468ccc93731b98bb41a9a0c6605108c5e",
-        "424": "2bbbcb402d28d4d99a77b5f87a889ef19789cd1aaad4bf3d0c1c85aa00e8e74c",
-        "425": "0ba3ab10173804a8a7d0a090fe3197fdfe7a61032e5c7337c91b85768e8b04f9",
-        "426": "d04a34bf9fe0870ea5385797579ca21472334c8e14ba3773c1cc9bc47d83cd92",
-        "430": "1e8a2397b379766dd6d8c330d48aa12d6749e2e12f7f19ade7ea74edc711909f",
-        "434": "d04a34bf9fe0870ea5385797579ca21472334c8e14ba3773c1cc9bc47d83cd92",
-        "439": "6385254ef12f599a2953e6a971f893816426fe32611f6719827c24be83d14df3",
-        "440": "beec91ee571b393c588a1a88ac9b07f7a0c25d6e361ee43c60d7b25673036798"
+        "185": "080c9529c93d687e47a30c60ba196ff829d22a4d7bcc81e9cfb919999b02d8f5",
+        "186": "0eec50c965441e0e15d7f27d793d1e8468ccc93731b98bb41a9a0c6605108c5e",
+        "425": "2bbbcb402d28d4d99a77b5f87a889ef19789cd1aaad4bf3d0c1c85aa00e8e74c",
+        "426": "0ba3ab10173804a8a7d0a090fe3197fdfe7a61032e5c7337c91b85768e8b04f9",
+        "427": "d04a34bf9fe0870ea5385797579ca21472334c8e14ba3773c1cc9bc47d83cd92",
+        "431": "1e8a2397b379766dd6d8c330d48aa12d6749e2e12f7f19ade7ea74edc711909f",
+        "435": "d04a34bf9fe0870ea5385797579ca21472334c8e14ba3773c1cc9bc47d83cd92",
+        "440": "6385254ef12f599a2953e6a971f893816426fe32611f6719827c24be83d14df3",
+        "441": "beec91ee571b393c588a1a88ac9b07f7a0c25d6e361ee43c60d7b25673036798"
       }
     }
   }

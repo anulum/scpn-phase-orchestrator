@@ -465,3 +465,14 @@ def test_rust_output_outside_phase_domain_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="Rust output phases"):
         engine.step(phases, omegas, knm, 0.0, 0.0, alpha)
+
+
+@pytest.mark.parametrize("code", [*np.typecodes["AllInteger"], *"efdg", "m8[s]"])
+def test_every_integer_and_floating_dtype_has_a_finiteness_check(code: str) -> None:
+    """The check of the kernel output rests on this: ``isfinite`` refuses none."""
+    values = np.zeros(2, dtype=code)
+
+    assert np.issubdtype(values.dtype, np.integer) or np.issubdtype(
+        values.dtype, np.floating
+    )
+    assert np.all(np.isfinite(values))

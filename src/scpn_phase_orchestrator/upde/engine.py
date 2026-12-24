@@ -713,7 +713,7 @@ class UPDEEngine:
         try:
             if not np.all(np.isfinite(output)):
                 raise ValueError("Rust output contains NaN/Inf")
-        except TypeError as exc:
+        except TypeError as exc:  # pragma: no cover - isfinite takes these dtypes
             raise ValueError("Rust output must be finite") from exc
         if np.any(output < 0.0) or np.any(output >= TWO_PI):
             raise ValueError("Rust output phases must be in [0, 2*pi)")

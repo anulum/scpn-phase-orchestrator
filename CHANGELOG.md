@@ -636,6 +636,14 @@ guarantee.
   1.6.0 are affected when `SPO_LLM_API_KEY` or `api_key` is set.
 - The representation of the provider no longer shows the key.
 
+### Fixed — 2026-12-24 — the branch profile guard in the hosted run
+
+- The guard refused every profile: the coverage floors had gained new modules, and one import had moved the reviewed
+  guards of `upde/sparse_engine.py` down by a line. The pins name the present files; the reviewed guards and all floors
+  are the same. A test now compares the pins in the first test jobs.
+- Tests cover the refusals of the schedule kernel and a reader that waits for the backend status of the engine. Three
+  branches that cannot be reached are marked with the reason, and tests prove it.
+
 ### Fixed — 2026-12-24 — a Poincaré section of an empty trajectory
 
 - `poincare_section` and `return_times` did not end for a trajectory without samples when the Rust kernel was used, and

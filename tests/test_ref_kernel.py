@@ -174,3 +174,29 @@ def test_reference_kernel_rejects_invalid_configuration(
             1e-8,
             1e-6,
         )
+
+
+@pytest.mark.parametrize(
+    ("omega_schedule", "method", "match"),
+    [
+        (np.zeros(2), "euler", "two-dimensional"),
+        (np.zeros((1, 2)), "bogus", "unknown method 'bogus'"),
+    ],
+)
+def test_schedule_kernel_rejects_invalid_configuration(
+    omega_schedule: FloatArray, method: str, match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        _ref_kernel.upde_run_omega_schedule_python(
+            np.zeros(2),
+            omega_schedule,
+            np.zeros((2, 2)),
+            np.zeros((2, 2)),
+            0.0,
+            0.0,
+            0.01,
+            method,
+            1,
+            1e-8,
+            1e-6,
+        )

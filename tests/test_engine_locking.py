@@ -8,6 +8,9 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
 import threading
 
 import numpy as np
@@ -155,3 +158,51 @@ class TestStuartLandauEngineLocking:
 # multi-client gRPC / WebSocket deployments that share an engine. The
 # tests above exercise both Python-path scratch arrays and the RLock
 # re-entry from run() so regressions surface immediately.
+
+
+_WAITING_READER = """
+import json, linecache, sys, threading, time
+from scpn_phase_orchestrator.upde import _run, engine
+
+seen = {}
+
+def read():
+    seen["active"] = engine.ACTIVE_BACKEND
+
+def waits(thread):
+    frame = sys._current_frames().get(thread.ident)
+    if frame is None:
+        return False
+    line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
+    return line.strip() == "with _BACKEND_STATE_LOCK:"
+
+assert "ACTIVE_BACKEND" not in vars(engine)
+with engine._BACKEND_STATE_LOCK:
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    limit = time.monotonic() + 60
+    while not waits(reader):
+        assert time.monotonic() < limit and not seen
+        time.sleep(0.001)
+    engine.ACTIVE_BACKEND, engine.AVAILABLE_BACKENDS = "python", ["python"]
+reader.join(timeout=60)
+assert not reader.is_alive()
+print(json.dumps({"seen": seen, "resolved": "ACTIVE_BACKEND" in vars(_run)}))
+"""
+
+
+def test_a_reader_that_waited_takes_the_status_of_the_first_reader() -> None:
+    """The first reader holds the lock; the second one must not resolve again."""
+    result = subprocess.run(
+        [sys.executable, "-c", _WAITING_READER],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == {
+        "seen": {"active": "python"},
+        "resolved": False,
+    }

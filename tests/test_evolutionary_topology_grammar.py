@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
+import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.supervisor.evolutionary_topology_grammar import (
@@ -187,3 +188,45 @@ def test_a_bridge_names_the_community_of_each_of_its_nodes() -> None:
         plan = candidate.plan
         nodes = (community[plan.node_a], community[plan.node_b])
         assert plan.source_communities == nodes
+
+
+def _tuples(value: object) -> list[object]:
+    """Return every tuple inside a nested record."""
+    if isinstance(value, tuple):
+        return [value]
+    children = value.values() if isinstance(value, dict) else value
+    if not isinstance(children, Iterable) or isinstance(children, str):
+        return []
+    return [found for child in children for found in _tuples(child)]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_report_holds_four_operations_and_no_tuple(seed: int) -> None:
+    """Two branches rest on this: no other operation, no tuple before the hash."""
+    source = np.random.default_rng(seed)
+    nodes = [
+        {"node_id": node, "community": ("alpha", "beta", None)[source.integers(3)]}
+        for node in range(6)
+    ]
+    edges = [
+        {"nodes": [left, right], "weight": float(source.random())}
+        for left in range(6)
+        for right in range(left + 1, 6)
+        if source.random() < 0.5
+    ]
+
+    report = run_offline_evolutionary_topology_mutation_search(
+        nodes, edges, generation_count=3, population_size=16, mutation_step=0.05
+    )
+
+    record = report.to_audit_record()
+    operations = {candidate.plan.operation for candidate in report.candidates}
+    assert "edge_reweight" in operations
+    assert operations <= {
+        "edge_add",
+        "edge_remove",
+        "edge_reweight",
+        "community_bridge",
+    }
+    assert _tuples(record) == []
+    assert _tuples({"outer": [{"inner": (1, 2)}]}) == [(1, 2)]
