@@ -547,10 +547,13 @@ then calls `connect()` again and the agents keep their state.
 co-simulation slave so a simulation master (Dymola, OpenModelica, FMPy) can drive
 the SPO controller as a block: set the measured state and set point, call
 `do_step`, read back the proposed control. The slave, the `modelDescription.xml`
-generator and the `.fmu` packager are pure NumPy and produce a conformant FMI 3.0
-model interface; loading the package inside a third-party FMI tool additionally
-needs the C-ABI binary shim, which is an optional, separately-installed build
-step (e.g. the `unifmu` toolchain) outside this module. The reverse import
+generator and the `.fmu` packager are pure NumPy, and the description follows the
+FMI 3.0 schema. The archive has no C-ABI binary: a third-party FMI tool can read
+its interface, but to run it needs a runtime (made for example with `unifmu`)
+that rebuilds the controller from `resources/model.json`. That file has the three
+matrices, the dictionary and the whole controller configuration, with `null` for
+a missing bound. A predictor with other observables than a `KoopmanDictionary` is
+refused. The reverse import
 direction is `cosimulate`, a co-simulation master that drives the controller
 slave against a plant supplied as a step callable — an external plant FMU plugs
 in by wrapping its FMI runtime (e.g. `fmpy`) as that callable.

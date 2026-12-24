@@ -17,11 +17,10 @@ point, calls ``do_step``, and reads back the proposed control.
 
 The slave, the ``modelDescription.xml`` generator and the ``.fmu`` packager are
 pure NumPy and fully exercised in-process by driving the slave the way a master
-would. They emit a conformant FMI 3.0 model interface; a C-ABI binary shim is
+would. The model description follows the FMI 3.0 schema. A C-ABI binary shim is
 not shipped, so loading the package inside a third-party FMI tool needs a
-Python-backed FMI runtime that reconstructs the model from
-``resources/model.json`` — the review-only model and its evidence are produced
-here.
+Python-backed FMI runtime that rebuilds the controller from
+``resources/model.json``.
 
 The reverse, import direction is :func:`cosimulate`: a co-simulation master that
 drives the controller slave against a plant supplied as a step callable, closing
@@ -38,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -49,6 +49,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.actuation.koopman_mpc import KoopmanMPCController
+from scpn_phase_orchestrator.monitor.koopman_edmd import KoopmanDictionary
 
 FloatArray: TypeAlias = NDArray[np.float64]
 PlantStep: TypeAlias = Callable[[FloatArray, FloatArray, float], FloatArray]
@@ -62,7 +63,8 @@ __all__ = [
 ]
 
 # Value-reference layout: state inputs occupy [0, n), reference inputs [n, 2n),
-# control outputs start at this offset so the three blocks never collide.
+# control outputs start at this offset, or at 2n where that is larger, so the
+# blocks never collide. The independent variable follows the outputs.
 _OUTPUT_VREF_BASE = 1000
 
 
@@ -77,9 +79,9 @@ class FMIVariable:
     value_reference : int
         The handle a co-simulation master uses to get or set the variable.
     causality : str
-        ``"input"`` or ``"output"``.
+        ``"independent"``, ``"input"`` or ``"output"``.
     start : float | None
-        The required start value for inputs; ``None`` for outputs.
+        The required start value for inputs; ``None`` for the others.
     """
 
     name: str
@@ -102,15 +104,21 @@ def _real(value: object, *, name: str) -> float:
     return float(value)
 
 
+def _first_output(state_dim: int) -> int:
+    """Return the value reference of the first control output."""
+    return max(_OUTPUT_VREF_BASE, 2 * state_dim)
+
+
 def _model_variables(state_dim: int, input_dim: int) -> tuple[FMIVariable, ...]:
     """Return the FMI model-variable definitions for the controller."""
-    variables: list[FMIVariable] = []
+    first_output = _first_output(state_dim)
+    variables = [FMIVariable("time", first_output + input_dim, "independent")]
     for index in range(state_dim):
         variables.append(FMIVariable(f"x_{index}", index, "input", 0.0))
     for index in range(state_dim):
         variables.append(FMIVariable(f"r_{index}", state_dim + index, "input", 0.0))
     for index in range(input_dim):
-        variables.append(FMIVariable(f"u_{index}", _OUTPUT_VREF_BASE + index, "output"))
+        variables.append(FMIVariable(f"u_{index}", first_output + index, "output"))
     return tuple(variables)
 
 
@@ -125,7 +133,8 @@ class CoSimulationSlave:
     controller : KoopmanMPCController
         The fitted Koopman MPC controller to expose.
     model_name : str
-        The FMI model name.
+        The FMI model name. Its characters other than ASCII letters, digits and
+        underscores become underscores in the FMI model identifier.
     """
 
     def __init__(
@@ -143,6 +152,7 @@ class CoSimulationSlave:
         self._last_successful_time: float | None = None
         self._time_scale = 0.0
         self._by_reference = {var.value_reference: var for var in self.variables}
+        self._first_output = _first_output(self.state_dim)
 
     @property
     def last_successful_time(self) -> float | None:
@@ -200,6 +210,9 @@ class CoSimulationSlave:
     def get_float64(self, value_references: list[int]) -> list[float]:
         """Get any variables addressed by their value references.
 
+        The independent variable is the end of the last accepted step, and 0
+        before the first one.
+
         Parameters
         ----------
         value_references : list[int]
@@ -218,8 +231,10 @@ class CoSimulationSlave:
         values: list[float] = []
         for reference in value_references:
             variable = self._lookup(reference)
-            if variable.causality == "output":
-                values.append(float(self._control[reference - _OUTPUT_VREF_BASE]))
+            if variable.causality == "independent":
+                values.append(self._last_successful_time or 0.0)
+            elif variable.causality == "output":
+                values.append(float(self._control[reference - self._first_output]))
             elif reference < self.state_dim:
                 values.append(float(self._state[reference]))
             else:
@@ -322,6 +337,12 @@ def _instantiation_token(model_name: str, variables: tuple[FMIVariable, ...]) ->
     )
 
 
+def _model_identifier(model_name: str) -> str:
+    """Return the name as a C identifier, which FMI requires of the binaries."""
+    identifier = re.sub(r"\W", "_", model_name, flags=re.ASCII)
+    return identifier if re.match(r"[A-Za-z_]", identifier) else f"_{identifier}"
+
+
 _XmlNode: TypeAlias = tuple[str, dict[str, str], list["_XmlNode"]]
 
 
@@ -373,6 +394,7 @@ def generate_model_description(slave: CoSimulationSlave) -> str:
     """
     variables: list[_XmlNode] = []
     outputs: list[_XmlNode] = []
+    unknowns: list[_XmlNode] = []
     for variable in slave.variables:
         attributes = {
             "name": variable.name,
@@ -386,7 +408,7 @@ def generate_model_description(slave: CoSimulationSlave) -> str:
         if variable.causality == "output":
             reference = {"valueReference": str(variable.value_reference)}
             outputs.append(("Output", reference, []))
-            outputs.append(("InitialUnknown", dict(reference), []))
+            unknowns.append(("InitialUnknown", dict(reference), []))
     root: _XmlNode = (
         "fmiModelDescription",
         {
@@ -402,25 +424,33 @@ def generate_model_description(slave: CoSimulationSlave) -> str:
             (
                 "CoSimulation",
                 {
-                    "modelIdentifier": slave.model_name,
+                    "modelIdentifier": _model_identifier(slave.model_name),
                     "canHandleVariableCommunicationStepSize": "true",
                 },
                 [],
             ),
             ("ModelVariables", {}, variables),
-            ("ModelStructure", {}, outputs),
+            ("ModelStructure", {}, [*outputs, *unknowns]),
         ],
     )
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + "\n".join(_xml_lines(root, 0))
 
 
+def _json_numbers(value: float | FloatArray | None) -> object:
+    """Return numbers for JSON, which has no infinity: ``None`` stands for it."""
+    if value is None or np.ndim(value) == 0:
+        return None if value is None or np.isinf(value) else float(value)
+    return [_json_numbers(item) for item in np.asarray(value)]
+
+
 def write_fmu(slave: CoSimulationSlave, path: str | Path) -> Path:
     """Package a slave as a ``.fmu`` archive (model interface + resources).
 
-    The archive carries the conformant ``modelDescription.xml`` and a
-    ``resources/model.json`` describing the controller, the self-contained model
-    a Python-backed FMI runtime reconstructs. No C-ABI binary shim is shipped,
-    so a third-party FMI tool needs such a runtime to load the archive.
+    The archive carries the ``modelDescription.xml`` and a
+    ``resources/model.json`` with every argument of the predictor, its dictionary
+    and the controller configuration, so that a Python-backed FMI runtime can
+    rebuild the controller. A missing bound is ``null``. No C-ABI binary shim is
+    shipped, so a third-party FMI tool needs such a runtime to load the archive.
 
     Parameters
     ----------
@@ -433,20 +463,47 @@ def write_fmu(slave: CoSimulationSlave, path: str | Path) -> Path:
     -------
     pathlib.Path
         The written archive path.
+
+    Raises
+    ------
+    TypeError
+        If the predictor lifts the state with other observables than a
+        :class:`KoopmanDictionary`, which the archive cannot hold.
     """
     destination = Path(path)
+    predictor, config = slave._controller.predictor, slave._controller.config
+    dictionary = predictor.dictionary
+    if not isinstance(dictionary, KoopmanDictionary):
+        raise TypeError("an FMU archive can hold only a KoopmanDictionary")
     resources = {
         "model_name": slave.model_name,
         "state_dim": slave.state_dim,
         "input_dim": slave.input_dim,
-        "state_matrix": slave._controller.predictor.state_matrix.tolist(),
-        "input_matrix": slave._controller.predictor.input_matrix.tolist(),
-        "output_matrix": slave._controller.predictor.output_matrix.tolist(),
-        "horizon": slave._controller.config.horizon,
+        "state_matrix": predictor.state_matrix.tolist(),
+        "input_matrix": predictor.input_matrix.tolist(),
+        "output_matrix": predictor.output_matrix.tolist(),
+        "fit_residual": predictor.fit_residual,
+        "dictionary": {
+            "kind": dictionary.kind,
+            "state_dim": dictionary.state_dim,
+            "degree": dictionary.degree,
+            "centres": _json_numbers(dictionary.centres),
+            "width": dictionary.width,
+            "include_constant": dictionary.include_constant,
+        },
+        "horizon": config.horizon,
+        "output_weight": _json_numbers(config.output_weight),
+        "input_weight": _json_numbers(config.input_weight),
+        "terminal_weight": config.terminal_weight,
+        "input_lower": _json_numbers(config.input_lower),
+        "input_upper": _json_numbers(config.input_upper),
+        "move_limit": config.move_limit,
     }
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("modelDescription.xml", generate_model_description(slave))
-        archive.writestr("resources/model.json", json.dumps(resources, indent=2))
+        archive.writestr(
+            "resources/model.json", json.dumps(resources, indent=2, allow_nan=False)
+        )
     return destination
 
 
@@ -530,7 +587,9 @@ def cosimulate(
     controller.exit_initialization_mode()
 
     state_references = list(range(state_dim))
-    control_references = [_OUTPUT_VREF_BASE + j for j in range(controller.input_dim)]
+    control_references = [
+        var.value_reference for var in controller.variables if var.causality == "output"
+    ]
     trajectory = [state.copy()]
     time = 0.0
     for _ in range(steps):

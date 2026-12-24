@@ -17,15 +17,17 @@ and the input-validation surface is exercised in full.
 from __future__ import annotations
 
 import json
+import re
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeVar
+from typing import TypeAlias, TypeVar
 from xml.etree import ElementTree
 
 import numpy as np
 import pytest
 from defusedxml.ElementTree import fromstring
+from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.actuation.koopman_mpc import (
     KoopmanMPCConfig,
@@ -41,6 +43,7 @@ from scpn_phase_orchestrator.adapters.fmi_cosimulation import (
 )
 from scpn_phase_orchestrator.monitor.koopman_edmd import (
     KoopmanDictionary,
+    KoopmanPredictor,
     fit_koopman_predictor,
 )
 from scpn_phase_orchestrator.runtime.dvoc_oscillation_damping import (
@@ -48,6 +51,7 @@ from scpn_phase_orchestrator.runtime.dvoc_oscillation_damping import (
 )
 
 _R = TypeVar("_R")
+FloatArray: TypeAlias = NDArray[np.float64]
 
 
 def _call(fn: Callable[..., _R], *args: object, **kwargs: object) -> _R:
@@ -87,7 +91,7 @@ def test_slave_exposes_state_reference_and_control_variables() -> None:
     assert slave.state_dim == 2
     assert slave.input_dim == 1
     causalities = [var.causality for var in slave.variables]
-    assert causalities == ["input", "input", "input", "input", "output"]
+    assert causalities == ["independent", *["input"] * 4, "output"]
     assert isinstance(slave.variables[0], FMIVariable)
     assert slave.variables[-1].value_reference == 1000
 
@@ -210,7 +214,87 @@ def test_initialisation_clears_the_last_successful_time() -> None:
 # --------------------------------------------------------------------------- #
 # modelDescription.xml FMI 3.0 conformance                                    #
 # --------------------------------------------------------------------------- #
-def test_model_description_is_conformant_fmi3() -> None:
+def _wide_slave(
+    config: KoopmanMPCConfig, model_name: str = "wide"
+) -> CoSimulationSlave:
+    """Return a slave with two inputs whose state is lifted by a radial basis."""
+    rng = np.random.default_rng(1)
+    states, inputs = rng.normal(size=(400, 2)), rng.normal(size=(400, 2))
+    dictionary = KoopmanDictionary(
+        kind="rbf", state_dim=2, centres=rng.normal(size=(3, 2)), width=1.5
+    )
+    following = 0.9 * np.sin(states) + 0.1 * inputs
+    predictor = fit_koopman_predictor(states, following, inputs, dictionary=dictionary)
+    return CoSimulationSlave(
+        KoopmanMPCController(predictor, config), model_name=model_name
+    )
+
+
+def test_model_description_follows_the_order_of_the_fmi3_schema() -> None:
+    """The schema wants every output before the first initial unknown."""
+    slave = _wide_slave(KoopmanMPCConfig(horizon=3))
+    structure = fromstring(generate_model_description(slave)).find("ModelStructure")
+    assert structure is not None
+    assert [(child.tag, child.get("valueReference")) for child in structure] == [
+        ("Output", "1000"),
+        ("Output", "1001"),
+        ("InitialUnknown", "1000"),
+        ("InitialUnknown", "1001"),
+    ]
+
+
+def test_model_description_has_one_independent_variable_without_start() -> None:
+    """FMI 3.0 asks for exactly one; its value is the time of the slave."""
+    slave = _slave()
+    variables = fromstring(generate_model_description(slave)).find("ModelVariables")
+    assert variables is not None
+    (time,) = (v for v in variables if v.get("causality") == "independent")
+    assert time.get("name") == "time"
+    assert time.get("start") is None
+    reference = int(time.get("valueReference", ""))
+    assert slave.get_float64([reference]) == [0.0]
+    slave.do_step(1.0, 0.25)
+    assert slave.get_float64([reference]) == [1.25]
+    with pytest.raises(ValueError, match="is not an input"):
+        slave.set_float64([reference], [2.0])
+
+
+@pytest.mark.parametrize(
+    "model_name, identifier",
+    [("My model-2", "My_model_2"), ("2nd", "_2nd"), ("jadro č. 1", "jadro____1")],
+)
+def test_the_model_identifier_is_a_c_name(model_name: str, identifier: str) -> None:
+    """A tool looks for the binaries and their functions under this name."""
+    slave = CoSimulationSlave(_controller(), model_name=model_name)
+    root = fromstring(generate_model_description(slave))
+    interface = root.find("CoSimulation")
+    assert interface is not None
+    assert interface.get("modelIdentifier") == identifier
+    assert root.get("modelName") == model_name
+
+
+def test_value_references_of_a_large_state_do_not_collide() -> None:
+    """The set points of 501 states reach the first reference of the outputs."""
+    size = 501
+    predictor = KoopmanPredictor(
+        state_matrix=np.eye(size),
+        input_matrix=np.zeros((size, 1)),
+        output_matrix=np.eye(size),
+        dictionary=KoopmanDictionary(
+            kind="identity", state_dim=size, include_constant=False
+        ),
+        fit_residual=0.0,
+    )
+    slave = CoSimulationSlave(
+        KoopmanMPCController(predictor, KoopmanMPCConfig(horizon=1))
+    )
+    references = [variable.value_reference for variable in slave.variables]
+    assert len(set(references)) == len(references) == 2 * size + 2
+    slave.set_float64([2 * size - 1], [4.0])
+    assert slave.get_float64([2 * size - 1, 2 * size]) == [4.0, 0.0]
+
+
+def test_model_description_names_the_interface() -> None:
     slave = _slave()
     document = generate_model_description(slave)
     assert document.startswith('<?xml version="1.0" encoding="UTF-8"?>')
@@ -225,7 +309,7 @@ def test_model_description_is_conformant_fmi3() -> None:
     variables = root.find("ModelVariables")
     assert variables is not None
     assert all(child.tag == "Float64" for child in variables)
-    assert len(variables) == 5
+    assert len(variables) == 6
     structure = root.find("ModelStructure")
     assert structure is not None
     outputs = structure.findall("Output")
@@ -257,7 +341,7 @@ def _elementtree_model_description(slave: CoSimulationSlave) -> str:
         root,
         "CoSimulation",
         {
-            "modelIdentifier": slave.model_name,
+            "modelIdentifier": re.sub("[^A-Za-z0-9_]", "_", slave.model_name),
             "canHandleVariableCommunicationStepSize": "true",
         },
     )
@@ -273,11 +357,11 @@ def _elementtree_model_description(slave: CoSimulationSlave) -> str:
             attributes["start"] = repr(variable.start)
         ElementTree.SubElement(model_variables, "Float64", attributes)
     model_structure = ElementTree.SubElement(root, "ModelStructure")
-    for variable in slave.variables:
-        if variable.causality == "output":
-            reference = {"valueReference": str(variable.value_reference)}
-            ElementTree.SubElement(model_structure, "Output", reference)
-            ElementTree.SubElement(model_structure, "InitialUnknown", reference)
+    for tag in ("Output", "InitialUnknown"):
+        for variable in slave.variables:
+            if variable.causality == "output":
+                reference = {"valueReference": str(variable.value_reference)}
+                ElementTree.SubElement(model_structure, tag, reference)
     ElementTree.indent(root)
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ElementTree.tostring(
         root, encoding="unicode"
@@ -343,6 +427,88 @@ def test_write_fmu_packages_the_model(tmp_path: Path) -> None:
     lift_dim = len(resources["state_matrix"])
     assert all(len(row) == lift_dim for row in resources["state_matrix"])
     assert len(resources["output_matrix"]) == 2
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        KoopmanMPCConfig(horizon=4),
+        KoopmanMPCConfig(
+            horizon=6,
+            output_weight=np.array([3.0, 0.5]),
+            input_weight=0.2,
+            terminal_weight=5.0,
+            input_lower=np.array([-0.3, -np.inf]),
+            input_upper=0.4,
+            move_limit=0.25,
+        ),
+    ],
+    ids=["defaults", "every-setting"],
+)
+def test_the_archive_holds_the_whole_controller(
+    tmp_path: Path, config: KoopmanMPCConfig
+) -> None:
+    """A controller made from the archive alone proposes the same input."""
+    slave = _wide_slave(config)
+    path = write_fmu(slave, tmp_path / "wide.fmu")
+    with zipfile.ZipFile(path) as archive:
+        stored = json.loads(archive.read("resources/model.json"))
+
+    def bound(value: object, missing: float) -> FloatArray:
+        """Return a stored bound, in which null stands for a missing one."""
+        numbers = np.array(value, dtype=np.float64)
+        return np.where(np.isnan(numbers), missing, numbers)
+
+    dictionary = stored["dictionary"]
+    dictionary["centres"] = np.array(dictionary["centres"])
+    rebuilt = KoopmanMPCController(
+        KoopmanPredictor(
+            state_matrix=np.array(stored["state_matrix"]),
+            input_matrix=np.array(stored["input_matrix"]),
+            output_matrix=np.array(stored["output_matrix"]),
+            dictionary=KoopmanDictionary(**dictionary),
+            fit_residual=stored["fit_residual"],
+        ),
+        KoopmanMPCConfig(
+            horizon=stored["horizon"],
+            output_weight=np.broadcast_to(stored["output_weight"], 2),
+            input_weight=np.broadcast_to(stored["input_weight"], 2),
+            terminal_weight=stored["terminal_weight"],
+            input_lower=np.broadcast_to(bound(stored["input_lower"], -np.inf), 2),
+            input_upper=np.broadcast_to(bound(stored["input_upper"], np.inf), 2),
+            move_limit=stored["move_limit"],
+        ),
+    )
+    state, target, zero = np.array([1.5, -2.0]), np.array([0.2, 0.1]), np.zeros(2)
+    slave.enter_initialization_mode()
+    slave.set_float64([0, 1, 2, 3], [*state, *target])
+    slave.exit_initialization_mode()
+    again = rebuilt.solve(state, reference=target, previous_input=zero)
+    np.testing.assert_array_equal(slave.get_float64([1000, 1001]), again.proposed_input)
+
+
+class _Squares:
+    """Observables of a caller, which the archive has no form for."""
+
+    state_dim = 2
+
+    def lift(self, states: FloatArray) -> FloatArray:
+        """Return the states and their squares."""
+        return np.hstack([states, states**2])
+
+
+def test_an_archive_without_the_dictionary_is_not_written(tmp_path: Path) -> None:
+    """The matrices alone do not say how a state is lifted."""
+    rng = np.random.default_rng(2)
+    states, inputs = rng.normal(size=(200, 2)), rng.normal(size=(200, 1))
+    following = 0.5 * states + 0.1 * inputs
+    predictor = fit_koopman_predictor(states, following, inputs, dictionary=_Squares())
+    slave = CoSimulationSlave(
+        KoopmanMPCController(predictor, KoopmanMPCConfig(horizon=2))
+    )
+    with pytest.raises(TypeError, match="only a KoopmanDictionary"):
+        write_fmu(slave, tmp_path / "squares.fmu")
+    assert list(tmp_path.iterdir()) == []
 
 
 # --------------------------------------------------------------------------- #

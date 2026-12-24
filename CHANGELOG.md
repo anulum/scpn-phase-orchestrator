@@ -493,6 +493,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade note: a reading now takes `(samples_per_tag - 1) / sample_rate_hz` seconds. `interval_s=0.0`, the former
   default, still reads without a pause, and with any `interval_s` late readings are not refused.
 
+### Fixed — 2026-12-23 — the FMI 3.0 export against the schema of the standard
+
+- `generate_model_description` now declares the independent variable `time`, which FMI 3.0 requires of every FMU, and
+  lists all outputs before the initial unknowns. A controller with two or more inputs gave a document that the schema
+  refuses. The model identifier is a C name, whatever the model name is.
+- `resources/model.json` now holds the dictionary, the weights, the bounds and the move limit. Without them nobody
+  could rebuild the controller from the archive, as the documentation promised.
+- The value references of a model with more than 500 states no longer collide with those of its outputs.
+- Upgrade note: `CoSimulationSlave.variables` starts with `time`, and the instantiation token of every model changes.
+  `write_fmu` refuses a predictor whose observables are not a `KoopmanDictionary`.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
