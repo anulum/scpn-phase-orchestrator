@@ -202,6 +202,9 @@ jobs:
           python -m pytest tests/test_hypergraph_backends.py tests/test_spectral_backends.py \
             -k "julia or Julia" -o addopts= --strict-markers --tb=short -p no:cacheprovider \
             --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
+          python -m pytest \
+            tests/test_reference_benchmark_suite.py::test_spectral_polyglot_parity_gate_reports_all_language_slots \
+            -o addopts= --strict-markers --tb=short -p no:cacheprovider
       - name: Upload Julia bridge coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

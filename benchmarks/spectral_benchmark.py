@@ -46,7 +46,7 @@ def _bench(backend: str, W, calls: int) -> float:
 
 
 def _clear_backend_caches() -> None:
-    s_mod._PRIM_CACHE = None
+    s_mod._PRIM_CACHE.clear()
     s_mod._RUST_CACHE = None
 
 

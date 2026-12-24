@@ -340,6 +340,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The communities in the record of a bridge stand in the order of its nodes. `max_add_candidates` must be a positive
   integer; `True` and `2.5` were accepted.
 
+### Fixed — 2026-12-23 — the spectral benchmark runs where a compiled backend is present
+
+- `benchmarks/spectral_benchmark.py` ended with an `AttributeError` as soon as a Mojo, Julia or Go backend could be
+  loaded. The Julia job of the CI now runs its parity check with a real backend.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
