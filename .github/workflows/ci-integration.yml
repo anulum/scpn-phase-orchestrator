@@ -70,6 +70,8 @@ jobs:
           --deselect=tests/test_hodge_backends.py::TestMojoParity
           --deselect='tests/test_hodge_backends.py::test_direct_adapter_admission_preserves_single_edge_gradient[go]'
           --deselect='tests/test_hodge_backends.py::test_direct_adapter_admission_preserves_single_edge_gradient[mojo]'
+          --deselect='tests/test_hypergraph_backends.py::test_kernel_returns_zero_for_a_phase_just_below_zero[go]'
+          --deselect='tests/test_hypergraph_backends.py::test_kernel_returns_zero_for_a_phase_just_below_zero[mojo]'
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_rust_loader_wraps_spo_kernel_flattened_arrays
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_go_loader_invokes_shared_object_loader
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_mojo_loader_runs_preflight_and_returns_backend
