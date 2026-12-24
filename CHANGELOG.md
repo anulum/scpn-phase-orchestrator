@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   give the same single link as before. Different weights give one link per direction with `"directed": true`; the link
   runs from the oscillator that acts to the one that is moved.
 
+### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
+
+- `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was
+  therefore refused for its round-off when couplings reached about `1e4`, and with couplings of about `1e-13` even an
+  answer of zeros was accepted. The accepted difference is now measured by the largest flow. For a largest flow of 1 it
+  is the same as before.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

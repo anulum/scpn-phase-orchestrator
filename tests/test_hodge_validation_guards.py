@@ -18,9 +18,11 @@ from scpn_phase_orchestrator.coupling import (
     _hodge_validation as hodge_validation,
 )
 from scpn_phase_orchestrator.coupling._hodge_validation import (  # noqa: E501
+    hodge_backend_agrees,
     validate_hodge_backend_inputs,
     validate_hodge_backend_output,
 )
+from scpn_phase_orchestrator.coupling.hodge import hodge_decomposition
 
 
 def _inputs(**overrides: Any) -> dict[str, Any]:
@@ -256,3 +258,37 @@ class TestHodgeOutputs:
     ) -> None:
         with pytest.raises(ValueError, match=match):
             validate_hodge_backend_output(output, n=2)
+
+
+class TestHodgeBackendAgreement:
+    @pytest.mark.parametrize("unit", [1e-13, 1.0, 1e6, 1e12])
+    @pytest.mark.parametrize(
+        ("relative_error", "accepted"), [(0.0, True), (1e-13, True), (1e-9, False)]
+    )
+    def test_error_is_judged_against_the_largest_flow(
+        self, unit: float, relative_error: float, accepted: bool
+    ) -> None:
+        phases = np.array([0.0, 0.4, 1.1, 2.5], dtype=np.float64)
+        coupling = unit * (np.ones((4, 4)) - np.eye(4))
+        result = hodge_decomposition(coupling, phases, backend="python")
+        reference = (result.gradient, result.curl, result.harmonic)
+        error = np.zeros((4, 4))
+        error[0, 1] = relative_error * np.max(np.abs(result.flow))
+        output = (result.gradient, result.curl, result.harmonic + error - error.T)
+        assert hodge_backend_agrees(output, reference, flow=result.flow) is accepted
+
+    def test_missing_components_of_a_weak_network_are_refused(self) -> None:
+        phases = np.array([0.0, 0.4, 1.1, 2.5], dtype=np.float64)
+        coupling = 1e-13 * (np.ones((4, 4)) - np.eye(4))
+        result = hodge_decomposition(coupling, phases, backend="python")
+        reference = (result.gradient, result.curl, result.harmonic)
+        zero = np.zeros((4, 4))
+        assert not hodge_backend_agrees((zero, zero, zero), reference, flow=result.flow)
+
+    def test_network_at_rest_agrees_only_with_zero_flows(self) -> None:
+        zero = np.zeros((3, 3))
+        assert hodge_backend_agrees((zero, zero, zero), (zero, zero, zero), flow=zero)
+        tiny = np.array([[0.0, 1e-15, 0.0], [-1e-15, 0.0, 0.0], [0.0, 0.0, 0.0]])
+        assert not hodge_backend_agrees(
+            (zero, zero, tiny), (zero, zero, zero), flow=zero
+        )

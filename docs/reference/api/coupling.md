@@ -433,11 +433,11 @@ validated before backend selection: floating-point overflow from finite inputs
 raises `ValueError` instead of publishing non-finite components.
 
 Because the decomposition relies on two least-squares pseudoinverse
-solves, exact cross-language parity is not attainable; the dispatcher
-validates each accelerated backend against the NumPy reference within
-`rtol = 1e-10` / `atol = 1e-12` (matching the spectral solver) and falls
-back to NumPy under default selection only after the backend has returned a
-valid Hodge payload.
+solves, exact cross-language parity is not attainable. The dispatcher accepts
+an accelerated backend if every entry is within `1e-10` of its NumPy reference
+plus `1e-12` of the largest flow in the network. The unit of the coupling does
+not change the answer. Under default selection it falls back to NumPy only
+after the backend has returned a valid Hodge payload.
 
 Direct accelerator boundary contract: the public Python dispatcher, including
 its Rust selection, and the direct Go, Julia, and Mojo Hodge adapters reject numeric-string

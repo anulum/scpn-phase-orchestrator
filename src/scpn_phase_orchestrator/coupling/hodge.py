@@ -75,9 +75,9 @@ edge ``i → j``), the minimum-norm node potential ``s`` such that
 Numerics
 --------
 The decomposition needs two least-squares solves (``L0⁺``, ``L2⁺``), so
-exact cross-language parity is not attainable; the dispatcher validates
-each accelerated backend against the NumPy reference within
-``rtol = 1e-10`` / ``atol = 1e-12`` (matching the spectral solver) and
+exact cross-language parity is not attainable; the dispatcher accepts an
+accelerated backend if every entry is within ``1e-10`` of its NumPy
+reference plus ``1e-12`` of the largest flow, whatever the unit of ``K``. It
 falls back to NumPy on any valid numerical mismatch with default selection.
 An explicit native selection raises instead of substituting NumPy when the
 runtime is unavailable or disagrees. Malformed backend payloads fail closed.
@@ -102,6 +102,7 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator.coupling._hodge_validation import (
     contains_numeric_string_alias,
+    hodge_backend_agrees,
     is_numeric_string_alias,
     validate_hodge_backend_output,
 )
@@ -114,11 +115,6 @@ HodgeTuple: TypeAlias = tuple[FloatArray, FloatArray, FloatArray]
 HodgeBackend: TypeAlias = Callable[
     [FloatArray, FloatArray, int, IntArray, int, IntArray, int], HodgeTuple
 ]
-
-# Backend acceptance tolerance: the least-squares pseudoinverse solves
-# preclude bit-exact parity across LAPACK/BLAS implementations.
-_BACKEND_RTOL = 1e-10
-_BACKEND_ATOL = 1e-12
 
 # Relative singular-value cutoff for the symmetric PSD pseudoinverse,
 # shared by every backend so the gradient/curl projections agree.
@@ -560,17 +556,6 @@ def _normalise_backend_output(
     return validate_hodge_backend_output(output, n=expected_n)
 
 
-def _backend_matches_reference(
-    backend_output: HodgeTuple,
-    reference: HodgeTuple,
-) -> bool:
-    """Return whether the backend output matches the reference."""
-    return all(
-        np.allclose(actual, expected, rtol=_BACKEND_RTOL, atol=_BACKEND_ATOL)
-        for actual, expected in zip(backend_output, reference, strict=True)
-    )
-
-
 def hodge_decomposition(
     knm: FloatArray,
     phases: FloatArray,
@@ -665,7 +650,7 @@ def hodge_decomposition(
             ),
             expected_n=n,
         )
-        if _backend_matches_reference(backend_output, reference):
+        if hodge_backend_agrees(backend_output, reference, flow=flow_matrix):
             g, c, h = backend_output
             return HodgeResult(
                 gradient=g,

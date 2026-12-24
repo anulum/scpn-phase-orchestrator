@@ -22,8 +22,14 @@ FloatArray: TypeAlias = NDArray[np.float64]
 IntArray: TypeAlias = NDArray[np.int64]
 HodgeTuple: TypeAlias = tuple[FloatArray, FloatArray, FloatArray]
 
+# Agreement of a backend with the reference: relative to the entry, and
+# relative to the largest flow of the network for entries near zero.
+_ENTRY_RTOL = 1e-10
+_FLOW_RTOL = 1e-12
+
 __all__ = [
     "contains_numeric_string_alias",
+    "hodge_backend_agrees",
     "is_numeric_string_alias",
     "validate_hodge_backend_inputs",
     "validate_hodge_backend_output",
@@ -289,4 +295,37 @@ def validate_hodge_backend_output(output: object, *, n: object) -> HodgeTuple:
         _validate_output_matrix(gradient_raw, n=n_int),
         _validate_output_matrix(curl_raw, n=n_int),
         _validate_output_matrix(harmonic_raw, n=n_int),
+    )
+
+
+def hodge_backend_agrees(
+    output: HodgeTuple,
+    reference: HodgeTuple,
+    *,
+    flow: FloatArray,
+) -> bool:
+    """Return whether a backend reproduces the reference up to round-off.
+
+    The two solves mix all edges of the network, so the round-off of every
+    entry, also of one whose exact value is zero, grows with the largest flow.
+    The accepted difference of an entry is therefore ``1e-10`` of its reference
+    value plus ``1e-12`` of the largest flow. The answer does not depend on the
+    unit of the coupling.
+
+    Parameters
+    ----------
+    output, reference : tuple
+        Validated gradient, curl and harmonic matrices of one network.
+    flow : FloatArray
+        The decomposed coupling current of the same network.
+
+    Returns
+    -------
+    bool
+        ``True`` if all three components agree.
+    """
+    largest_flow = float(np.max(np.abs(flow), initial=0.0))
+    return all(
+        np.allclose(actual, expected, rtol=_ENTRY_RTOL, atol=_FLOW_RTOL * largest_flow)
+        for actual, expected in zip(output, reference, strict=True)
     )

@@ -115,6 +115,25 @@ def test_named_backend_recovers_triangle_circulation(backend: str) -> None:
 
 
 @pytest.mark.native_runtime
+@pytest.mark.parametrize("backend", ["rust", "go", "julia", "mojo"])
+@pytest.mark.parametrize("unit", [1e-13, 1.0, 1e6, 1e12])
+def test_named_backend_agrees_in_every_unit_of_the_coupling(
+    backend: str, unit: float
+) -> None:
+    """Expressing the coupling in another unit only scales the flows."""
+    indices = np.arange(8)
+    phases = 0.7 * indices + 0.1 * indices**2
+    coupling = 1.0 / (1.0 + np.abs(indices[:, None] - indices[None, :]))
+    np.fill_diagonal(coupling, 0.0)
+    expected = hodge_decomposition(coupling, phases, backend="python")
+    result = hodge_decomposition(unit * coupling, phases, backend=backend)
+    for name in ("gradient", "curl", "harmonic", "flow"):
+        np.testing.assert_allclose(
+            getattr(result, name) / unit, getattr(expected, name), atol=1e-11
+        )
+
+
+@pytest.mark.native_runtime
 def test_installed_python_profile_refuses_absent_native_runtime() -> None:
     """A real separately installed Python package must refuse absent runtimes."""
     interpreter = os.environ.get("SPO_HODGE_ABSENT_PYTHON")
