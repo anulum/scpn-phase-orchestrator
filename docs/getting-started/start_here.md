@@ -301,17 +301,17 @@ import numpy as np
 
 # 8 oscillators with random natural frequencies
 n = 8
-omegas = np.random.uniform(0.8, 1.2, n)
-phases = np.random.uniform(0, 2 * np.pi, n)
+rng = np.random.default_rng(42)
+omegas = rng.uniform(0.8, 1.2, n)
+phases = rng.uniform(0, 2 * np.pi, n)
 
-# Build coupling matrix (uniform, strength 1.5)
-builder = CouplingBuilder(n=n)
-knm = builder.build_uniform(strength=1.5)
+# Build the coupling matrix: strength 1.5, the same for every pair
+coupling = CouplingBuilder().build(n_layers=n, base_strength=1.5, decay_alpha=0.0)
 
 # Integrate 1000 steps
-engine = UPDEEngine(n=n)
+engine = UPDEEngine(n_oscillators=n, dt=0.01)
 for _ in range(1000):
-    engine.step(phases, omegas, knm, zeta=0.0, psi=0.0)
+    phases = engine.step(phases, omegas, coupling.knm, alpha=coupling.alpha)
 
 # Check synchronisation
 from scpn_phase_orchestrator.upde import compute_order_parameter

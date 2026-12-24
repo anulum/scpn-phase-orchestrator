@@ -191,15 +191,23 @@ constraints are not applicable.
 ## Closed-loop feedback example
 
 ```python
+import numpy as np
+
 from scpn_phase_orchestrator.actuation.constraints import ActionProjector
-from scpn_phase_orchestrator.actuation.mapper import ActuationMapper, ControlAction
+from scpn_phase_orchestrator.monitor.boundaries import BoundaryState
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
 from scpn_phase_orchestrator.supervisor.regimes import RegimeManager
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
+from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
 
 # Setup
-eng = UPDEEngine(n=8, dt=0.01)
+n = 8
+rng = np.random.default_rng(0)
+phases, omegas = rng.uniform(0, 2 * np.pi, n), rng.normal(1.0, 0.3, n)
+pattern = (np.ones((n, n)) - np.eye(n)) / n  # multiplied by K below
+alpha = np.zeros((n, n))
+eng = UPDEEngine(n_oscillators=n, dt=0.01)
 pol = SupervisorPolicy(RegimeManager())
 proj = ActionProjector(
     rate_limits={"K": 0.1, "zeta": 0.05},
@@ -210,10 +218,16 @@ proj = ActionProjector(
 k_current = 0.5
 zeta_current = 0.0
 for _ in range(1000):
+    knm = k_current * pattern
     phases = eng.step(phases, omegas, knm, zeta_current, 0.0, alpha)
     r, psi = compute_order_parameter(phases)
-    state = build_upde_state(r, psi)
-    actions = pol.decide(state, boundary)
+    state = UPDEState(
+        layers=[LayerState(R=r, psi=psi)],
+        cross_layer_alignment=np.eye(1),
+        stability_proxy=r,
+        regime_id="nominal",
+    )
+    actions = pol.decide(state, BoundaryState())
     for a in actions:
         if a.knob == "K":
             safe = proj.project(a, previous_value=k_current)

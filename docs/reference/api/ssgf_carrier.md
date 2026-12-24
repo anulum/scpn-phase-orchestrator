@@ -243,11 +243,11 @@ from scpn_phase_orchestrator.ssgf.carrier import GeometryCarrier
 
 gc = GeometryCarrier(n_oscillators=8, z_dim=8, lr=0.01, seed=42)
 
-# Define a simple cost: sync deficit = 1 - R
-def sync_cost(W):
-    return float(W.sum())  # Placeholder cost
+# Define a simple cost: the mean coupling, which the update lowers
+def coupling_cost(W):
+    return float(W.mean())
 
-state = gc.update(cost=1.0, cost_fn=lambda W: sync_cost(W.reshape(8, 8)))
+state = gc.update(cost=coupling_cost(gc.decode()), cost_fn=coupling_cost)
 print(f"Step: {state.step}")
 print(f"Cost: {state.cost:.4f}")
 print(f"Grad norm: {state.grad_norm:.6f}")
@@ -259,15 +259,12 @@ print(f"z: {state.z[:3]}...")
 ```python
 import numpy as np
 from scpn_phase_orchestrator.ssgf.carrier import GeometryCarrier
-from scpn_phase_orchestrator.ssgf.costs import SSGFCosts
-from scpn_phase_orchestrator.ssgf.pgbo import PGBO
+from scpn_phase_orchestrator.ssgf.costs import compute_ssgf_costs
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 
 N = 16
 gc = GeometryCarrier(N, z_dim=8, lr=0.005, seed=42)
 eng = UPDEEngine(N, dt=0.01)
-pgbo = PGBO()
-costs = SSGFCosts()
 rng = np.random.default_rng(42)
 phases = rng.uniform(0, 2 * np.pi, N)
 omegas = np.ones(N)
@@ -279,16 +276,12 @@ for outer in range(20):
     for _ in range(100):
         phases = eng.step(phases, omegas, W, 0.0, 0.0, alpha)
     # Observe and compute cost
-    snapshot = pgbo.observe(phases, W)
-    U = costs.evaluate(snapshot)
+    U = compute_ssgf_costs(W, phases).u_total
 
-    # Define cost function for gradient
-    def cost_fn(W_flat):
-        W_tmp = W_flat.reshape(N, N)
-        for _ in range(50):
-            phases_tmp = eng.step(phases.copy(), omegas, W_tmp, 0.0, 0.0, alpha)
-        s = pgbo.observe(phases_tmp, W_tmp)
-        return costs.evaluate(s)
+    # Cost of a trial geometry, for the gradient
+    def cost_fn(W_trial, start=phases):
+        end = eng.run(start, omegas, W_trial, 0.0, 0.0, alpha, n_steps=50)
+        return compute_ssgf_costs(W_trial, end).u_total
 
     state = gc.update(U, cost_fn=cost_fn)
     print(f"Step {outer}: U={U:.4f}, grad={state.grad_norm:.6f}")

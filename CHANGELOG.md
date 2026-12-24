@@ -193,6 +193,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
   header.
 
+### Fixed — 2026-12-23 — the examples of the documentation run
+
+- 48 calls and imports in 17 pages named functions, methods or arguments that the package does not have, among them the
+  quick start of the first page. They are replaced, and a test compares every documented call with the code.
+- The page of the distributed phase gossip describes the fields, the time stamps and the results of the module.
+
 ### Fixed — 2026-12-23 — the predictive supervisor uses the coupling of the whole network
 
 - `PredictiveSupervisor` gave its forward model the mean coupling of one pair. The engine adds the coupling of all

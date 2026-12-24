@@ -229,7 +229,8 @@ Dynamics to discover K_nm from phase trajectory data:
 from scpn_phase_orchestrator.autotune import PhaseSINDy
 
 sindy = PhaseSINDy()
-K_estimated = sindy.fit(phase_trajectory, omegas, dt=0.01)
+coefficients = sindy.fit(phase_trajectory, dt=0.01)  # one array per oscillator
+print(sindy.get_equations())
 ```
 
 SINDy fits a sparse linear combination of candidate coupling functions
@@ -243,15 +244,21 @@ The full auto-tune pipeline chains extraction, frequency identification,
 coupling estimation, and binding spec generation:
 
 ```python
+import numpy as np
+
 from scpn_phase_orchestrator.autotune import (
     extract_phases, identify_frequencies, estimate_coupling,
     identify_binding_spec,
 )
 
-phases = extract_phases(raw_signals, sample_rate=256.0)
-freqs = identify_frequencies(phases)
-K_est = estimate_coupling(phases, freqs)
-spec = identify_binding_spec(phases, freqs, K_est)
+fs = 256.0
+channels = [extract_phases(signal, fs=fs) for signal in raw_signals]
+frequencies = identify_frequencies(raw_signals, fs=fs)
+omegas = 2 * np.pi * np.array([c.dominant_freq for c in channels])
+K_est = estimate_coupling(np.array([c.phases for c in channels]), omegas, dt=1.0 / fs)
+
+# or in one call
+result = identify_binding_spec(raw_signals, fs=fs)
 ```
 
 ---

@@ -344,15 +344,14 @@ knm = np.full((N, N), 0.2); np.fill_diagonal(knm, 0.0)
 alpha = np.zeros((N, N))
 
 phases = np.array([0.0, 0.5, 1.0])
-trajectory = np.zeros(20_000)
+trajectory = np.zeros((20_000, 2))
 for t in range(20_000):
     phases = engine.step(phases, omegas, knm, 0.0, 0.0, alpha)
-    trajectory[t] = phases[0]
+    trajectory[t] = np.cos(phases[0]), np.sin(phases[0])
 
-# Geometric integrator produces clean Poincaré sections
-# (no spurious crossings from mod 2π discontinuities)
-crossings, times = poincare_section(trajectory, threshold=np.pi)
-print(f"Found {len(crossings)} Poincaré crossings")
+# On the circle the section y = 0 has no jump at 2π, unlike the phase itself
+section = poincare_section(trajectory, normal=np.array([0.0, 1.0]))
+print(f"Found {len(section.crossings)} Poincaré crossings")
 ```
 
 ### Batch Simulation with Monitoring

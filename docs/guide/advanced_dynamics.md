@@ -38,11 +38,17 @@ The system minimises its own prediction error as a coupling objective.
 - Forward prediction with error injection into the UPDE right-hand side
 
 ```python
+import numpy as np
+
 from scpn_phase_orchestrator.upde.prediction import VariationalPredictor
 
-predictor = VariationalPredictor(n=16, dt=0.01)
-# prediction_error = predictor.step(phases, predicted_phases)
-# error_coupling() returns ε_gain·ε_i for injection into UPDE
+rng = np.random.default_rng(0)
+phases, omegas = rng.uniform(0, 2 * np.pi, 16), rng.normal(1.0, 0.1, 16)
+
+predictor = VariationalPredictor(n_oscillators=16)
+state = predictor.update(phases, omegas, dt=0.01)
+print(state.free_energy, state.complexity)
+weights = predictor.precision_weighted_coupling()
 ```
 
 ::: scpn_phase_orchestrator.upde.prediction
@@ -192,17 +198,21 @@ Five collective states emerge depending on J and K:
 - |J| ≈ 0: active phase wave (rotating)
 
 ```python
+import numpy as np
+
 from scpn_phase_orchestrator.upde.swarmalator import SwarmalatorEngine
 
-engine = SwarmalatorEngine(n=50, dim=2, dt=0.01, A=1.0, B=1.0, J=0.5, K=1.0)
+rng = np.random.default_rng(0)
+positions0 = rng.uniform(-1.0, 1.0, (50, 2))
+phases0 = rng.uniform(0, 2 * np.pi, 50)
+
+engine = SwarmalatorEngine(n_agents=50, dim=2, dt=0.01)
 pos, phases, pos_traj, phase_traj = engine.run(
-    positions0, phases0, omegas, n_steps=5000
+    positions0, phases0, np.zeros(50), a=1.0, b=1.0, j=0.5, k=1.0, n_steps=500
 )
 
-# Metrics
-R = engine.phase_coherence(phases)
-compactness = engine.spatial_coherence(pos)
-corr = engine.phase_spatial_correlation(pos, phases)
+R = engine.order_parameter(phases)
+spread = np.linalg.norm(pos - pos.mean(axis=0), axis=1).max()
 ```
 
 O'Keeffe, Hong, Strogatz, Nature Communications 2017.

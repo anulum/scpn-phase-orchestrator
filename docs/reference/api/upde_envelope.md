@@ -251,7 +251,8 @@ from scpn_phase_orchestrator.upde.stuart_landau import StuartLandauEngine
 from scpn_phase_orchestrator.upde.envelope import extract_envelope
 
 N = 8
-engine = StuartLandauEngine(N, dt=0.01, mu=1.0)
+engine = StuartLandauEngine(N, dt=0.01)
+mu = np.ones(N)  # each oscillator alone settles at amplitude sqrt(mu)
 
 phases = np.random.default_rng(42).uniform(0, 2 * np.pi, N)
 amplitudes_init = np.ones(N) * 0.5
@@ -263,7 +264,10 @@ amp_history = np.zeros((n_steps, N))
 state = np.concatenate([phases, amplitudes_init])
 
 for t in range(n_steps):
-    state = engine.step(state, np.ones(N), knm, 0.0, 0.0, np.zeros((N, N)))
+    state = engine.step(
+        state, np.ones(N), mu, knm, knm_r=knm, zeta=0.0, psi=0.0,
+        alpha=np.zeros((N, N)),
+    )
     amp_history[t] = state[N:]  # amplitudes are second half of state
 
 # Extract per-channel envelope

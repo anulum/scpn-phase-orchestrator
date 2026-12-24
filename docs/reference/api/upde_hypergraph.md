@@ -286,8 +286,7 @@ from scpn_phase_orchestrator.upde.hypergraph import HypergraphEngine
 from scpn_phase_orchestrator.coupling.knm import CouplingBuilder
 
 N = 12
-builder = CouplingBuilder(N, method="exponential", K_base=0.5, decay=0.3)
-knm, alpha = builder.build()
+coupling = CouplingBuilder().build(n_layers=N, base_strength=0.5, decay_alpha=0.3)
 
 engine = HypergraphEngine(N, dt=0.01)
 engine.add_all_to_all(order=3, strength=0.2)
@@ -298,7 +297,7 @@ omegas = np.linspace(0.8, 1.2, N)
 # Pairwise via K_nm + 3-body via hyperedges
 phases_final = engine.run(
     phases, omegas, n_steps=1000,
-    pairwise_knm=knm, alpha=alpha,
+    pairwise_knm=coupling.knm, alpha=coupling.alpha,
 )
 ```
 

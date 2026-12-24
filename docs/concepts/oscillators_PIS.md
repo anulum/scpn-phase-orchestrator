@@ -288,17 +288,22 @@ Coupling between channels of different types requires care:
 
 ### Initial Phase Extraction
 
-The `extract_initial_phases()` utility extracts `PhaseState` from all
-oscillator families in a binding spec given raw signal data:
+`extract_initial_phases()` returns one start phase for every oscillator of a
+binding spec. It passes a synthetic signal through the extractor that the spec
+names for each oscillator; it does not read measured signals. For these, call the
+extractors directly.
 
 ```python
+from pathlib import Path
+
+import numpy as np
+
+from scpn_phase_orchestrator.binding import load_binding_spec
 from scpn_phase_orchestrator.oscillators import extract_initial_phases
 
-states = extract_initial_phases(
-    binding_spec=spec,
-    signals={"heart_wave": ecg_data, "spike_train": spike_times},
-    sample_rates={"heart_wave": 256.0, "spike_train": 30000.0},
-)
+spec = load_binding_spec(Path("domainpacks/minimal_domain/binding_spec.yaml"))
+count = sum(len(layer.oscillator_ids) for layer in spec.layers)
+phases = extract_initial_phases(spec, omegas=np.ones(count), seed=42)
 ```
 
 ---

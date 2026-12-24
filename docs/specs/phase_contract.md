@@ -287,48 +287,50 @@ the built-in extractors.
 A minimal pipeline exercising the full phase contract:
 
 ```python
-from scpn_phase_orchestrator import (
-    UPDEEngine, CouplingBuilder, PhaseQualityScorer,
-    SupervisorPolicy, BoundaryObserver,
-)
+import numpy as np
+
+from scpn_phase_orchestrator import CouplingBuilder, UPDEEngine
 from scpn_phase_orchestrator.oscillators import (
-    PhysicalExtractor, InformationalExtractor,
+    InformationalExtractor,
+    PhysicalExtractor,
 )
-from scpn_phase_orchestrator.binding import load_binding_spec
+from scpn_phase_orchestrator.oscillators.quality import PhaseQualityScorer
 
-# 1. Load binding spec (maps oscillator IDs to coupling topology)
-spec = load_binding_spec("path/to/binding.yaml")
+# 1. Raw signals: a 10 Hz wave, and events about eight times a second
+t = np.arange(0, 2.0, 1 / 256.0)
+wave = np.sin(2 * np.pi * 10.0 * t)
+events = np.arange(0, 2.0, 0.125)
 
-# 2. Build coupling matrix from binding spec
-builder = CouplingBuilder(n=spec.n_oscillators)
-knm = builder.build(spec)
+# 2. Extract the phases
+states = [
+    *PhysicalExtractor(node_id="wave").extract(wave, sample_rate=256.0),
+    *InformationalExtractor(node_id="events").extract(events, sample_rate=1000.0),
+]
 
-# 3. Extract phases from raw signals
-p_extractor = PhysicalExtractor()
-i_extractor = InformationalExtractor()
-p_states = p_extractor.extract(eeg_signal, sample_rate=256.0)
-i_states = i_extractor.extract(spike_train, sample_rate=1000.0)
-all_states = p_states + i_states
+# 3. Build the coupling matrix
+coupling = CouplingBuilder().build(
+    n_layers=len(states), base_strength=0.45, decay_alpha=0.3
+)
 
 # 4. Quality gating
 scorer = PhaseQualityScorer()
-if scorer.detect_collapse(all_states):
-    # Enter degraded regime — too many unreliable phases
-    ...
-weights = scorer.downweight_mask(all_states, min_quality=0.3)
+if scorer.detect_collapse(states):
+    raise RuntimeError("too many unreliable phases")
+weights = scorer.downweight_mask(states, min_quality=0.3)
 
 # 5. Integrate one step
-engine = UPDEEngine(n=len(all_states))
-phases = [s.theta for s in all_states]
-omegas = [s.omega for s in all_states]
-engine.step(phases, omegas, knm * weights[:, None], zeta=0.0, psi=0.0)
+engine = UPDEEngine(n_oscillators=len(states), dt=0.001)
+phases = np.array([state.theta for state in states])
+omegas = np.array([state.omega for state in states])
+phases = engine.step(
+    phases, omegas, coupling.knm * weights[:, None], alpha=coupling.alpha
+)
 ```
 
 Each step in this pipeline depends on the phase contract being
 satisfied. If an extractor emits `theta=NaN`, the engine catches it
-at step 5. If `node_id` is wrong, the binding loader catches it at
-step 1. If quality is out of range, the scorer produces incorrect
-masks at step 4.
+at step 5. A quality outside `[0, 1]` is clamped at step 4, and one that
+is not finite counts as unreliable.
 
 ## Sheaf Extension
 

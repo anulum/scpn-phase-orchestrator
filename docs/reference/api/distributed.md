@@ -69,7 +69,7 @@ The module is responsible for:
 | --- | --- | --- |
 | `DistributedSyncConfig` | dataclass | Validated local-node configuration for message limits and correction bounds. |
 | `PhaseSyncMessage` | dataclass | Canonical wire record for one peer phase-vector observation. |
-| `GossipIngestResult` | dataclass | Structured ingest decision with reason, sequence, peer, and digest metadata. |
+| `GossipIngestResult` | dataclass | Structured ingest decision with reason, peer and sequence. |
 | `PhaseGossipNode` | class | Stateful local gossip participant with sequence watermarks and bounded sync. |
 | `LossyGossipReplayResult` | dataclass | Deterministic summary for synthetic lossy all-to-all replay. |
 | `simulate_lossy_phase_gossip` | function | Deterministic replay helper for transport-independent topology tests. |
@@ -84,7 +84,7 @@ The digest binds the canonical message content to the transmitted record.
 
 The wire flow is:
 
-1. A node calls `observe_local(phases, timestamp)`.
+1. A node calls `observe_local(phases, wall_time_s=...)`.
 2. The node validates the local phase vector length and finiteness.
 3. The node increments its local sequence number.
 4. The node constructs a `PhaseSyncMessage`.
@@ -111,19 +111,22 @@ Fields:
 | --- | --- | --- |
 | `node_id` | `str` | Stable local peer identifier. |
 | `n_oscillators` | `int` | Required length of every phase vector. |
-| `protocol_version` | `int` | Accepted message protocol version. |
-| `peer_timeout` | `float` | Maximum tolerated age for peer records in seconds. |
-| `max_phase_step_rad` | `float` | Maximum absolute phase correction per oscillator per sync step. |
+| `protocol_version` | `int` | Accepted message protocol version, 1 by default. |
+| `phase_blend` | `float` | Share of the difference to the circular mean that is applied, 0.25 by default. |
+| `max_phase_step_rad` | `float` | Maximum absolute phase correction per oscillator per sync step, 0.1 by default. |
+| `peer_timeout_s` | `float` | Maximum distance between a peer time stamp and the local clock in seconds, 5 by default. |
+| `local_weight` | `float` | Weight of the local phases in the circular mean, 1 by default. |
+| `peer_weight` | `float` | Weight of every peer in the circular mean, 1 by default. |
 
 Validation invariants:
 
-- `node_id` must be non-empty after trimming whitespace.
+- `node_id` must be non-empty and hold only letters, digits, `-` and `_`.
 - `n_oscillators` must be positive.
 - `protocol_version` must be positive.
-- `peer_timeout` must be finite and positive.
-- `max_phase_step_rad` must be finite and positive.
-- `max_phase_step_rad` is normalized to a float for deterministic arithmetic.
-- `peer_timeout` is normalized to a float for deterministic arithmetic.
+- `phase_blend` must be finite and in [0, 1].
+- `max_phase_step_rad` must be finite, positive and at most π.
+- `peer_timeout_s` must be finite and positive.
+- `local_weight` and `peer_weight` must be finite and positive.
 
 Configuration errors are raised immediately at construction time.
 The module does not defer invalid runtime settings to the first message.
@@ -156,17 +159,19 @@ configuration.
 A deployment that must roll forward in stages should run a compatibility layer
 outside this module and only pass normalized messages into `ingest()`.
 
-### Choosing `peer_timeout`
+### Choosing `peer_timeout_s`
 
-`peer_timeout` is evaluated when `synchronise()` is called.
-Peers older than the timeout do not contribute to the circular mean.
+`peer_timeout_s` is evaluated when `synchronise()` is called.
+Peers whose time stamp is further from the local clock, in the past or in the
+future, do not contribute to the circular mean.
 This prevents an old but previously valid phase vector from pulling the local
 node after the peer has stopped reporting.
 
 ### Choosing `max_phase_step_rad`
 
 `max_phase_step_rad` caps each oscillator correction independently.
-The correction is computed on the circle and then clipped into the interval
+The correction is computed on the circle, multiplied by `phase_blend`, and then
+clipped into the interval
 `[-max_phase_step_rad, max_phase_step_rad]`.
 This creates a bounded circular correction rather than an unbounded assignment to
 the peer mean.
@@ -181,24 +186,23 @@ Fields:
 | --- | --- | --- |
 | `node_id` | `str` | Sender peer identity. |
 | `sequence` | `int` | Sender-local monotonic sequence number. |
-| `timestamp` | `float` | Sender observation time. |
-| `phases` | `tuple[float, ...]` | Phase vector in radians. |
+| `phases` | `tuple[float, ...]` | Phase vector in radians, reduced to [0, 2π). |
+| `wall_time_s` | `float` | Sender observation time in seconds. |
 | `protocol_version` | `int` | Encoding version. |
-| `digest` | `str | None` | SHA-256 digest over the canonical message record. |
+| `digest` | `str` | SHA-256 digest over the canonical message record. |
 
 Validation invariants:
 
-- `node_id` must be non-empty after trimming whitespace.
-- `sequence` must be non-negative.
-- `timestamp` must be finite.
+- `node_id` must be non-empty and hold only letters, digits, `-` and `_`.
+- `sequence` must be positive.
+- `wall_time_s` must be finite and non-negative.
 - `protocol_version` must be positive.
-- `phases` must be a sequence of finite numeric values.
+- `phases` must be a non-empty sequence of finite real values.
 - `phases` are stored as a tuple of floats.
-- A digest, when present, must match the canonical record.
+- A digest, when given, must match the canonical record.
 
-A message object may be created without a digest.
-`to_record()` computes the canonical digest if it is missing.
-`to_wire()` always emits a record with a digest.
+A message created without a digest computes it at construction, so every message
+and every record carries one.
 
 ## Canonical record
 
@@ -206,11 +210,12 @@ A message object may be created without a digest.
 The record includes:
 
 - `kind`, with value `spo.phase_sync`,
+- `protocol_version`,
 - `node_id`,
 - `sequence`,
-- `timestamp`,
+- `wall_time_s`,
+- `n_oscillators`,
 - `phases`,
-- `protocol_version`,
 - `digest`.
 
 The digest is computed over the canonical content without the digest field.
@@ -273,9 +278,10 @@ The rejection classes include:
 - missing required fields,
 - non-string `node_id`,
 - empty `node_id`,
-- negative `sequence`,
+- non-positive `sequence`,
 - non-integer `sequence`,
-- non-finite `timestamp`,
+- non-finite or negative `wall_time_s`,
+- `n_oscillators` that differs from the number of phases,
 - non-positive `protocol_version`,
 - non-sequence `phases`,
 - non-finite phase values,
@@ -296,9 +302,8 @@ Fields:
 | --- | --- | --- |
 | `accepted` | `bool` | Whether the message changed peer state. |
 | `reason` | `str` | Stable human-readable decision reason. |
-| `node_id` | `str | None` | Sender identity if available. |
-| `sequence` | `int | None` | Sender sequence if available. |
-| `digest` | `str | None` | Message digest if available. |
+| `peer_id` | `str | None` | Sender identity, if the message could be decoded. |
+| `sequence` | `int | None` | Sender sequence, if the message could be decoded. |
 
 Accepted messages use a positive reason.
 Rejected messages identify the failed boundary.
@@ -313,9 +318,7 @@ The node stores:
 
 - the validated `DistributedSyncConfig`,
 - the local outgoing sequence counter,
-- the latest accepted phase vector for each peer,
-- the latest accepted timestamp for each peer,
-- the latest accepted digest for each peer,
+- the latest accepted message of each peer, with phases, time stamp and digest,
 - per-peer sequence watermarks.
 
 The node does not store transport handles.
@@ -325,12 +328,12 @@ Those behaviours belong to the deployment layer.
 
 ## observe_local
 
-`observe_local(phases, timestamp)` creates a local outbound message.
+`observe_local(phases, *, wall_time_s=None)` creates a local outbound message.
 
 Contract:
 
 - `phases` must contain exactly `n_oscillators` finite values.
-- `timestamp` must be finite.
+- `wall_time_s` must be finite and non-negative; without it the clock is read.
 - the node increments its local sequence number once per call.
 - the returned `PhaseSyncMessage` has the local `node_id`.
 - the returned message uses the local `protocol_version`.
@@ -341,7 +344,7 @@ before it transmits the observation to peers.
 
 ## ingest
 
-`ingest(wire)` validates and stores a peer message.
+`ingest(payload)` validates and stores a peer message.
 
 The method applies these boundaries in order:
 
@@ -351,7 +354,7 @@ The method applies these boundaries in order:
 4. reject self-originated messages,
 5. compare phase-vector length with `n_oscillators`,
 6. compare sender sequence with the stored sequence watermarks,
-7. store peer phases, timestamp, digest, and sequence,
+7. store the peer message and its sequence,
 8. return an accepted `GossipIngestResult`.
 
 A protocol_version mismatch is rejected before sequence state is updated.
@@ -382,18 +385,18 @@ The replay helper reports this behaviour explicitly.
 ## Peer timeout handling
 
 Peer timeout is applied during `synchronise()`.
-A peer is eligible only when `current_time - peer_timestamp <= peer_timeout`.
-The local node does not delete timed-out peers during this calculation.
-It simply ignores them for the current correction.
-That makes audit records stable and avoids hidden state mutation during a pure
-synchronisation pass.
+A peer is eligible only when `|now_s - wall_time_s| <= peer_timeout_s`.
+A time stamp too far in the future is refused as well: it would count as fresh
+until the local clock caught up.
+Peers that are not eligible are dropped from the peer table. Their sequence
+watermarks are kept, so a replayed older message is still rejected.
 
-If no peers are eligible, `synchronise()` returns the local phases normalized by
-the module's numeric path and applies no correction.
+If no peers are eligible, `synchronise()` returns the local phases and applies no
+correction.
 
 ## synchronise
 
-`synchronise(local_phases, current_time=None)` computes a corrected local phase
+`synchronise(local_phases, *, now_s=None)` computes a corrected local phase
 vector.
 
 Contract:
@@ -402,7 +405,8 @@ Contract:
 - eligible peer phases are selected by timeout.
 - the local phases and eligible peer phases are combined on the unit circle.
 - the circular mean is converted into per-oscillator phase differences.
-- each difference is clipped by `max_phase_step_rad`.
+- each difference is multiplied by `phase_blend`.
+- each product is clipped by `max_phase_step_rad`.
 - the clipped corrections are added to the local phases.
 - the returned array has the same oscillator count.
 
@@ -429,11 +433,12 @@ Fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `accepted` | `int` | Number of accepted peer messages. |
-| `rejected` | `int` | Number of rejected peer messages. |
-| `dropped` | `int` | Number of intentionally dropped directed edges. |
-| `peer_counts` | `dict[str, int]` | Accepted peer count by receiver node. |
-| `final_phases` | `dict[str, list[float]]` | Final synchronized phase vector by node. |
+| `initial_mean_pairwise_error` | `float` | Mean phase difference between two nodes before the replay. |
+| `final_mean_pairwise_error` | `float` | The same mean after the replay. |
+| `final_phases` | `Mapping[str, FloatArray]` | Final phase vector by node. |
+| `accepted_messages` | `int` | Number of accepted peer messages. |
+| `rejected_messages` | `int` | Number of rejected peer messages. |
+| `rounds` | `int` | Number of gossip rounds. |
 
 The result is deterministic for the same inputs.
 It is designed for adapter tests, examples, and benchmark harnesses that need a
@@ -441,10 +446,10 @@ transport-independent distributed sync surface.
 
 ## simulate_lossy_phase_gossip
 
-`simulate_lossy_phase_gossip(configs, initial_phases, timestamp, drop_edges)`
-constructs a node for each config, emits local observations, drops selected
-directed edges, ingests the remaining messages, and returns synchronized final
-phases.
+`simulate_lossy_phase_gossip(initial_phases, *, rounds, config, drop_edges=None)`
+constructs a node for each entry of `initial_phases`. In every round it emits the
+local observations, drops the selected directed edges, ingests the remaining
+messages and corrects the phases.
 
 The helper is deliberately small.
 It does not model network latency.
@@ -454,15 +459,15 @@ It provides a deterministic all-to-all replay with explicit drop edges.
 
 Inputs:
 
-- `configs`: iterable of `DistributedSyncConfig` values,
 - `initial_phases`: mapping from `node_id` to phase vectors,
-- `timestamp`: replay observation time,
+- `rounds`: number of gossip rounds; the replay clock advances one second each,
+- `config`: one `DistributedSyncConfig` for all nodes, whose `node_id` is replaced,
 - `drop_edges`: optional directed edge set of `(sender, receiver)` pairs.
 
 Output:
 
-- `LossyGossipReplayResult` with accept, reject, drop, peer-count, and final
-  phase-vector data.
+- `LossyGossipReplayResult` with the message counts, the mean pairwise error
+  before and after, and the final phase vectors.
 
 ## Replay safety checks
 
@@ -489,7 +494,7 @@ receiver = PhaseGossipNode(
     DistributedSyncConfig(node_id="node-b", n_oscillators=3)
 )
 
-message = sender.observe_local([0.0, 0.5, 1.0], timestamp=1.0)
+message = sender.observe_local([0.0, 0.5, 1.0], wall_time_s=1.0)
 wire = message.to_wire()
 result = receiver.ingest(wire)
 
@@ -499,7 +504,7 @@ assert result.accepted
 ## Minimal synchronisation example
 
 ```python
-corrected = receiver.synchronise([0.1, 0.4, 1.2], current_time=1.1)
+corrected = receiver.synchronise([0.1, 0.4, 1.2], now_s=1.1)
 assert len(corrected) == 3
 ```
 
@@ -514,25 +519,20 @@ from scpn_phase_orchestrator.runtime.distributed import (
     simulate_lossy_phase_gossip,
 )
 
-configs = [
-    DistributedSyncConfig(node_id="a", n_oscillators=2),
-    DistributedSyncConfig(node_id="b", n_oscillators=2),
-    DistributedSyncConfig(node_id="c", n_oscillators=2),
-]
-
 result = simulate_lossy_phase_gossip(
-    configs,
-    initial_phases={
+    {
         "a": [0.0, 0.2],
         "b": [0.1, 0.3],
         "c": [0.2, 0.4],
     },
-    timestamp=10.0,
+    rounds=3,
+    config=DistributedSyncConfig(node_id="template", n_oscillators=2),
     drop_edges={("c", "a")},
 )
 
-assert result.dropped == 1
-assert result.peer_counts["a"] == 1
+assert result.accepted_messages == 15  # five edges in each of three rounds
+assert result.rejected_messages == 0
+assert result.final_mean_pairwise_error < result.initial_mean_pairwise_error
 ```
 
 ## Error-path examples
@@ -554,7 +554,7 @@ old_peer = PhaseGossipNode(
 new_peer = PhaseGossipNode(
     DistributedSyncConfig(node_id="new", n_oscillators=3, protocol_version=2)
 )
-wire = old_peer.observe_local([0.0, 0.1, 0.2], timestamp=1.0).to_wire()
+wire = old_peer.observe_local([0.0, 0.1, 0.2], wall_time_s=1.0).to_wire()
 result = new_peer.ingest(wire)
 assert not result.accepted
 ```
@@ -562,7 +562,7 @@ assert not result.accepted
 A stale or duplicate sequence is rejected:
 
 ```python
-wire = sender.observe_local([0.0, 0.5, 1.0], timestamp=1.0).to_wire()
+wire = sender.observe_local([0.0, 0.5, 1.0], wall_time_s=1.0).to_wire()
 assert receiver.ingest(wire).accepted
 assert not receiver.ingest(wire).accepted
 ```
@@ -571,15 +571,15 @@ assert not receiver.ingest(wire).accepted
 
 `PhaseGossipNode.to_audit_record()` reports the node's sync state without
 requiring callers to inspect private attributes.
-A typical audit record includes local identity, peer watermarks, peer digests,
-and peer timestamps.
+The record holds the local identity, the local sequence number, the latest
+accepted sequence of every peer and the number of peers that are retained. It
+holds neither digests nor time stamps; keep the accepted messages for these.
 
 Use audit records to answer:
 
 - which peers have contributed to this node,
 - which sender sequence is the latest accepted for each peer,
-- which digest was accepted most recently,
-- whether a peer became stale relative to the current run time,
+- how many peers were left after the last removal of inactive ones,
 - whether a replay reproduced the same peer acceptance structure.
 
 ## Security model
@@ -614,12 +614,12 @@ Determinism depends on:
 - finite numeric inputs,
 - explicit sequence watermarks,
 - deterministic drop-edge selection in replay,
-- stable iteration over the supplied configs and phase mappings,
+- stable iteration over the supplied phase mapping,
 - deterministic circular arithmetic for the same floating point backend.
 
 The module does not depend on wall-clock time unless the caller omits
-`current_time` in `synchronise()`.
-For reproducible experiments, pass `current_time` explicitly.
+`wall_time_s` in `observe_local()` or `now_s` in `synchronise()`.
+For reproducible experiments, pass both explicitly.
 
 ## Compatibility notes
 
@@ -656,8 +656,8 @@ Use this checklist before connecting the module to a real deployment:
 - Reject duplicate live participants with the same node identifier.
 - Persist accepted ingest results when replay evidence is required.
 - Persist rejected ingest results when failure diagnosis is required.
-- Pass explicit current_time values in deterministic experiments.
-- Keep peer_timeout shorter than the maximum tolerated stale-state window.
+- Pass explicit wall_time_s and now_s values in deterministic experiments.
+- Keep peer_timeout_s shorter than the maximum tolerated stale-state window.
 - Set max_phase_step_rad from the physical actuation budget.
 - Avoid deriving max_phase_step_rad from arbitrary UI preferences.
 - Treat digest mismatch as a malformed message boundary.
@@ -684,7 +684,7 @@ Use this checklist before connecting the module to a real deployment:
 - Add compatibility tests before adding a polyglot binding.
 - Keep examples deterministic and small.
 - Prefer named nodes in examples over numeric positions.
-- Validate replay results by accepted, rejected, dropped, and peer_counts.
+- Validate replay results by accepted and rejected messages and the mean pairwise error.
 - Validate final phases by physical invariants, not only by shape.
 - Use bounded correction tests near the wraparound boundary.
 - Use stale peer tests with explicit timestamps.
@@ -701,7 +701,7 @@ Use this checklist before connecting the module to a real deployment:
 - Do not introduce random drops into simulate_lossy_phase_gossip.
 - Do not treat digest checks as a replacement for deployment security.
 - Do not call synchronise with a different oscillator count.
-- Do not call observe_local with non-finite timestamps.
+- Do not call observe_local with a non-finite or negative wall_time_s.
 - Do not accept a message whose kind is not spo.phase_sync.
 - Do not accept a message whose digest does not match its canonical content.
 - Do not accept a self message.
@@ -710,7 +710,7 @@ Use this checklist before connecting the module to a real deployment:
 - Do not publish a new transport without audit-record coverage.
 - Do not publish a new transport without malformed-payload coverage.
 - Do not publish a new transport without replay evidence.
-- Review peer_timeout and max_phase_step_rad together.
+- Review peer_timeout_s and max_phase_step_rad together.
 - Review model dimension changes before accepting old peer traffic.
 - Review protocol version changes before mixed deployments.
 - Review audit retention needs before long experiments.
@@ -721,18 +721,15 @@ Use this checklist before connecting the module to a real deployment:
 - Review how transport-level retries interact with duplicate sequence rejection.
 - Review how peer admission interacts with node_id naming.
 - Review how deployment monitoring surfaces accepted and rejected counts.
-- Review how dashboards label dropped replay edges.
 - Review how runbooks explain protocol_version mismatch.
 - Review how runbooks explain stale or duplicate sequence rejection.
 - Review how runbooks explain digest mismatch.
 - Review how runbooks explain finite JSON rejection.
 - Review how runbooks explain bounded circular correction.
 - Review how operators reproduce a lossy replay.
-- Review whether peer digests are stored in audit output.
-- Review whether peer timestamps are stored in audit output.
+- Review whether the accepted messages are stored, since the audit record holds no digests or time stamps.
 - Review whether peer sequence watermarks are stored in audit output.
-- Review whether accepted peer counts match expected topology.
-- Review whether dropped edge counts match test setup.
+- Review whether the number of accepted messages matches the topology and the dropped edges.
 - Review whether rejected counts are expected under the transport.
 - Review whether no-peer synchronisation returns a finite vector.
 - Review whether timeout-only synchronisation leaves local phases bounded.

@@ -209,14 +209,15 @@ Requires the `plot` extra: `pip install "scpn-phase-orchestrator[plot]"`
 import json
 from scpn_phase_orchestrator.reporting import CoherencePlot
 
-data = [json.loads(line) for line in open("my_audit.jsonl")]
+with open("my_audit.jsonl", encoding="utf-8") as log:
+    data = [json.loads(line) for line in log]
 plot = CoherencePlot(data)
-plot.plot_r_timeline()           # R(t) per layer
-plot.plot_regime_timeline()      # regime bands over time
-plot.plot_cross_layer_heatmap()  # PLV cross-layer matrix
+plot.plot_r_timeline("r.png")  # R(t) per layer
+plot.plot_regime_timeline("regimes.png")  # regime bands over time
+plot.plot_action_audit("actions.png")  # control actions over time
 ```
 
-Each method returns a `matplotlib.figure.Figure`. Call `fig.savefig("output.png")` or `plt.show()` as needed.
+Each method writes the figure to the given file and returns its path.
 
 ## 10. Run Programmatically
 

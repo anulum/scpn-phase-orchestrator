@@ -637,7 +637,7 @@ store = RedisStateStore(
 )
 
 rate_limit = env_int("SPO_ADAPTER_RATE_LIMIT_PER_MINUTE", 120)
-limiter = FixedWindowRateLimiter(rate_limit_per_minute=rate_limit)
+limiter = FixedWindowRateLimiter(limit_per_minute=rate_limit)
 if not limiter.allow("modbus-client-01"):
     raise RuntimeError("rate limit exceeded for modbus writes")
 ```

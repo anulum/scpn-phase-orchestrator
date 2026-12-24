@@ -140,13 +140,14 @@ imprint_model:
 In run.py, integrate the ImprintModel:
 
 ```python
-from scpn_phase_orchestrator.imprint.state import ImprintModel, ImprintState
+from scpn_phase_orchestrator.imprint.state import ImprintState
+from scpn_phase_orchestrator.imprint.update import ImprintModel
 
 imprint_model = ImprintModel(
-    decay_rate=spec["imprint_model"]["decay_rate"],
-    saturation=spec["imprint_model"]["saturation"],
+    decay_rate=spec.imprint_model.decay_rate,
+    saturation=spec.imprint_model.saturation,
 )
-imprint_state = ImprintState(n=n_osc)
+imprint_state = ImprintState(m_k=np.zeros(n_osc), last_update=0.0)
 
 # Before engine.step:
 coupling = imprint_model.modulate_coupling(coupling, imprint_state)

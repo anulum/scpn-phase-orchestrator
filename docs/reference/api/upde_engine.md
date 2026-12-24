@@ -397,30 +397,32 @@ print(f"Frustrated R = {R:.4f}")  # R < 1 due to phase lag
 ### 5.5 Full Pipeline Wiring
 
 ```python
+import numpy as np
+
+from scpn_phase_orchestrator.binding.types import BoundaryDef
+from scpn_phase_orchestrator.coupling.knm import CouplingBuilder
+from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
-from scpn_phase_orchestrator.coupling.knm import build_knm
-from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
-from scpn_phase_orchestrator.supervisor.policy import PolicyEngine
 
 # Build from SCPN layer structure
-N = 16
-knm = build_knm(N, template="scpn_default")
-alpha = np.zeros((N, N))
+coupling = CouplingBuilder().build_scpn_physics()
+knm, alpha = coupling.knm, coupling.alpha
+N = knm.shape[0]
 omegas = np.ones(N)
-phases = rng.uniform(0, 2 * np.pi, N)
+phases = np.random.default_rng(42).uniform(0, 2 * np.pi, N)
 
 engine = UPDEEngine(N, dt=0.01, method="rk4")
-observer = BoundaryObserver(thresholds={"R_min": 0.3, "R_max": 0.95})
+observer = BoundaryObserver([BoundaryDef("coherence", "R", 0.3, 0.95, "soft")])
 
 # Simulation loop
 for step in range(1000):
     phases = engine.step(phases, omegas, knm, zeta=0.0, psi=0.0, alpha=alpha)
     R, psi = compute_order_parameter(phases)
 
-    violations = observer.observe(R=R, psi=psi, step=step)
-    if violations:
-        print(f"Step {step}: boundary violation — {violations}")
+    boundary = observer.observe({"R": R}, step=step)
+    if boundary.violations and step % 100 == 0:
+        print(f"Step {step}: boundary violation — {boundary.violations}")
 ```
 
 ### 5.6 Comparing Methods

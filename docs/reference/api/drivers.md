@@ -146,11 +146,19 @@ All drivers share the same interface:
 ## Integration example
 
 ```python
+import numpy as np
+
 from scpn_phase_orchestrator.drivers.psi_physical import PhysicalDriver
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
 
+n = 8
+rng = np.random.default_rng(0)
+phases, omegas = rng.uniform(0, 2 * np.pi, n), rng.normal(1.0, 0.1, n)
+knm = (np.ones((n, n)) - np.eye(n)) / n
+alpha = np.zeros((n, n))
+
 driver = PhysicalDriver(frequency=1.0, amplitude=0.5)
-eng = UPDEEngine(n=8, dt=0.01)
+eng = UPDEEngine(n_oscillators=n, dt=0.01)
 
 for step_i in range(1000):
     t = step_i * 0.01
