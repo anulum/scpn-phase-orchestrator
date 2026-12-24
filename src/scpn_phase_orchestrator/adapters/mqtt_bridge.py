@@ -33,7 +33,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import time
+import re
+import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from numbers import Real
@@ -77,6 +78,9 @@ HAS_PAHO_MQTT = _detect_paho_mqtt()
 
 _VALID_CHANNELS = frozenset({"P", "R", "E", "S"})
 _VALID_PAYLOAD_FORMATS = frozenset({"raw", "json"})
+_MAX_TOPIC_BYTES = 65535
+_NOT_IN_A_TOPIC_NAME = re.compile("[+#\\0\ud800-\udfff]")
+_REFUSED_SUBSCRIPTION = 128
 
 
 def _finite_real(value: object, *, field_name: str) -> float:
@@ -104,6 +108,17 @@ def _positive_int(value: object, *, field_name: str) -> int:
     return int(value)
 
 
+def _require_topic_name(value: str) -> None:
+    """Refuse a topic that a broker cannot deliver under the same name."""
+    require_non_empty_str(value, field="topic")
+    if value.startswith("$share/") or _NOT_IN_A_TOPIC_NAME.search(value):
+        raise ValueError(
+            "topic must name one topic, without wildcards or a shared subscription"
+        )
+    if len(value.encode("utf-8")) > _MAX_TOPIC_BYTES:
+        raise ValueError(f"topic must have at most {_MAX_TOPIC_BYTES} bytes")
+
+
 @dataclass(frozen=True)
 class MqttTag:
     """Declares how one MQTT topic maps to a physical oscillator.
@@ -111,7 +126,8 @@ class MqttTag:
     Attributes
     ----------
     topic : str
-        MQTT topic the sensor publishes to.
+        MQTT topic the sensor publishes to. It names one topic: the wildcards
+        ``+`` and ``#`` and shared subscriptions are refused.
     name : str
         Oscillator name the extracted phase state is bound to.
     channel : str
@@ -139,7 +155,7 @@ class MqttTag:
     payload_format: str = "raw"
 
     def __post_init__(self) -> None:
-        require_non_empty_str(self.topic, field="topic")
+        _require_topic_name(self.topic)
         require_non_empty_str(self.name, field="name")
         if self.channel not in _VALID_CHANNELS:
             raise ValueError(f"channel must be one of {sorted(_VALID_CHANNELS)}")
@@ -235,6 +251,83 @@ class MqttBridgeConfig:
             "use_tls": self.use_tls,
             "tags": [tag.to_audit_record() for tag in self.tags],
         }
+
+
+class _Collection:
+    """One live reading: the callbacks of the client and the series they fill.
+
+    The callbacks run in the client's thread. An exception that leaves one ends
+    that thread, and the caller would wait for messages in vain, so every problem
+    is kept for :meth:`result`.
+    """
+
+    def __init__(self, bridge: MqttPhaseBridge, client: Any, count: int) -> None:
+        self.finished = threading.Event()
+        self._bridge = bridge
+        self._client = client
+        self._count = count
+        self._tags = {tag.topic: tag for tag in bridge.config.tags}
+        self._samples: dict[str, list[float]] = {
+            tag.name: [] for tag in bridge.config.tags
+        }
+        self._complete: dict[str, list[float]] = {}
+        self._problems: list[Exception] = []
+        self._topics: dict[int, str] = {}
+        client.on_connect = self._on_connect
+        client.on_subscribe = self._on_subscribe
+        client.on_message = self._on_message
+
+    def _fail(self, problem: Exception) -> None:
+        """Keep the reason for the caller and end the collection."""
+        self._problems.append(problem)
+        self.finished.set()
+
+    def _on_connect(
+        self, _client: Any, _data: Any, _flags: Any, reason: Any, _more: Any = None
+    ) -> None:
+        """Subscribe after every login, because a new session has no topics."""
+        if reason != 0:
+            self._fail(ConnectionError(f"the MQTT broker refused the login: {reason}"))
+            return
+        for series in self._samples.values():
+            series.clear()
+        for topic in self._tags:
+            self._topics[self._client.subscribe(topic)[1]] = topic
+
+    def _on_subscribe(
+        self, _client: Any, _data: Any, mid: int, granted: Any, _more: Any = None
+    ) -> None:
+        """Report a topic that the broker does not let this client read."""
+        if any(code >= _REFUSED_SUBSCRIPTION for code in granted):
+            topic = self._topics[mid]
+            self._fail(ConnectionError(f"the MQTT broker refused topic {topic!r}"))
+
+    def _on_message(self, _client: Any, _data: Any, message: Any) -> None:
+        """Add the sample of one message to the series of its topic."""
+        tag = self._tags.get(message.topic)
+        if tag is None or message.retain or len(self._samples[tag.name]) >= self._count:
+            return
+        try:
+            value = self._bridge.decode_payload(tag, message.payload)
+        except ValueError as exc:
+            self._fail(exc)
+            return
+        self._samples[tag.name].append(value)
+        if all(len(series) >= self._count for series in self._samples.values()):
+            self._complete = {name: list(s) for name, s in self._samples.items()}
+            self.finished.set()
+
+    def result(self, *, connected: bool, deadline: float) -> dict[str, list[float]]:
+        """Return the series, or raise what kept them from being complete."""
+        if self._complete:
+            return self._complete
+        if self._problems:
+            raise self._problems[0]
+        if not connected:
+            raise ConnectionError(
+                f"no connection to the MQTT broker at the end of {deadline:g} s"
+            )
+        return self._samples
 
 
 @dataclass
@@ -429,6 +522,11 @@ class MqttPhaseBridge:
     ) -> dict[str, list[float]]:
         """Subscribe to the configured topics and accumulate samples.
 
+        A value the broker retained is left out, because it may be of any age.
+        When the connection is lost, the client connects again and every series
+        starts anew: the samples missed in between would shift the phase of all
+        later ones.
+
         Parameters
         ----------
         samples_per_tag : int
@@ -436,14 +534,17 @@ class MqttPhaseBridge:
         timeout_s : float, optional
             Maximum seconds to wait for the target to be reached (default ``10``).
         client : paho.mqtt.client.Client, optional
-            An existing client; a new one is created via :meth:`connect` when
-            omitted.
+            An existing client that is not connected, for example with a user
+            name or a private certificate authority; a new one is created via
+            :meth:`connect` when omitted. Its callbacks for the connection, the
+            subscription and messages are replaced.
 
         Returns
         -------
         dict[str, list[float]]
-            Sample series keyed by tag name (each truncated to at most
-            ``samples_per_tag``).
+            Sample series keyed by tag name, each with at most
+            ``samples_per_tag`` samples. A series is shorter, or empty, when the
+            topic did not deliver enough of them in time.
 
         Raises
         ------
@@ -451,47 +552,28 @@ class MqttPhaseBridge:
             If ``samples_per_tag`` is not positive or ``timeout_s`` is not finite
             and positive, or if a received message cannot be decoded. Collection
             then stops at that message.
+        ConnectionError
+            If the broker refuses the login or a topic, or if there is no
+            connection at the end of ``timeout_s``.
+        OSError
+            If the first connection cannot be opened, also when the certificate
+            of the broker is refused.
         """
         count = _positive_int(samples_per_tag, field_name="samples_per_tag")
         deadline = _positive_real(timeout_s, field_name="timeout_s")
         active = client if client is not None else self.connect()
-        samples: dict[str, list[float]] = {tag.name: [] for tag in self.config.tags}
-        refused: list[ValueError] = []
-
-        def on_message(_client: Any, _userdata: Any, message: Any) -> None:
-            """Handle an incoming MQTT message (paho client callback)."""
-            tag = self._by_topic.get(message.topic)
-            if tag is None:
-                return
-            series = samples[tag.name]
-            if len(series) >= count:
-                return
-            # An exception that leaves this function ends the client's thread,
-            # and the caller would wait for messages that cannot come.
-            try:
-                series.append(self.decode_payload(tag, message.payload))
-            except ValueError as exc:
-                refused.append(exc)
-
-        active.on_message = on_message
+        collection = _Collection(self, active, count)
         active.connect(
             self.config.broker_host, self.config.broker_port, self.config.keepalive_s
         )
-        for tag in self.config.tags:
-            active.subscribe(tag.topic)
         active.loop_start()
         try:
-            start = time.monotonic()
-            while time.monotonic() - start < deadline and not refused:
-                if all(len(series) >= count for series in samples.values()):
-                    break
-                time.sleep(0.01)
+            collection.finished.wait(deadline)
+            connected = active.is_connected()
         finally:
             active.loop_stop()
             active.disconnect()
-        if refused:
-            raise refused[0]
-        return samples
+        return collection.result(connected=connected, deadline=deadline)
 
     def to_audit_record(self) -> dict[str, object]:
         """Return a JSON-safe audit mapping of the bridge configuration.

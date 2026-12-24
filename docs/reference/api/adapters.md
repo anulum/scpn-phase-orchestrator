@@ -327,9 +327,17 @@ received `(topic, payload)` messages into per-tag sample series, and
 `extract_phases` turns those series into physical-channel phase states with the
 tag's declared waveform extractor (`hilbert`/`physical`, `wavelet`, or
 `zero_crossing`) — all with no network dependency. `collect_live` subscribes via
-the optional `paho-mqtt` dependency (`mqtt` extra) and accumulates messages; it
-raises `ValueError` at the first message it cannot decode. It accepts an injected
-client for testing. The bridge never publishes to the broker.
+the optional `paho-mqtt` dependency (`mqtt` extra) and accumulates messages. It
+raises `ValueError` at the first message it cannot decode, and `ConnectionError`
+when the broker refuses the login or a topic or when there is no connection at the
+end of the time limit. A topic that delivers too little leaves a short or empty
+series. The bridge never publishes to the broker.
+
+A tag names one topic; wildcards and shared subscriptions are refused. A value the
+broker retained is left out, because it may be of any age. After a lost connection
+every series starts anew, so that no series has a gap. The time limit is 10 s
+unless you set `timeout_s`; allow more than `samples_per_tag / sample_rate_hz`.
+Pass your own `client` for a user name or a private certificate authority.
 
 ```python
 from scpn_phase_orchestrator.adapters import MqttTag, MqttPhaseBridge
@@ -345,7 +353,7 @@ bridge = MqttPhaseBridge.from_tags(
         )
     ],
 )
-samples = bridge.collect_live(samples_per_tag=128)
+samples = bridge.collect_live(samples_per_tag=128, timeout_s=20.0)
 phases = bridge.extract_phases(samples)
 ```
 

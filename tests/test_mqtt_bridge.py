@@ -9,24 +9,29 @@
 """Tests for the MQTT phase bridge.
 
 The configuration, payload decoding, message ingestion, and phase extraction are
-exercised without a broker or ``paho-mqtt``; the live subscribe path is exercised
-with an injected fake client that replays messages through the bridge callback.
+exercised without a broker. The live part runs the real ``paho-mqtt`` client
+against a scripted broker on a loopback socket, with and without TLS.
 """
 
 from __future__ import annotations
 
+import importlib.util
+import ipaddress
 import json
 import socket
+import ssl
 import sys
 import threading
 import time
-import types
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pytest
+from cryptography import x509
+from paho.mqtt.client import CallbackAPIVersion, Client
 
 from scpn_phase_orchestrator.adapters import mqtt_bridge
 from scpn_phase_orchestrator.adapters.mqtt_bridge import (
@@ -35,6 +40,7 @@ from scpn_phase_orchestrator.adapters.mqtt_bridge import (
     MqttPhaseBridge,
     MqttTag,
 )
+from tests.local_pki import issue
 
 HOST = "broker.local"
 
@@ -62,6 +68,22 @@ def test_tag_round_trips_audit_record() -> None:
 def test_tag_rejects_empty_topic() -> None:
     with pytest.raises(ValueError, match="topic"):
         MqttTag(topic="  ", name="temp")
+
+
+@pytest.mark.parametrize(
+    "topic", ["plant/+/temp", "plant/#", "$share/group/plant/temp", "a\0b", "a\ud800"]
+)
+def test_tag_rejects_a_topic_no_message_can_carry(topic: str) -> None:
+    """Messages arrive under one concrete name, so such a tag stayed empty."""
+    with pytest.raises(ValueError, match="topic must name one topic"):
+        MqttTag(topic=topic, name="temp")
+
+
+def test_tag_limits_the_length_of_a_topic() -> None:
+    """The protocol counts the bytes of a topic in 16 bits."""
+    assert MqttTag(topic="é" * 32767 + "a", name="temp").name == "temp"
+    with pytest.raises(ValueError, match="at most 65535 bytes"):
+        MqttTag(topic="é" * 32768, name="temp")
 
 
 def test_tag_rejects_unknown_channel() -> None:
@@ -287,62 +309,22 @@ def test_bridge_audit_record() -> None:
 
 
 # ---------------------------------------------------------------------
-# Live subscribe (injected fake client)
+# Live subscribe (real client, scripted broker on loopback)
 # ---------------------------------------------------------------------
 
-
-class _FakeMessage:
-    def __init__(self, topic: str, payload: bytes) -> None:
-        self.topic = topic
-        self.payload = payload
+Message = tuple[str, bytes]
 
 
-class _FakeClient:
-    """Replays per-topic messages through the registered on_message callback."""
+@dataclass(frozen=True)
+class _Session:
+    """What the broker does with one connection."""
 
-    def __init__(self, per_topic: int) -> None:
-        self.on_message: Any = None
-        self._topics: list[str] = []
-        self._per_topic = per_topic
-        self.disconnected = False
-
-    def connect(self, host: str, port: int, keepalive: int) -> None:
-        return None
-
-    def subscribe(self, topic: str) -> None:
-        self._topics.append(topic)
-
-    def loop_start(self) -> None:
-        for topic in self._topics:
-            # Deliver one extra message to exercise the count guard.
-            for i in range(self._per_topic + 1):
-                self.on_message(
-                    self, None, _FakeMessage(topic, str(1.0 + 0.1 * i).encode())
-                )
-        # An unknown-topic message must be ignored by the callback.
-        self.on_message(self, None, _FakeMessage("unknown/topic", b"9.0"))
-
-    def loop_stop(self) -> None:
-        return None
-
-    def disconnect(self) -> None:
-        self.disconnected = True
-
-
-def test_collect_live_with_injected_client() -> None:
-    bridge = _bridge()
-    fake = _FakeClient(per_topic=3)
-    samples = bridge.collect_live(samples_per_tag=3, timeout_s=2.0, client=fake)
-    assert samples["temp"] == [1.0, 1.1, 1.2]  # capped at 3, extra ignored
-    assert len(samples["flow"]) == 3
-    assert fake.disconnected
-
-
-def test_collect_live_times_out_with_partial_samples() -> None:
-    bridge = MqttPhaseBridge.from_tags(HOST, [MqttTag(topic="t", name="temp")])
-    fake = _FakeClient(per_topic=1)  # only 2 messages, target is 5
-    samples = bridge.collect_live(samples_per_tag=5, timeout_s=0.05, client=fake)
-    assert len(samples["temp"]) == 2
+    messages: tuple[Message, ...] = ()
+    retained: tuple[Message, ...] = ()
+    login: int | None = 0
+    granted: int = 0
+    topics: int = 1
+    hang_up: bool = False
 
 
 def _packet(kind: int, body: bytes) -> bytes:
@@ -350,29 +332,54 @@ def _packet(kind: int, body: bytes) -> bytes:
     return bytes([kind, len(body)]) + body
 
 
+def _publish(kind: int, messages: tuple[Message, ...]) -> bytes:
+    """Return the PUBLISH packets of ``messages`` with quality of service 0."""
+    return b"".join(
+        _packet(kind, len(topic).to_bytes(2, "big") + topic.encode() + payload)
+        for topic, payload in messages
+    )
+
+
+def _serve(connection: socket.socket, session: _Session) -> None:
+    """Answer one client until it leaves or the session ends."""
+    subscriptions = 0
+    with connection, connection.makefile("rb") as stream:
+        while header := stream.read(2):
+            body = stream.read(header[1])
+            if header[0] >> 4 == 1 and session.login is not None:
+                connection.sendall(_packet(0x20, bytes([0, session.login])))
+            elif header[0] >> 4 == 8:
+                subscriptions += 1
+                connection.sendall(_packet(0x90, body[:2] + bytes([session.granted])))
+                if subscriptions == session.topics:
+                    connection.sendall(
+                        _publish(0x31, session.retained)
+                        + _publish(0x30, session.messages)
+                    )
+                    if session.hang_up:
+                        return
+
+
 @contextmanager
-def _broker(messages: list[tuple[str, bytes]]) -> Iterator[int]:
-    """Serve one client on loopback: accept, acknowledge, then publish ``messages``."""
+def _broker(
+    *sessions: _Session, context: ssl.SSLContext | None = None
+) -> Iterator[int]:
+    """Serve one connection after the other on loopback, as the sessions say."""
     server = socket.create_server(("127.0.0.1", 0))
     server.settimeout(10)
 
     def serve() -> None:
-        """Answer CONNECT and SUBSCRIBE and wait until the client leaves."""
-        connection, _ = server.accept()
-        with connection, connection.makefile("rb") as stream:
+        """Accept one client for every session."""
+        for session in sessions:
+            connection, _ = server.accept()
             connection.settimeout(10)
-            while header := stream.read(2):
-                body = stream.read(header[1])
-                if header[0] >> 4 == 1:
-                    connection.sendall(_packet(0x20, b"\0\0"))
-                elif header[0] >> 4 == 8:
-                    connection.sendall(_packet(0x90, body[:2] + b"\0"))
-                    for topic, payload in messages:
-                        name = topic.encode()
-                        body = len(name).to_bytes(2, "big") + name + payload
-                        connection.sendall(_packet(0x30, body))
-                elif header[0] >> 4 == 14:
+            if context is not None:
+                try:
+                    connection = context.wrap_socket(connection, server_side=True)
+                except OSError:  # the client refused the certificate
+                    connection.close()
                     return
+            _serve(connection, session)
 
     thread = threading.Thread(target=serve)
     thread.start()
@@ -383,109 +390,169 @@ def _broker(messages: list[tuple[str, bytes]]) -> Iterator[int]:
         server.close()
 
 
-def _live_bridge(port: int) -> MqttPhaseBridge:
-    """Return a bridge for one JSON tag on the loopback broker."""
-    tag = MqttTag(topic="t", name="temp", payload_format="json")
+def _live_bridge(port: int, *names: str, use_tls: bool = False) -> MqttPhaseBridge:
+    """Return a bridge for JSON tags, each on the topic of its name."""
+    tags = tuple(
+        MqttTag(topic=name, name=name, payload_format="json")
+        for name in names or ("temp",)
+    )
     return MqttPhaseBridge(
-        MqttBridgeConfig(broker_host="127.0.0.1", tags=(tag,), broker_port=port)
+        MqttBridgeConfig(
+            broker_host="127.0.0.1", tags=tags, broker_port=port, use_tls=use_tls
+        )
     )
 
 
 def test_collect_live_reads_a_broker() -> None:
-    """The real client receives what a broker publishes."""
-    with _broker([("t", b"1.5"), ("t", b'{"value": 2.5}')]) as port:
+    """Every series holds the asked number of samples of its own topic."""
+    session = _Session(
+        messages=(
+            ("temp", b"1.5"),
+            ("temp", b'{"value": 2.5}'),
+            ("temp", b"9"),
+            ("other", b"9"),
+            ("flow", b"3"),
+            ("flow", b"4"),
+        ),
+        topics=2,
+    )
+    with _broker(session) as port:
+        bridge = _live_bridge(port, "temp", "flow")
+        samples = bridge.collect_live(samples_per_tag=2, timeout_s=10.0)
+    assert samples == {"temp": [1.5, 2.5], "flow": [3.0, 4.0]}
+
+
+def test_collect_live_returns_what_arrived_in_time() -> None:
+    """A topic that publishes too little leaves a short series."""
+    with _broker(_Session(messages=(("temp", b"1"), ("temp", b"2")))) as port:
+        samples = _live_bridge(port).collect_live(samples_per_tag=5, timeout_s=1.0)
+    assert samples == {"temp": [1.0, 2.0]}
+
+
+def test_collect_live_leaves_out_a_retained_value() -> None:
+    """The stored value of an earlier day is no sample of this series."""
+    session = _Session(
+        retained=(("temp", b"99"),), messages=(("temp", b"1"), ("temp", b"2"))
+    )
+    with _broker(session) as port:
         samples = _live_bridge(port).collect_live(samples_per_tag=2, timeout_s=10.0)
-    assert samples == {"temp": [1.5, 2.5]}
+    assert samples == {"temp": [1.0, 2.0]}
+
+
+def test_collect_live_starts_anew_after_a_lost_connection() -> None:
+    """The client subscribes again, and no series has a gap in it."""
+    first = _Session(messages=(("temp", b"1"), ("temp", b"2")), hang_up=True)
+    second = _Session(messages=(("temp", b"7"), ("temp", b"8"), ("temp", b"9")))
+    with _broker(first, second) as port:
+        samples = _live_bridge(port).collect_live(samples_per_tag=3, timeout_s=20.0)
+    assert samples == {"temp": [7.0, 8.0, 9.0]}
+
+
+@pytest.mark.parametrize(
+    ("session", "reason"),
+    [
+        (_Session(login=5), "refused the login: Not authorized"),
+        (_Session(granted=128), "refused topic 'temp'"),
+        (_Session(login=None), "no connection to the MQTT broker at the end of 1 s"),
+    ],
+)
+def test_collect_live_says_why_there_is_no_data(session: _Session, reason: str) -> None:
+    """A refusal is no empty series, and it does not wait for the time limit."""
+    limit = 1.0 if session.login is None else 60.0
+    started = time.monotonic()
+    with _broker(session) as port, pytest.raises(ConnectionError, match=reason):
+        _live_bridge(port).collect_live(samples_per_tag=1, timeout_s=limit)
+    assert time.monotonic() - started < 30
+
+
+@pytest.mark.parametrize(
+    ("session", "reason"),
+    [(_Session(login=5), "login"), (_Session(granted=128), "topic")],
+)
+def test_collect_live_understands_the_older_callbacks(
+    session: _Session, reason: str
+) -> None:
+    """A caller's own client may still use the first version of the callbacks."""
+    with pytest.warns(DeprecationWarning, match="Callback API version 1"):
+        client = Client(CallbackAPIVersion.VERSION1, client_id="own")
+    with _broker(session) as port, pytest.raises(ConnectionError, match=reason):
+        _live_bridge(port).collect_live(
+            samples_per_tag=1, timeout_s=60.0, client=client
+        )
 
 
 @pytest.mark.parametrize("payload", [b"{", b"[]", b"\xff", b"1" + b"0" * 60 + b"x"])
 def test_collect_live_reports_a_message_it_cannot_decode(payload: bytes) -> None:
     """The caller gets the decoder's error at once, not a short series in the end."""
     started = time.monotonic()
-    messages = [("t", b"1.5"), ("t", payload), ("t", b"2.5")]
-    with _broker(messages) as port, pytest.raises(ValueError):
+    session = _Session(messages=(("temp", b"1.5"), ("temp", payload), ("temp", b"2")))
+    with _broker(session) as port, pytest.raises(ValueError):
         _live_bridge(port).collect_live(samples_per_tag=3, timeout_s=60.0)
     assert time.monotonic() - started < 30
 
 
 def test_collect_live_rejects_bad_count() -> None:
-    bridge = _bridge()
     with pytest.raises(ValueError, match="samples_per_tag"):
-        bridge.collect_live(samples_per_tag=0, client=_FakeClient(1))
+        _bridge().collect_live(samples_per_tag=0)
 
 
 def test_collect_live_rejects_bad_timeout() -> None:
-    bridge = _bridge()
     with pytest.raises(ValueError, match="timeout_s"):
-        bridge.collect_live(samples_per_tag=1, timeout_s=0.0, client=_FakeClient(1))
+        _bridge().collect_live(samples_per_tag=1, timeout_s=0.0)
 
 
-def test_collect_live_default_client_uses_connect(
+@pytest.mark.parametrize(
+    ("certificate_for", "trusted", "refusal"),
+    [
+        ("127.0.0.1", True, None),
+        ("127.0.0.1", False, "self-signed certificate in certificate chain|issuer"),
+        ("127.0.0.2", True, "IP address mismatch"),
+    ],
+)
+def test_collect_live_checks_the_broker_over_tls(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    certificate_for: str,
+    trusted: bool,
+    refusal: str | None,
+) -> None:
+    """TLS reads only from a broker with a trusted certificate for its address."""
+    authority = issue(tmp_path, "authority", [], None)
+    issue(tmp_path, "stranger", [], None)
+    address = x509.IPAddress(ipaddress.ip_address(certificate_for))
+    issue(tmp_path, "broker", [address], authority)
+    monkeypatch.setenv(
+        "SSL_CERT_FILE",
+        str(tmp_path / ("authority.pem" if trusted else "stranger.pem")),
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(tmp_path / "broker.pem", tmp_path / "broker.key")
+
+    with _broker(_Session(messages=(("temp", b"1"),)), context=context) as port:
+        bridge = _live_bridge(port, use_tls=True)
+        if refusal is None:
+            samples = bridge.collect_live(samples_per_tag=1, timeout_s=10.0)
+            assert samples == {"temp": [1.0]}
+        else:
+            with pytest.raises(ssl.SSLCertVerificationError, match=refusal):
+                bridge.collect_live(samples_per_tag=1, timeout_s=10.0)
+
+
+def test_the_bridge_says_what_is_missing_without_the_package(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    bridge = MqttPhaseBridge.from_tags(HOST, [MqttTag(topic="t", name="temp")])
-    monkeypatch.setattr(bridge, "connect", lambda: _FakeClient(per_topic=2))
-    samples = bridge.collect_live(samples_per_tag=2, timeout_s=2.0)
-    assert len(samples["temp"]) == 2
-
-
-def test_detect_paho_handles_absent_parent(monkeypatch: pytest.MonkeyPatch) -> None:
-    import importlib.util
-
-    def _raise(name: str) -> None:
-        raise ModuleNotFoundError(name)
-
-    monkeypatch.setattr(importlib.util, "find_spec", _raise)
-    assert mqtt_bridge._detect_paho_mqtt() is False
-
-
-def test_connect_without_paho_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mqtt_bridge, "HAS_PAHO_MQTT", False)
-    bridge = _bridge()
-    with pytest.raises(RuntimeError, match="paho-mqtt is not installed"):
-        bridge.connect()
-
-
-def test_connect_uses_paho_client_when_available(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class _CallbackAPIVersion:
-        VERSION2 = object()
-
-    class _Client:
-        def __init__(self, version: object, *, client_id: str) -> None:
-            self.version = version
-            self.client_id = client_id
-            self.tls_enabled = False
-
-        def tls_set(self) -> None:
-            self.tls_enabled = True
-
-    package = types.ModuleType("paho")
-    mqtt_package = types.ModuleType("paho.mqtt")
-    client_module = types.ModuleType("paho.mqtt.client")
-    client_module.__dict__["CallbackAPIVersion"] = _CallbackAPIVersion
-    client_module.__dict__["Client"] = _Client
-    monkeypatch.setitem(sys.modules, "paho", package)
-    monkeypatch.setitem(sys.modules, "paho.mqtt", mqtt_package)
-    monkeypatch.setitem(sys.modules, "paho.mqtt.client", client_module)
-    monkeypatch.setattr(mqtt_bridge, "HAS_PAHO_MQTT", True)
-
-    bridge = MqttPhaseBridge.from_tags(
-        HOST, [MqttTag(topic="t", name="temp")], use_tls=True
+    """Without ``paho-mqtt`` the module loads and only live reading is refused."""
+    monkeypatch.setitem(sys.modules, "paho.mqtt", None)
+    monkeypatch.delitem(sys.modules, "paho.mqtt.client")
+    spec = importlib.util.spec_from_file_location(
+        "mqtt_bridge_without_paho", mqtt_bridge.__file__
     )
-    client = bridge.connect()
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
 
-    assert isinstance(client, _Client)
-    assert client.version is _CallbackAPIVersion.VERSION2
-    assert client.client_id == "spo-mqtt-bridge"
-    assert client.tls_enabled is True
-
-
-@pytest.mark.skipif(not HAS_PAHO_MQTT, reason="paho-mqtt extra not installed")
-def test_connect_constructs_client_without_connecting() -> None:
-    bridge = MqttPhaseBridge.from_tags(
-        HOST, [MqttTag(topic="t", name="temp")], use_tls=True
-    )
-    client = bridge.connect()
-    assert client is not None
+    assert module.HAS_PAHO_MQTT is False
+    tag = module.MqttTag(topic="t", name="temp")
+    with pytest.raises(RuntimeError, match="install the 'mqtt' extra"):
+        module.MqttPhaseBridge.from_tags(HOST, [tag]).connect()

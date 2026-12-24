@@ -465,6 +465,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `coupling_heatmap_json` refuses a matrix without a layer with its own message instead of the error text of NumPy.
   The error is still a `ValueError`.
 
+### Fixed — 2026-12-23 — MQTT collection that hid every refusal
+
+- `MqttPhaseBridge.collect_live` returned empty series when the broker refused the login or a topic. It now raises
+  `ConnectionError` with the reason at once, and also when there is no connection at the end of the time limit.
+- After a lost connection the client did not subscribe again, so the rest of the series never came. It now subscribes
+  after every login, and every series starts anew, because a gap would shift the phase of all later samples.
+- The value a broker retained was taken as the first sample although it may be days old. It is left out.
+- `MqttTag` refuses wildcards, shared subscriptions and names no broker can carry. Such a tag never received a sample.
+- The example in the adapter reference asked for 12.8 s of samples within the time limit of 10 s.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
