@@ -19,6 +19,7 @@ is invoked for that runtime path.
 from __future__ import annotations
 
 import csv
+import http.client
 import io
 import json
 import re
@@ -351,12 +352,18 @@ def _run_real_data_demo(*, dataset: str, target: str, steps: int, port: int) -> 
         raise click.BadParameter("steps must be positive")
     if target != "coherence":
         raise click.BadParameter("only target=coherence is supported")
-    csv_text, source = _load_demo_dataset(dataset)
-    proposal = propose_binding_from_time_series_csv(
-        csv_text,
-        sample_rate_hz=None,
-        project_name="heartbeat_coherence_demo",
-    )
+    try:
+        csv_text, source = _load_demo_dataset(dataset)
+        proposal = propose_binding_from_time_series_csv(
+            csv_text,
+            sample_rate_hz=None,
+            project_name="heartbeat_coherence_demo",
+        )
+    except ValueError as exc:
+        raise click.ClickException(
+            "demo dataset must be UTF-8 CSV with a header, a time column "
+            "and numeric samples"
+        ) from exc
     record = cast(dict[str, Any], proposal.to_audit_record())
     binding_record = cast(dict[str, Any], record["binding"])
     source_record = cast(dict[str, Any], record["source"])
@@ -416,9 +423,16 @@ def _download_text(url: str, *, max_bytes: int) -> str:
     try:
         with opener.open(url, timeout=20) as response:
             payload: bytes = response.read(max_bytes + 1)
+            # A read with a limit does not report that the body ended early.
+            if len(payload) <= max_bytes and response.length:
+                raise http.client.IncompleteRead(payload, response.length)
     except urllib.error.HTTPError as exc:
         raise click.ClickException(
             f"demo dataset download failed with HTTP {exc.code}"
+        ) from None
+    except (http.client.HTTPException, OSError):
+        raise click.ClickException(
+            "demo dataset download failed: no complete answer from the server"
         ) from None
     if len(payload) > max_bytes:
         raise click.ClickException("demo dataset is too large")

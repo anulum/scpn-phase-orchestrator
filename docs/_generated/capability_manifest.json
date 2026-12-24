@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1182
+    "test_files": 1183
   },
   "documentation": {
     "public_pages": [
@@ -2465,6 +2465,7 @@
       "tests/test_honest_dataset_audit.py",
       "tests/test_hopf_bridge_external_validation.py",
       "tests/test_hopf_bridge_external_validation_evidence.py",
+      "tests/test_http_broken_answers.py",
       "tests/test_http_opener.py",
       "tests/test_hybrid_cocompiler.py",
       "tests/test_hybrid_order_examples.py",

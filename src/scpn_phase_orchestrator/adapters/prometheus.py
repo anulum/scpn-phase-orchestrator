@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from http.client import HTTPException
 from math import isfinite
 from typing import Any, TypeAlias, cast
-from urllib.error import URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request
 
@@ -96,7 +96,7 @@ class PrometheusAdapter:
         Raises
         ------
         ConnectionError
-            If the Prometheus server is unreachable.
+            If the Prometheus server is unreachable or its answer is cut off.
         ValueError
             If the query or response is invalid.
         """
@@ -116,7 +116,7 @@ class PrometheusAdapter:
         try:
             with http_opener().open(req, timeout=self._timeout) as resp:
                 body = _load_response_body(resp.read())
-        except (URLError, OSError):
+        except (HTTPException, OSError):
             raise ConnectionError("Prometheus query failed") from None
 
         if body.get("status") != "success":
@@ -146,7 +146,7 @@ class PrometheusAdapter:
         Raises
         ------
         ConnectionError
-            If the Prometheus server is unreachable.
+            If the Prometheus server is unreachable or its answer is cut off.
         ValueError
             If the query or response is invalid.
         """
@@ -157,7 +157,7 @@ class PrometheusAdapter:
         try:
             with http_opener().open(req, timeout=self._timeout) as resp:
                 body = _load_response_body(resp.read())
-        except (URLError, OSError):
+        except (HTTPException, OSError):
             raise ConnectionError("Prometheus query failed") from None
 
         if body.get("status") != "success":

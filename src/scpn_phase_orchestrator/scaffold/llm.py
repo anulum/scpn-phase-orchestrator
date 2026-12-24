@@ -20,12 +20,12 @@ activates the proposed domainpack.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import math
 import os
 import re
 import tempfile
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
@@ -238,7 +238,7 @@ class LocalHTTPScaffoldProvider:
         ValueError
             If the inputs are invalid or inconsistent.
         RuntimeError
-            If the operation fails.
+            If the endpoint is unreachable or its answer is cut off.
         """
         if not self.endpoint:
             raise ValueError("endpoint must be non-empty")
@@ -274,7 +274,7 @@ class LocalHTTPScaffoldProvider:
         try:
             with http_opener().open(request, timeout=self.timeout_s) as response:
                 raw = response.read().decode("utf-8")
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (http.client.HTTPException, OSError) as exc:
             raise RuntimeError(f"LLM scaffold provider request failed: {exc}") from exc
         return _extract_completion_text(decode_json(raw))
 

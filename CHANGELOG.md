@@ -49,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A lost connection raises `ConnectionError`. Addresses, values and counts outside the limits of the protocol raise
   `ValueError` before anything is sent.
 
+### Fixed — 2026-12-23 — HTTP answers that break off
+
+- The Prometheus adapter, the Remanentia bridge and the scaffold provider let an internal exception of Python through
+  when a server sent a cut-off or malformed answer. They now treat it like an unreachable server.
+- `spo demo --dataset URL` used the first part of a dataset when the connection broke. It now ends with a message, also
+  when the server cannot be reached or the dataset is not usable CSV.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

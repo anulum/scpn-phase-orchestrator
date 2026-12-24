@@ -9,9 +9,6 @@
 from __future__ import annotations
 
 import json
-import urllib.error
-import urllib.request
-from email.message import Message
 from pathlib import Path
 
 import click
@@ -20,58 +17,6 @@ from click.testing import CliRunner
 
 from scpn_phase_orchestrator.runtime.cli import main
 from scpn_phase_orchestrator.runtime.cli import scaffold as scaffold_mod
-
-
-class _HTTPResponse:
-    """Context-managed response double for scaffold dataset-download tests."""
-
-    def __init__(self, *, payload: bytes) -> None:
-        self._payload = payload
-
-    def __enter__(self) -> _HTTPResponse:
-        """Return the response itself."""
-
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        """Record that the response was closed."""
-
-        _Opener.closed = True
-
-    def read(self, _size: int) -> bytes:
-        """Return the configured payload regardless of requested size."""
-
-        return self._payload
-
-
-class _Opener:
-    """HTTPS-only opener double that records requests and serves one status."""
-
-    status = 200
-    payload = b"ok"
-    requests: list[str] = []
-    closed = False
-
-    def __init__(self) -> None:
-        self.addheaders: list[tuple[str, str]] = []
-
-    def open(self, url: str, timeout: float) -> _HTTPResponse:
-        """Record the URL; raise HTTPError for a non-success status."""
-
-        assert self.addheaders == [("User-Agent", "scpn-phase-orchestrator-demo/1")]
-        assert timeout == 20
-        _Opener.requests.append(url)
-        if not 200 <= self.status < 300:
-            raise urllib.error.HTTPError(url, self.status, "status", Message(), None)
-        return _HTTPResponse(payload=self.payload)
-
-
-def _https_only_opener(*, https_only: bool, follow_redirects: bool) -> _Opener:
-    """Return the opener double for an HTTPS-only download without redirects."""
-
-    assert https_only is True
-    assert follow_redirects is False
-    return _Opener()
 
 
 def _heartbeat_csv(rows: tuple[tuple[float, float], ...]) -> str:
@@ -140,56 +85,36 @@ def test_real_data_demo_rejects_invalid_controls() -> None:
         )
 
 
-def test_load_demo_dataset_accepts_local_paths_and_https_urls(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_real_data_demo_reads_a_local_dataset(tmp_path: Path) -> None:
+    """A path to an existing file is read and named as the source."""
+    csv_path = tmp_path / "recording.csv"
+    rows = "".join(f"{n / 10},{800 + n % 7}\n" for n in range(32))
+    csv_path.write_text("time,rr_ms\n" + rows, encoding="utf-8")
+    result = CliRunner().invoke(main, ["demo", "--dataset", str(csv_path)])
+    assert result.exit_code == 0, result.output
+    assert f"  Source: {csv_path}\n" in result.output
+    assert "  Rows used: 32\n" in result.output
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"", b"time,rr_ms\n", b"rr_ms\n800\n810\n", b"time,rr_ms\n0,x\n", b"\xff\xfe"],
+    ids=["empty", "no-samples", "no-time", "not-numeric", "not-utf-8"],
+)
+def test_real_data_demo_says_what_a_dataset_needs(
+    tmp_path: Path, content: bytes
 ) -> None:
-    csv_path = tmp_path / "heartbeat.csv"
-    csv_text = _heartbeat_csv(((800.0, 75.0), (810.0, 74.0), (790.0, 76.0)))
-    csv_path.write_text(csv_text, encoding="utf-8")
-
-    local_text, local_source = scaffold_mod._load_demo_dataset(str(csv_path))
-    assert local_text == csv_text
-    assert local_source == str(csv_path)
-
-    _Opener.status = 200
-    _Opener.payload = b"remote,csv\n"
-    _Opener.requests = []
-    _Opener.closed = False
-    monkeypatch.setattr(scaffold_mod, "http_opener", _https_only_opener)
-
-    remote_text, remote_source = scaffold_mod._load_demo_dataset(
-        "https://example.test/data.csv?run=1"
-    )
-
-    assert remote_text == "remote,csv\n"
-    assert remote_source == "https://example.test/data.csv?run=1"
-    assert _Opener.requests == ["https://example.test/data.csv?run=1"]
-    assert _Opener.closed is True
+    """A file that is no usable dataset ends with a message, not a traceback."""
+    csv_path = tmp_path / "recording.csv"
+    csv_path.write_bytes(content)
+    result = CliRunner().invoke(main, ["demo", "--dataset", str(csv_path)])
+    assert result.exit_code == 1
+    assert "Error: demo dataset must be UTF-8 CSV with a header" in result.output
 
 
 def test_load_demo_dataset_rejects_unknown_dataset() -> None:
     with pytest.raises(click.BadParameter, match="dataset must be heartbeat.csv"):
         scaffold_mod._load_demo_dataset("missing.csv")
-
-
-def test_download_text_rejects_non_https_and_bad_responses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    with pytest.raises(click.ClickException, match="absolute HTTPS URL"):
-        scaffold_mod._download_text("http://example.test/data.csv", max_bytes=16)
-
-    monkeypatch.setattr(scaffold_mod, "http_opener", _https_only_opener)
-
-    _Opener.status = 503
-    _Opener.payload = b"unavailable"
-    with pytest.raises(click.ClickException, match="HTTP 503"):
-        scaffold_mod._download_text("https://example.test/data.csv", max_bytes=16)
-
-    _Opener.status = 200
-    _Opener.payload = b"0123456789"
-    with pytest.raises(click.ClickException, match="too large"):
-        scaffold_mod._download_text("https://example.test/data.csv", max_bytes=4)
 
 
 def test_normalise_heartbeat_csv_limits_rows_and_writes_time_column() -> None:

@@ -32,6 +32,7 @@ for every other host.
 
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import logging
@@ -432,6 +433,7 @@ class RemanentiaBridge:
         return isinstance(
             exc,
             (
+                http.client.HTTPException,
                 urllib.error.URLError,
                 TimeoutError,
                 OSError,

@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-import urllib.parse
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -337,61 +336,6 @@ def test_auto_bind_infers_sample_rate_from_time_column(
     assert provenance["sample_rate_hz"] == pytest.approx(2.0)
     assert provenance["sample_rate_inference"] == "time_column"
     assert "discovery_evidence" in provenance
-
-
-def test_demo_real_data_heartbeat_downloads_and_auto_binds_review_only(
-    runner: CliRunner,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class _Response:
-        status = 200
-
-        def __enter__(self) -> _Response:
-            return self
-
-        def __exit__(self, *exc: object) -> None:
-            return None
-
-        def read(self, _size: int) -> bytes:
-            return (
-                b"Time,msgid,rr_ms,hr_bpm\n"
-                b"01:22:59.835205Z,237,800,75\n"
-                b"01:23:00.635205Z,238,810,74\n"
-                b"01:23:01.445205Z,239,790,76\n"
-                b"01:23:02.235205Z,240,805,75\n"
-            )
-
-    class _Opener:
-        def __init__(self) -> None:
-            self.addheaders: list[tuple[str, str]] = []
-
-        def open(self, url: str, timeout: float) -> _Response:
-            parsed = urllib.parse.urlsplit(url)
-            assert parsed.scheme == "https"
-            assert parsed.hostname == "physionet.org"
-            assert "/files/respiratory-heartrate-dataset/" in parsed.path
-            assert [name for name, _ in self.addheaders] == ["User-Agent"]
-            assert self.addheaders[0][1].startswith("scpn-phase-orchestrator")
-            assert timeout == 20
-            return _Response()
-
-    def _opener(*, https_only: bool, follow_redirects: bool) -> _Opener:
-        assert https_only is True and follow_redirects is False
-        return _Opener()
-
-    monkeypatch.setattr(cli_module.scaffold, "http_opener", _opener)
-
-    result = runner.invoke(
-        main,
-        ["demo", "--dataset", "heartbeat.csv", "--target", "coherence", "--steps", "4"],
-    )
-
-    assert result.exit_code == 0
-    assert "SPO Real-Data Demo" in result.output
-    assert "PhysioNet" in result.output
-    assert "Proposal mode: review_only" in result.output
-    assert "Replay status: proposal_only" in result.output
-    assert "name: heartbeat_coherence_demo" in result.output
 
 
 def test_auto_bind_rejects_bad_source_with_scrubbed_error(
