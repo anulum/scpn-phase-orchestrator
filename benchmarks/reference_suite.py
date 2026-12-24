@@ -2236,7 +2236,7 @@ def benchmark_formal_export_artifact_quality() -> dict[str, float | int | str]:
         package,
         executable_paths={
             "prism": "/opt/prism/bin/prism",
-            "tlc2.TLC": None,
+            "tlc": None,
         },
     )
     checker_availability_records = [
@@ -2246,7 +2246,7 @@ def benchmark_formal_export_artifact_quality() -> dict[str, float | int | str]:
         package,
         executable_paths={
             "prism": "/opt/prism/bin/prism",
-            "tlc2.TLC": "/opt/tlc/tlc2.TLC",
+            "tlc": "/opt/tlc/tlc",
         },
     )
     checker_results = tuple(

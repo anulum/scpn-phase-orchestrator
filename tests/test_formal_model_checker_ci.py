@@ -55,6 +55,8 @@ def test_formal_checker_ci_package_binds_spin_and_smt_commands() -> None:
             "artifact_name": "protocol_spin",
             "command": ["spin", "-run", "protocol_spin.pml"],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": [],
         },
         {
             "property_name": "smt_unit_interval_feasible",
@@ -62,6 +64,8 @@ def test_formal_checker_ci_package_binds_spin_and_smt_commands() -> None:
             "artifact_name": "barrier_smt",
             "command": ["z3", "barrier_smt.smt2"],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": [],
         },
     ]
 

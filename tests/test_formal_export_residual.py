@@ -87,13 +87,11 @@ def test_policy_rule_exports_are_deterministic_and_sorted_at_public_boundary() -
     }
     assert "//   CRITICAL -> 0" in prism_a.model
     assert "//   NOMINAL -> 1" in prism_a.model
-    assert "(z_metric >= 0.40000000000000002 | a_metric_2 == 0.69999999999999996)" in (
+    assert "(z_metric >= 0.40000000000000002 | a_metric_2 = 0.69999999999999996)" in (
         prism_a.model
     )
     assert "---- MODULE SpoModule_9_policy_exporter ----" in tla_a.module
-    assert "(z_metric >= 0.40000000000000002 \\/ a_metric_2 = 0.69999999999999996)" in (
-        tla_a.module
-    )
+    assert "(z_metric >= 1 \\/ a_metric_2 = 1)" in (tla_a.module)
 
 
 @pytest.mark.parametrize(
@@ -173,7 +171,7 @@ def test_stl_export_rejects_bad_syntax_and_keeps_signals_safe() -> None:
         "recovery": "recovery",
     }
     assert export.metric_names == {
-        "R": "R",
+        "R": "s_R",
         "R_good": "R_good",
         "phase_error": "phase_error",
     }
@@ -201,8 +199,8 @@ def test_formal_checker_contracts_reject_execution_and_status_mismatches() -> No
             property_name="unsafe",
             checker="tlc",
             artifact_name="petri_tla",
-            executable="tlc2.TLC",
-            command=("tlc2.TLC", "petri.tla", "-config", "petri.cfg"),
+            executable="tlc",
+            command=("tlc", "petri.tla", "-config", "petri.cfg"),
             available=True,
             status="ready_not_executed",
             execution_permitted=True,

@@ -895,6 +895,25 @@ spo formal-export domainpacks/my_domain/binding_spec.yaml --export policy-smt
 spo formal-export domainpacks/my_domain/binding_spec.yaml --export package
 ```
 
+Any enabled transition may fire in the protocol models, so they contain every
+run of the net, which fires the first enabled one, and more. A place holds at
+most `--max-tokens` tokens; the default is enough for every net whose
+transitions never produce more tokens than they take. The PRISM label
+`token_bound_blocks` marks the states where a transition did not fit, and a
+result holds for the net when `P>=1 [ G !"token_bound_blocks" ]` is true. In
+TLA+ the invariant `Safety` fails in that case.
+
+The metrics and the regime are constants of the model. A name that a checker
+reserves gets a prefix (`R` becomes `m_R` in PRISM), and the comments of the
+model and the `*_names` fields of the export map every name. TLC has no real
+numbers, so a TLA+ constant holds the level of the metric among the thresholds
+of the guards. Let the export write the values of a scenario:
+
+```python
+prism.constants({"R": 0.4, "stability_proxy": 0.7})      # value of prism -const
+tla.configuration({"R": 0.4, "stability_proxy": 0.7})    # text of the TLC .cfg file
+```
+
 `--export stl` reads `stl_monitors` from the sibling `policy.yaml` by default
 and emits signal constants plus satisfied/violated labels for the builtin STL
 subset. This is a model-checker linkage surface; full temporal automata
@@ -908,7 +927,19 @@ rule firing predicates, emitted-action predicates, and a final `check-sat`
 envelope asking whether at least one rule can fire under the declared guards.
 `--export package` emits a JSON formal verification package manifest that binds
 protocol PRISM/TLA, policy PRISM, and generated policy SMT-LIB artefact hashes
-to named safety properties and external PRISM/TLC/Z3 command records. The
+to named safety properties and external PRISM/TLC/Z3 command records. With
+`--metric NAME=VALUE` for every metric and `--regime NAME` the commands carry
+the scenario, and `--artefact-dir DIR` writes every file that they read:
+
+```bash
+spo formal-export my_domain/binding_spec.yaml --export package \
+  --metric R=0.4 --metric stability_proxy=0.7 --regime DEGRADED \
+  --artefact-dir checks --output package.json
+```
+
+Without the values each command lists its `unbound_constants` and cannot run
+yet. The executable `tlc` stands for a script on the path that starts TLC:
+`exec java -cp tla2tools.jar tlc2.TLC "$@"`. The
 package API also accepts reviewed Promela and SMT-LIB text artefacts through
 `FormalTextArtifact`, linking them to non-executing SPIN and Z3
 command/readiness manifests under the same hash and disabled-execution
@@ -959,7 +990,8 @@ mutating runtime state or enabling actuation.
 
 `export_petri_net_to_prism` renders a guard-gated Petri net as a finite PRISM
 MDP model, preserving the runtime engine's first-enabled transition priority and
-exposing guard metrics as PRISM constants for scenario binding.
+exposing guard metrics as PRISM constants for scenario binding. It uses the same
+names, token bound and `token_bound_blocks` label as the protocol export.
 Threshold literals use 17 significant digits, preserving the binary64 runtime
 boundary rather than rounding it to six significant digits. This direct Python
 exporter is separate from the `spo formal-export` CLI surface above.

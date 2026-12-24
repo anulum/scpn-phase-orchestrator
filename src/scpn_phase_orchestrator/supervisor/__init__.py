@@ -88,6 +88,7 @@ from scpn_phase_orchestrator.supervisor.formal_export import (
     export_policy_rules_smt,
     export_policy_rules_tla,
     export_stl_specs_prism,
+    formal_package_files,
 )
 from scpn_phase_orchestrator.supervisor.hierarchy import (
     ChildSupervisorSummary,
@@ -364,6 +365,7 @@ __all__ = [
     "export_policy_rules_smt",
     "export_policy_rules_tla",
     "export_stl_specs_prism",
+    "formal_package_files",
     "evaluate_policy_stl_specs",
     "evaluate_strange_loop_drift_scenarios",
     "evaluate_multiverse_branch_risk",

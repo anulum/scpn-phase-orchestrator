@@ -101,13 +101,20 @@ class FormalSafetyProperty:
 
 @dataclass(frozen=True)
 class FormalCheckerCommand:
-    """External model-checker command manifest for one property."""
+    """External model-checker command manifest for one property.
+
+    ``configuration`` is the text of the TLC configuration that the command
+    names. ``unbound_constants`` lists the constants of the model that still
+    need a value before the command can run.
+    """
 
     property_name: str
     checker: str
     artifact_name: str
     command: tuple[str, ...]
     execution_permitted: bool = False
+    configuration: str = ""
+    unbound_constants: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_package_identifier(self.property_name, "checker property_name")
@@ -142,6 +149,8 @@ class FormalCheckerCommand:
             "artifact_name": self.artifact_name,
             "command": list(self.command),
             "execution_permitted": self.execution_permitted,
+            "configuration": self.configuration,
+            "unbound_constants": list(self.unbound_constants),
         }
 
 
@@ -204,46 +213,57 @@ def _artifact_type(export: PrismExport | TLAExport | FormalTextArtifact) -> str:
     return "tla"
 
 
-def _checker_command(property_: FormalSafetyProperty) -> FormalCheckerCommand:
+def _artifact_filename(
+    artifact_name: str, export: PrismExport | TLAExport | FormalTextArtifact
+) -> str:
+    """Return the file name that the checker command of an artifact reads.
+
+    TLC only accepts a file that carries the name of its module.
+    """
+    if isinstance(export, TLAExport):
+        return f"{export.module_name or artifact_name}.tla"
+    suffixes = {"prism": "prism", "promela": "pml", "smt2": "smt2"}
+    return f"{artifact_name}.{suffixes[_artifact_type(export)]}"
+
+
+def _checker_command(
+    property_: FormalSafetyProperty,
+    export: PrismExport | TLAExport | FormalTextArtifact,
+    metrics: Mapping[str, float] | None,
+    regime: str | None,
+) -> FormalCheckerCommand:
     """Return the checker command for a verification artifact."""
+    filename = _artifact_filename(property_.artifact_name, export)
+    unbound: tuple[str, ...] = ()
+    if metrics is None and not isinstance(export, FormalTextArtifact):
+        unbound = (
+            *(("regime",) if export.regime_names else ()),
+            *export.metric_names.values(),
+        )
+    configuration = ""
     command: tuple[str, ...]
-    if property_.checker == "prism":
-        command = (
-            "prism",
-            f"{property_.artifact_name}.prism",
-            "-pf",
-            property_.expression,
-        )
+    if isinstance(export, PrismExport):
+        command = ("prism", filename, "-pf", property_.expression)
+        constants = "" if unbound else export.constants(metrics or {}, regime=regime)
+        if constants:
+            command = (*command, "-const", constants)
+    elif isinstance(export, TLAExport):
+        command = ("tlc", "-config", f"{property_.name}.cfg", filename)
+        if not unbound:
+            configuration = export.configuration(
+                metrics or {}, regime=regime, invariant=property_.expression
+            )
+    elif property_.checker == "spin":
+        command = ("spin", "-run", filename)
     else:
-        if property_.checker == "spin":
-            command = (
-                "spin",
-                "-run",
-                f"{property_.artifact_name}.pml",
-            )
-        elif property_.checker == "smt":
-            command = (
-                "z3",
-                f"{property_.artifact_name}.smt2",
-            )
-        else:
-            command = (
-                "tlc2.TLC",
-                f"{property_.artifact_name}.tla",
-                "-config",
-                f"{property_.artifact_name}.cfg",
-            )
-        return FormalCheckerCommand(
-            property_name=property_.name,
-            checker=property_.checker,
-            artifact_name=property_.artifact_name,
-            command=command,
-        )
+        command = ("z3", filename)
     return FormalCheckerCommand(
         property_name=property_.name,
         checker=property_.checker,
         artifact_name=property_.artifact_name,
         command=command,
+        configuration=configuration,
+        unbound_constants=unbound,
     )
 
 
@@ -266,13 +286,16 @@ def build_formal_verification_package(
     properties: Sequence[FormalSafetyProperty],
     *,
     package_name: str = "spo-formal-verification",
+    metrics: Mapping[str, float] | None = None,
+    regime: str | None = None,
 ) -> FormalVerificationPackage:
     """Build a deterministic manifest for external model-checker execution.
 
     The package records exported artefact hashes, property-library entries, and
     exact checker commands. It never writes files or invokes external tools;
-    CI or operators can materialise the package and run the recorded commands
-    in a controlled environment.
+    CI or operators can write the files of :func:`formal_package_files` and run
+    the recorded commands there in a controlled environment. A TLC command
+    checks the invariant that the expression of its property names.
 
     Parameters
     ----------
@@ -282,6 +305,11 @@ def build_formal_verification_package(
         The formal safety properties.
     package_name : str
         Name for the verification package.
+    metrics : Mapping[str, float] | None
+        Metric values of the scenario to check, by their original names.
+        Without them each command lists the constants that still need a value.
+    regime : str | None
+        Active regime of the scenario, which a policy model needs.
 
     Returns
     -------
@@ -291,7 +319,8 @@ def build_formal_verification_package(
     Raises
     ------
     PolicyError
-        If the artefacts or properties fail policy checks.
+        If the artefacts or properties fail policy checks, or if the scenario
+        lacks a value that a model needs.
     """
     _require_package_identifier(package_name, "package_name")
     if not artifacts:
@@ -334,7 +363,8 @@ def build_formal_verification_package(
                 f"formal property {property_.name!r} checker does not match "
                 f"artifact {property_.artifact_name!r}"
             )
-        commands.append(_checker_command(property_))
+        export = artifacts[property_.artifact_name]
+        commands.append(_checker_command(property_, export, metrics, regime))
 
     package_seed = {
         "package_name": package_name,
@@ -354,3 +384,46 @@ def build_formal_verification_package(
         checker_commands=tuple(commands),
         package_hash=package_hash,
     )
+
+
+def formal_package_files(
+    artifacts: Mapping[str, PrismExport | TLAExport | FormalTextArtifact],
+    package: FormalVerificationPackage,
+) -> dict[str, str]:
+    """Return every file that the checker commands of a package read.
+
+    Parameters
+    ----------
+    artifacts : Mapping[str, PrismExport | TLAExport | FormalTextArtifact]
+        The artefacts from which the package was built.
+    package : FormalVerificationPackage
+        The package that records the commands.
+
+    Returns
+    -------
+    dict[str, str]
+        File name to text; the file of an artefact has the recorded hash.
+
+    Raises
+    ------
+    PolicyError
+        If an artefact differs from the one in the package, or if two files
+        with different contents share a name.
+    """
+    files: dict[str, str] = {}
+    contents = []
+    for name, digest in package.artifact_hashes.items():
+        export = artifacts.get(name)
+        text = "" if export is None else _artifact_text(export)
+        if export is None or hashlib.sha256(text.encode("utf-8")).hexdigest() != digest:
+            raise PolicyError(f"formal artifact {name!r} is not the one in the package")
+        contents.append((_artifact_filename(name, export), text))
+    contents.extend(
+        (command.command[2], command.configuration)
+        for command in package.checker_commands
+        if command.configuration
+    )
+    for filename, text in contents:
+        if files.setdefault(filename, text) != text:
+            raise PolicyError(f"formal package has two different files {filename!r}")
+    return files

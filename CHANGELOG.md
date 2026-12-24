@@ -164,6 +164,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `final_R` lies outside `min_R` to `max_R`. Such a branch could be approved.
 - A `topology_scale` of zero ranks as the least topology pressure; it used to rank as the highest.
 
+### Fixed — 2026-12-23 — PRISM and TLC accept the exported models
+
+- PRISM 4.12 and TLC of the TLA+ tools 1.8.0 refused the exported models of protocol nets, and TLC those of all shipped
+  policies. They now read them and find the number of states that the runtime reaches.
+- `spo formal-export --export package` has the new options `--metric NAME=VALUE`, `--regime NAME` and
+  `--artefact-dir DIR`. With them it writes the files and the complete commands for PRISM, TLC and Z3.
+- Incompatible: the TLC command starts `tlc` instead of `tlc2.TLC`, which is a Java class and no program. Write
+  `--checker-path tlc=...`.
+- Incompatible: names that a checker reserves get a prefix, for example `m_R` for the metric `R` in PRISM. The constants
+  of a TLA+ model hold the level of a metric among the thresholds. `PrismExport.constants` and
+  `TLAExport.configuration` write the values of a scenario.
+- Incompatible: the exports refuse a net without places, repeated names, and metric values of 2^53 or more for PRISM.
+- The PRISM label `token_bound_blocks` marks the states where a transition did not fit into the token bound.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

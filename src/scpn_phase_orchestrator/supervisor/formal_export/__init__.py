@@ -49,6 +49,7 @@ from .verification_package import (
     FormalTextArtifact,
     FormalVerificationPackage,
     build_formal_verification_package,
+    formal_package_files,
 )
 
 __all__ = [
@@ -70,4 +71,5 @@ __all__ = [
     "export_policy_rules_smt",
     "export_policy_rules_tla",
     "export_stl_specs_prism",
+    "formal_package_files",
 ]

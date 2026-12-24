@@ -893,7 +893,7 @@ def test_formal_export_artifact_quality_reports_thresholds() -> None:
     ]
     assert [record["executable"] for record in checker_availability] == [
         "prism",
-        "tlc2.TLC",
+        "tlc",
         "prism",
     ]
     assert all(

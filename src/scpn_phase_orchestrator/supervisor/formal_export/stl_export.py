@@ -19,14 +19,21 @@ from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicySTLSpec,
 )
 
-from ._shared import PrismExport, _identifier, _unique_identifier
+from ._shared import (
+    PrismExport,
+    _checker_operator,
+    _prism_module_identifier,
+    _unique_identifier,
+)
 
 
 def _stl_mapping(specs: list[PolicySTLSpec]) -> dict[str, str]:
     """Return the mapping of STL specs to export identifiers."""
     used: set[str] = set()
     return {
-        spec.name: _unique_identifier(spec.name, prefix="stl", used=used)
+        spec.name: _unique_identifier(
+            spec.name, prefix="stl", used=used, words=frozenset()
+        )
         for spec in specs
     }
 
@@ -61,7 +68,7 @@ def _stl_signal_mapping(
         temporal_op, predicates = _stl_predicates(spec)
         parsed[spec.name] = (temporal_op, predicates)
         signals.update(signal for signal, _op, _threshold in predicates)
-    used: set[str] = set()
+    used = {"state"}
     signal_names = {
         signal: _unique_identifier(signal, prefix="s", used=used)
         for signal in sorted(signals)
@@ -76,7 +83,7 @@ def _stl_expr(
     """Return the PRISM expression for an STL formula."""
     # A parsed formula always has at least one predicate.
     return " & ".join(
-        f"{signal_names[signal]} {op} {threshold:.17g}"
+        f"{signal_names[signal]} {_checker_operator(op)} {threshold:.17g}"
         for signal, op, threshold in predicates
     )
 
@@ -120,7 +127,6 @@ def export_stl_specs_prism(
 
     stl_names = _stl_mapping(specs)
     signal_names, parsed = _stl_signal_mapping(specs)
-    module_identifier = _identifier(module_name, prefix="module")
 
     lines = [
         "mdp",
@@ -136,7 +142,7 @@ def export_stl_specs_prism(
     lines.extend(
         [
             "",
-            f"module {module_identifier}",
+            f"module {_prism_module_identifier(module_name)}",
             "  state : [0..0] init 0;",
             "endmodule",
             "",

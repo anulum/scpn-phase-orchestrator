@@ -30,6 +30,7 @@ PACKAGE = "scpn_phase_orchestrator.supervisor.formal_export"
 # Full dotted paths spelled out so the module-linkage guard
 # (tools/check_test_module_linkage.py) finds each submodule's import path.
 SUBMODULES = (
+    "scpn_phase_orchestrator.supervisor.formal_export._reserved",
     "scpn_phase_orchestrator.supervisor.formal_export._shared",
     "scpn_phase_orchestrator.supervisor.formal_export.verification_package",
     "scpn_phase_orchestrator.supervisor.formal_export.runtime_certificate",
@@ -59,6 +60,7 @@ PUBLIC_SYMBOL_MODULE = {
     "export_policy_rules_smt": "smt_export",
     "export_policy_rules_tla": "policy_export",
     "export_stl_specs_prism": "stl_export",
+    "formal_package_files": "verification_package",
 }
 
 

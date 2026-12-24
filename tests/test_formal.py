@@ -52,7 +52,7 @@ def test_export_preserves_guard_threshold_and_boundary_decisions(
     )
     model = export_petri_net_to_prism(net, Marking({"ready": 1}))
     prism_operator = "=" if operator == "==" else operator
-    match = re.search(rf"coherence {re.escape(prism_operator)} ([^;]+);", model)
+    match = re.search(rf"coherence {re.escape(prism_operator)} (\S+) &", model)
     assert match is not None
     exported_threshold = float(match.group(1))
     assert exported_threshold.hex() == threshold.hex()
@@ -67,7 +67,10 @@ def test_export_preserves_guard_threshold_and_boundary_decisions(
                 {"coherence": metric}
             )
     assert "const double coherence;" in model
-    assert "[advance] enabled_advance -> (done'=done+1) & (ready'=ready-1);" in model
+    assert (
+        "[advance] enabled_advance & done <= 0 -> (done'=done+1) & (ready'=ready-1);"
+        in model
+    )
 
 
 def test_export_preserves_priority_identifiers_and_token_bounds() -> None:
@@ -80,23 +83,34 @@ def test_export_preserves_priority_identifiers_and_token_bounds() -> None:
         ],
     )
     model = export_petri_net_to_prism(net, Marking({"1 ready": 1}), module_name="!!!")
-    assert "module module" in model
+    assert "module module_module" in model
     assert "p_1_ready : [0..2] init 1;" in model
-    assert "formula enabled_take_a = p_1_ready >= 1 & done <= 0;" in model
+    assert "formula enabled_take_a = p_1_ready >= 1;" in model
     assert "formula enabled_take_a_2 = true;" in model
-    assert "[take_a_2] enabled_take_a_2 & !(enabled_take_a) -> true;" in model
-    assert "[idle] !(enabled_take_a | enabled_take_a_2) -> true;" in model
+    assert (
+        "[take_a_2] enabled_take_a_2 & !(enabled_take_a)"
+        " -> (p_1_ready'=p_1_ready) & (done'=done);" in model
+    )
+    blocked = "(enabled_take_a & !(done <= 0))"
+    assert f"[idle] !(enabled_take_a | enabled_take_a_2) | {blocked} -> true;" in model
+    assert f'label "token_bound_blocks" = {blocked};' in model
 
 
 @pytest.mark.parametrize("include_idle", [False, True])
-def test_export_empty_net_idle_contract(include_idle: bool) -> None:
-    """An empty net exports without transitions or invented metric constants."""
+def test_export_idles_in_a_net_without_transitions(include_idle: bool) -> None:
+    """A net that never moves has no invented constant and no blocked state."""
     model = export_petri_net_to_prism(
-        PetriNet([], []), Marking(), include_idle=include_idle
+        PetriNet([Place("ready")], []), Marking(), include_idle=include_idle
     )
     assert ("[idle] true -> true;" in model) is include_idle
     assert "const double" not in model
-    assert model.endswith("endmodule\n")
+    assert model.endswith('endmodule\n\nlabel "token_bound_blocks" = false;\n')
+
+
+def test_export_refuses_a_net_without_places() -> None:
+    """PRISM accepts no model without a variable."""
+    with pytest.raises(PolicyError, match="without places"):
+        export_petri_net_to_prism(PetriNet([], []), Marking())
 
 
 @pytest.mark.parametrize("bound", [0, -1])

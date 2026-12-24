@@ -19,7 +19,8 @@ from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicyRule,
 )
 
-from ._shared import _identifier
+from ._reserved import SMT_WORDS
+from ._shared import _comment, _identifier
 from .policy_export import (
     _action_key,
     _action_mapping,
@@ -112,9 +113,12 @@ def export_policy_rules_smt(
     """
     _validate_policy_rules_for_export(rules)
 
-    metric_names = _policy_metric_mapping(rules)
-    rule_names = _rule_mapping(rules)
     action_names = _action_mapping(rules)
+    used = {"regime", *(f"emits_{name}" for name in action_names.values())}
+    rule_names = _rule_mapping(
+        rules, used=used, words=SMT_WORDS, derived=("fires_{}", "{}_fire_count")
+    )
+    metric_names = _policy_metric_mapping(rules, used=used, words=SMT_WORDS)
     regime_names = _regime_mapping(rules)
     module_identifier = _identifier(module_name, prefix="module")
 
@@ -124,7 +128,9 @@ def export_policy_rules_smt(
         f"; Module: {module_identifier}",
         "; Regime constants:",
     ]
-    lines.extend(f";   {name} -> {value}" for name, value in regime_names.items())
+    lines.extend(
+        f";   {_comment(name)} -> {value}" for name, value in regime_names.items()
+    )
     lines.extend(["", "(declare-const regime Real)"])
     lines.extend(
         f"(declare-const {metric_id} Real)" for metric_id in metric_names.values()
@@ -148,7 +154,9 @@ def export_policy_rules_smt(
     lines.append("")
     if metric_names:
         lines.append("; Policy metric mapping:")
-        lines.extend(f";   {raw} -> {mapped}" for raw, mapped in metric_names.items())
+        lines.extend(
+            f";   {_comment(raw)} -> {mapped}" for raw, mapped in metric_names.items()
+        )
         lines.append("")
 
     firing_terms: list[str] = []

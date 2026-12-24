@@ -38,6 +38,9 @@ from scpn_phase_orchestrator.runtime.replay import ReplayEngine
 from scpn_phase_orchestrator.runtime.simulation import petri_net_from_protocol
 from scpn_phase_orchestrator.supervisor.formal_export import (
     FormalSafetyProperty,
+    FormalTextArtifact,
+    PrismExport,
+    TLAExport,
     audit_formal_checker_availability,
     build_formal_verification_package,
     export_petri_net_prism,
@@ -46,12 +49,15 @@ from scpn_phase_orchestrator.supervisor.formal_export import (
     export_policy_rules_smt,
     export_policy_rules_tla,
     export_stl_specs_prism,
+    formal_package_files,
 )
+from scpn_phase_orchestrator.supervisor.petri_net import Marking, PetriNet
 from scpn_phase_orchestrator.supervisor.policy_diagnostics import (
     PolicyDryRunReport,
     dry_run_policy_rules,
 )
 from scpn_phase_orchestrator.supervisor.policy_rules import (
+    PolicyRule,
     load_policy_rules,
     load_policy_stl_specs,
 )
@@ -104,6 +110,145 @@ def _parse_checker_path_overrides(
     return overrides
 
 
+def _parse_metrics(entries: tuple[str, ...]) -> dict[str, float] | None:
+    """Return the metric values of a scenario, or ``None`` without any."""
+    metrics: dict[str, float] = {}
+    for item in entries:
+        name, separator, value = item.rpartition("=")
+        try:
+            metrics[name] = float(value)
+        except ValueError:
+            separator = ""
+        if not name or not separator:
+            raise click.ClickException("--metric entries must use name=number syntax")
+    return metrics or None
+
+
+def _protocol_properties(
+    net: PetriNet, prism: PrismExport
+) -> list[FormalSafetyProperty]:
+    """Return the properties of a protocol net.
+
+    A net whose tokens always move on has no terminal place to reach.
+    """
+    properties = [
+        FormalSafetyProperty(
+            name="protocol_type_ok",
+            artifact_name="protocol_tla",
+            checker="tlc",
+            expression="Safety",
+            description="Protocol state variables remain bounded.",
+        ),
+        FormalSafetyProperty(
+            name="protocol_within_token_bound",
+            artifact_name="protocol_prism",
+            checker="prism",
+            expression='P>=1 [ G !"token_bound_blocks" ]',
+            description="The token bound never holds back a transition.",
+        ),
+    ]
+    consumed = {arc.place for item in net.transitions for arc in item.inputs}
+    terminal = [
+        f'"active_{identifier}"'
+        for place, identifier in prism.place_names.items()
+        if place not in consumed
+    ]
+    if terminal:
+        properties.append(
+            FormalSafetyProperty(
+                name="protocol_reachable_terminal",
+                artifact_name="protocol_prism",
+                checker="prism",
+                expression=f"P>=1 [ F {' | '.join(terminal)} ]",
+                description="Protocol reaches a terminal place.",
+            )
+        )
+    return properties
+
+
+def _package_text(
+    net: PetriNet,
+    marking: Marking,
+    rules: list[PolicyRule],
+    *,
+    module_name: str,
+    max_tokens: int | None,
+    metrics: dict[str, float] | None,
+    regime: str | None,
+    artefact_dir: str | None,
+    checker_paths: tuple[str, ...] | None,
+) -> str:
+    """Return the package manifest and write the files it names, if asked to.
+
+    ``checker_paths`` is ``None`` when the manifest omits the readiness records.
+    """
+    petri_prism = export_petri_net_prism(
+        net, marking, module_name=f"{module_name}_protocol", max_tokens=max_tokens
+    )
+    artefacts: dict[str, PrismExport | TLAExport | FormalTextArtifact] = {
+        "protocol_prism": petri_prism,
+        "protocol_tla": export_petri_net_tla(
+            net,
+            marking,
+            module_name=f"{module_name}_protocol_tla",
+            max_tokens=max_tokens,
+        ),
+        "policy_prism": export_policy_rules_prism(
+            rules, module_name=f"{module_name}_policy"
+        ),
+        "policy_smt": export_policy_rules_smt(
+            rules, module_name=f"{module_name}_policy_smt"
+        ),
+    }
+    package = build_formal_verification_package(
+        artefacts,
+        (
+            *_protocol_properties(net, petri_prism),
+            FormalSafetyProperty(
+                name="policy_rule_review",
+                artifact_name="policy_prism",
+                checker="prism",
+                expression="P>=0 [ F true ]",
+                description="Policy artefact is available for review.",
+            ),
+            FormalSafetyProperty(
+                name="policy_smt_feasible",
+                artifact_name="policy_smt",
+                checker="smt",
+                expression="check-sat",
+                description="Policy rule activation envelope is SMT-feasible.",
+            ),
+        ),
+        package_name=module_name,
+        metrics=metrics,
+        regime=regime,
+    )
+    if artefact_dir is not None:
+        directory = Path(artefact_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+        for name, text in formal_package_files(artefacts, package).items():
+            (directory / name).write_text(text, encoding="utf-8")
+    payload = package.to_audit_record()
+    if checker_paths is not None:
+        overrides = _parse_checker_path_overrides(checker_paths) or None
+        payload["checker_availability"] = [
+            record.to_audit_record()
+            for record in audit_formal_checker_availability(
+                package, executable_paths=overrides
+            )
+        ]
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def _emit(text: str, output: str | None, label: str) -> None:
+    """Print an export, or write it to a file and name that file."""
+    if output is None:
+        click.echo(text, nl=False)
+        return
+    Path(output).write_text(text, encoding="utf-8")
+    click.echo(f"{label} written: {output}")
+
+
 @_main_command("formal-export")
 @_click_argument("binding_spec", type=click.Path(exists=True))
 @_click_option(
@@ -154,6 +299,23 @@ def _parse_checker_path_overrides(
         "as executable=/path or executable= to force missing"
     ),
 )
+@_click_option(
+    "--metric",
+    "metric_entries",
+    multiple=True,
+    help="Metric value of the scenario that the package checks, as name=number",
+)
+@_click_option(
+    "--regime",
+    default=None,
+    help="Active regime of the scenario that the package checks",
+)
+@_click_option(
+    "--artefact-dir",
+    default=None,
+    type=click.Path(file_okay=False),
+    help="Write the files that the checker commands of the package read",
+)
 def formal_export(
     binding_spec: str,
     output: str | None,
@@ -163,6 +325,9 @@ def formal_export(
     policy_path: str | None,
     include_checker_readiness: bool,
     checker_paths: tuple[str, ...],
+    metric_entries: tuple[str, ...],
+    regime: str | None,
+    artefact_dir: str | None,
 ) -> None:
     """Export supervisor artefacts for formal model checking.
 
@@ -184,6 +349,12 @@ def formal_export(
         Whether to include external-checker readiness.
     checker_paths : tuple[str, ...]
         Paths to external model-checker executables.
+    metric_entries : tuple[str, ...]
+        Metric values of the scenario to check, as ``name=number``.
+    regime : str | None
+        Active regime of the scenario, or ``None``.
+    artefact_dir : str | None
+        Directory for the files of the package, or ``None``.
 
     Raises
     ------
@@ -199,6 +370,12 @@ def formal_export(
     if checker_paths and not include_checker_readiness:
         click.echo(
             "ERROR: --checker-path requires --include-checker-readiness",
+            err=True,
+        )
+        raise SystemExit(1)
+    if (metric_entries or regime or artefact_dir) and export_target != "package":
+        click.echo(
+            "ERROR: --metric, --regime and --artefact-dir need --export package",
             err=True,
         )
         raise SystemExit(1)
@@ -225,11 +402,7 @@ def formal_export(
                 click.echo("ERROR: policy file contains no stl_monitors", err=True)
                 raise SystemExit(1)
             export = export_stl_specs_prism(stl_specs, module_name=module_name)
-            if output is None:
-                click.echo(export.model, nl=False)
-                return
-            Path(output).write_text(export.model, encoding="utf-8")
-            click.echo(f"PRISM model written: {output}")
+            _emit(export.model, output, "PRISM model")
             return
         rules = load_policy_rules(policy_file)
         if not rules:
@@ -240,105 +413,29 @@ def formal_export(
                 click.echo("ERROR: binding spec has no protocol_net", err=True)
                 raise SystemExit(1)
             net, marking = petri_net_from_protocol(spec.protocol_net)
-            petri_prism = export_petri_net_prism(
+            text = _package_text(
                 net,
                 marking,
-                module_name=f"{module_name}_protocol",
-                max_tokens=max_tokens,
-            )
-            petri_tla = export_petri_net_tla(
-                net,
-                marking,
-                module_name=f"{module_name}_protocol_tla",
-                max_tokens=max_tokens,
-            )
-            policy_prism = export_policy_rules_prism(
                 rules,
-                module_name=f"{module_name}_policy",
+                module_name=module_name,
+                max_tokens=max_tokens,
+                metrics=_parse_metrics(metric_entries),
+                regime=regime,
+                artefact_dir=artefact_dir,
+                checker_paths=checker_paths if include_checker_readiness else None,
             )
-            policy_smt = export_policy_rules_smt(
-                rules,
-                module_name=f"{module_name}_policy_smt",
-            )
-            package = build_formal_verification_package(
-                {
-                    "protocol_prism": petri_prism,
-                    "protocol_tla": petri_tla,
-                    "policy_prism": policy_prism,
-                    "policy_smt": policy_smt,
-                },
-                (
-                    FormalSafetyProperty(
-                        name="protocol_type_ok",
-                        artifact_name="protocol_tla",
-                        checker="tlc",
-                        expression="Safety",
-                        description="Protocol state variables remain bounded.",
-                    ),
-                    FormalSafetyProperty(
-                        name="protocol_reachable_terminal",
-                        artifact_name="protocol_prism",
-                        checker="prism",
-                        expression='P>=1 [ F "active_done" ]',
-                        description="Protocol can reach the terminal place.",
-                    ),
-                    FormalSafetyProperty(
-                        name="policy_rule_review",
-                        artifact_name="policy_prism",
-                        checker="prism",
-                        expression="P>=0 [ F true ]",
-                        description="Policy artefact is available for review.",
-                    ),
-                    FormalSafetyProperty(
-                        name="policy_smt_feasible",
-                        artifact_name="policy_smt",
-                        checker="smt",
-                        expression="check-sat",
-                        description="Policy rule activation envelope is SMT-feasible.",
-                    ),
-                ),
-                package_name=module_name,
-            )
-            payload = package.to_audit_record()
-            if include_checker_readiness:
-                payload["checker_availability"] = [
-                    record.to_audit_record()
-                    for record in audit_formal_checker_availability(
-                        package,
-                        executable_paths=_parse_checker_path_overrides(checker_paths)
-                        if checker_paths
-                        else None,
-                    )
-                ]
-            text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
-            if output is None:
-                click.echo(text, nl=False)
-                return
-            Path(output).write_text(text, encoding="utf-8")
-            click.echo(f"Formal verification package written: {output}")
+            _emit(text, output, "Formal verification package")
             return
         if export_target == "policy-tla":
             tla_export = export_policy_rules_tla(rules, module_name=module_name)
-            if output is None:
-                click.echo(tla_export.module, nl=False)
-                return
-            Path(output).write_text(tla_export.module, encoding="utf-8")
-            click.echo(f"TLA+ model written: {output}")
+            _emit(tla_export.module, output, "TLA+ model")
             return
         if export_target == "policy-smt":
             smt_export = export_policy_rules_smt(rules, module_name=module_name)
-            if output is None:
-                click.echo(smt_export.text, nl=False)
-                return
-            Path(output).write_text(smt_export.text, encoding="utf-8")
-            click.echo(f"SMT-LIB model written: {output}")
+            _emit(smt_export.text, output, "SMT-LIB model")
             return
         export = export_policy_rules_prism(rules, module_name=module_name)
-        if output is None:
-            click.echo(export.model, nl=False)
-            return
-        Path(output).write_text(export.model, encoding="utf-8")
-        click.echo(f"PRISM model written: {output}")
+        _emit(export.model, output, "PRISM model")
         return
 
     if spec.protocol_net is None:
@@ -353,11 +450,7 @@ def formal_export(
             module_name=module_name,
             max_tokens=max_tokens,
         )
-        if output is None:
-            click.echo(tla_export.module, nl=False)
-            return
-        Path(output).write_text(tla_export.module, encoding="utf-8")
-        click.echo(f"TLA+ model written: {output}")
+        _emit(tla_export.module, output, "TLA+ model")
         return
     export = export_petri_net_prism(
         net,
@@ -365,11 +458,7 @@ def formal_export(
         module_name=module_name,
         max_tokens=max_tokens,
     )
-    if output is None:
-        click.echo(export.model, nl=False)
-        return
-    Path(output).write_text(export.model, encoding="utf-8")
-    click.echo(f"PRISM model written: {output}")
+    _emit(export.model, output, "PRISM model")
 
 
 def _policy_report_dict(report: PolicyDryRunReport) -> dict[str, object]:

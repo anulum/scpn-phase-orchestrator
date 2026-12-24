@@ -102,8 +102,8 @@ def test_petri_net_prism_export_serialises_guards_and_arcs() -> None:
     assert "module supervisor_net" in export.model
     assert "const double R_bad_0;" in export.model
     assert "const double stability_proxy;" in export.model
-    assert "warmup : [0..2] init 1;" in export.model
-    assert "nominal : [0..2] init 2;" in export.model
+    assert "warmup : [0..3] init 1;" in export.model
+    assert "nominal : [0..3] init 2;" in export.model
     assert "[start] stability_proxy > 0.59999999999999998 & warmup >= 1" in (
         export.model
     )
@@ -202,18 +202,17 @@ def test_formal_verification_package_records_hashes_and_checker_commands() -> No
                 'P>=1 [ G !"active_done" | F "active_done" ]',
             ],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": ["R_bad_0", "stability_proxy"],
         },
         {
             "property_name": "tla_type_ok",
             "checker": "tlc",
             "artifact_name": "petri_supervisor_tla",
-            "command": [
-                "tlc2.TLC",
-                "petri_supervisor_tla.tla",
-                "-config",
-                "petri_supervisor_tla.cfg",
-            ],
+            "command": ["tlc", "-config", "tla_type_ok.cfg", "supervisor_net.tla"],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": ["R_bad_0", "stability_proxy"],
         },
     ]
 
@@ -254,14 +253,14 @@ def test_formal_checker_availability_audit_is_non_executing_and_deterministic() 
         package,
         executable_paths={
             "prism": "/opt/prism/bin/prism",
-            "tlc2.TLC": None,
+            "tlc": None,
         },
     )
     repeated = audit_formal_checker_availability(
         package,
         executable_paths={
             "prism": "/opt/prism/bin/prism",
-            "tlc2.TLC": None,
+            "tlc": None,
         },
     )
 
@@ -288,13 +287,8 @@ def test_formal_checker_availability_audit_is_non_executing_and_deterministic() 
             "property_name": "tla_type_ok",
             "checker": "tlc",
             "artifact_name": "petri_supervisor_tla",
-            "executable": "tlc2.TLC",
-            "command": [
-                "tlc2.TLC",
-                "petri_supervisor_tla.tla",
-                "-config",
-                "petri_supervisor_tla.cfg",
-            ],
+            "executable": "tlc",
+            "command": ["tlc", "-config", "tla_type_ok.cfg", "supervisor_net.tla"],
             "available": False,
             "resolved_path": None,
             "status": "missing_executable",
@@ -353,6 +347,8 @@ def test_formal_package_supports_spin_and_smt_workflow_manifests() -> None:
             "artifact_name": "protocol_spin",
             "command": ["spin", "-run", "protocol_spin.pml"],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": [],
         },
         {
             "property_name": "smt_barrier_feasible",
@@ -360,6 +356,8 @@ def test_formal_package_supports_spin_and_smt_workflow_manifests() -> None:
             "artifact_name": "barrier_smt",
             "command": ["z3", "barrier_smt.smt2"],
             "execution_permitted": False,
+            "configuration": "",
+            "unbound_constants": [],
         },
     ]
     assert [item.to_audit_record() for item in readiness] == [
@@ -424,7 +422,7 @@ def test_runtime_control_certificate_binds_passed_formal_evidence() -> None:
         package,
         executable_paths={
             "prism": "/opt/prism/bin/prism",
-            "tlc2.TLC": "/opt/tlc/tlc2.TLC",
+            "tlc": "/opt/tlc/tlc",
         },
     )
     results = (
@@ -518,7 +516,7 @@ def test_runtime_control_certificate_blocks_incomplete_or_stale_evidence() -> No
         package,
         audit_formal_checker_availability(
             package,
-            executable_paths={"prism": "/opt/prism/bin/prism", "tlc2.TLC": None},
+            executable_paths={"prism": "/opt/prism/bin/prism", "tlc": None},
         ),
         (
             FormalCheckerResult(
@@ -621,8 +619,8 @@ def test_formal_checker_availability_and_commands_fail_closed() -> None:
                 property_name="mismatch",
                 checker="tlc",
                 artifact_name="petri_supervisor_tla",
-                executable="tlc2.TLC",
-                command=("tlc2.TLC", "petri_supervisor_tla.tla"),
+                executable="tlc",
+                command=("tlc", "petri_supervisor_tla.tla"),
                 available=True,
                 status="missing_executable",
             )
@@ -693,13 +691,8 @@ def test_formal_checker_readiness_respects_explicit_executable_overrides(
             "property_name": "tla_type_ok",
             "checker": "tlc",
             "artifact_name": "petri_supervisor_tla",
-            "executable": "tlc2.TLC",
-            "command": [
-                "tlc2.TLC",
-                "petri_supervisor_tla.tla",
-                "-config",
-                "petri_supervisor_tla.cfg",
-            ],
+            "executable": "tlc",
+            "command": ["tlc", "-config", "tla_type_ok.cfg", "supervisor_net.tla"],
             "available": False,
             "resolved_path": None,
             "status": "missing_executable",
@@ -709,7 +702,7 @@ def test_formal_checker_readiness_respects_explicit_executable_overrides(
 
     wildcard = audit_formal_checker_availability(
         package,
-        executable_paths={"prism": "/ci/bin/prism", "tlc2.TLC": "/ci/bin/tlc"},
+        executable_paths={"prism": "/ci/bin/prism", "tlc": "/ci/bin/tlc"},
     )
     assert wildcard[1].resolved_path == "/ci/bin/tlc"
     assert all(item.execution_permitted is False for item in wildcard)
@@ -883,7 +876,7 @@ def test_petri_net_prism_export_normalises_collisions_and_source_arcs() -> None:
         "phase-1": "phase_1_2",
     }
     assert "module module_123_module" in export.model
-    assert "[emit_source] true & true ->" in export.model
+    assert "[emit_source] true & p_123_start <= 1 ->" in export.model
     assert "(p_123_start'=p_123_start+1)" in export.model
     assert "//   phase 1 -> phase_1" in export.model
     assert "//   phase-1 -> phase_1_2" in export.model
@@ -955,7 +948,9 @@ def test_petri_net_prism_export_source_transition_no_inputs_guard() -> None:
         Marking(tokens={"seed": 1, "active": 0}),
     )
 
-    assert "[seed_burst] true & true -> (active'=active+1)" in export.model
+    assert "[seed_burst] true & active <= 0 -> (active'=active+1) & (seed'=seed);" in (
+        export.model
+    )
 
 
 def test_petri_net_tla_export_serialises_actions_and_invariants() -> None:
@@ -977,14 +972,16 @@ def test_petri_net_tla_export_serialises_actions_and_invariants() -> None:
     assert "Init ==" in export.module
     assert "  /\\ warmup = 1" in export.module
     assert "TypeOK ==" in export.module
-    assert "  /\\ nominal \\in 0..2" in export.module
+    assert "  /\\ nominal \\in 0..3" in export.module
     assert "start ==" in export.module
-    assert "  /\\ stability_proxy > 0.59999999999999998" in export.module
+    assert "  /\\ stability_proxy > 1" in export.module
+    assert "\\*   stability.proxy -> stability_proxy: 1 is 0.6" in export.module
+    assert "ASSUME stability_proxy \\in 0..2" in export.module
     assert "  /\\ warmup >= 1" in export.module
     assert "  /\\ warmup' = warmup - 1" in export.module
     assert "  /\\ nominal' = nominal + 1" in export.module
     assert "wind_down ==" in export.module
-    assert "  /\\ R_bad_0 <= 0.29999999999999999" in export.module
+    assert "  /\\ R_bad_0 <= 1" in export.module
     assert "Spec == Init /\\ [][Next]_<<cool_down, done, nominal, warmup>>" in (
         export.module
     )
@@ -1297,12 +1294,10 @@ def test_policy_rules_tla_export_serialises_guards_and_emission_predicates() -> 
     assert "  /\\ boost_K_fires \\in 0..2" in export.module
     assert "boost_K ==" in export.module
     assert "  /\\ (regime = 1 \\/ regime = 0)" in export.module
-    assert "  /\\ R_good_0 < 0.59999999999999998" in export.module
+    assert "  /\\ R_good_0 < 1" in export.module
     assert "  /\\ boost_K_fires' = boost_K_fires + 1" in export.module
     assert "  /\\ damp_bad_fires' = damp_bad_fires" in export.module
-    assert (
-        "  /\\ (R_bad_0 > 0.40000000000000002 /\\ stability_proxy <= 0.5)"
-    ) in export.module
+    assert ("  /\\ (R_bad_0 > 1 /\\ stability_proxy <= 1)") in export.module
     assert (
         "Spec == Init /\\ [][Next]_<<boost_K_fires, damp_bad_fires>>"
     ) in export.module
@@ -1337,7 +1332,7 @@ def test_policy_rules_tla_export_preserves_or_safety_guard_and_unique_actions() 
     }
     assert "---- MODULE safety_policy ----" in export.module
     assert (
-        "  /\\ (boundary_violation_count >= 1 \\/ imprint_mean < 0.20000000000000001)"
+        "  /\\ (boundary_violation_count >= 1 \\/ imprint_mean < 1)"
     ) in export.module
     assert "Emits_shed_load_K_global_0 == shed_load_fires > 0" in export.module
     assert "Emits_shed_load_K_global_1 == shed_load_fires > 0" in export.module
@@ -1525,17 +1520,17 @@ def test_stl_specs_prism_export_serialises_satisfaction_labels() -> None:
 
     assert export.stl_names == {"keep sync": "keep_sync", "recover": "recover"}
     assert export.metric_names == {
-        "R": "R",
+        "R": "s_R",
         "amplitude_spread": "amplitude_spread",
     }
     assert "module stl_model" in export.model
-    assert "const double R;" in export.model
+    assert "const double s_R;" in export.model
     assert "const double amplitude_spread;" in export.model
     assert (
         'label "stl_keep_sync_satisfied" = '
-        "R >= 0.29999999999999999 & amplitude_spread < 0.20000000000000001;"
+        "s_R >= 0.29999999999999999 & amplitude_spread < 0.20000000000000001;"
     ) in export.model
-    assert 'label "stl_recover_violated" = !(R >= 0.80000000000000004);' in (
+    assert 'label "stl_recover_violated" = !(s_R >= 0.80000000000000004);' in (
         export.model
     )
 
@@ -1595,17 +1590,17 @@ def test_stl_specs_prism_export_dedups_and_parses_conjunctions() -> None:
         "keep-sync": "keep_sync_2",
         "keep&sync": "keep_sync_3",
     }
-    assert export.metric_names == {"R": "R", "amplitude_spread": "amplitude_spread"}
+    assert export.metric_names == {"R": "s_R", "amplitude_spread": "amplitude_spread"}
     assert (
         'label "stl_keep_sync_satisfied" = '
-        "R >= 0.29999999999999999 & amplitude_spread < 0.5;"
+        "s_R >= 0.29999999999999999 & amplitude_spread < 0.5;"
     ) in export.model
     assert (
         'label "stl_keep_sync_2_satisfied" = '
-        "R >= 0.20000000000000001 & amplitude_spread <= 0.40000000000000002;"
+        "s_R >= 0.20000000000000001 & amplitude_spread <= 0.40000000000000002;"
     ) in export.model
     assert (
-        'label "stl_keep_sync_3_violated" = !(R == 0.10000000000000001);'
+        'label "stl_keep_sync_3_violated" = !(s_R = 0.10000000000000001);'
     ) in export.model
 
 
@@ -1719,7 +1714,7 @@ def test_formal_export_cli_writes_protocol_tla_model(tmp_path: Path) -> None:
     model = out_path.read_text(encoding="utf-8")
     assert "---- MODULE FormalTLA ----" in model
     assert "start ==" in model
-    assert "  /\\ stability_proxy > 0" in model
+    assert "  /\\ stability_proxy > 1" in model
     assert "Spec == Init /\\ [][Next]_<<nominal, warmup>>" in model
 
 
@@ -1843,7 +1838,7 @@ def test_formal_export_cli_writes_policy_tla_model(tmp_path: Path) -> None:
     model = out_path.read_text(encoding="utf-8")
     assert "---- MODULE PolicyTLA ----" in model
     assert "boost ==" in model
-    assert "  /\\ R_good_0 < 0.69999999999999996" in model
+    assert "  /\\ R_good_0 < 1" in model
     assert "Fires_boost == boost_fires > 0" in model
 
 
@@ -2010,7 +2005,7 @@ def test_formal_export_cli_writes_stl_prism_model(tmp_path: Path) -> None:
     assert "PRISM model written:" in result.output
     model = out_path.read_text(encoding="utf-8")
     assert "module stl_test" in model
-    assert 'label "stl_keep_sync_satisfied" = R >= 0.29999999999999999;' in model
+    assert 'label "stl_keep_sync_satisfied" = s_R >= 0.29999999999999999;' in model
 
 
 def test_formal_export_cli_package_includes_generated_policy_smt(
@@ -2076,7 +2071,7 @@ def test_formal_export_cli_package_includes_generated_policy_smt(
             "--checker-path",
             "prism=/ci/bin/prism",
             "--checker-path",
-            "tlc2.TLC=/ci/bin/tlc2.TLC",
+            "tlc=/ci/bin/tlc",
             "--output",
             str(out_path),
             "--module-name",
@@ -2103,6 +2098,8 @@ def test_formal_export_cli_package_includes_generated_policy_smt(
         "artifact_name": "policy_smt",
         "command": ["z3", "policy_smt.smt2"],
         "execution_permitted": False,
+        "configuration": "",
+        "unbound_constants": [],
     } in payload["checker_commands"]
     readiness = {
         item["property_name"]: item for item in payload["checker_availability"]

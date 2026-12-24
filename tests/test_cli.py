@@ -1013,6 +1013,7 @@ def test_formal_export_package_outputs_no_execution_manifest(
     }
     assert [item["name"] for item in payload["properties"]] == [
         "protocol_type_ok",
+        "protocol_within_token_bound",
         "protocol_reachable_terminal",
         "policy_rule_review",
         "policy_smt_feasible",
@@ -1060,7 +1061,7 @@ def test_formal_export_package_can_include_checker_readiness(
             "--checker-path",
             "prism=/opt/prism/bin/prism",
             "--checker-path",
-            "tlc2.TLC=",
+            "tlc=",
         ],
     )
 
@@ -1071,16 +1072,19 @@ def test_formal_export_package_can_include_checker_readiness(
         "missing_executable",
         "ready_not_executed",
         "ready_not_executed",
+        "ready_not_executed",
         "missing_executable",
     ]
     assert [record["executable"] for record in availability] == [
-        "tlc2.TLC",
+        "tlc",
+        "prism",
         "prism",
         "prism",
         "z3",
     ]
     assert [record["resolved_path"] for record in availability] == [
         None,
+        "/opt/prism/bin/prism",
         "/opt/prism/bin/prism",
         "/opt/prism/bin/prism",
         None,

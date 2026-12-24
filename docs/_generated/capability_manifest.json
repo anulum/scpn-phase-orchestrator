@@ -1,18 +1,18 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "counts": {
-    "core_engine_modules": 366,
+    "core_engine_modules": 367,
     "domainpacks": 36,
     "github_workflows": 26,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 775,
+    "python_package_modules": 776,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1188
+    "test_files": 1189
   },
   "documentation": {
     "public_pages": [
@@ -643,6 +643,7 @@
       "src/scpn_phase_orchestrator/supervisor/federated_transport.py",
       "src/scpn_phase_orchestrator/supervisor/formal.py",
       "src/scpn_phase_orchestrator/supervisor/formal_export/__init__.py",
+      "src/scpn_phase_orchestrator/supervisor/formal_export/_reserved.py",
       "src/scpn_phase_orchestrator/supervisor/formal_export/_shared.py",
       "src/scpn_phase_orchestrator/supervisor/formal_export/petri_export.py",
       "src/scpn_phase_orchestrator/supervisor/formal_export/policy_export.py",
@@ -1833,6 +1834,7 @@
     "src/scpn_phase_orchestrator/supervisor/federated_transport.py",
     "src/scpn_phase_orchestrator/supervisor/formal.py",
     "src/scpn_phase_orchestrator/supervisor/formal_export/__init__.py",
+    "src/scpn_phase_orchestrator/supervisor/formal_export/_reserved.py",
     "src/scpn_phase_orchestrator/supervisor/formal_export/_shared.py",
     "src/scpn_phase_orchestrator/supervisor/formal_export/petri_export.py",
     "src/scpn_phase_orchestrator/supervisor/formal_export/policy_export.py",
@@ -2413,6 +2415,7 @@
       "tests/test_fmi_cosimulation.py",
       "tests/test_formal.py",
       "tests/test_formal_export.py",
+      "tests/test_formal_export_checker_inputs.py",
       "tests/test_formal_export_modules.py",
       "tests/test_formal_export_residual.py",
       "tests/test_formal_export_stl_grammar.py",

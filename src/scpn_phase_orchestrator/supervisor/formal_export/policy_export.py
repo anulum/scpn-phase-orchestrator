@@ -19,10 +19,18 @@ from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicyRule,
 )
 
+from ._reserved import PRISM_WORDS, TLA_WORDS
 from ._shared import (
     PrismExport,
     TLAExport,
-    _identifier,
+    _checker_operator,
+    _comment,
+    _metric_levels,
+    _prism_module_identifier,
+    _require_unique,
+    _tla_assumptions,
+    _tla_comparison,
+    _tla_level_lines,
     _tla_module_identifier,
     _unique_identifier,
 )
@@ -54,9 +62,10 @@ def _compound_logic(condition: CompoundCondition) -> str:
     return logic
 
 
-def _policy_metric_mapping(rules: list[PolicyRule]) -> dict[str, str]:
+def _policy_metric_mapping(
+    rules: list[PolicyRule], *, used: set[str], words: frozenset[str] = PRISM_WORDS
+) -> dict[str, str]:
     """Return the mapping of policy metrics to export identifiers."""
-    used: set[str] = set()
     metrics = sorted(
         {
             _policy_metric_key(condition)
@@ -65,15 +74,23 @@ def _policy_metric_mapping(rules: list[PolicyRule]) -> dict[str, str]:
         }
     )
     return {
-        metric: _unique_identifier(metric, prefix="m", used=used) for metric in metrics
+        metric: _unique_identifier(metric, prefix="m", used=used, words=words)
+        for metric in metrics
     }
 
 
-def _rule_mapping(rules: list[PolicyRule]) -> dict[str, str]:
+def _rule_mapping(
+    rules: list[PolicyRule],
+    *,
+    used: set[str],
+    words: frozenset[str] = PRISM_WORDS,
+    derived: tuple[str, ...] = (),
+) -> dict[str, str]:
     """Return the mapping of policy rules to export identifiers."""
-    used: set[str] = set()
     return {
-        rule.name: _unique_identifier(rule.name, prefix="rule", used=used)
+        rule.name: _unique_identifier(
+            rule.name, prefix="rule", used=used, words=words, derived=derived
+        )
         for rule in rules
     }
 
@@ -85,13 +102,17 @@ def _action_key(rule: PolicyRule, action_index: int) -> str:
 
 
 def _action_mapping(rules: list[PolicyRule]) -> dict[str, str]:
-    """Return the mapping of policy actions to export identifiers."""
+    """Return the mapping of policy actions to export identifiers.
+
+    The identifiers only appear behind ``emits_``, so no word is reserved.
+    """
     used: set[str] = set()
     return {
         _action_key(rule, i): _unique_identifier(
             f"{rule.name}_{action.knob}_{action.scope}_{i}",
             prefix="action",
             used=used,
+            words=frozenset(),
         )
         for rule in rules
         for i, action in enumerate(rule.actions)
@@ -110,15 +131,20 @@ def _policy_condition_expr(
 ) -> str:
     """Return the PRISM expression for a policy condition."""
     metric = metric_names[_policy_metric_key(condition)]
-    return f"{metric} {condition.op} {condition.threshold:.17g}"
+    operator = _checker_operator(condition.op)
+    return f"{metric} {operator} {condition.threshold:.17g}"
 
 
 def _tla_policy_condition_expr(
     condition: PolicyCondition,
     metric_names: dict[str, str],
+    levels: dict[str, tuple[float, ...]],
 ) -> str:
     """Return the TLA+ expression for a policy condition."""
-    return _policy_condition_expr(condition, metric_names).replace("==", "=")
+    key = _policy_metric_key(condition)
+    return _tla_comparison(
+        metric_names[key], condition.op, condition.threshold, levels[key]
+    )
 
 
 def _policy_guard_expr(
@@ -140,6 +166,7 @@ def _policy_guard_expr(
 def _tla_policy_guard_expr(
     condition: PolicyCondition | CompoundCondition,
     metric_names: dict[str, str],
+    levels: dict[str, tuple[float, ...]],
 ) -> str:
     """Return the TLA+ guard expression for a policy rule."""
     if isinstance(condition, CompoundCondition):
@@ -147,11 +174,11 @@ def _tla_policy_guard_expr(
             raise PolicyError("compound policy condition must not be empty")
         op = "\\/" if _compound_logic(condition) == "OR" else "/\\"
         parts = [
-            _tla_policy_condition_expr(item, metric_names)
+            _tla_policy_condition_expr(item, metric_names, levels)
             for item in condition.conditions
         ]
         return "(" + f" {op} ".join(parts) + ")"
-    return _tla_policy_condition_expr(condition, metric_names)
+    return _tla_policy_condition_expr(condition, metric_names, levels)
 
 
 def _regime_guard_expr(rule: PolicyRule, regime_names: dict[str, int]) -> str:
@@ -200,6 +227,7 @@ def _validate_policy_rules_for_export(rules: list[PolicyRule]) -> None:
     """
     if not rules:
         raise PolicyError("cannot export policy rules without rules")
+    _require_unique((rule.name for rule in rules), "rules")
 
     for rule in rules:
         if not rule.name:
@@ -250,11 +278,11 @@ def export_policy_rules_prism(
     """
     _validate_policy_rules_for_export(rules)
 
-    metric_names = _policy_metric_mapping(rules)
-    rule_names = _rule_mapping(rules)
+    used = {"regime"}
+    rule_names = _rule_mapping(rules, used=used, derived=("{}_fires",))
+    metric_names = _policy_metric_mapping(rules, used=used)
     action_names = _action_mapping(rules)
     regime_names = _regime_mapping(rules)
-    module_identifier = _identifier(module_name, prefix="module")
 
     lines = [
         "mdp",
@@ -262,13 +290,17 @@ def export_policy_rules_prism(
         "// Generated from SCPN PolicyEngine rules for PRISM model checking.",
         "// Regime constants:",
     ]
-    lines.extend(f"//   {name} -> {value}" for name, value in regime_names.items())
+    lines.extend(
+        f"//   {_comment(name)} -> {value}" for name, value in regime_names.items()
+    )
     lines.append(f"const int regime; // 0..{max(regime_names.values())}")
     if metric_names:
         lines.append("// Policy metric constants:")
-        lines.extend(f"//   {raw} -> {mapped}" for raw, mapped in metric_names.items())
+        lines.extend(
+            f"//   {_comment(raw)} -> {mapped}" for raw, mapped in metric_names.items()
+        )
         lines.extend(f"const double {mapped};" for mapped in metric_names.values())
-    lines.extend(["", f"module {module_identifier}"])
+    lines.extend(["", f"module {_prism_module_identifier(module_name)}"])
 
     for rule in rules:
         rule_id = rule_names[rule.name]
@@ -306,6 +338,7 @@ def export_policy_rules_prism(
         transition_names={},
         rule_names=rule_names,
         action_names=action_names,
+        regime_names=regime_names,
     )
 
 
@@ -315,6 +348,9 @@ def export_policy_rules_tla(
     module_name: str = "SpoPolicy",
 ) -> TLAExport:
     """Serialise policy rules into a bounded TLA+ transition-system module.
+
+    A metric constant holds the level of the metric among the thresholds of the
+    rules, because TLC has no real numbers; see :class:`TLAExport`.
 
     Parameters
     ----------
@@ -335,14 +371,23 @@ def export_policy_rules_tla(
     """
     _validate_policy_rules_for_export(rules)
 
-    metric_names = _policy_metric_mapping(rules)
-    rule_names = _rule_mapping(rules)
+    used = {"regime"}
     action_names = _action_mapping(rules)
+    used.update(f"Emits_{name}" for name in action_names.values())
+    rule_names = _rule_mapping(
+        rules, used=used, words=TLA_WORDS, derived=("{}_fires", "Fires_{}")
+    )
+    metric_names = _policy_metric_mapping(rules, used=used, words=TLA_WORDS)
+    levels = _metric_levels(
+        (_policy_metric_key(condition), condition.threshold)
+        for rule in rules
+        for condition in _policy_conditions(rule.condition)
+    )
     regime_names = _regime_mapping(rules)
-    module_identifier = _tla_module_identifier(module_name)
     counters = [f"{rule_id}_fires" for rule_id in rule_names.values()]
     counter_tuple = "<<" + ", ".join(counters) + ">>"
 
+    module_identifier = _tla_module_identifier(module_name)
     lines = [
         f"---- MODULE {module_identifier} ----",
         "EXTENDS Naturals, TLC",
@@ -350,12 +395,14 @@ def export_policy_rules_tla(
         "\\* Generated from SCPN PolicyEngine rules for TLA+ model checking.",
         "\\* Regime constants:",
     ]
-    lines.extend(f"\\*   {name} -> {value}" for name, value in regime_names.items())
+    lines.extend(
+        f"\\*   {_comment(name)} -> {value}" for name, value in regime_names.items()
+    )
     constants = ["regime", *metric_names.values()]
     lines.append("CONSTANTS " + ", ".join(constants))
-    if metric_names:
-        lines.append("\\* Policy metric constants:")
-        lines.extend(f"\\*   {raw} -> {mapped}" for raw, mapped in metric_names.items())
+    lines.extend(_tla_level_lines(metric_names, levels))
+    lines.append(f"ASSUME regime \\in 0..{max(regime_names.values())}")
+    lines.extend(_tla_assumptions(metric_names, levels))
     lines.extend(["", "VARIABLES " + ", ".join(counters), "", "Init =="])
     lines.extend(f"  /\\ {counter} = 0" for counter in counters)
     lines.extend(["", "TypeOK =="])
@@ -367,7 +414,9 @@ def export_policy_rules_tla(
         rule_id = rule_names[rule.name]
         lines.extend(["", f"{rule_id} =="])
         lines.append(f"  /\\ {_tla_regime_guard_expr(rule, regime_names)}")
-        lines.append(f"  /\\ {_tla_policy_guard_expr(rule.condition, metric_names)}")
+        lines.append(
+            f"  /\\ {_tla_policy_guard_expr(rule.condition, metric_names, levels)}"
+        )
         lines.append(f"  /\\ {rule_id}_fires < {_policy_fire_bound(rule)}")
         lines.append(f"  /\\ {rule_id}_fires' = {rule_id}_fires + 1")
         lines.extend(_tla_unchanged_counter_lines(rule_id, rule_names))
@@ -406,4 +455,7 @@ def export_policy_rules_tla(
         transition_names={},
         rule_names=rule_names,
         action_names=action_names,
+        regime_names=regime_names,
+        metric_levels=levels,
+        module_name=module_identifier,
     )
