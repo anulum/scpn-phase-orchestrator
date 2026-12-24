@@ -193,6 +193,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
   header.
 
+### Fixed — 2026-12-23 — the barrier filter solves the condition of the next state
+
+- `ControlBarrierFilter.filter` solves `h(x + f + g·u) ≥ (1 − γ)·h(x)` on every linear piece of the network. It used the
+  tangent of the barrier at `x`. With a barrier that bends and a verified certificate, 121 of 1,000 random steps from safe
+  states left the safe set; now none does. Filters with a linear barrier return the same controls as before.
+- `FoundationModelGovernor` rejects a proposal when no control within the bounds satisfies the condition, and holds the
+  previous action. It reported `constrained` and returned the control that came closest.
+- `FoundationModelGovernor` refuses a filter whose control bounds are wider than its own.
+- The SMT-LIB artefacts of `PolicyCBFAdmissionGate` hold exact numbers and the piece of the barrier that contains the
+  action. Z3 refused 189 of 400 correct decisions of the old artefacts because their numbers were rounded.
+- New: `NeuralBarrier.along_line`, `ControlBarrierFilter.constraint` and `BarrierConstraint`.
+
 ### Fixed — 2026-12-23 — a federated node counts once
 
 - `build_federated_meta_orchestrator_manifest` refuses a second update of a node. Three updates of one node met a minimum

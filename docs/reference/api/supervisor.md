@@ -660,10 +660,13 @@ CRITICAL regardless of R values.
 proposals and certificate-bound neural CBF admission. Each `PolicyCBFChannel`
 selects one action knob/scope, validates a matching `BarrierCertificate` for the
 provided `ControlBarrierFilter`, extracts named runtime metrics from `UPDEState`
-and `BoundaryState`, and emits a deterministic SMT-LIB admission artefact for
-the scalar CBF half-space checked at that decision. The gate does not execute
-Z3 locally and does not actuate; it constrains, admits, or rejects proposal
-values before downstream projection.
+and `BoundaryState`, and emits a deterministic SMT-LIB admission artefact. The
+artefact states the CBF condition on the linear piece of the barrier that
+contains the selected value, with the exact values of the floats: a solver finds
+it satisfiable for every admitted or constrained action, and possibly not for a
+rejected one, where the previous value is held. The gate does not execute Z3 and
+does not actuate; it constrains, admits, or rejects proposal values before
+downstream projection.
 
 ::: scpn_phase_orchestrator.supervisor.cbf_admission
 

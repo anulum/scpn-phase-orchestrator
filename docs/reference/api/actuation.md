@@ -341,12 +341,16 @@ The compiler generates a structural Verilog module that implements:
 
 `actuation.control_barrier` is a stronger safety layer than the bounds clamp: a
 **Control Barrier Function** ``h(x)`` defines a safe set ``S = {x : h(x) ≥ 0}``,
-and the filter admits the supervisor action closest to its proposal that still
-satisfies the discrete-time CBF condition ``h(x_{k+1}) ≥ (1 − γ)·h(x_k)`` under
-the one-step plant model ``x_{k+1} ≈ x_k + f + g·u``. With the first-order form
-``∇h(x)·(f + g·u) ≥ −γ·h(x)`` this is an analytic projection of the nominal
-control onto a state-dependent half-space, then a clip to the actuator bounds —
-a constraint *derived from the barrier*, not a fixed box.
+and the filter admits the supervisor action closest to its proposal, within the
+actuator bounds, that still satisfies the discrete-time CBF condition
+``h(x_{k+1}) ≥ (1 − γ)·h(x_k)`` under the one-step plant model
+``x_{k+1} = x_k + f + g·u``. A ReLU network is linear between finitely many values
+of the scalar ``u``; `NeuralBarrier.along_line` finds them and
+`ControlBarrierFilter.constraint` solves the condition on every piece. The
+barrier is not replaced by its tangent at ``x_k``, which can admit a step out of
+the safe set when the barrier bends. If no control within the bounds satisfies
+the condition, `BarrierConstraint.feasible` is false and `filter` returns the
+control that comes closest.
 
 `NeuralBarrier` is a pure-NumPy ReLU network (no training-framework dependency)
 exposing `value`, `gradient` (reverse-mode), and `interval_bounds` (sound IBP).
@@ -354,7 +358,8 @@ exposing `value`, `gradient` (reverse-mode), and `interval_bounds` (sound IBP).
 `BarrierCertificate`: it partitions the state box, bounds ``h`` per cell by IBP,
 and requires that on every boundary-shell cell an actuator-admissible control
 restores the CBF condition. Because IBP over-approximates ``h``, a passing
-certificate is never a false guarantee. The certificate now carries both a
+certificate is never a false guarantee. It covers the states and drifts of the
+certified box, and only the boundary shell of the safe set. The certificate carries both a
 `filter_digest` and a `verification_digest`; runtime callers can prove the
 certificate belongs to the exact barrier weights, CBF parameters, actuator
 bounds, control-effect vector, state/drift box, and verifier settings that
@@ -370,8 +375,9 @@ SPO does not trust — deployable. `FoundationModelGovernor.govern` takes the
 proposal as an advisory scalar control and admits only a safe action by composing
 the trust stack SPO already owns: **actuator bounds** (clamp), a **rate limit**
 against the last admitted action, an optional **certified Control Barrier
-Function** projection (forward-invariance, with the state-left-the-safe-set case
-flagged when `h(x) < 0`), and any number of named **safety predicates** (an
+Function** projection (rejecting when the state has left the safe set,
+`h(x) < 0`, or when no control within the bounds satisfies the barrier
+condition), and any number of named **safety predicates** (an
 STL-derived check, an operating-envelope rule) that veto the action. Supplying a
 CBF filter without a verified matching `BarrierCertificate` is rejected at
 governor construction, so the runtime path cannot silently use an uncertified or

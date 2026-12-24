@@ -16,15 +16,17 @@ discrete-time CBF condition
     h(x_{k+1}) ≥ (1 − γ) · h(x_k),   γ ∈ (0, 1],
 
 keeps ``h`` non-negative once it starts non-negative, so ``S`` is forward
-invariant. The control enters the one-step plant model ``x_{k+1} ≈ x_k + f + g·u``
+invariant. The control enters the one-step plant model ``x_{k+1} = x_k + f + g·u``
 (``f`` the uncontrolled drift, ``g`` the per-knob control sensitivity), so the
-filter admits the action closest to the supervisor's proposal that still
-satisfies the first-order CBF condition
+filter admits the action closest to the supervisor's proposal, within the
+actuator bounds, that still satisfies
 
-    ∇h(x)·(f + g·u) ≥ −γ · h(x),
+    h(x_k + f + g·u) ≥ (1 − γ) · h(x_k).
 
-an analytic projection of the nominal control onto that half-space, then a clip
-to the actuator bounds. This is strictly stronger than a bounds clamp: it is a
+A ReLU network is linear between finitely many values of the scalar ``u``. The
+filter finds these values and solves the condition on every piece, without
+linearising the barrier at ``x_k``: the tangent of a barrier that bends can admit
+a step out of the safe set. This is stronger than a bounds clamp: it is a
 state-dependent constraint derived from the barrier, not a fixed box.
 
 The barrier is a **neural** ReLU network (pure NumPy — no training-framework
@@ -34,7 +36,10 @@ admissible control always restores the CBF condition. The certificate is built
 by interval bound propagation (IBP, Gowal et al. 2018) over a partition of the
 state box: IBP over-approximates ``h`` on every cell, so a passing certificate
 can never be a false guarantee — at worst the sound over-approximation refuses
-to certify a barrier that is in fact valid.
+to certify a barrier that is in fact valid. It covers the states and drifts of
+the certified box. Deeper inside the safe set than the shell nothing is
+certified, so the shell should not be thinner than the largest fall of ``h`` in
+one step.
 
 References
 ----------
@@ -49,7 +54,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass
+from fractions import Fraction
 from numbers import Integral, Real
 from typing import TypeAlias, cast
 
@@ -62,6 +69,7 @@ FloatArray: TypeAlias = NDArray[np.float64]
 
 __all__ = [
     "BarrierCertificate",
+    "BarrierConstraint",
     "ControlBarrierFilter",
     "NeuralBarrier",
 ]
@@ -211,6 +219,52 @@ class NeuralBarrier:
                 grad = grad * pre_masks[layer - 1]
         return np.ascontiguousarray(grad, dtype=np.float64)
 
+    def along_line(
+        self, origin: FloatArray, direction: FloatArray, lower: float, upper: float
+    ) -> tuple[FloatArray, FloatArray]:
+        """Return ``h(origin + u·direction)`` for ``u`` in ``[lower, upper]``.
+
+        Along a line the network is linear between finitely many values of ``u``,
+        at which a hidden unit switches on or off.
+
+        Parameters
+        ----------
+        origin, direction : FloatArray
+            Point and direction of the line, each of length :attr:`input_dim`.
+        lower, upper : float
+            Range of ``u``, ``lower <= upper``.
+
+        Returns
+        -------
+        tuple[FloatArray, FloatArray]
+            The ascending values of ``u`` from ``lower`` to ``upper`` between
+            which ``h`` is linear, and ``h`` at each of them.
+
+        Raises
+        ------
+        ValueError
+            If the line is malformed, or if ``h`` is not finite on it.
+        """
+        start = self._validate_state(origin)
+        step = self._validate_state(direction)
+        lo = _as_finite_float(lower, name="lower")
+        hi = _as_finite_float(upper, name="upper")
+        if lo > hi:
+            raise ValueError(f"lower {lo} must be <= upper {hi}")
+        points = np.array([lo, hi], dtype=np.float64)
+        with np.errstate(over="ignore", invalid="ignore"):
+            activation = start + points[:, None] * step
+            for layer, (weight, bias) in enumerate(
+                zip(self.weights, self.biases, strict=True)
+            ):
+                activation = activation @ weight.T + bias
+                if layer < len(self.weights) - 1:
+                    points, activation = _split_at_zeros(points, activation)
+                    activation = np.maximum(activation, 0.0)
+        if not np.all(np.isfinite(activation)):
+            raise ValueError("barrier must be finite over the control range")
+        return points, activation[:, 0]
+
     def interval_bounds(
         self, lower: FloatArray, upper: FloatArray
     ) -> tuple[float, float]:
@@ -324,8 +378,122 @@ class BarrierCertificate:
 
 
 @dataclass(frozen=True)
+class BarrierConstraint:
+    """The CBF condition ``h(x + f + g·u) ≥ target`` over the actuator range.
+
+    Attributes
+    ----------
+    controls : tuple[float, ...]
+        Ascending controls from the lower to the upper actuator bound. The
+        barrier after the step is linear in ``u`` between two neighbours.
+    values : tuple[float, ...]
+        The barrier after the step at each of :attr:`controls`.
+    target : float
+        The value to reach, ``(1 − γ)·h(x)``.
+    """
+
+    controls: tuple[float, ...]
+    values: tuple[float, ...]
+    target: float
+
+    def __post_init__(self) -> None:
+        if len(self.controls) < 2 or len(self.controls) != len(self.values):
+            raise ValueError("controls and values must pair, with at least two each")
+        if not all(map(math.isfinite, (*self.controls, *self.values, self.target))):
+            raise ValueError("controls, values and target must be finite")
+        if list(self.controls) != sorted(self.controls):
+            raise ValueError("controls must be in ascending order")
+
+    @property
+    def feasible(self) -> bool:
+        """Whether a control within the actuator bounds satisfies the condition."""
+        return max(self.values) >= self.target
+
+    def nearest(self, control: float) -> float:
+        """Return the control nearest to ``control`` that satisfies the condition.
+
+        Parameters
+        ----------
+        control : float
+            The preferred control.
+
+        Returns
+        -------
+        float
+            The nearest control that satisfies the condition in exact arithmetic
+            on the values above. If there is none, the control that comes
+            closest to the condition.
+        """
+        level = min(self.target, max(self.values))
+        best = self.controls[0]
+        distance = math.inf
+        for piece in range(len(self.controls) - 1):
+            span = self._satisfied(piece, level)
+            if span is None:
+                continue
+            candidate = min(max(control, span[0]), span[1])
+            if abs(candidate - control) < distance:
+                best, distance = candidate, abs(candidate - control)
+        return best
+
+    def half_space(self, control: float) -> tuple[float, float, Fraction, Fraction]:
+        """Return the condition on the linear piece that contains ``control``.
+
+        Parameters
+        ----------
+        control : float
+            A control within the actuator bounds.
+
+        Returns
+        -------
+        tuple[float, float, Fraction, Fraction]
+            ``(start, end, a, b)``: for ``start ≤ u ≤ end`` the condition is
+            ``a·u ≥ b``, with exact coefficients.
+
+        Raises
+        ------
+        ValueError
+            If ``control`` lies outside the actuator bounds.
+        """
+        if not self.controls[0] <= control <= self.controls[-1]:
+            raise ValueError("control must lie within the actuator bounds")
+        piece = next(
+            index
+            for index in range(len(self.controls) - 1)
+            if control <= self.controls[index + 1]
+        )
+        start, end = self.controls[piece : piece + 2]
+        low, high = map(Fraction, self.values[piece : piece + 2])
+        if start == end:
+            return start, end, Fraction(0), Fraction(self.target) - low
+        slope = high - low
+        width = Fraction(end) - Fraction(start)
+        bound = (Fraction(self.target) - low) * width + slope * Fraction(start)
+        return start, end, slope, bound
+
+    def _satisfied(self, piece: int, level: float) -> tuple[float, float] | None:
+        """Return where a linear piece reaches ``level``, or ``None``."""
+        start, end = self.controls[piece : piece + 2]
+        low, high = self.values[piece : piece + 2]
+        if low < level and high < level:
+            return None
+        if low >= level and high >= level:
+            return start, end
+        share = (Fraction(level) - Fraction(low)) / (Fraction(high) - Fraction(low))
+        crossing = Fraction(start) + share * (Fraction(end) - Fraction(start))
+        rounded = float(crossing)
+        if low < level:
+            if rounded < crossing:
+                rounded = math.nextafter(rounded, math.inf)
+            return rounded, end
+        if rounded > crossing:
+            rounded = math.nextafter(rounded, -math.inf)
+        return start, rounded
+
+
+@dataclass(frozen=True)
 class ControlBarrierFilter:
-    """A CBF-QP safety filter over a single scalar control knob.
+    """A CBF safety filter over a single scalar control knob.
 
     Attributes
     ----------
@@ -417,6 +585,10 @@ class ControlBarrierFilter:
     ) -> tuple[float, bool]:
         """Return the safe control nearest the nominal one, and whether it changed.
 
+        If no control within the actuator bounds satisfies the CBF condition,
+        the control that comes closest to it is returned; :meth:`constraint`
+        tells the two cases apart.
+
         Parameters
         ----------
         nominal_control : float
@@ -440,37 +612,55 @@ class ControlBarrierFilter:
         """
         u_nom = _as_finite_float(nominal_control, name="nominal_control")
         state_vec = self.barrier._validate_state(state)
-        drift_vec = _as_float_vector(drift, name="drift")
-        if drift_vec.shape[0] != self.barrier.input_dim:
+        drift_vec = self._validate_drift(drift)
+
+        clipped = min(self.control_hi, max(self.control_lo, u_nom))
+        safe = self._constraint(state_vec, drift_vec).nearest(clipped)
+        intervened = not np.isclose(safe, clipped, rtol=0.0, atol=1e-12)
+        return safe, intervened
+
+    def constraint(self, state: FloatArray, drift: FloatArray) -> BarrierConstraint:
+        """Return the CBF condition on the control at one state.
+
+        Parameters
+        ----------
+        state : FloatArray
+            The current state vector ``x``.
+        drift : FloatArray
+            The uncontrolled one-step state change ``f`` (same shape as state).
+
+        Returns
+        -------
+        BarrierConstraint
+            ``h(x + f + g·u)`` over the actuator range and the value that it has
+            to reach.
+
+        Raises
+        ------
+        ValueError
+            If inputs are malformed.
+        """
+        return self._constraint(
+            self.barrier._validate_state(state), self._validate_drift(drift)
+        )
+
+    def _constraint(self, state: FloatArray, drift: FloatArray) -> BarrierConstraint:
+        """Return the condition at a validated state and drift."""
+        controls, values = self.barrier.along_line(
+            state + drift, self.control_effect, self.control_lo, self.control_hi
+        )
+        return BarrierConstraint(
+            controls=tuple(controls.tolist()),
+            values=tuple(values.tolist()),
+            target=(1.0 - self.gamma) * self.barrier.value(state),
+        )
+
+    def _validate_drift(self, drift: object) -> FloatArray:
+        """Return the validated drift, else raise."""
+        vector = _as_float_vector(drift, name="drift")
+        if vector.shape[0] != self.barrier.input_dim:
             raise ValueError("drift dimension must match barrier input")
-
-        grad = self.barrier.gradient(state_vec)
-        h = self.barrier.value(state_vec)
-        # First-order discrete CBF: grad·(drift + g·u) >= -gamma·h
-        #   => (grad·g)·u >= -gamma·h - grad·drift
-        lie_g = float(grad @ self.control_effect)
-        rhs = -self.gamma * h - float(grad @ drift_vec)
-
-        clipped_nom = min(self.control_hi, max(self.control_lo, u_nom))
-        feasible = self._project(clipped_nom, lie_g, rhs)
-        intervened = not np.isclose(feasible, clipped_nom, rtol=0.0, atol=1e-12)
-        return feasible, intervened
-
-    def _project(self, u_nom: float, lie_g: float, rhs: float) -> float:
-        """Project ``u_nom`` onto ``lie_g·u >= rhs`` ∩ ``[lo, hi]`` (nearest point)."""
-        # Already satisfied by the nominal: keep it.
-        if lie_g * u_nom >= rhs or abs(lie_g) < 1e-15:
-            if lie_g * u_nom >= rhs:
-                return u_nom
-            # No control authority and constraint violated: best effort is the
-            # bound that maximises lie_g·u; nothing restores feasibility.
-            return self.control_hi if lie_g >= 0.0 else self.control_lo
-        boundary = rhs / lie_g
-        if lie_g > 0.0:
-            # Need u >= boundary; nearest feasible is max(u_nom, boundary).
-            return min(self.control_hi, max(boundary, u_nom))
-        # lie_g < 0: need u <= boundary; nearest feasible is min(u_nom, boundary).
-        return max(self.control_lo, min(boundary, u_nom))
+        return vector
 
     def verify_forward_invariance(
         self,
@@ -600,6 +790,22 @@ class ControlBarrierFilter:
             h_next_lower, _ = self.barrier.interval_bounds(next_lo, next_hi)
             best_lower = max(best_lower, h_next_lower)
         return best_lower - target
+
+
+def _split_at_zeros(
+    points: FloatArray, activation: FloatArray
+) -> tuple[FloatArray, FloatArray]:
+    """Add the points at which a unit changes its sign between two neighbours."""
+    left, right = activation[:-1], activation[1:]
+    piece, unit = np.nonzero(((left < 0) & (right > 0)) | ((left > 0) & (right < 0)))
+    if piece.size == 0:
+        return points, activation
+    share = left[piece, unit] / (left[piece, unit] - right[piece, unit])
+    added = points[piece] + share * (points[piece + 1] - points[piece])
+    values = left[piece] + share[:, None] * (right[piece] - left[piece])
+    values[np.arange(piece.size), unit] = 0.0
+    ordered, first = np.unique(np.concatenate([points, added]), return_index=True)
+    return ordered, np.concatenate([activation, values])[first]
 
 
 def _array_payload(array: FloatArray) -> list[object]:

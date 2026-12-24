@@ -21,7 +21,8 @@ it through the trust stack SPO already owns —
 3. **Control Barrier Function** — project through an optional, certified
    :class:`~scpn_phase_orchestrator.actuation.control_barrier.ControlBarrierFilter`
    so the admitted action keeps the system inside the certified forward-invariant
-   safe set, and flag when the state has already left it (``h(x) < 0``);
+   safe set. The proposal is rejected when the state has already left that set
+   (``h(x) < 0``) or when no control within the bounds satisfies the condition;
 4. **safety predicates** — veto the action if any supplied predicate (an STL-derived
    check, an operating-envelope rule, …) rejects it.
 
@@ -163,7 +164,8 @@ class FoundationModelGovernor:
     barrier_filter : ControlBarrierFilter | None
         Optional Control Barrier Function gate; ``None`` skips the CBF stage.
         Supplying a filter also requires a verified matching
-        ``barrier_certificate``.
+        ``barrier_certificate``, and its control bounds must lie within
+        ``control_lo`` and ``control_hi``.
     barrier_certificate : BarrierCertificate | None
         Verified forward-invariance certificate generated for
         ``barrier_filter``. Runtime construction fails closed when the
@@ -199,6 +201,13 @@ class FoundationModelGovernor:
             raise ValueError("barrier_certificate is required with barrier_filter")
         else:
             self.barrier_filter.validate_certificate(self.barrier_certificate)
+            if (
+                self.barrier_filter.control_lo < lo
+                or self.barrier_filter.control_hi > hi
+            ):
+                raise ValueError(
+                    "barrier_filter bounds must lie within the control bounds"
+                )
 
     def govern(
         self,
@@ -254,14 +263,21 @@ class FoundationModelGovernor:
             action = limited
 
         violations: list[str] = []
-        barrier_value = self._apply_barrier(action, state_vec, drift_vec, stages)
-        if barrier_value is not None:
-            action = barrier_value[0]
-            if barrier_value[1] < 0.0:
+        barrier: float | None = None
+        if self.barrier_filter is not None:
+            barrier = self.barrier_filter.barrier.value(state_vec)
+            safe_action, modified = self.barrier_filter.filter(
+                action, state_vec, drift_vec
+            )
+            if modified:
+                stages.append(_CBF)
+            action = safe_action
+            if barrier < 0.0:
                 violations.append("barrier: state outside certified safe set (h<0)")
+            if not self.barrier_filter.constraint(state_vec, drift_vec).feasible:
+                violations.append("barrier: no control within the bounds is safe")
 
         violations.extend(self._predicate_violations(action, state_vec))
-        barrier = None if barrier_value is None else barrier_value[1]
         return self._decide(proposed, action, previous, stages, violations, barrier)
 
     def _rate_limit(self, action: float, previous: float) -> float:
@@ -270,18 +286,6 @@ class FoundationModelGovernor:
         if abs(delta) > self.max_rate:
             return previous + math.copysign(self.max_rate, delta)
         return action
-
-    def _apply_barrier(
-        self, action: float, state: FloatArray, drift: FloatArray, stages: list[str]
-    ) -> tuple[float, float] | None:
-        """Apply the control-barrier safety filter to a proposed control."""
-        if self.barrier_filter is None:
-            return None
-        value = self.barrier_filter.barrier.value(state)
-        safe_action, modified = self.barrier_filter.filter(action, state, drift)
-        if modified:
-            stages.append(_CBF)
-        return safe_action, value
 
     def _predicate_violations(self, action: float, state: FloatArray) -> list[str]:
         """Return the safety-predicate violations for a state and control."""

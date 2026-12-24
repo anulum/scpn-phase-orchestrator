@@ -12,9 +12,12 @@
 adds an optional admission layer for deployments that have a verified neural
 Control Barrier Function (CBF): matching actions are passed through the existing
 certificate-bound CBF governor, and every decision emits a deterministic SMT-LIB
-admission artefact. The artefact captures the exact scalar CBF half-space,
-control bounds, selected action, and filter/certificate digests; it does not run
-Z3 locally and does not grant actuation.
+admission artefact. The artefact holds the control bounds, the linear piece of
+the barrier that contains the selected action, the CBF half-space on that piece,
+the action, and the filter/certificate digests. Its numbers are the exact values
+of the floats, so a solver finds it satisfiable for every admitted or constrained
+action. A rejected action may be unsatisfiable. The module does not run Z3 and
+does not grant actuation.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from fractions import Fraction
 from math import isfinite
 from numbers import Real
 from typing import TypeAlias
@@ -440,12 +443,8 @@ def _admission_smt(
     admitted_value: float,
 ) -> FormalTextArtifact:
     """Return SMT-LIB text for one scalar CBF admission decision."""
-    barrier = channel.barrier_filter.barrier
-    grad = barrier.gradient(state)
-    h_value = barrier.value(state)
-    lie_g = float(grad @ channel.barrier_filter.control_effect)
-    grad_drift = float(grad @ drift)
-    rhs = -channel.barrier_filter.gamma * h_value - grad_drift
+    constraint = channel.barrier_filter.constraint(state, drift)
+    start, end, slope, bound = constraint.half_space(admitted_value)
     lines = [
         "(set-logic QF_LRA)",
         "; Generated from SCPN supervisor CBF admission.",
@@ -454,11 +453,15 @@ def _admission_smt(
         f"; certificate_digest: {channel.barrier_certificate.verification_digest}",
         f"; proposed_value: {_smt_real(action.value)}",
         f"; admitted_value: {_smt_real(admitted_value)}",
-        f"; barrier_value: {_smt_real(h_value)}",
+        f"; barrier_value: {_smt_real(channel.barrier_filter.barrier.value(state))}",
+        f"; barrier_target: {_smt_real(constraint.target)}",
         "(declare-const u Real)",
         f"(assert (>= u {_smt_real(channel.barrier_filter.control_lo)}))",
         f"(assert (<= u {_smt_real(channel.barrier_filter.control_hi)}))",
-        f"(assert (>= (* {_smt_real(lie_g)} u) {_smt_real(rhs)}))",
+        "; the barrier after the step is linear on this piece of the range",
+        f"(assert (>= u {_smt_real(start)}))",
+        f"(assert (<= u {_smt_real(end)}))",
+        f"(assert (>= (* {_smt_real(slope)} u) {_smt_real(bound)}))",
         f"(assert (= u {_smt_real(admitted_value)}))",
         "(check-sat)",
     ]
@@ -485,14 +488,17 @@ def _finite_real(value: object, name: str) -> float:
     return parsed
 
 
-def _smt_real(value: float) -> str:
-    """Return ``value`` as an SMT-LIB real literal."""
-    magnitude = f"{abs(value):.17g}"
-    if "e" in magnitude.lower():
-        magnitude = format(Decimal(magnitude), "f").rstrip("0").rstrip(".")
-    if value < 0:
-        return f"(- {magnitude})"
-    return magnitude
+def _smt_real(value: float | Fraction) -> str:
+    """Return the exact value as an SMT-LIB decimal.
+
+    Every float, and every sum and product of floats, is a whole number divided
+    by a power of two, so its decimal expansion ends.
+    """
+    exact = Fraction(value)
+    places = exact.denominator.bit_length() - 1
+    digits = str(abs(exact.numerator) * 5**places).rjust(places + 1, "0")
+    magnitude = f"{digits[:-places]}.{digits[-places:]}" if places else digits
+    return f"(- {magnitude})" if exact < 0 else magnitude
 
 
 def _sha256_text(text: str) -> str:

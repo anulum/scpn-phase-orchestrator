@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1193
+    "test_files": 1194
   },
   "documentation": {
     "public_pages": [
@@ -2239,6 +2239,7 @@
       "tests/test_container_entrypoint.py",
       "tests/test_control_barrier.py",
       "tests/test_control_barrier_certificates.py",
+      "tests/test_control_barrier_exact_condition.py",
       "tests/test_control_barrier_measurement_inputs.py",
       "tests/test_conventional_tokamak_physical_payload_request.py",
       "tests/test_convergence_topology.py",
