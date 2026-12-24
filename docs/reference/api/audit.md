@@ -240,8 +240,8 @@ AuditLogger(log_path: str | Path, *, event_stream: str | Path | None = None)
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `log_header` | `(n_oscillators, dt, method, seed, amplitude_mode)` | Engine config record |
-| `log_step` | `(step, upde_state, actions, *, phases, omegas, knm, alpha, zeta, psi_drive, amplitudes, mu, knm_r, epsilon)` | Full simulation step |
+| `log_header` | `(n_oscillators, dt, method, seed, amplitude_mode, control_mode, binding_config, binding_summary, control_interval)` | Engine config record |
+| `log_step` | `(step, upde_state, actions, *, phases, omegas, knm, alpha, zeta, psi_drive, amplitudes, mu, knm_r, epsilon, channel_runtime, control_regime)` | Full simulation step |
 | `log_event` | `(event_type: str, data: dict)` | Named event with arbitrary data |
 | `close` | `()` | Flush and close file handle |
 

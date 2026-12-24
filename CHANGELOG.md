@@ -179,6 +179,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Incompatible: the exports refuse a net without places, repeated names, and metric values of 2^53 or more for PRISM.
 - The PRISM label `token_bound_blocks` marks the states where a transition did not fit into the token bound.
 
+### Fixed — 2026-12-23 — a policy rule with a cooldown fires again
+
+- The simulation and the scripts of 23 domain packs move the clock of the policy engine. It stood still, so a rule with
+  `cooldown_s` fired once in a run and never again. Runs of a policy with such a rule can give other results.
+- Rounding of the clock does not delay a firing: with a period of 0.2 s, a cooldown of 0.6 s ends after three periods, in
+  Python and in Rust.
+- `spo policy-dry-run` takes the time step and the control period from the header of the log. It counted one second for
+  each step and evaluated the policy in every step. For the log of a simulation and its own policy, the rules now fire in
+  the steps in which they fired in the run.
+- `spo policy-dry-run` names the metrics that the log does not hold, and reports a malformed log without a traceback. A
+  rule with several actions counts as one firing.
+- The audit log records what the dry run needs: `metrics` and `control_regime` in the steps, `control_interval` in the
+  header.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

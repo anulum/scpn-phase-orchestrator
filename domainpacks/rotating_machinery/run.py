@@ -259,6 +259,7 @@ def main() -> None:
                     spec.objectives.bad_layers,
                 )
             )
+            policy_engine.advance_clock(spec.sample_period_s)
 
         for act in actions:
             coupling, zeta = _apply_rotating_machinery_action(

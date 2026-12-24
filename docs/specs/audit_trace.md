@@ -42,6 +42,16 @@ Prepending, replacing, or deleting a header changes the downstream
     {"R": 0.91, "psi": 1.23},
     {"R": 0.85, "psi": 4.56}
   ],
+  "metrics": {
+    "mean_amplitude": 0.0,
+    "pac_max": 0.0,
+    "subcritical_fraction": 0.0,
+    "boundary_violation_count": 0,
+    "imprint_mean": 0.0,
+    "layer_mean_amplitude": [0.0, 0.0],
+    "layer_amplitude_spread": [0.0, 0.0]
+  },
+  "control_regime": "degraded",
   "actions": [
     {
       "knob": "K",
@@ -74,6 +84,9 @@ Prepending, replacing, or deleting a header changes the downstream
 | `regime` | str | Step records. Current regime. |
 | `stability` | float | Step records. Stability proxy. |
 | `layers` | list[{R, psi}] | Step records. Per-layer state. |
+| `metrics` | object | Step records. The other metrics that a policy rule can read. |
+| `control_regime` | str | Step records of a simulation. Regime that the policy rules saw; `regime` is the one before the decision of the step. |
+| `control_interval` | int | Header of a simulation. Steps from one evaluation of the policy to the next. |
 | `actions` | list[ControlAction] | Step records. Actions taken. |
 | `event` | str | Event records. Event type. |
 

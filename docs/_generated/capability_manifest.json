@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1191
+    "test_files": 1192
   },
   "documentation": {
     "public_pages": [
@@ -2760,6 +2760,7 @@
       "tests/test_policy_binding_fuzz.py",
       "tests/test_policy_cbf_admission.py",
       "tests/test_policy_cbf_rate_reference.py",
+      "tests/test_policy_cooldown_in_a_run.py",
       "tests/test_policy_diagnostics.py",
       "tests/test_policy_rules.py",
       "tests/test_policy_rules_integral_fields.py",

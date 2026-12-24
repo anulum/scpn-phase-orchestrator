@@ -583,6 +583,7 @@ def simulate(
             amplitude_mode=amplitude_mode,
             binding_config=binding_summary,
             control_mode=control_mode,
+            control_interval=control_interval,
         )
 
     r_good_history: list[float] = []
@@ -760,6 +761,7 @@ def simulate(
                         spec.objectives.bad_layers,
                     )
                 )
+                policy_engine.advance_clock(control_interval * spec.sample_period_s)
             actions = [
                 projector.project(a, prev_values.get(a.knob, 0.0)) for a in actions
             ]
@@ -851,6 +853,7 @@ def simulate(
                 "zeta": logged_zeta,
                 "psi_drive": logged_psi,
                 "channel_runtime": runtime_execution.to_audit_record(),
+                "control_regime": regime_manager.current_regime.value,
             }
             if isinstance(integrator, _AmplitudeIntegrator):
                 log_kwargs["amplitudes"] = input_amplitudes

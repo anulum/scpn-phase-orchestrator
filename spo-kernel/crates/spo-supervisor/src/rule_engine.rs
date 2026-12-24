@@ -99,6 +99,10 @@ pub struct FiredAction {
     pub rule_name: String,
 }
 
+/// The clock is a sum of steps: three steps of 0.2 s end a cooldown of 0.6 s
+/// although their sum can be a few rounding errors short of it.
+const COOLDOWN_REACHED: f64 = 1.0 - 1e-6;
+
 /// Rule-based policy engine with cooldown and fire-count tracking.
 #[derive(Debug)]
 pub struct RuleEngine {
@@ -200,7 +204,7 @@ impl RuleEngine {
                     .get(&rule.name)
                     .copied()
                     .unwrap_or(-rule.cooldown_s - 1.0);
-                if self.clock - last < rule.cooldown_s {
+                if self.clock - last < rule.cooldown_s * COOLDOWN_REACHED {
                     continue;
                 }
             }
@@ -599,6 +603,25 @@ mod tests {
         assert!(eng.evaluate("degraded", &ctx).is_empty()); // cooldown
         eng.advance_clock(6.0);
         assert_eq!(eng.evaluate("degraded", &ctx).len(), 1); // cooldown expired
+    }
+
+    #[test]
+    fn rounding_of_the_clock_costs_no_firing() {
+        let rule = PolicyRule {
+            cooldown_s: 0.6,
+            ..simple_rule("r1", "DEGRADED", "x", GuardOp::Lt, 1.0)
+        };
+        let mut eng = RuleEngine::new(vec![rule]);
+        let ctx: HashMap<String, f64> = [("x".into(), 0.5)].into();
+
+        let mut fired = Vec::new();
+        for step in 0..100 {
+            if !eng.evaluate("degraded", &ctx).is_empty() {
+                fired.push(step);
+            }
+            eng.advance_clock(0.2);
+        }
+        assert_eq!(fired, (0..100).step_by(3).collect::<Vec<_>>());
     }
 
     #[test]

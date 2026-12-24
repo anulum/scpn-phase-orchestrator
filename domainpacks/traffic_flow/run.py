@@ -201,6 +201,7 @@ def main() -> None:
                     spec.objectives.bad_layers,
                 )
             )
+            policy_engine.advance_clock(spec.sample_period_s)
 
         for act in actions:
             if act.knob == "zeta":

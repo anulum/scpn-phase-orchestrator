@@ -113,7 +113,6 @@
     "src/scpn_phase_orchestrator/runtime/cli/run.py::run": 11,
     "src/scpn_phase_orchestrator/runtime/cli/scaffold.py::scaffold": 11,
     "src/scpn_phase_orchestrator/runtime/cli/verification.py::formal_export": 17,
-    "src/scpn_phase_orchestrator/runtime/cli/verification.py::policy_dry_run": 11,
     "src/scpn_phase_orchestrator/runtime/deterministic.py::run_deterministic_loop": 11,
     "src/scpn_phase_orchestrator/runtime/replay.py::_verify_hmac_signature": 14,
     "src/scpn_phase_orchestrator/runtime/server.py::create_app": 23,

@@ -471,6 +471,7 @@ def _policy_report_dict(report: PolicyDryRunReport) -> dict[str, object]:
         "unreachable_rules": list(report.unreachable_rules),
         "overlapping_steps": list(report.overlapping_steps),
         "action_collision_steps": list(report.action_collision_steps),
+        "unrecorded_metrics": list(report.unrecorded_metrics),
         "step_reports": [
             {
                 "step": step.step,
@@ -481,6 +482,34 @@ def _policy_report_dict(report: PolicyDryRunReport) -> dict[str, object]:
             for step in report.step_reports
         ],
     }
+
+
+def _echo_policy_report(report: PolicyDryRunReport) -> None:
+    """Print the policy report for a reader."""
+    click.echo(f"Steps: {report.steps}  Rules: {len(report.rules)}")
+    click.echo("Rule fires:")
+    for rule in report.rules:
+        click.echo(f"  {rule}: {report.fire_counts.get(rule, 0)}")
+    if report.unrecorded_metrics:
+        click.echo()
+        click.echo("Not in the log, read as 0: " + ", ".join(report.unrecorded_metrics))
+    if report.unreachable_rules:
+        click.echo()
+        click.echo("Unreachable rules:")
+        for rule in report.unreachable_rules:
+            click.echo(f"  {rule}")
+    if report.overlapping_steps:
+        click.echo()
+        click.echo(
+            "Overlapping rule steps: "
+            + ", ".join(str(step) for step in report.overlapping_steps)
+        )
+    if report.action_collision_steps:
+        click.echo()
+        click.echo(
+            "Action collision steps: "
+            + ", ".join(str(step) for step in report.action_collision_steps)
+        )
 
 
 def _parse_dependency_locks(values: tuple[str, ...]) -> dict[str, str]:
@@ -890,6 +919,8 @@ def policy_dry_run(
     ------
     SystemExit
         If the command fails; the error is reported and the process exits non-zero.
+    ClickException
+        If the audit log cannot be read or replayed.
     """
     spec_path = Path(binding_spec)
     spec = load_binding_spec(spec_path)
@@ -912,35 +943,20 @@ def policy_dry_run(
         click.echo("ERROR: policy file contains no rules", err=True)
         raise SystemExit(1)
 
-    entries = ReplayEngine(audit_log).load()
-    report = dry_run_policy_rules(
-        rules,
-        entries,
-        good_layers=list(spec.objectives.good_layers),
-        bad_layers=list(spec.objectives.bad_layers),
-    )
+    try:
+        report = dry_run_policy_rules(
+            rules,
+            ReplayEngine(audit_log).load(),
+            good_layers=list(spec.objectives.good_layers),
+            bad_layers=list(spec.objectives.bad_layers),
+        )
+    except (TypeError, ValueError):
+        raise click.ClickException(
+            "audit log cannot be replayed: a line is not a JSON object, "
+            "or a field has a value of the wrong kind"
+        ) from None
     if json_out:
         click.echo(json.dumps(_policy_report_dict(report), indent=2, sort_keys=True))
         return
 
-    click.echo(f"Steps: {report.steps}  Rules: {len(report.rules)}")
-    click.echo("Rule fires:")
-    for rule in report.rules:
-        click.echo(f"  {rule}: {report.fire_counts.get(rule, 0)}")
-    if report.unreachable_rules:
-        click.echo()
-        click.echo("Unreachable rules:")
-        for rule in report.unreachable_rules:
-            click.echo(f"  {rule}")
-    if report.overlapping_steps:
-        click.echo()
-        click.echo(
-            "Overlapping rule steps: "
-            + ", ".join(str(step) for step in report.overlapping_steps)
-        )
-    if report.action_collision_steps:
-        click.echo()
-        click.echo(
-            "Action collision steps: "
-            + ", ".join(str(step) for step in report.action_collision_steps)
-        )
+    _echo_policy_report(report)

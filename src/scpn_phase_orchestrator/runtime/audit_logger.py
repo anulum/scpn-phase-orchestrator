@@ -263,6 +263,7 @@ class AuditLogger:
         control_mode: str = "supervisor_policy",
         binding_config: dict[str, object] | None = None,
         binding_summary: dict[str, object] | None = None,
+        control_interval: int | None = None,
     ) -> None:
         """Engine configuration record for replay reconstruction.
 
@@ -284,6 +285,8 @@ class AuditLogger:
             Resolved binding configuration, or ``None``.
         binding_summary : dict[str, object] | None
             Resolved binding summary, or ``None``.
+        control_interval : int | None
+            Steps from one evaluation of the policy to the next, or ``None``.
 
         Raises
         ------
@@ -337,6 +340,7 @@ class AuditLogger:
         if amplitude_mode:
             record["amplitude_mode"] = True
         record["control_mode"] = control_mode
+        record.update(_control_interval_field(control_interval))
 
         if binding_summary is None:
             binding_summary = binding_config
@@ -363,6 +367,7 @@ class AuditLogger:
         knm_r: FloatArray | None = None,
         epsilon: float | None = None,
         channel_runtime: dict[str, object] | None = None,
+        control_regime: str | None = None,
     ) -> None:
         """Write one simulation step to the audit log with optional full state.
 
@@ -396,6 +401,9 @@ class AuditLogger:
             Stuart-Landau amplitude coupling factor, or ``None``.
         channel_runtime : dict[str, object] | None
             N-channel runtime evidence, or ``None``.
+        control_regime : str | None
+            Regime that the policy rules saw in this step, or ``None``. The regime
+            of ``upde_state`` is the one before the decision of the step.
 
         Raises
         ------
@@ -421,6 +429,7 @@ class AuditLogger:
             "regime": upde_state.regime_id,
             "stability": upde_state.stability_proxy,
             "layers": [{"R": ls.R, "psi": ls.psi} for ls in upde_state.layers],
+            "metrics": _policy_metrics(upde_state),
             "actions": [
                 {
                     "knob": a.knob,
@@ -432,6 +441,7 @@ class AuditLogger:
                 for a in actions
             ],
         }
+        record.update(_control_regime_field(control_regime))
         if phases is not None:
             if omegas is None or knm is None or alpha is None:
                 msg = "omegas, knm, alpha required when phases is provided"
@@ -549,6 +559,48 @@ class AuditLogger:
         exc_tb: object,
     ) -> None:
         self.close()
+
+
+def _control_interval_field(control_interval: int | None) -> dict[str, int]:
+    """Return the header field with the steps between two policy evaluations."""
+    if control_interval is None:
+        return {}
+    if (
+        isinstance(control_interval, bool)
+        or not isinstance(control_interval, int)
+        or control_interval < 1
+    ):
+        raise AuditError(
+            "control_interval must be a positive integer or None, "
+            f"got {control_interval!r}"
+        )
+    return {"control_interval": control_interval}
+
+
+def _control_regime_field(control_regime: str | None) -> dict[str, str]:
+    """Return the step field with the regime that the policy rules saw."""
+    if control_regime is None:
+        return {}
+    if not isinstance(control_regime, str) or not control_regime.strip():
+        raise AuditError(
+            f"control_regime must be a non-empty string or None, got {control_regime!r}"
+        )
+    return {"control_regime": control_regime}
+
+
+def _policy_metrics(upde_state: UPDEState) -> dict[str, Any]:
+    """Return the metrics of policy rules that the other step fields lack."""
+    return {
+        "mean_amplitude": upde_state.mean_amplitude,
+        "pac_max": upde_state.pac_max,
+        "subcritical_fraction": upde_state.subcritical_fraction,
+        "boundary_violation_count": upde_state.boundary_violation_count,
+        "imprint_mean": upde_state.imprint_mean,
+        "layer_mean_amplitude": [layer.mean_amplitude for layer in upde_state.layers],
+        "layer_amplitude_spread": [
+            layer.amplitude_spread for layer in upde_state.layers
+        ],
+    }
 
 
 def _payload_without_audit_metadata(record: dict[str, Any]) -> dict[str, Any]:

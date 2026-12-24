@@ -171,8 +171,18 @@ class PolicySTLAutomaton:
         return payload
 
 
+# The clock is a sum of steps: three steps of 0.2 s end a cooldown of 0.6 s
+# although their sum can be a few rounding errors short of it.
+_COOLDOWN_REACHED = 1.0 - 1e-6
+
+
 class PolicyEngine:
-    """Evaluate domainpack policy rules against current state."""
+    """Evaluate domainpack policy rules against current state.
+
+    The engine has a clock of its own for the cooldown of the rules. Whoever
+    evaluates the rules moves it with ``advance_clock``; while it stands still, a
+    rule with a cooldown fires once and not again.
+    """
 
     def __init__(self, rules: list[PolicyRule]) -> None:
         if not isinstance(rules, list) or not rules:
@@ -190,7 +200,7 @@ class PolicyEngine:
         Parameters
         ----------
         dt : float
-            Integration step size.
+            Seconds since the clock was last moved.
 
         Raises
         ------
@@ -239,7 +249,7 @@ class PolicyEngine:
                 continue
             if rule.cooldown_s > 0:
                 last = self._last_fire_t.get(rule.name, -rule.cooldown_s - 1)
-                if self._clock - last < rule.cooldown_s:
+                if self._clock - last < rule.cooldown_s * _COOLDOWN_REACHED:
                     continue
             fires = self._fire_counts.get(rule.name, 0)
             if rule.max_fires > 0 and fires >= rule.max_fires:

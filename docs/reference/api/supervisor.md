@@ -854,15 +854,16 @@ audit_payloads = [result.to_audit_record() for result in results]
 
 ```python
 engine = PolicyEngine(rules)
-engine.advance_clock(dt)
 actions = engine.evaluate(regime, upde_state, good_layers, bad_layers)
+engine.advance_clock(seconds_to_the_next_evaluation)
 ```
 
 Rules are evaluated in list order. Each rule fires if:
 
 1. Current regime is in `rule.regimes`
 2. Condition evaluates True against UPDEState metrics
-3. Cooldown has expired since last firing
+3. Cooldown has expired since last firing, on the clock that `advance_clock`
+   moves
 4. `max_fires` not exceeded
 
 `load_policy_rules(path)` loads rules from YAML/JSON file.
@@ -873,6 +874,16 @@ Rules are evaluated in list order. Each rule fires if:
 
 Dry-run helpers for validating policy reachability, overlap, cooldown, and
 action output before a rule set is allowed into a live supervisor path.
+
+The header of the audit log gives the time step and the steps between two
+evaluations of the policy. With the log of a simulation and the policy of that
+run, the rules fire in the steps in which they fired there. Another policy sees
+the recorded states, which its own actions would have changed. A log without a
+header counts one second for each recorded step and evaluates every one.
+
+`unrecorded_metrics` names the metrics that a rule reads and the log lacks. The
+dry run takes them as zero. Logs written before the `metrics` field existed lack
+all of them but `stability_proxy`, `R`, `R_good` and `R_bad`.
 
 ::: scpn_phase_orchestrator.supervisor.policy_diagnostics
 

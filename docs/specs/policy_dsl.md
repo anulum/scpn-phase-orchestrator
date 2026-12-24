@@ -114,7 +114,9 @@ list. The `justification` field of each action references the rule name.
 
 Rate-limiting applies per rule:
 
-- `cooldown_s` prevents re-firing within the specified interval
+- `cooldown_s` prevents re-firing within the specified interval. The interval
+  is counted in simulated time, at the evaluations of the policy: with a control
+  period of 0.2 s, a rule with a cooldown of 0.5 s fires every 0.6 s
 - `max_fires` caps the total number of times the rule can fire
 
 ## Regime Scoping
@@ -138,7 +140,11 @@ from scpn_phase_orchestrator.supervisor.policy_rules import PolicyEngine, load_p
 rules = load_policy_rules(policy_path)
 policy_engine = PolicyEngine(rules)
 actions = policy_engine.evaluate(regime, upde_state, good_layers, bad_layers)
+policy_engine.advance_clock(seconds_to_the_next_evaluation)
 ```
+
+A loop of your own must move the clock as well. While it stands still, a rule
+with a cooldown fires once and not again.
 
 ## Protocol Net (v0.3)
 

@@ -13,6 +13,7 @@ payload boundaries.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -20,7 +21,9 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
+from scpn_phase_orchestrator.exceptions import AuditError
 from scpn_phase_orchestrator.runtime.audit_logger import AuditLogger
+from scpn_phase_orchestrator.upde.metrics import LayerState, UPDEState
 
 _R = TypeVar("_R")
 
@@ -436,3 +439,68 @@ def test_u1_audit_logger_log_step_rejects_non_finite_alpha_payload(
             )
     finally:
         logger._fh.close()
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.0, "1"])
+def test_header_rejects_an_unusable_control_interval(
+    tmp_path: Path, value: object
+) -> None:
+    """Only a positive integer is an interval, and nothing is written otherwise."""
+    log = tmp_path / "audit.jsonl"
+    with (
+        AuditLogger(log) as logger,
+        pytest.raises(AuditError, match="control_interval must be a positive integer"),
+    ):
+        _call(logger.log_header, n_oscillators=2, dt=0.1, control_interval=value)
+    assert log.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.parametrize("value", ["", " ", 1, True])
+def test_step_rejects_an_unusable_control_regime(tmp_path: Path, value: object) -> None:
+    """Only a name is a regime, and nothing is written otherwise."""
+    state = UPDEState(
+        layers=[LayerState(R=0.5, psi=0.0)],
+        cross_layer_alignment=np.zeros((1, 1)),
+        stability_proxy=0.5,
+        regime_id="nominal",
+    )
+    log = tmp_path / "audit.jsonl"
+    with (
+        AuditLogger(log) as logger,
+        pytest.raises(AuditError, match="control_regime must be a non-empty string"),
+    ):
+        _call(logger.log_step, 0, state, [], control_regime=value)
+    assert log.read_text(encoding="utf-8") == ""
+
+
+def test_fields_for_the_policy_are_left_out_when_unknown(tmp_path: Path) -> None:
+    """A caller that knows no interval or regime records none."""
+    state = UPDEState(
+        layers=[LayerState(R=0.5, psi=0.0, mean_amplitude=0.7, amplitude_spread=0.1)],
+        cross_layer_alignment=np.zeros((1, 1)),
+        stability_proxy=0.5,
+        regime_id="nominal",
+        pac_max=0.3,
+        boundary_violation_count=2,
+    )
+    log = tmp_path / "audit.jsonl"
+    with AuditLogger(log) as logger:
+        logger.log_header(n_oscillators=2, dt=0.1)
+        logger.log_step(0, state, [])
+        logger.log_header(n_oscillators=2, dt=0.1, control_interval=4)
+        logger.log_step(0, state, [], control_regime="degraded")
+    records = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    assert "control_interval" not in records[0]
+    assert "control_regime" not in records[1]
+    assert records[2]["control_interval"] == 4
+    assert records[3]["control_regime"] == "degraded"
+    assert records[1]["metrics"] == records[3]["metrics"]
+    assert records[1]["metrics"] == {
+        "mean_amplitude": 0.0,
+        "pac_max": 0.3,
+        "subcritical_fraction": 0.0,
+        "boundary_violation_count": 2,
+        "imprint_mean": 0.0,
+        "layer_mean_amplitude": [0.7],
+        "layer_amplitude_spread": [0.1],
+    }

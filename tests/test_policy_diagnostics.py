@@ -512,3 +512,174 @@ def test_policy_dry_run_cli_rejects_missing_policy(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "ERROR: policy file not found:" in result.output
+
+
+def _always(tmp_path: Path, metric: str = "stability_proxy", **fields: Any) -> Path:
+    """Write a policy with one rule that holds in every nominal step."""
+    condition = {"metric": metric, "op": ">=", "threshold": 0.0}
+    if metric in {"R", "mean_amplitude_layer", "amplitude_spread"}:
+        condition["layer"] = 0
+    action = {"knob": "K", "scope": "global", "value": 0.1, "ttl_s": 1.0}
+    rule = {
+        "name": "always",
+        "regime": ["NOMINAL"],
+        "condition": condition,
+        "action": action,
+        **fields,
+    }
+    path = tmp_path / "policy.yaml"
+    path.write_text(yaml.safe_dump({"rules": [rule]}), encoding="utf-8")
+    return path
+
+
+def _steps(*numbers: int, **fields: Any) -> list[dict[str, Any]]:
+    """Return nominal log entries for the numbered steps."""
+    layers = [{"R": 0.5, "psi": 0.0}]
+    return [
+        {"step": n, "regime": "nominal", "stability": 0.5, "layers": layers, **fields}
+        for n in numbers
+    ]
+
+
+def _fired(policy: Path, entries: list[dict[str, Any]]) -> list[int]:
+    """Return the steps in which the dry run lets a rule fire."""
+    report = dry_run_policy_rules(
+        load_policy_rules(policy), entries, good_layers=[], bad_layers=[]
+    )
+    return [step.step for step in report.step_reports if step.fired_rules]
+
+
+def test_the_header_sets_the_seconds_of_a_step(tmp_path: Path) -> None:
+    """A cooldown ends after the time that the header gives to the steps."""
+    policy = _always(tmp_path, cooldown_s=0.5)
+    header = {"header": True, "dt": 0.25}
+    assert _fired(policy, _steps(*range(6))) == [0, 1, 2, 3, 4, 5]
+    assert _fired(policy, [header, *_steps(*range(6))]) == [0, 2, 4]
+    # Steps that the log leaves out count as well.
+    assert _fired(policy, [header, *_steps(0, 1, 5)]) == [0, 5]
+
+
+def test_only_the_steps_that_evaluate_the_policy_count(tmp_path: Path) -> None:
+    """Steps between two evaluations do not use up the allowed firings."""
+    policy = _always(tmp_path, max_fires=2)
+    header = {"header": True, "dt": 0.25, "control_interval": 3}
+    assert _fired(policy, [header, *_steps(*range(10))]) == [0, 3]
+
+
+def test_each_run_in_a_log_starts_anew(tmp_path: Path) -> None:
+    """A header or a step number that falls back starts another run."""
+    policy = _always(tmp_path, max_fires=1)
+    header = {"header": True, "dt": 0.25}
+    first, second = _steps(0, 1), _steps(0, 1)
+    assert _fired(policy, [header, *first, header, *second]) == [0, 0]
+    assert _fired(policy, [*first, *second]) == [0, 0]
+    assert _fired(policy, [header, *first, header, *_steps(7, 8)]) == [0, 7]
+
+
+@pytest.mark.parametrize("key", ["dt", "control_interval"])
+@pytest.mark.parametrize("value", [0, -1, True, "1", None, float("nan")])
+def test_a_header_without_a_usable_step_is_refused(
+    tmp_path: Path, key: str, value: object
+) -> None:
+    """The dry run does not guess a time step."""
+    entries = [{"header": True, "dt": 0.1, key: value}, *_steps(0)]
+    with pytest.raises(ValueError, match=f"{key} must be a positive number"):
+        _fired(_always(tmp_path), entries)
+
+
+def test_a_rule_with_two_actions_fires_once(tmp_path: Path) -> None:
+    """The number of actions does not multiply the firings."""
+    policy = _always(tmp_path)
+    data = yaml.safe_load(policy.read_text(encoding="utf-8"))
+    action = data["rules"][0].pop("action")
+    data["rules"][0]["actions"] = [action, {**action, "knob": "zeta"}]
+    policy.write_text(yaml.safe_dump(data), encoding="utf-8")
+    report = dry_run_policy_rules(
+        load_policy_rules(policy), _steps(0, 1), good_layers=[], bad_layers=[]
+    )
+    assert report.fire_counts == {"always": 2}
+    assert report.action_counts == {"K:global": 2, "zeta:global": 2}
+
+
+@pytest.mark.parametrize(
+    ("metric", "recorded"),
+    [
+        ("mean_amplitude", {"metrics": {"mean_amplitude": 0.5}}),
+        ("mean_amplitude", {"mean_amplitude": 0.5}),
+        ("mean_amplitude_layer", {"metrics": {"layer_mean_amplitude": [0.5]}}),
+        ("mean_amplitude_layer", {"layers": [{"R": 0.5, "mean_amplitude": 0.5}]}),
+        ("amplitude_spread", {"metrics": {"layer_amplitude_spread": [0.5]}}),
+        ("boundary_violation_count", {"metrics": {"boundary_violation_count": 1}}),
+        ("R", {"layers": [{"R": 0.5}]}),
+    ],
+)
+def test_metrics_missing_in_a_log_are_named(
+    tmp_path: Path, metric: str, recorded: dict[str, Any]
+) -> None:
+    """A metric that one step lacks is named, wherever the others keep it."""
+    policy = _always(tmp_path, metric)
+    data = yaml.safe_load(policy.read_text(encoding="utf-8"))
+    data["rules"][0]["condition"]["threshold"] = 0.5
+    policy.write_text(yaml.safe_dump(data), encoding="utf-8")
+    lacking = [{"step": 1, "layers": [{}], "metrics": []}]
+    for entries, fired, missing in (
+        (_steps(0, **recorded), [0], ()),
+        ([*_steps(0, **recorded), *lacking], [0], (metric,)),
+    ):
+        assert _fired(policy, entries) == fired
+        report = dry_run_policy_rules(
+            load_policy_rules(policy), entries, good_layers=[], bad_layers=[]
+        )
+        assert report.unrecorded_metrics == missing
+
+
+def test_a_compound_rule_names_each_metric_the_log_lacks(tmp_path: Path) -> None:
+    """Both outputs of the command name the metrics read as zero."""
+    policy = _always(tmp_path)
+    data = yaml.safe_load(policy.read_text(encoding="utf-8"))
+    condition = data["rules"][0].pop("condition")
+    data["rules"][0]["conditions"] = [
+        condition | {"metric": name}
+        for name in ("pac_max", "stability_proxy", "imprint_mean")
+    ]
+    policy.write_text(yaml.safe_dump(data), encoding="utf-8")
+    spec = Path(__file__).resolve().parents[1] / "domainpacks/minimal_domain"
+    log = tmp_path / "audit.jsonl"
+    log.write_text(json.dumps(_steps(0)[0]) + "\n", encoding="utf-8")
+    command = ["policy-dry-run", str(spec / "binding_spec.yaml"), str(log)]
+    command += ["--policy", str(policy)]
+    text = CliRunner().invoke(main, command)
+    assert text.exit_code == 0, text.output
+    assert "Not in the log, read as 0: imprint_mean, pac_max\n" in text.output
+    record = CliRunner().invoke(main, [*command, "--json-out"])
+    assert json.loads(record.output)["unrecorded_metrics"] == [
+        "imprint_mean",
+        "pac_max",
+    ]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        b"not json",
+        b"[1]",
+        b"\xff\xfe",
+        b'{"header": true, "dt": 0}',
+        b'{"step": "zero", "layers": []}',
+        b'{"step": 0, "layers": 5}',
+        b'{"step": 0, "layers": [{"R": "x"}]}',
+        b'{"step": 0, "layers": [], "metrics": {"boundary_violation_count": null}}',
+    ],
+)
+def test_a_malformed_log_is_reported_without_a_traceback(
+    tmp_path: Path, line: bytes
+) -> None:
+    """The command ends with a message of its own."""
+    spec = Path(__file__).resolve().parents[1] / "domainpacks/minimal_domain"
+    log = tmp_path / "audit.jsonl"
+    log.write_bytes(line + b"\n")
+    command = ["policy-dry-run", str(spec / "binding_spec.yaml"), str(log)]
+    result = CliRunner().invoke(main, command)
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "Error: audit log cannot be replayed: " in result.output

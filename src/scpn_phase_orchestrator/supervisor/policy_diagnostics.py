@@ -10,19 +10,23 @@
 
 The dry-run path reconstructs reduced ``UPDEState`` snapshots, evaluates policy
 rules without applying actions, tracks rule/action fire counts, and reports
-unreachable rules, overlapping rule firings, and action collisions. It mutates
-only the local ``PolicyEngine`` clock used for cooldown simulation and never
-touches runtime supervisor or actuation state.
+unreachable rules, overlapping rule firings, and action collisions. The header
+of the log gives the time step and the steps from one evaluation of the policy to
+the next, so that cooldowns and fire limits work as in the run. Only local
+``PolicyEngine`` objects change; the dry run never touches runtime supervisor or
+actuation state.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from scpn_phase_orchestrator.supervisor.policy_rules import (
+    CompoundCondition,
     PolicyEngine,
     PolicyRule,
 )
@@ -48,7 +52,12 @@ class PolicyDryRunStep:
 
 @dataclass(frozen=True)
 class PolicyDryRunReport:
-    """Summary of replayed policy behaviour over an audit log."""
+    """Summary of replayed policy behaviour over an audit log.
+
+    ``unrecorded_metrics`` names the metrics that a rule reads and at least one
+    replayed step does not record. The dry run takes them as zero, so what it says
+    about these rules is not evidence.
+    """
 
     steps: int
     rules: tuple[str, ...]
@@ -58,11 +67,28 @@ class PolicyDryRunReport:
     overlapping_steps: tuple[int, ...]
     action_collision_steps: tuple[int, ...]
     step_reports: tuple[PolicyDryRunStep, ...]
+    unrecorded_metrics: tuple[str, ...] = ()
+
+
+# Where a log keeps the metric of a condition: the key in the entry or in its
+# ``metrics``, or the key in each layer and the list with one value per layer.
+_GLOBAL_METRICS = {
+    "stability_proxy": "stability",
+    "mean_amplitude": "mean_amplitude",
+    "pac_max": "pac_max",
+    "subcritical_fraction": "subcritical_fraction",
+    "boundary_violation_count": "boundary_violation_count",
+    "imprint_mean": "imprint_mean",
+}
+_LAYER_METRICS = {
+    "mean_amplitude_layer": ("mean_amplitude", "layer_mean_amplitude"),
+    "amplitude_spread": ("amplitude_spread", "layer_amplitude_spread"),
+}
 
 
 def _regime_from_entry(entry: dict[str, Any]) -> Regime:
-    """Return the regime recorded in an audit-log entry."""
-    raw = str(entry.get("regime", "nominal")).lower()
+    """Return the regime that the rules saw in the step of an audit-log entry."""
+    raw = str(entry.get("control_regime", entry.get("regime", "nominal"))).lower()
     for regime in Regime:
         if regime.value == raw or regime.name.lower() == raw:
             return regime
@@ -71,10 +97,15 @@ def _regime_from_entry(entry: dict[str, Any]) -> Regime:
 
 def _state_from_entry(entry: dict[str, Any]) -> UPDEState:
     """Return the state recorded in an audit-log entry."""
+    entry = _metrics(entry) | entry
     raw_layers = entry.get("layers", [])
     layers = []
-    for raw_layer in raw_layers:
+    for index, raw_layer in enumerate(raw_layers):
         layer = raw_layer if isinstance(raw_layer, dict) else {}
+        for key, values in _LAYER_METRICS.values():
+            recorded = entry.get(values)
+            if key not in layer and isinstance(recorded, list) and recorded[index:]:
+                layer = {**layer, key: recorded[index]}
         layers.append(
             LayerState(
                 R=float(layer.get("R", 0.0)),
@@ -104,9 +135,75 @@ def _rule_name_from_justification(justification: str) -> str:
     return justification or "<unknown>"
 
 
-def _step_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return the per-step entries from the audit log."""
-    return [entry for entry in entries if "step" in entry and "layers" in entry]
+def _metrics(entry: dict[str, Any]) -> dict[str, Any]:
+    """Return the metrics that an audit-log entry records beside its layers."""
+    metrics = entry.get("metrics")
+    return metrics if isinstance(metrics, dict) else {}
+
+
+def _positive(header: dict[str, Any], key: str, default: float) -> float:
+    """Return a positive number from the header of a log."""
+    value = header.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not value > 0:
+        raise ValueError(f"audit header: {key} must be a positive number")
+    return float(value)
+
+
+def _evaluations(
+    entries: list[dict[str, Any]],
+) -> Iterator[tuple[int, dict[str, Any], float | None]]:
+    """Yield the steps in which a run evaluates its policy.
+
+    Each comes with the seconds since the evaluation before it, or ``None`` if it
+    is the first one of a run. A header starts a run, and so does a step number
+    that does not rise. Without a header every recorded step counts, and one step
+    is one second.
+    """
+    period, interval = 1.0, 1
+    previous: int | None = None
+    for entry in entries:
+        if entry.get("header") is True:
+            period = _positive(entry, "dt", 1.0)
+            interval = max(1, round(_positive(entry, "control_interval", 1.0)))
+            previous = None
+        if "step" not in entry or "layers" not in entry:
+            continue
+        step = int(entry["step"])
+        if step % interval:
+            continue
+        elapsed = None if previous is None else (step - previous) * period
+        yield step, entry, elapsed if elapsed is not None and elapsed > 0 else None
+        previous = step
+
+
+def _unrecorded_metrics(
+    rules: list[PolicyRule], entries: list[dict[str, Any]]
+) -> tuple[str, ...]:
+    """Name the metrics of the rules that some of the replayed steps lack."""
+    used = {
+        condition.metric
+        for rule in rules
+        for condition in (
+            rule.condition.conditions
+            if isinstance(rule.condition, CompoundCondition)
+            else [rule.condition]
+        )
+    }
+    missing = set()
+    for entry in entries:
+        recorded = _metrics(entry) | entry
+        layers = [x for x in entry["layers"] if isinstance(x, dict)]
+        for metric in used:
+            if metric in _GLOBAL_METRICS:
+                found = _GLOBAL_METRICS[metric] in recorded
+            elif metric in _LAYER_METRICS:
+                key, values = _LAYER_METRICS[metric]
+                found = values in recorded or all(key in layer for layer in layers)
+            else:
+                found = all("R" in layer for layer in layers)
+            if not found:
+                missing.add(metric)
+    return tuple(sorted(missing))
 
 
 def dry_run_policy_rules(
@@ -123,7 +220,9 @@ def dry_run_policy_rules(
     rules : list[PolicyRule]
         The policy rules to evaluate.
     entries : list[dict[str, Any]]
-        Audit-log step entries to replay.
+        Entries of an audit log. A header sets the time step (``dt``) and the
+        steps between two evaluations (``control_interval``); without one, every
+        step entry is evaluated and one step counts as one second.
     good_layers : list[int]
         Indices of the maintain (good) layers.
     bad_layers : list[int]
@@ -132,7 +231,14 @@ def dry_run_policy_rules(
     Returns
     -------
     PolicyDryRunReport
-        The policy dry-run report.
+        The policy dry-run report. For the log of a simulation and the policy of
+        that run, the rules fire in the steps in which they fired there.
+
+    Raises
+    ------
+    ValueError
+        If an entry holds a value that is no number, or the header a time step
+        or an interval that is not positive.
     """
     engine = PolicyEngine(rules)
     rule_names = tuple(rule.name for rule in rules)
@@ -142,8 +248,14 @@ def dry_run_policy_rules(
     overlapping_steps: list[int] = []
     action_collision_steps: list[int] = []
 
-    for entry in _step_entries(entries):
-        step_no = int(entry.get("step", 0))
+    replayed: list[dict[str, Any]] = []
+
+    for step_no, entry, elapsed in _evaluations(entries):
+        replayed.append(entry)
+        if elapsed is None:
+            engine = PolicyEngine(rules)
+        else:
+            engine.advance_clock(elapsed)
         regime = _regime_from_entry(entry)
         state = _state_from_entry(entry)
         actions = engine.evaluate(regime, state, good_layers, bad_layers)
@@ -157,7 +269,7 @@ def dry_run_policy_rules(
         action_keys = tuple(f"{action.knob}:{action.scope}" for action in actions)
         if len(set(action_keys)) < len(action_keys):
             action_collision_steps.append(step_no)
-        for rule_name in fired_rules:
+        for rule_name in distinct_rules:
             fire_counts[rule_name] = fire_counts.get(rule_name, 0) + 1
         for action_key in action_keys:
             action_counts[action_key] = action_counts.get(action_key, 0) + 1
@@ -170,7 +282,6 @@ def dry_run_policy_rules(
                 actions=action_keys,
             )
         )
-        engine.advance_clock(1.0)
 
     unreachable = tuple(name for name in rule_names if fire_counts.get(name, 0) == 0)
     return PolicyDryRunReport(
@@ -182,4 +293,5 @@ def dry_run_policy_rules(
         overlapping_steps=tuple(overlapping_steps),
         action_collision_steps=tuple(action_collision_steps),
         step_reports=tuple(step_reports),
+        unrecorded_metrics=_unrecorded_metrics(rules, replayed),
     )

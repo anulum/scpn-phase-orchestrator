@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from importlib import import_module
 from types import ModuleType
 
@@ -187,6 +188,24 @@ def test_cooldown_parity(spo: ModuleType) -> None:
 
     assert len(py_eng.evaluate(Regime.DEGRADED, state, [], [])) == 1
     assert len(rust_eng.evaluate("degraded", ctx)) == 1
+
+
+def test_rounding_of_the_clock_costs_no_firing(spo: ModuleType) -> None:
+    """Both engines end a cooldown of three periods after three periods."""
+    rule = _py_rule("r1", "DEGRADED", "stability_proxy", "<", 1.0)
+    py_eng = PolicyEngine([replace(rule, cooldown_s=0.6)])
+    rust_rule = _rust_rule("r1", "DEGRADED", "stability_proxy", "<", 1.0)
+    rust_eng = spo.PyRuleEngine([(*rust_rule[:5], 0.6, 0)])
+
+    fired: list[tuple[int, int]] = []
+    for _ in range(100):
+        py_actions = py_eng.evaluate(Regime.DEGRADED, _make_upde_state(0.3), [], [])
+        rust_actions = rust_eng.evaluate("degraded", {"stability_proxy": 0.3})
+        fired.append((len(py_actions), len(rust_actions)))
+        py_eng.advance_clock(0.2)
+        rust_eng.advance_clock(0.2)
+
+    assert fired == [(1, 1) if step % 3 == 0 else (0, 0) for step in range(100)]
 
 
 def test_max_fires_parity(spo: ModuleType) -> None:
