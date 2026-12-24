@@ -610,7 +610,8 @@ def poincare_section(
         )
 
     norm_mag = float(np.linalg.norm(norm_vec))
-    if norm_mag == 0.0:
+    # Fewer than two samples have no step that could cross the section.
+    if norm_mag == 0.0 or t < 2:
         return _assemble_result(np.zeros(t * d), np.zeros(t), 0, d)
 
     owner, backend_fn = _dispatch("section", backend)
@@ -730,6 +731,9 @@ def phase_poincare(
     t, n = int(phases.shape[0]), int(phases.shape[1])
     oscillator_idx = _validate_oscillator_idx(oscillator_idx, n=n)
     section_phase = _validate_finite_real(section_phase, name="section_phase")
+    # Fewer than two samples have no step that could cross the section.
+    if t < 2:
+        return _assemble_result(np.zeros(t * n), np.zeros(t), 0, n)
 
     owner, backend_fn = _dispatch("phase", backend)
     if backend_fn is not None:

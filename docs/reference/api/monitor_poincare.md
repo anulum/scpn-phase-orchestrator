@@ -440,6 +440,8 @@ The returned arrays are empty, and both summary statistics are `0.0`.
 
 A zero normal vector for `poincare_section` is treated as a degenerate section
 and returns no crossings.
+A trajectory with fewer than two samples has no step that could cross the
+section. Both functions return the same empty result for it with every backend.
 A short phase trajectory may also return no crossings.
 These cases are not failures; they are valid recurrence evidence showing that
 the selected section was not crossed in the sampled interval.

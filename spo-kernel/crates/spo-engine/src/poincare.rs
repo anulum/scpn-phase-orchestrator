@@ -36,6 +36,17 @@ pub struct PoincareResult {
     pub n_crossings: usize,
 }
 
+impl PoincareResult {
+    /// The result for a trajectory without a step that could cross the section.
+    fn without_crossings() -> Self {
+        Self {
+            crossings: Vec::new(),
+            crossing_times: Vec::new(),
+            n_crossings: 0,
+        }
+    }
+}
+
 /// Detect crossings of a hyperplane n·x = offset.
 ///
 /// # Arguments
@@ -70,6 +81,9 @@ pub fn poincare_section(
     let norm = normal.iter().map(|&v| v * v).sum::<f64>().sqrt();
     if norm < 1e-15 {
         return Err("normal vector has zero length".into());
+    }
+    if t < 2 {
+        return Ok(PoincareResult::without_crossings());
     }
     let n_hat: Vec<f64> = normal.iter().map(|&v| v / norm).collect();
 
@@ -160,6 +174,9 @@ pub fn phase_poincare(
     }
     if oscillator_idx >= n {
         return Err(format!("oscillator_idx {oscillator_idx} >= N = {n}"));
+    }
+    if t < 2 {
+        return Ok(PoincareResult::without_crossings());
     }
 
     let two_pi = 2.0 * PI;
@@ -410,6 +427,27 @@ mod tests {
         let phases = vec![1.0; 100];
         let result = phase_poincare(&phases, 100, 1, 0, 0.0).unwrap();
         assert_eq!(result.n_crossings, 0);
+    }
+
+    #[test]
+    fn fewer_than_two_samples_have_no_crossing() {
+        for t in [0, 1] {
+            for direction in [
+                CrossingDirection::Positive,
+                CrossingDirection::Negative,
+                CrossingDirection::Both,
+            ] {
+                let trajectory = vec![0.5; t * 2];
+                let section =
+                    poincare_section(&trajectory, t, 2, &[0.0, 1.0], 0.0, direction).unwrap();
+                assert_eq!(section.n_crossings, 0);
+                assert!(section.crossings.is_empty() && section.crossing_times.is_empty());
+            }
+            let phases = vec![6.0; t * 3];
+            let section = phase_poincare(&phases, t, 3, 2, 0.0).unwrap();
+            assert_eq!(section.n_crossings, 0);
+            assert!(section.crossings.is_empty() && section.crossing_times.is_empty());
+        }
     }
 
     #[test]

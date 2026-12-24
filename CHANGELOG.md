@@ -627,6 +627,13 @@ guarantee.
 - The calibration page removes the mean in its step-by-step example, and the subsystem page no longer says that the
   pipeline runs a Dynamic Mode Decomposition.
 
+### Fixed — 2026-12-24 — a Poincaré section of an empty trajectory
+
+- `poincare_section` and `return_times` did not end for a trajectory without samples when the Rust kernel was used, and
+  kept the processor busy; `phase_poincare` raised `PanicException`. Go refused such input, NumPy returned an empty
+  result. Every backend now returns the empty result, and so do the raw functions of `spo_kernel`. The releases 0.5.0 to
+  1.6.0 are affected.
+
 ### Changed — 2026-12-24 — pymodbus 3.17 and five smaller updates
 
 - The locks move pymodbus from 3.16.3 to 3.17.0. Its plain TCP client now runs an event loop in a thread of its own. Both

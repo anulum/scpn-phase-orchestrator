@@ -185,6 +185,39 @@ class TestPhasePoincare:
             phase_poincare(np.array([[True, False], [False, True]]))
 
 
+class TestTooShortForACrossing:
+    """Without two samples there is no step that could cross a section."""
+
+    @pytest.mark.parametrize("backend", p_mod.AVAILABLE_BACKENDS)
+    @pytest.mark.parametrize("length", [0, 1])
+    @pytest.mark.parametrize("direction", ["positive", "negative", "both"])
+    def test_section(self, backend: str, length: int, direction: str) -> None:
+        result = poincare_section(
+            np.full((length, 3), 0.5),
+            np.array([1.0, 0.0, 0.0]),
+            direction=direction,
+            backend=backend,
+        )
+        assert result.crossings.shape == (0, 3)
+        assert result.crossing_times.shape == (0,)
+        assert result.return_times.shape == (0,)
+        assert (result.mean_return_time, result.std_return_time) == (0.0, 0.0)
+
+    @pytest.mark.parametrize("backend", p_mod.AVAILABLE_BACKENDS)
+    @pytest.mark.parametrize("length", [0, 1])
+    def test_phase_section(self, backend: str, length: int) -> None:
+        result = phase_poincare(np.full((length, 3), 6.0), 2, backend=backend)
+        assert result.crossings.shape == (0, 3)
+        assert result.crossing_times.shape == (0,)
+        assert result.return_times.shape == (0,)
+        assert (result.mean_return_time, result.std_return_time) == (0.0, 0.0)
+
+    @pytest.mark.parametrize("backend", p_mod.AVAILABLE_BACKENDS)
+    def test_return_times(self, backend: str) -> None:
+        times = return_times(np.empty((0, 2)), np.array([0.0, 1.0]), backend=backend)
+        assert times.shape == (0,)
+
+
 class TestHypothesis:
     @_python
     @given(
