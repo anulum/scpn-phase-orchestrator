@@ -365,9 +365,10 @@ them again.
 `SynchrophasorFrameCodec` decodes IEEE C37.118.2-2011 synchrophasor CONFIG-2 and
 DATA frames from raw bytes with no network dependency. A CONFIG-2 frame yields
 each PMU's measurement layout, and a DATA frame is then decoded against that
-layout into phasor, frequency, and analog/digital measurements. FREQ is reported
-as a deviation from the PMU nominal frequency (millihertz for the integer FORMAT,
-hertz for the floating-point FORMAT) and surfaced as an absolute value in hertz.
+layout into phasor, frequency, and analog/digital measurements. The integer
+FORMAT sends FREQ as a deviation from the PMU nominal frequency in millihertz,
+the floating-point FORMAT as the frequency itself in hertz; both give an
+absolute value in hertz. A value that the PMU marked as absent becomes NaN.
 Every frame is CRC-CCITT validated before its body is read; a truncated frame, a
 wrong SYNC word, a framesize mismatch, or a checksum mismatch raises a typed
 `SynchrophasorFrameError` subclass rather than returning partial data. The byte

@@ -134,7 +134,7 @@ def _int_data_block(
 def _float_data_block(
     *,
     phasors: list[tuple[float, float]],
-    freq_hz_dev: float,
+    freq_hz: float,
     df_dt: float,
     analogs: list[float],
     digitals: list[int],
@@ -143,7 +143,7 @@ def _float_data_block(
     block = struct.pack(">H", stat)
     for a, b in phasors:
         block += struct.pack(">ff", a, b)
-    block += struct.pack(">f", freq_hz_dev)
+    block += struct.pack(">f", freq_hz)
     block += struct.pack(">f", df_dt)
     for value in analogs:
         block += struct.pack(">f", value)
@@ -381,7 +381,7 @@ def test_decode_data_float_format() -> None:
     config = codec.decode_config2(_config2_frame([block]))
     body = _float_data_block(
         phasors=[(230.0, 1.57)],
-        freq_hz_dev=-0.1,
+        freq_hz=49.9,
         df_dt=0.02,
         analogs=[3.5],
         digitals=[],
@@ -389,7 +389,7 @@ def test_decode_data_float_format() -> None:
     frame = codec.decode_data(_wrap(FRAME_TYPE_DATA, body), config)
     meas = frame.measurements[0]
     assert meas.phasors[0][0] == pytest.approx(230.0)
-    assert meas.frequency_deviation == pytest.approx(-0.1)
+    assert meas.frequency_deviation == pytest.approx(-0.1, abs=1e-5)
     assert meas.frequency_hz == pytest.approx(49.9)
     assert meas.df_dt == pytest.approx(0.02)
     assert meas.analogs[0] == pytest.approx(3.5)
@@ -643,13 +643,13 @@ def _one_phasor_float_config() -> tuple[SynchrophasorFrameCodec, ConfigurationFr
 
 def _float_data(
     phasors: list[tuple[float, float]],
-    freq_hz_dev: float = 0.02,
+    freq_hz: float = 60.02,
     *,
     id_code: int = 7,
     extra: bytes = b"",
 ) -> bytes:
     body = _float_data_block(
-        phasors=phasors, freq_hz_dev=freq_hz_dev, df_dt=0.0, analogs=[], digitals=[]
+        phasors=phasors, freq_hz=freq_hz, df_dt=0.0, analogs=[], digitals=[]
     )
     return _wrap(FRAME_TYPE_DATA, body + extra, id_code=id_code)
 
@@ -693,12 +693,45 @@ def test_matching_frame_still_decodes() -> None:
     assert measurement.frequency_hz == pytest.approx(60.02, abs=1e-6)
 
 
+def test_an_absent_integer_value_is_nan() -> None:
+    """The lowest 16-bit value says "no value"; it is no phasor and no -32.768 Hz."""
+    codec, config = _int_config()
+    body = _int_data_block(
+        phasors=[(-32768, 5)] * config.pmus[0].phasor_count,
+        freq_mhz=-32768,
+        df_dt=0,
+        analogs=[0] * config.pmus[0].analog_count,
+        digitals=[0] * config.pmus[0].digital_word_count,
+    )
+    frame = codec.decode_data(_wrap(FRAME_TYPE_DATA, body), config)
+    measurement = frame.measurements[0]
+    assert math.isnan(measurement.phasors[0][0])
+    assert measurement.phasors[0][1] == 5.0
+    assert math.isnan(measurement.frequency_hz)
+    with pytest.raises(SynchrophasorFrameError, match="the PMU sent no value"):
+        data_frames_to_frequency_series(config, (frame,))
+
+
+def test_an_integer_polar_phasor_has_an_unsigned_magnitude() -> None:
+    """Magnitudes above 32767 came out negative; an absent angle voids the pair."""
+    codec = SynchrophasorFrameCodec()
+    block = _pmu_config_block(
+        station="P", fmt=0x0001, phnmr=2, annmr=0, dgnmr=0, fnom=0
+    )
+    config = codec.decode_config2(_config2_frame([block]))
+    body = struct.pack(">HHhHhhh", 0, 40000, 15708, 100, -32768, 0, 0)
+    frame = codec.decode_data(_wrap(FRAME_TYPE_DATA, body), config)
+    first, second = frame.measurements[0].phasors
+    assert first == (40000.0, 15708.0)
+    assert all(math.isnan(component) for component in second)
+
+
 def test_nan_frequency_is_decoded_but_not_turned_into_a_series() -> None:
     """NaN is how a PMU says "no value"; the decoder keeps it, the series refuses it."""
     codec, config = _one_phasor_float_config()
     frames = (
         codec.decode_data(_float_data([(1.0, 0.0)]), config),
-        codec.decode_data(_float_data([(1.0, 0.0)], freq_hz_dev=math.nan), config),
+        codec.decode_data(_float_data([(1.0, 0.0)], freq_hz=math.nan), config),
     )
     assert math.isnan(frames[1].measurements[0].frequency_hz)
     with pytest.raises(SynchrophasorFrameError, match="frame 1: PMU 0 frequency"):

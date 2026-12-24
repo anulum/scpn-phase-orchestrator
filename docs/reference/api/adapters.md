@@ -383,17 +383,18 @@ Dependency-free decoder for IEEE C37.118.2-2011 synchrophasor CONFIG-2 and DATA
 frames from raw bytes (no network I/O). `SynchrophasorFrameCodec.decode_config2`
 recovers each PMU's measurement layout (FORMAT flags, phasor/analog/digital
 counts, nominal frequency); `decode_data` then decodes the phasor, frequency,
-and analog/digital measurements, interpreting FREQ as a deviation from nominal
-(millihertz when integer, hertz when float). Every frame is CRC-CCITT validated
-before its body is read, and malformed input raises a typed
-`SynchrophasorFrameError` subclass rather than returning partial data. The byte
-layout and CRC parameters were cross-checked against two independent open-source
-implementations (`iicsys/pypmu` and `marsolla/Open-C37.118`).
-`data_frames_to_frequency_series` assembles a `(time_s, frequency_hz)` series in
-the exact layout the PMU ringdown screener consumes, so a decoded stream feeds
-directly into hash-sealed ringdown evidence. The live-socket ingestion path is
-`C37118SessionClient` (pure-standard-library `asyncio`, no optional extra
-required); this codec handles only bytes already read.
+and analog/digital measurements. An integer FREQ is the deviation from nominal
+in millihertz, a float FREQ the frequency itself in hertz, and a value that the
+PMU marked as absent becomes NaN. Every frame is CRC-CCITT validated before its
+body is read, and malformed input raises a typed `SynchrophasorFrameError`
+subclass rather than returning partial data. The byte layout and CRC parameters
+were cross-checked against two independent open-source implementations
+(`iicsys/pypmu` and `marsolla/Open-C37.118`). `data_frames_to_frequency_series`
+assembles a `(time_s, frequency_hz)` series in the exact layout the PMU ringdown
+screener consumes, so a decoded stream feeds directly into hash-sealed ringdown
+evidence. The live-socket ingestion path is `C37118SessionClient`
+(pure-standard-library `asyncio`, no optional extra required); this codec
+handles only bytes already read.
 
 ```python
 from scpn_phase_orchestrator.adapters import (

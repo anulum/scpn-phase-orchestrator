@@ -504,6 +504,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade note: `CoSimulationSlave.variables` starts with `time`, and the instantiation token of every model changes.
   `write_fmu` refuses a predictor whose observables are not a `KoopmanDictionary`.
 
+### Fixed — 2026-12-23 — synchrophasor frequencies in the floating-point format
+
+- `SynchrophasorFrameCodec` added the nominal frequency to a floating-point FREQ, which IEEE C37.118.2 sends as the
+  frequency itself. A PMU at 50.2 Hz came out as 100.2 Hz, also in `C37118PhaseBridge` and
+  `data_frames_to_frequency_series`. The integer format was right and has not changed.
+- An integer polar phasor above 32767 no longer has a negative magnitude, and the fixed-point value for absent data
+  becomes NaN, which the phase bridge and the frequency series refuse.
+- Upgrade note: a source that sends a floating-point deviation, as the `pypmu` library does, now gives that deviation
+  as its frequency. Such a source does not follow the standard; use its integer format.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

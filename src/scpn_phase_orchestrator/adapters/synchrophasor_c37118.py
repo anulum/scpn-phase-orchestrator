@@ -23,10 +23,11 @@ Python library (``iicsys/pypmu``, ``synchrophasor/frame.py``) and the C++
 Both agree on the 14-byte common header (``SYNC`` ``FRAMESIZE`` ``IDCODE``
 ``SOC`` ``FRACSEC``, big-endian), the FORMAT-word field sizes, and the
 CRC-CCITT checksum (polynomial ``0x1021``, initial value ``0xFFFF``, no final
-mask, computed over every byte except the trailing two). The FREQ field is a
-deviation from the PMU nominal frequency: a signed 16-bit integer in millihertz
-when the FORMAT ``freq`` bit is clear, or a 32-bit float in hertz when it is
-set. The live-socket ingestion path is
+mask, computed over every byte except the trailing two). The FREQ field is the
+deviation from the PMU nominal frequency in millihertz, a signed 16-bit integer,
+when the FORMAT ``freq`` bit is clear, and the frequency itself in hertz, a
+32-bit float, when it is set. ``Open-C37.118`` and Wireshark read it so;
+``pypmu`` takes the float for a deviation as well. The live-socket ingestion path is
 :class:`~scpn_phase_orchestrator.adapters.synchrophasor_client.C37118SessionClient`
 (pure-standard-library ``asyncio``, no optional extra required); this module
 deliberately handles only bytes already read.
@@ -63,6 +64,7 @@ _SYNC_LEAD = 0xAA
 #: Fixed size in bytes of the common frame header (SYNC+FRAMESIZE+IDCODE+SOC+FRACSEC).
 _HEADER_SIZE = 14
 #: Size in bytes of the trailing CRC-CCITT checksum.
+_ABSENT = -0x8000  # fixed-point substitute for absent data
 _CRC_SIZE = 2
 #: CRC-CCITT generating polynomial (``X^16 + X^12 + X^5 + 1``).
 _CRC_POLY = 0x1021
@@ -457,10 +459,13 @@ class PmuMeasurement:
     phasors : tuple[tuple[float, float], ...]
         Phasor components in the frame's native representation: rectangular
         ``(real, imag)`` or polar ``(magnitude, angle)`` per the PMU's FORMAT.
+        An integer angle is in units of 0.0001 rad. NaN stands for a component
+        that the PMU marked as absent, also in ``frequency_hz``.
     frequency_hz : float
-        Absolute frequency in hertz (nominal plus the decoded deviation).
+        Absolute frequency in hertz.
     frequency_deviation : float
-        Raw FREQ deviation from nominal (millihertz if integer, hertz if float).
+        Deviation from nominal, in millihertz if FREQ is an integer, in hertz if
+        it is a float.
     df_dt : float
         Rate-of-change of frequency (DFREQ) in the frame's native units.
     analogs : tuple[float, ...]
@@ -714,24 +719,30 @@ class SynchrophasorFrameCodec:
         """Read one phasor's two components in the PMU's native representation."""
         if pmu.phasor_float:
             return reader.f32(), reader.f32()
-        return float(reader.i16()), float(reader.i16())
+        if pmu.phasor_polar:
+            magnitude, angle = float(reader.u16()), _fixed_point(reader)
+            return (math.nan if math.isnan(angle) else magnitude), angle
+        return _fixed_point(reader), _fixed_point(reader)
 
     def _read_frequency(
         self, reader: _FrameReader, pmu: PmuConfiguration
     ) -> tuple[float, float]:
-        """Read FREQ and return ``(raw_deviation, absolute_hz)``.
+        """Read FREQ and return ``(deviation, absolute_hz)``.
 
-        A float FREQ is a deviation in hertz; an integer FREQ is a deviation in
-        millihertz. Both are added to the PMU's nominal frequency to yield the
-        absolute value.
+        A float FREQ is the frequency in hertz; an integer FREQ is its deviation
+        from the nominal frequency in millihertz.
         """
         if pmu.freq_float:
-            deviation = reader.f32()
-            absolute = pmu.nominal_frequency_hz + deviation
-        else:
-            deviation = float(reader.i16())
-            absolute = pmu.nominal_frequency_hz + deviation / 1000.0
-        return deviation, absolute
+            absolute = reader.f32()
+            return absolute - pmu.nominal_frequency_hz, absolute
+        deviation = _fixed_point(reader)
+        return deviation, pmu.nominal_frequency_hz + deviation / 1000.0
+
+
+def _fixed_point(reader: _FrameReader) -> float:
+    """Read a signed 16-bit value; the lowest one stands for absent data."""
+    value = reader.i16()
+    return math.nan if value == _ABSENT else float(value)
 
 
 def data_frames_to_frequency_series(
