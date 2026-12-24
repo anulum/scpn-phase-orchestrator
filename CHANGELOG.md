@@ -143,6 +143,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `build_lava_process` uses its argument `n_layers` and returns one row of neurons per layer. The guide says that no
   release of `lava-nc` installs on a Python that this package supports.
 
+### Fixed — 2026-12-23 — a Petri transition with two arcs from one place
+
+- `Transition` adds up the weights of repeated arcs to or from one place. Two input arcs of weight 1 from a place with
+  one token used to enable the transition, and `PetriNet.simulate` then ended with an error; the Rust net fired and took
+  the token once. Both now need two tokens.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

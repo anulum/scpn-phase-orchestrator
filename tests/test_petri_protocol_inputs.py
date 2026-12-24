@@ -316,6 +316,30 @@ def test_binding_unguarded_weighted_transition_consumes_exact_tokens() -> None:
     assert asdict(binding) == original
 
 
+def test_repeated_input_arcs_wait_for_the_tokens_of_both() -> None:
+    """One token does not feed two arcs from its place, two tokens do."""
+    protocol = replace(
+        _protocol(),
+        transitions=[
+            ProtocolTransitionSpec(
+                name="recover",
+                inputs=[{"place": "nominal"}, {"place": "nominal"}],
+                outputs=[{"place": "recovery"}, {"place": "recovery"}],
+            )
+        ],
+    )
+    net, marking = petri_net_from_protocol(protocol)
+    adapter = PetriNetAdapter(net, marking, protocol.place_regime)
+    assert adapter.step({}) is Regime.NOMINAL
+    assert adapter.marking.tokens == {"nominal": 1}
+
+    supplied = marking.copy()
+    supplied["nominal"] = 2
+    admitted = PetriNetAdapter(net, supplied, protocol.place_regime)
+    assert admitted.step({}) is Regime.RECOVERY
+    assert admitted.marking.tokens == {"recovery": 2}
+
+
 @pytest.mark.parametrize("threshold", ["not-a-number", "null", "0,5"])
 def test_protocol_builder_refuses_nonnumeric_guard_without_mutating_spec(
     threshold: str,

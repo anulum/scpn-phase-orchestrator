@@ -55,6 +55,27 @@ impl Guard {
     }
 }
 
+/// One arc for each place; the weights of repeated arcs add up.
+///
+/// Two input arcs from one place need the tokens of both.
+fn one_arc_per_place(arcs: Vec<Arc>) -> Result<Vec<Arc>, String> {
+    let mut merged: Vec<Arc> = Vec::with_capacity(arcs.len());
+    for arc in arcs {
+        match merged.iter_mut().find(|known| known.place == arc.place) {
+            Some(known) => {
+                known.weight = known.weight.checked_add(arc.weight).ok_or_else(|| {
+                    format!(
+                        "arc weights of place {:?} exceed the token range",
+                        arc.place
+                    )
+                })?;
+            }
+            None => merged.push(arc),
+        }
+    }
+    Ok(merged)
+}
+
 /// Named transition with input/output arcs and optional guard.
 #[derive(Debug, Clone)]
 pub struct Transition {
@@ -106,7 +127,8 @@ pub struct PetriNet {
 
 impl PetriNet {
     /// # Errors
-    /// Returns error if any arc references an unknown place.
+    /// Returns error if any arc references an unknown place, or if the summed
+    /// weights of repeated arcs do not fit a token count.
     pub fn new(places: Vec<String>, transitions: Vec<Transition>) -> Result<Self, String> {
         for place in &places {
             if place.is_empty() {
@@ -140,6 +162,16 @@ impl PetriNet {
                 }
             }
         }
+        let transitions = transitions
+            .into_iter()
+            .map(|t| {
+                Ok(Transition {
+                    inputs: one_arc_per_place(t.inputs)?,
+                    outputs: one_arc_per_place(t.outputs)?,
+                    ..t
+                })
+            })
+            .collect::<Result<_, String>>()?;
         Ok(Self {
             place_names: places,
             transitions,
@@ -546,5 +578,53 @@ mod tests {
         m.set("a", u32::MAX - 5);
         let m2 = net.fire(&m, 0);
         assert_eq!(m2.get("a"), u32::MAX);
+    }
+
+    fn arc(place: &str, weight: u32) -> Arc {
+        Arc {
+            place: place.into(),
+            weight,
+        }
+    }
+
+    fn one_transition(inputs: Vec<Arc>, outputs: Vec<Arc>) -> Result<PetriNet, String> {
+        PetriNet::new(
+            vec!["a".into(), "b".into()],
+            vec![Transition {
+                name: "both".into(),
+                inputs,
+                outputs,
+                guard: None,
+            }],
+        )
+    }
+
+    #[test]
+    fn repeated_arcs_need_and_give_the_summed_weight() {
+        let net = one_transition(
+            vec![arc("a", 1), arc("a", 2)],
+            vec![arc("b", 1), arc("b", 1)],
+        )
+        .expect("valid");
+        let mut marking = Marking::default();
+        marking.set("a", 2);
+        assert!(net.enabled(&marking, &HashMap::new()).is_empty());
+        assert_eq!(net.step(&marking, &HashMap::new()), (marking.clone(), None));
+
+        marking.set("a", 3);
+        let (after, fired) = net.step(&marking, &HashMap::new());
+        assert_eq!(fired, Some(0));
+        assert_eq!((after.get("a"), after.get("b")), (0, 2));
+    }
+
+    #[test]
+    fn repeated_arcs_beyond_the_token_range_are_rejected() {
+        for (inputs, outputs) in [
+            (vec![arc("a", u32::MAX), arc("a", 1)], vec![]),
+            (vec![], vec![arc("b", u32::MAX), arc("b", 1)]),
+        ] {
+            let error = one_transition(inputs, outputs).err().expect("refused");
+            assert!(error.contains("exceed the token range"), "{error}");
+        }
     }
 }

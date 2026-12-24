@@ -113,6 +113,22 @@ def test_no_enabled_parity(spo: ModuleType) -> None:
     assert rust_fired is None
 
 
+def test_repeated_arcs_parity(spo: ModuleType) -> None:
+    py_net = PetriNet(
+        [Place("a"), Place("b")],
+        [Transition("both", inputs=[Arc("a"), Arc("a")], outputs=[Arc("b"), Arc("b")])],
+    )
+    rust_net = spo.PyPetriNet(
+        ["a", "b"], [("both", [("a", 1), ("a", 1)], [("b", 1), ("b", 1)], None)]
+    )
+
+    for tokens in (1, 2, 3):
+        py_marking, py_fired = py_net.step(Marking(tokens={"a": tokens}), {})
+        rust_tokens, rust_fired = rust_net.step({"a": tokens}, {})
+        assert (py_fired.name if py_fired else None) == rust_fired
+        assert py_marking.tokens == dict(rust_tokens)
+
+
 def test_guard_parity(spo: ModuleType) -> None:
     py_net = PetriNet(
         [Place("a"), Place("b")],

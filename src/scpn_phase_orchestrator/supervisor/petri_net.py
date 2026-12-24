@@ -136,9 +136,21 @@ class Guard:
         return bool(fn(val, self.threshold))
 
 
+def _one_arc_per_place(arcs: list[Arc]) -> list[Arc]:
+    """Return one arc for each place; the weights of repeated arcs add up."""
+    weights: dict[str, int] = {}
+    for arc in arcs:
+        weights[arc.place] = weights.get(arc.place, 0) + arc.weight
+    return [Arc(place, weight) for place, weight in weights.items()]
+
+
 @dataclass(frozen=True)
 class Transition:
-    """Petri net transition with input/output arcs and optional guard."""
+    """Petri net transition with input/output arcs and optional guard.
+
+    Two input arcs from one place need the tokens of both, so repeated arcs
+    become one arc with the sum of their weights.
+    """
 
     name: str
     inputs: list[Arc]
@@ -151,6 +163,8 @@ class Transition:
             "name",
             _validate_name(self.name, kind="transition"),
         )
+        object.__setattr__(self, "inputs", _one_arc_per_place(self.inputs))
+        object.__setattr__(self, "outputs", _one_arc_per_place(self.outputs))
 
 
 @dataclass

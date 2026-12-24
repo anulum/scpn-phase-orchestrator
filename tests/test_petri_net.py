@@ -294,6 +294,22 @@ def test_insufficient_tokens_blocks() -> None:
     assert t is None
 
 
+def test_repeated_arcs_become_one_arc_with_the_summed_weight() -> None:
+    transition = Transition(
+        "t",
+        inputs=[Arc("a"), Arc("b"), Arc("a", weight=2)],
+        outputs=[Arc("b", weight=2), Arc("b", weight=3)],
+    )
+    net = PetriNet([Place("a"), Place("b")], [transition])
+
+    assert transition.inputs == [Arc("a", weight=3), Arc("b")]
+    assert transition.outputs == [Arc("b", weight=5)]
+    assert net.enabled(Marking(tokens={"a": 2, "b": 1}), {}) == []
+    after, fired = net.step(Marking(tokens={"a": 3, "b": 1}), {})
+    assert fired is transition
+    assert after.tokens == {"b": 5}
+
+
 def test_guard_all_ops() -> None:
     for op_str, val, threshold, expected in [
         (">", 1.0, 0.5, True),
