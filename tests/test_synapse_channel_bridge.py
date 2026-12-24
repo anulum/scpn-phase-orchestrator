@@ -213,9 +213,11 @@ async def test_phase_follows_the_measured_heartbeat_interval(hub: Hub) -> None:
     phases = hub.bridge.get_phases()
     turns = phases[1] / (2.0 * np.pi) + np.arange(4)
     intervals = 1.0 / turns[turns > 0.0]
+    # A coarse clock gives the bound itself, which the phase returns rounded.
+    rounding = 1e-9
     assert np.any(
-        (intervals >= before_second - after_first)
-        & (intervals <= after_second - before_first)
+        (intervals >= before_second - after_first - rounding)
+        & (intervals <= after_second - before_first + rounding)
     )
     np.testing.assert_array_equal(phases[[0, 2, 3]], np.zeros(3))
     assert hub.bridge.get_agent_summary()["Agent-B"]["heartbeats"] == 1
