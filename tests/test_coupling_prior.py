@@ -8,11 +8,6 @@
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
-import sys
-import sysconfig
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -21,6 +16,7 @@ import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.coupling.prior import CouplingPrior, UniversalPrior
+from tests.kernel_absent import run_without_rust_kernel
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -247,52 +243,6 @@ def test_universal_prior_rejects_invalid_hyperparameters(
         prior_unchecked(**kwargs)
 
 
-def _site_without_rust_kernel(root: Path) -> Path:
-    """Link every installed top-level entry except the Rust kernel into ``root``."""
-    root.mkdir()
-    paths = sysconfig.get_paths()
-    for directory in dict.fromkeys((paths["purelib"], paths["platlib"])):
-        for entry in Path(directory).iterdir():
-            link = root / entry.name
-            if not entry.name.startswith("spo_kernel") and not link.exists():
-                link.symlink_to(entry)
-    return root
-
-
-def _run_without_rust_kernel(tmp_path: Path, body: str) -> dict[str, object]:
-    """Run ``body`` in a ``-S`` interpreter without ``spo_kernel``; return its JSON.
-
-    The child's path holds the checkout's ``src`` and links to every installed
-    package except the Rust kernel, so the kernel is genuinely absent. With ``-S``
-    no ``.pth`` file runs, so the child starts coverage itself when the parent
-    measures child processes. ``body`` must print one JSON object last.
-    """
-    program = (
-        "import os\n"
-        'measured = ("COVERAGE_PROCESS_START", "COVERAGE_PROCESS_CONFIG")\n'
-        "if any(os.environ.get(name) for name in measured):\n"
-        "    import coverage\n"
-        "    coverage.process_startup()\n"
-    ) + body
-    site = _site_without_rust_kernel(tmp_path / "site")
-    source = Path(__file__).resolve().parents[1] / "src"
-    environment = {
-        **os.environ,
-        "PYTHONPATH": os.pathsep.join((str(source), str(site))),
-    }
-    result = subprocess.run(
-        [sys.executable, "-S", "-c", program],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=120,
-        env=environment,
-    )
-    assert result.returncode == 0, result.stderr
-    observed: dict[str, object] = json.loads(result.stdout.strip().splitlines()[-1])
-    return observed
-
-
 def test_prior_module_import_falls_back_when_rust_kernel_missing(
     tmp_path: Path,
 ) -> None:
@@ -302,7 +252,7 @@ def test_prior_module_import_falls_back_when_rust_kernel_missing(
     replace its classes and break ``isinstance`` for every test that imported them
     before, in whatever order the tests run.
     """
-    observed = _run_without_rust_kernel(
+    observed = run_without_rust_kernel(
         tmp_path,
         """
 import json
@@ -326,7 +276,7 @@ def test_log_probability_without_rust_kernel_matches_this_interpreter(
     The child has no Rust kernel; this interpreter uses whichever backend it has,
     so where the kernel is installed the two backends are compared directly.
     """
-    observed = _run_without_rust_kernel(
+    observed = run_without_rust_kernel(
         tmp_path,
         f"""
 import json

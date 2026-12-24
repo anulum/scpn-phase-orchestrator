@@ -10,10 +10,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.upde import sparse_engine
+from tests.kernel_absent import run_without_rust_kernel
 
 # Coverage exception: the constructor's partial-wheel ImportError recovery is
 # not reached by the current compatible installed kernel or genuine absence.
@@ -96,3 +99,52 @@ def test_sparse_engine_rejects_invalid_python_configuration() -> None:
             np.array([], dtype=np.float64),
             -1,
         )
+
+
+_ADAPTIVE_INPUT = (
+    [0.1, 0.4, 2.9],
+    [7.0, -3.0, 0.5],
+    [0, 2, 4, 6],
+    [1, 2, 0, 2, 0, 1],
+    [3.0, 1.0, 2.0, 4.0, 5.0, 1.0],
+    0.2,
+    0.7,
+    [0.01, -0.02, 0.03, 0.04, -0.01, 0.02],
+)
+
+
+def test_the_adaptive_step_without_the_kernel_equals_this_interpreter(
+    tmp_path: Path,
+) -> None:
+    """Where the kernel is installed, this compares the two implementations."""
+    observed = run_without_rust_kernel(
+        tmp_path,
+        f"""
+import json
+from importlib.util import find_spec
+import numpy as np
+from scpn_phase_orchestrator.upde.sparse_engine import SparseUPDEEngine
+engine = SparseUPDEEngine(3, 0.5, method="rk45", atol=1e-9, rtol=1e-9)
+values = [np.array(v) if isinstance(v, list) else v for v in {_ADAPTIVE_INPUT!r}]
+phases = engine.step(*values).tolist()
+kernel = find_spec("spo_kernel") is not None
+print(json.dumps({{"kernel": kernel, "phases": phases, "last_dt": engine.last_dt}}))
+""",
+    )
+    engine = sparse_engine.SparseUPDEEngine(3, 0.5, method="rk45", atol=1e-9, rtol=1e-9)
+    phases, omegas, row_ptr, columns, coupling, zeta, psi, lags = _ADAPTIVE_INPUT
+    expected = engine.step(
+        np.array(phases),
+        np.array(omegas),
+        np.array(row_ptr),
+        np.array(columns),
+        np.array(coupling),
+        zeta,
+        psi,
+        np.array(lags),
+    )
+    assert observed["kernel"] is False
+    alone = np.array(observed["phases"], dtype=np.float64)
+    np.testing.assert_allclose(alone, expected, rtol=0.0, atol=1e-10)
+    assert observed["last_dt"] == pytest.approx(engine.last_dt, rel=1e-4)
+    assert engine.last_dt < 0.5
