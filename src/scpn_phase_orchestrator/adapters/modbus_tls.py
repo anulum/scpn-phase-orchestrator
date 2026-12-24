@@ -16,15 +16,15 @@ deployment CA bundle or rely on the operating-system trust store.
 
 from __future__ import annotations
 
+import socket
 import ssl
 from importlib import import_module
-from numbers import Integral
 from pathlib import Path
 from typing import Any
 
-from scpn_phase_orchestrator._validation import non_negative_int
 from scpn_phase_orchestrator.adapters._schema import (
     require_non_empty_str,
+    require_register_number,
     require_tcp_port,
 )
 
@@ -33,20 +33,45 @@ __all__ = ["SecureModbusAdapter", "HAS_PYMODBUS"]
 # pymodbus is optional and ships no type information, so its client is typed as Any;
 # without it the name is None and the adapter refuses to connect.
 ModbusTlsClient: Any
+_EXCHANGE_ERRORS: tuple[type[Exception], ...]
 try:
     ModbusTlsClient = import_module("pymodbus.client").ModbusTlsClient
+    _EXCHANGE_ERRORS = (OSError, import_module("pymodbus.exceptions").ModbusException)
 except (ImportError, AttributeError):
     ModbusTlsClient = None
+    _EXCHANGE_ERRORS = (OSError,)
     HAS_PYMODBUS = False
 else:
     HAS_PYMODBUS = True
 
 
-def _int_value(value: object, *, field: str) -> int:
-    """Return a named integer field from a mapping, else raise."""
-    if isinstance(value, bool) or not isinstance(value, Integral):
-        raise ValueError(f"{field} must be an integer")
-    return int(value)
+class _HostContext(ssl.SSLContext):
+    """A client context that checks every certificate against one host.
+
+    pymodbus wraps its socket without the name of the server. A context that
+    verifies host names refuses such a socket, so this one supplies the name.
+    """
+
+    expected_host: str
+
+    def wrap_socket(
+        self,
+        sock: socket.socket,
+        server_side: bool = False,
+        do_handshake_on_connect: bool = True,
+        suppress_ragged_eofs: bool = True,
+        server_hostname: str | bytes | None = None,
+        session: ssl.SSLSession | None = None,
+    ) -> ssl.SSLSocket:
+        """Wrap a client socket and expect ``expected_host`` at the other end."""
+        return super().wrap_socket(
+            sock,
+            server_side=server_side,
+            do_handshake_on_connect=do_handshake_on_connect,
+            suppress_ragged_eofs=suppress_ragged_eofs,
+            server_hostname=self.expected_host,
+            session=session,
+        )
 
 
 class SecureModbusAdapter:
@@ -95,7 +120,8 @@ class SecureModbusAdapter:
         if self._ca is not None and not self._ca.exists():
             raise ConnectionError(f"TLS CA bundle not found: {self._ca.name}")
         try:
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx = _HostContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.expected_host = self._host
             ctx.load_cert_chain(certfile=str(self._cert), keyfile=str(self._key))
             if self._ca is not None:
                 ctx.load_verify_locations(cafile=str(self._ca))
@@ -130,7 +156,7 @@ class SecureModbusAdapter:
         Parameters
         ----------
         address : int
-            Modbus register address.
+            Modbus register address, 0 to 65535.
 
         Returns
         -------
@@ -140,10 +166,15 @@ class SecureModbusAdapter:
         Raises
         ------
         ConnectionError
-            If the read fails or the device returns a Modbus error frame.
+            If the connection fails or the device returns a Modbus error frame.
+        ValueError
+            If the address does not fit into 16 bits.
         """
-        address = non_negative_int(address, name="address")
-        result = self._client.read_holding_registers(address, count=1)
+        address = require_register_number(address, field="address")
+        try:
+            result = self._client.read_holding_registers(address, count=1)
+        except _EXCHANGE_ERRORS:
+            raise ConnectionError(f"Modbus read failed at address {address}") from None
         if result.isError():
             raise ConnectionError(f"Modbus read error at address {address}: {result}")
         return int(result.registers[0])
@@ -156,18 +187,23 @@ class SecureModbusAdapter:
         Parameters
         ----------
         address : int
-            Modbus register address.
+            Modbus register address, 0 to 65535.
         value : int
-            Register value to write.
+            Register value to write, 0 to 65535.
 
         Raises
         ------
         ConnectionError
-            If the write fails or the device returns a Modbus error frame.
+            If the connection fails or the device returns a Modbus error frame.
+        ValueError
+            If the address or the value does not fit into 16 bits.
         """
-        address = non_negative_int(address, name="address")
-        value = _int_value(value, field="value")
-        result = self._client.write_register(address, value)
+        address = require_register_number(address, field="address")
+        value = require_register_number(value, field="value")
+        try:
+            result = self._client.write_register(address, value)
+        except _EXCHANGE_ERRORS:
+            raise ConnectionError(f"Modbus write failed at address {address}") from None
         if result.isError():
             raise ConnectionError(f"Modbus write error at address {address}: {result}")
 
@@ -181,13 +217,15 @@ class SecureModbusAdapter:
         """
         try:
             return bool(self._client.connected)
-        except (AttributeError, OSError, RuntimeError):
+        # Every supported pymodbus answers this from its socket field.
+        except (AttributeError, OSError, RuntimeError):  # pragma: no cover
             return False
 
     def close(self) -> None:
         """Close the Modbus/TLS client when the pymodbus client exposes close()."""
         close = getattr(self._client, "close", None)
-        if callable(close):
+        # Every supported pymodbus client has this method.
+        if callable(close):  # pragma: no branch
             close()
 
     def __enter__(self) -> SecureModbusAdapter:

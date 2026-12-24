@@ -262,7 +262,10 @@ state outside the local process.
 ### Modbus/TLS
 
 Industrial control interface for power grids, HVAC, and manufacturing.
-Translates ControlAction to Modbus register writes over TLS.
+Translates ControlAction to Modbus register writes over TLS. The adapter needs
+pymodbus 3.8.6 or later. The certificate of the device must name the `host` that
+the adapter is given. A failed exchange raises `ConnectionError`, and the next
+call opens a new connection.
 
 ::: scpn_phase_orchestrator.adapters.modbus_tls
 

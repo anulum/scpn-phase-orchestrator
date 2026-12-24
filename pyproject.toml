@@ -117,7 +117,7 @@ full = [
     # release that generated them.
     "grpcio>=1.86.1,<2.0",
     "grpcio-tools>=1.86.1,<2.0", # generator floor
-    "pymodbus>=3.5,<4.0",
+    "pymodbus>=3.8.6,<4.0",
     "asyncua>=1.0,<4.0",
     "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "paho-mqtt>=2.0,<3.0",

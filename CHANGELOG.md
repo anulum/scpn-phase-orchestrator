@@ -30,6 +30,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Heartbeat intervals are measured with a clock that never runs backwards. A correction of the system time could give a
   negative interval and a wrong phase.
 
+### Fixed — 2026-12-23 — the Modbus/TLS adapter connects
+
+- `SecureModbusAdapter` could not open a connection with pymodbus 3.6.9 to 3.16.3, the release in the lock files. The
+  library does not name the server when it opens the TLS connection, and the adapter's check of the host name then
+  refuses it. The adapter now supplies the configured host itself; the check of name and authority stays on.
+- A lost connection raises `ConnectionError`, as documented, and no longer an exception of pymodbus. The next call
+  connects again.
+- Addresses and values outside 0 to 65535 raise `ValueError` before anything is sent.
+- The `full` extra asks for pymodbus 3.8.6 or later (before: 3.5). Older releases leave out the Modbus/TCP header in TLS
+  connections or report an open connection as closed.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1180
+    "test_files": 1181
   },
   "documentation": {
     "public_pages": [
@@ -2006,7 +2006,9 @@
       "tests/conftest.py",
       "tests/declared_state.py",
       "tests/fixtures/coverage_process_driver.py",
+      "tests/local_pki.py",
       "tests/measurement_samples.py",
+      "tests/modbus_device.py",
       "tests/native_output_fixture/admission_contracts.py",
       "tests/native_output_fixture/missing_classes_contracts.py",
       "tests/native_output_fixture/output_contracts.py",
@@ -2578,7 +2580,6 @@
       "tests/test_minimal_domain_pipeline_workflow.py",
       "tests/test_modal_participation.py",
       "tests/test_modbus_tls.py",
-      "tests/test_modbus_tls_client_paths.py",
       "tests/test_mojtahedi_dnb_evidence.py",
       "tests/test_monitor_coherence.py",
       "tests/test_monitor_coupling_julia_runtime_contracts.py",

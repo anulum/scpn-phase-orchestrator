@@ -5270,7 +5270,7 @@ requires-dist = [
     { name = "pyedflib", marker = "extra == 'eeg'", specifier = ">=0.1.42,<0.2" },
     { name = "pygments", marker = "extra == 'dev'", specifier = ">=2.20,<3.0" },
     { name = "pymdown-extensions", marker = "extra == 'dev'", specifier = ">=11.0.1,<15.0" },
-    { name = "pymodbus", marker = "extra == 'full'", specifier = ">=3.5,<4.0" },
+    { name = "pymodbus", marker = "extra == 'full'", specifier = ">=3.8.6,<4.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.3,<9.3" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23,<2.0" },
     { name = "pytest-benchmark", marker = "extra == 'dev'", specifier = ">=5.3.1,<6.0" },

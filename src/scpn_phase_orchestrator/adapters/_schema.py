@@ -9,18 +9,20 @@
 """Shared primitive validators used by adapter constructors and endpoints.
 
 The helpers normalize common adapter inputs such as non-empty strings,
-non-negative integers, and TCP ports before clients, sockets, or stores are
-created. They raise ``ValueError`` with field-specific messages and perform no
-I/O.
+non-negative integers, register numbers, and TCP ports before clients, sockets,
+or stores are created. They raise ``ValueError`` with field-specific messages
+and perform no I/O.
 """
 
 from __future__ import annotations
 
+from scpn_phase_orchestrator._validation import non_negative_int
 from scpn_phase_orchestrator.binding.types import resolve_extractor_type
 
 __all__ = [
     "require_non_empty_str",
     "require_non_negative_int",
+    "require_register_number",
     "require_tcp_port",
     "require_waveform_extractor_type",
 ]
@@ -45,6 +47,14 @@ def require_non_negative_int(value: object, *, field: str) -> int:
     if value < 0:
         raise ValueError(f"{field} must be a non-negative integer")
     return value
+
+
+def require_register_number(value: object, *, field: str) -> int:
+    """Return a Modbus register address or value (0..65535) or raise `ValueError`."""
+    number = non_negative_int(value, name=field)
+    if number > 65535:
+        raise ValueError(f"{field} must be at most 65535")
+    return number
 
 
 def require_tcp_port(value: object, *, field: str) -> int:

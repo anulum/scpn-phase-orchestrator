@@ -6,514 +6,198 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Modbus TLS adapter tests
 
+"""Contracts of the Modbus/TLS adapter with a real device and real certificates."""
+
 from __future__ import annotations
 
-import importlib
+import importlib.util
+import ipaddress
+import ssl
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
+from cryptography import x509
+
+from scpn_phase_orchestrator.adapters import modbus_tls
+from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
+from tests.local_pki import issue
+from tests.modbus_device import HOST, Device
 
 
-class TestSecureModbusAdapterTLS:
-    def test_optional_client_import_failure_disables_tls_adapter(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        import scpn_phase_orchestrator.adapters.modbus_tls as modbus_tls
+@pytest.fixture(scope="module")
+def pki(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Return a folder with an authority, a client and three devices.
 
-        with monkeypatch.context() as patcher:
-            # A None entry fails every import of the module, like an absent package.
-            patcher.setitem(sys.modules, "pymodbus.client", None)
-            reloaded = importlib.reload(modbus_tls)
-            assert reloaded.HAS_PYMODBUS is False
-            assert reloaded.ModbusTlsClient is None
+    ``device`` is named after the test host, ``elsewhere`` after another one,
+    and ``stranger`` comes from an authority that the client does not know.
+    """
+    folder = tmp_path_factory.mktemp("pki")
+    here: list[x509.GeneralName] = [
+        x509.DNSName("localhost"),
+        x509.IPAddress(ipaddress.ip_address(HOST)),
+    ]
+    authority = issue(folder, "authority", [], None)
+    issue(folder, "client", [], authority)
+    issue(folder, "device", here, authority)
+    issue(folder, "elsewhere", [x509.DNSName("plc.example")], authority)
+    issue(folder, "stranger", here, issue(folder, "unknown", [], None))
+    return folder
 
-        restored = importlib.reload(modbus_tls)
-        assert restored.HAS_PYMODBUS is True
 
-    def test_missing_cert_raises(self, tmp_path: Path) -> None:
-        from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
+def _device(pki: Path, certificate: str) -> Device:
+    """Start a device that admits only clients of the authority."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pki / f"{certificate}.pem", pki / f"{certificate}.key")
+    context.load_verify_locations(pki / "authority.pem")
+    context.verify_mode = ssl.CERT_REQUIRED
+    return Device(context)
 
-        key = tmp_path / "client.key"
-        key.write_text("dummy-key")
-        with pytest.raises(ConnectionError, match="certificate not found"):
-            SecureModbusAdapter("localhost", 802, tmp_path / "no.pem", key)
 
-    def test_missing_key_raises(self, tmp_path: Path) -> None:
-        from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-        cert = tmp_path / "client.pem"
-        cert.write_text("dummy-cert")
-        with pytest.raises(ConnectionError, match="key not found"):
-            SecureModbusAdapter("localhost", 802, cert, tmp_path / "no.key")
-
-    def test_missing_ca_bundle_raises_without_full_path(self, tmp_path: Path) -> None:
-        from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        ca = tmp_path / "private" / "root-ca.pem"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        with pytest.raises(ConnectionError) as excinfo:
-            SecureModbusAdapter("localhost", 802, cert, key, ca)
-
-        msg = str(excinfo.value)
-        assert "root-ca.pem" in msg
-        assert "private" not in msg
-        assert str(tmp_path) not in msg
-
-    def test_default_tls_context_uses_system_trust_and_requires_server_auth(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.Purpose.SERVER_AUTH = object()
-            mock_ssl.CERT_REQUIRED = object()
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            SecureModbusAdapter("localhost", 802, cert, key)
-
-            mock_ctx.load_default_certs.assert_called_once_with(
-                mock_ssl.Purpose.SERVER_AUTH
-            )
-            assert mock_ctx.check_hostname is True
-            assert mock_ctx.verify_mode is mock_ssl.CERT_REQUIRED
-
-    def test_tls_context_uses_explicit_ca_bundle_when_configured(
-        self, tmp_path: Path
-    ) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        ca = tmp_path / "ca.pem"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-        ca.write_text("dummy-ca")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.CERT_REQUIRED = object()
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            SecureModbusAdapter("localhost", 802, cert, key, ca)
-
-            mock_ctx.load_verify_locations.assert_called_once_with(cafile=str(ca))
-            mock_ctx.load_default_certs.assert_not_called()
-            assert mock_ctx.check_hostname is True
-            assert mock_ctx.verify_mode is mock_ssl.CERT_REQUIRED
-
-    def test_pymodbus_missing_raises(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        with (
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient", None),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            with pytest.raises(ConnectionError, match="pymodbus"):
-                SecureModbusAdapter("localhost", 802, cert, key)
-
-    def test_read_register_success(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_result = MagicMock()
-        mock_result.isError.return_value = False
-        mock_result.registers = [42]
-        mock_client.read_holding_registers.return_value = mock_result
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            assert adapter.read_register(100) == 42
-
-    @pytest.mark.parametrize("address", [-1, True, 1.5])
-    def test_read_register_rejects_invalid_address(
-        self, tmp_path: Path, address: object
-    ) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            with pytest.raises(ValueError, match="address"):
-                read_unchecked: Callable[..., object] = adapter.read_register
-                read_unchecked(address)
-            mock_client.read_holding_registers.assert_not_called()
-
-    def test_write_register_error(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_write_result = MagicMock()
-        mock_write_result.isError.return_value = True
-        mock_client.write_register.return_value = mock_write_result
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            with pytest.raises(ConnectionError, match="write error"):
-                adapter.write_register(100, 99)
-
-    @pytest.mark.parametrize(
-        ("address", "value"),
-        [(-1, 1), (True, 1), (1.5, 1), (0, True), (0, 1.5)],
+def _adapter(pki: Path, device: Device, host: str = HOST) -> SecureModbusAdapter:
+    """Connect to the device as the client that it admits."""
+    return SecureModbusAdapter(
+        host,
+        device.port,
+        pki / "client.pem",
+        pki / "client.key",
+        pki / "authority.pem",
     )
-    def test_write_register_rejects_invalid_payload(
-        self, tmp_path: Path, address: object, value: object
-    ) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            with pytest.raises(ValueError, match="address|value"):
-                write_unchecked: Callable[..., object] = adapter.write_register
-                write_unchecked(address, value)
-            mock_client.write_register.assert_not_called()
-
-    def test_validate_connection_true(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-        mock_client.connected = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            assert adapter.validate_connection() is True
-
-    def test_validate_connection_exception(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-        type(mock_client).connected = property(
-            lambda self: (_ for _ in ()).throw(OSError("boom"))
-        )
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            assert adapter.validate_connection() is False
-
-    def test_validate_connection_unexpected_exception_propagates(
-        self, tmp_path: Path
-    ) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-        type(mock_client).connected = property(
-            lambda self: (_ for _ in ()).throw(ValueError("bad state"))
-        )
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            adapter = SecureModbusAdapter("localhost", 802, cert, key)
-            with pytest.raises(ValueError, match="bad state"):
-                adapter.validate_connection()
-
-    def test_context_manager_closes_client(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = True
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            with SecureModbusAdapter("localhost", 802, cert, key):
-                pass
-
-            mock_client.close.assert_called_once_with()
-
-    def test_connection_failure_raises(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = False
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            with pytest.raises(ConnectionError, match="connection failed"):
-                SecureModbusAdapter("localhost", 802, cert, key)
-
-    def test_connection_failure_does_not_leak_endpoint(self, tmp_path: Path) -> None:
-        cert = tmp_path / "client.pem"
-        key = tmp_path / "client.key"
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        mock_client = MagicMock()
-        mock_client.connect.return_value = False
-
-        with (
-            patch(
-                "scpn_phase_orchestrator.adapters.modbus_tls.ModbusTlsClient",
-                return_value=mock_client,
-            ),
-            patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl,
-        ):
-            mock_ctx = MagicMock()
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            with pytest.raises(ConnectionError) as excinfo:
-                SecureModbusAdapter("plc.internal.example", 802, cert, key)
-            msg = str(excinfo.value)
-            assert "connection failed" in msg
-            assert "plc.internal.example" not in msg
-            assert "802" not in msg
-
-    def test_tls_context_error_does_not_leak_backend_detail(
-        self, tmp_path: Path
-    ) -> None:
-        cert = tmp_path / "secret" / "client.pem"
-        key = tmp_path / "secret" / "client.key"
-        cert.parent.mkdir()
-        cert.write_text("dummy-cert")
-        key.write_text("dummy-key")
-
-        with patch("scpn_phase_orchestrator.adapters.modbus_tls.ssl") as mock_ssl:
-            mock_ctx = MagicMock()
-            mock_ctx.load_cert_chain.side_effect = Exception(
-                f"bad certificate path {cert} key {key}"
-            )
-            mock_ssl.SSLContext.return_value = mock_ctx
-            mock_ssl.PROTOCOL_TLS_CLIENT = 2
-            mock_ssl.SSLError = Exception
-
-            from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-            with pytest.raises(ConnectionError) as excinfo:
-                SecureModbusAdapter("localhost", 802, cert, key)
-            msg = str(excinfo.value)
-            assert msg == "TLS context creation failed"
-            assert "secret" not in msg
-            assert "client.pem" not in msg
-            assert "client.key" not in msg
-            assert str(tmp_path) not in msg
-
-    def test_missing_cert_error_does_not_leak_full_path(self, tmp_path: Path) -> None:
-        from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-        key = tmp_path / "client.key"
-        key.write_text("dummy-key")
-        missing_cert = tmp_path / "subdir" / "deeply" / "nested" / "no.pem"
-        with pytest.raises(ConnectionError) as excinfo:
-            SecureModbusAdapter("localhost", 802, missing_cert, key)
-        msg = str(excinfo.value)
-        assert "no.pem" in msg
-        assert str(tmp_path) not in msg
-        assert "subdir" not in msg
-
-    def test_missing_key_error_does_not_leak_full_path(self, tmp_path: Path) -> None:
-        from scpn_phase_orchestrator.adapters.modbus_tls import SecureModbusAdapter
-
-        cert = tmp_path / "client.pem"
-        cert.write_text("dummy-cert")
-        missing_key = tmp_path / "vault" / "secrets" / "private.key"
-        with pytest.raises(ConnectionError) as excinfo:
-            SecureModbusAdapter("localhost", 802, cert, missing_key)
-        msg = str(excinfo.value)
-        assert "private.key" in msg
-        assert "vault" not in msg
-        assert "secrets" not in msg
-        assert str(tmp_path) not in msg
 
 
-# Pipeline wiring: SecureModbusAdapter is the output actuator — tests above
-# verify read/write/validate/error paths that connect SPO actions to SCADA,
-# including that secret file locations are not leaked through ConnectionError.
+@pytest.mark.parametrize("host", [HOST, "localhost"])
+def test_registers_are_read_and_written_over_mutual_tls(pki: Path, host: str) -> None:
+    """The device sees the client's certificate and one lasting connection."""
+    with _device(pki, "device") as device:
+        with _adapter(pki, device, host) as adapter:
+            assert adapter.validate_connection()
+            assert adapter.read_register(5) == 4711
+            adapter.write_register(5, 65535)
+            assert adapter.read_register(5) == 65535
+        assert not adapter.validate_connection()
+        assert device.registers == {5: 65535, 6: 7}
+        assert device.clients == [((("commonName", "client"),),)]
+
+
+@pytest.mark.parametrize("certificate", ["elsewhere", "stranger"])
+def test_device_with_the_wrong_certificate_is_refused(
+    pki: Path, certificate: str
+) -> None:
+    """A certificate for another host or from another authority ends the attempt."""
+    with _device(pki, certificate) as device:
+        with pytest.raises(ConnectionError) as refused:
+            _adapter(pki, device)
+        assert device.clients == []
+    assert str(refused.value) == "Modbus TLS connection failed"
+
+
+def test_host_name_is_part_of_the_check(tmp_path: Path) -> None:
+    """The name that the caller gives is checked, not only the authority."""
+    authority = issue(tmp_path, "authority", [], None)
+    issue(tmp_path, "client", [], authority)
+    issue(tmp_path, "device", [x509.DNSName("localhost")], authority)
+    with _device(tmp_path, "device") as device:
+        with _adapter(tmp_path, device, "localhost") as adapter:
+            assert adapter.read_register(5) == 4711
+        with pytest.raises(ConnectionError, match="^Modbus TLS connection failed$"):
+            _adapter(tmp_path, device, HOST)
+
+
+def test_without_a_bundle_the_trust_store_of_the_system_decides(
+    pki: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The authority of the device has to be in the system's store."""
+    identity = (pki / "client.pem", pki / "client.key")
+    with _device(pki, "device") as device:
+        with pytest.raises(ConnectionError, match="^Modbus TLS connection failed$"):
+            SecureModbusAdapter(HOST, device.port, *identity)
+        monkeypatch.setenv("SSL_CERT_FILE", str(pki / "authority.pem"))
+        with SecureModbusAdapter(HOST, device.port, *identity) as adapter:
+            assert adapter.read_register(5) == 4711
+
+
+def test_error_answer_of_the_device_is_reported(pki: Path) -> None:
+    """A register that the device does not have gives an error with its address."""
+    with _device(pki, "device") as device, _adapter(pki, device) as adapter:
+        with pytest.raises(ConnectionError, match="Modbus read error at address 9"):
+            adapter.read_register(9)
+        with pytest.raises(ConnectionError, match="Modbus write error at address 9"):
+            adapter.write_register(9, 1)
+        assert adapter.read_register(5) == 4711
+
+
+def test_lost_device_is_a_connection_error_until_it_answers_again(pki: Path) -> None:
+    """No exception of the library reaches the caller; the next call reconnects."""
+    with _device(pki, "device") as device, _adapter(pki, device) as adapter:
+        device.hangs_up = True
+        with pytest.raises(ConnectionError, match="address 5"):
+            adapter.read_register(5)
+        with pytest.raises(ConnectionError, match="address 5"):
+            adapter.write_register(5, 1)
+        device.hangs_up = False
+        assert adapter.read_register(5) == 4711
+        device.stop()
+        with pytest.raises(ConnectionError, match="address 5"):
+            adapter.read_register(5)
+
+
+@pytest.mark.parametrize("number", [-1, 65536, True, 1.5, "5", None])
+def test_numbers_outside_sixteen_bits_never_reach_the_device(
+    pki: Path, number: int
+) -> None:
+    """Addresses and values are checked before anything is sent."""
+    with _device(pki, "device") as device, _adapter(pki, device) as adapter:
+        with pytest.raises(ValueError, match="address must be"):
+            adapter.read_register(number)
+        with pytest.raises(ValueError, match="address must be"):
+            adapter.write_register(number, 1)
+        with pytest.raises(ValueError, match="value must be"):
+            adapter.write_register(5, number)
+        assert device.registers == {5: 4711, 6: 7}
+
+
+@pytest.mark.parametrize(
+    ("missing", "message"),
+    [
+        ("client.pem", "TLS certificate not found: client.pem"),
+        ("client.key", "TLS key not found: client.key"),
+        ("authority.pem", "TLS CA bundle not found: authority.pem"),
+    ],
+)
+def test_missing_file_is_named_without_its_folder(
+    pki: Path, tmp_path: Path, missing: str, message: str
+) -> None:
+    """The message does not show where key material is kept."""
+    files = [
+        (tmp_path if name == missing else pki) / name
+        for name in ("client.pem", "client.key", "authority.pem")
+    ]
+    with pytest.raises(ConnectionError) as error:
+        SecureModbusAdapter(HOST, 802, *files)
+    assert str(error.value) == message
+
+
+def test_unreadable_key_material_is_reported_without_details(
+    pki: Path, tmp_path: Path
+) -> None:
+    """A file that holds no certificate gives one fixed message."""
+    broken = tmp_path / "client.pem"
+    broken.write_text("not a certificate", encoding="utf-8")
+    with pytest.raises(ConnectionError) as error:
+        SecureModbusAdapter(HOST, 802, broken, pki / "client.key")
+    assert str(error.value) == "TLS context creation failed"
+
+
+def test_without_pymodbus_the_adapter_says_what_to_install(
+    pki: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The module imports without the optional package."""
+    monkeypatch.setitem(sys.modules, "pymodbus.client", None)
+    spec = importlib.util.spec_from_file_location("no_pymodbus", modbus_tls.__file__)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.HAS_PYMODBUS is False
+    assert modbus_tls.HAS_PYMODBUS is True
+    with pytest.raises(ConnectionError, match="Install: pip install pymodbus"):
+        module.SecureModbusAdapter(HOST, 802, pki / "client.pem", pki / "client.key")
