@@ -89,6 +89,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   other gRPC and HTTP call. The batch now stops with the call. The steps made until then stay in the simulation, and the
   log gives their number.
 
+### Fixed — 2026-12-23 — the OpenTelemetry guide sends data
+
+- The example in the production guide could not be imported, and its meter provider had no reader, so no metric would have
+  left the process. The new example was run against an OTLP receiver, which got the three metrics and the span.
+- The adapter reference listed four metrics that the exporter never records. It now names `spo.r_global`,
+  `spo.stability_proxy` and `spo.steps_total`.
+- The `otel` extra asks for OpenTelemetry 1.23 or later (before: 1.20). `OTelExporter` fails with 1.20 and 1.22, which
+  have no gauge for direct values.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

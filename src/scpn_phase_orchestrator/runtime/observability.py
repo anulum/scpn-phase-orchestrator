@@ -44,11 +44,11 @@ _CONTRACT_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 _OPERATOR_STATUS_VALUES = ("healthy", "warning", "degraded", "critical")
 
 try:
-    import opentelemetry.metrics as otel_metrics  # pragma: no cover
-    import opentelemetry.trace as otel_trace  # pragma: no cover
+    import opentelemetry.metrics as otel_metrics
+    import opentelemetry.trace as otel_trace
 
-    _HAS_OTEL = True  # pragma: no cover
-except ModuleNotFoundError:  # pragma: no cover
+    _HAS_OTEL = True
+except ModuleNotFoundError:
     _HAS_OTEL = False
 
 
@@ -631,7 +631,7 @@ class OTelExporter:
         self._r_global_gauge: Any = None
         self._stability_gauge: Any = None
         self._step_counter: Any = None
-        if self._enabled:  # pragma: no cover
+        if self._enabled:
             self._tracer = otel_trace.get_tracer(service_name)
             meter = otel_metrics.get_meter(service_name)
             self._r_global_gauge = meter.create_gauge(

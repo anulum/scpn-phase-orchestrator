@@ -203,23 +203,25 @@ Adapters for production monitoring and tracing.
 ### OpenTelemetry
 
 Exports SPO metrics and traces to any OTLP-compatible backend
-(Jaeger, Zipkin, Grafana Tempo). Requires `opentelemetry-api`.
+through the providers that the process sets up; see the
+[production guide](../../guide/production.md#opentelemetry). Requires the `otel`
+extra (`opentelemetry-api` and `opentelemetry-sdk` 1.23 or later).
 
 **OTelExporter API:**
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `record_step` | `(upde_state, step_idx)` | Record metrics for one engine step |
-| `record_regime_change` | `(old, new)` | Record regime transition event |
+| `record_regime_change` | `(old, new)` | Record a `spo.regime_change` span |
+| `span` | `(name, attributes=None)` | Trace a block of code as a span |
 
-**Metrics exported:**
+**Metrics exported**, each with the attribute `spo.regime`:
 
 | Metric | Type | Description |
 |--------|------|-------------|
-| `spo.order_parameter` | Gauge | Current R value |
-| `spo.regime` | Gauge | Current regime (0-3) |
-| `spo.step_latency_ms` | Histogram | Engine step duration |
-| `spo.coupling_mean` | Gauge | Mean K_nm value |
+| `spo.r_global` | gauge | Mean order parameter R of the layers |
+| `spo.stability_proxy` | gauge | `stability_proxy` of the recorded state |
+| `spo.steps_total` | counter | Number of recorded steps |
 
 ::: scpn_phase_orchestrator.adapters.opentelemetry
 

@@ -6,16 +6,29 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — OpenTelemetry adapter tests
 
+"""The exporter with the OpenTelemetry SDK, and in a process without the API."""
+
 from __future__ import annotations
 
+import importlib.util
+import re
+import sys
 from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from types import ModuleType
 from typing import TypeVar
 
 import numpy as np
 import pytest
+from opentelemetry.trace import StatusCode
 
-from scpn_phase_orchestrator.runtime.observability import OTelExporter, _NoOpSpan
+from scpn_phase_orchestrator.runtime import observability
+from scpn_phase_orchestrator.runtime.observability import OTelExporter
 from scpn_phase_orchestrator.upde.metrics import LayerState, LockSignature, UPDEState
+from tests.telemetry_backend import TelemetryBackend, telemetry_backend
+
+_DOCS = Path(__file__).parents[1] / "docs"
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -45,43 +58,141 @@ def _make_state() -> UPDEState:
     )
 
 
-class TestNoOpSpan:
-    def test_set_attribute_noop(self) -> None:
-        span = _NoOpSpan()
-        span.set_attribute("key", "value")
+@pytest.fixture
+def backend() -> TelemetryBackend:
+    return telemetry_backend()
 
-    def test_set_status_noop(self) -> None:
-        span = _NoOpSpan()
-        span.set_status(None)
 
-    def test_end_noop(self) -> None:
-        span = _NoOpSpan()
-        span.end()
+@pytest.fixture
+def without_api(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    """The observability module as an interpreter without OpenTelemetry loads it."""
+    source = observability.__file__
+    assert source is not None
+    spec = importlib.util.spec_from_file_location("observability_without_api", source)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    # An import of a name that is bound to None fails like that of an absent one.
+    monkeypatch.setitem(sys.modules, "opentelemetry", None)
+    spec.loader.exec_module(module)
+    return module
 
-    def test_context_manager(self) -> None:
-        with _NoOpSpan() as s:
-            assert isinstance(s, _NoOpSpan)
-            s.set_attribute("x", 1)
+
+class TestWithTheSdk:
+    """What an OpenTelemetry backend receives."""
+
+    def test_a_step_sets_both_gauges_and_counts(
+        self, backend: TelemetryBackend
+    ) -> None:
+        exp = OTelExporter("step")
+        exp.record_step(_make_state(), step_idx=0)
+        exp.record_step(_make_state(), step_idx=1)
+
+        assert exp.enabled is True
+        regime = {"spo.regime": "coherent"}
+        assert backend.points("step") == {
+            "spo.r_global": [(0.9, regime)],
+            "spo.stability_proxy": [(0.9, regime)],
+            "spo.steps_total": [(2, regime)],
+        }
+
+    def test_every_regime_has_a_data_point_of_its_own(
+        self, backend: TelemetryBackend
+    ) -> None:
+        exp = OTelExporter("regimes")
+        state = _make_state()
+        exp.record_step(state, step_idx=0)
+        exp.record_step(replace(state, regime_id="degraded"), step_idx=1)
+
+        assert backend.points("regimes")["spo.steps_total"] == [
+            (1, {"spo.regime": "coherent"}),
+            (1, {"spo.regime": "degraded"}),
+        ]
+
+    def test_a_regime_change_is_a_span_with_both_regimes(
+        self, backend: TelemetryBackend
+    ) -> None:
+        OTelExporter("change").record_regime_change("nominal", "degraded")
+
+        (span,) = backend.spans("change")
+        assert span.name == "spo.regime_change"
+        assert dict(span.attributes or {}) == {
+            "spo.regime.old": "nominal",
+            "spo.regime.new": "degraded",
+        }
+
+    def test_a_span_carries_its_attributes_and_its_parent(
+        self, backend: TelemetryBackend
+    ) -> None:
+        exp = OTelExporter("nested")
+        with exp.span("outer", {"key": "val"}) as span, exp.span("inner"):
+            span.set_attribute("extra", 42)
+
+        inner, outer = backend.spans("nested")
+        assert [inner.name, outer.name] == ["inner", "outer"]
+        assert dict(outer.attributes or {}) == {"key": "val", "extra": 42}
+        assert dict(inner.attributes or {}) == {}
+        assert inner.parent is not None
+        assert outer.context is not None
+        assert inner.parent.span_id == outer.context.span_id
+
+    def test_an_error_inside_a_span_is_recorded_and_raised(
+        self, backend: TelemetryBackend
+    ) -> None:
+        with (
+            pytest.raises(RuntimeError, match="step failed"),
+            OTelExporter("error").span("step"),
+        ):
+            raise RuntimeError("step failed")
+
+        (span,) = backend.spans("error")
+        assert span.status.status_code is StatusCode.ERROR
+        assert [event.name for event in span.events] == ["exception"]
+
+    @pytest.mark.parametrize(
+        "page", ["guide/production.md", "reference/api/adapters.md"]
+    )
+    def test_the_documentation_names_the_exported_metrics(
+        self, backend: TelemetryBackend, page: str
+    ) -> None:
+        OTelExporter("documented").record_step(_make_state(), step_idx=0)
+
+        text = (_DOCS / page).read_text(encoding="utf-8")
+        named = re.findall(r"^\| `(spo\.[a-z_.]+)` \|", text, flags=re.M)
+        assert named == list(backend.points("documented"))
+
+
+class TestWithoutTheApi:
+    """The same calls when ``opentelemetry-api`` is not installed."""
+
+    def test_every_call_passes_and_records_nothing(
+        self, without_api: ModuleType
+    ) -> None:
+        exp = without_api.OTelExporter("absent")
+
+        assert exp.enabled is False
+        exp.record_step(_make_state(), step_idx=0)
+        exp.record_regime_change("nominal", "degraded")
+        with exp.span("test.span", {"key": "val"}) as span, span as entered:
+            assert entered is span
+            span.set_attribute("extra", 42)
+            span.set_status(None)
+            span.end()
+
+    def test_invalid_input_is_still_refused(self, without_api: ModuleType) -> None:
+        exp = without_api.OTelExporter("absent")
+
+        with pytest.raises(ValueError, match="step_idx"):
+            exp.record_step(_make_state(), step_idx=-1)
+        with pytest.raises(ValueError, match="regime"):
+            exp.record_regime_change("", "degraded")
+        with pytest.raises(ValueError, match="span name"), exp.span("bad name"):
+            pass
 
 
 class TestOTelExporter:
-    """Test OTelExporter in both enabled and disabled modes."""
-
-    def test_enabled_reflects_otel_availability(self) -> None:
-        exp = OTelExporter(service_name="test")
-        # enabled depends on whether opentelemetry is installed
-        assert isinstance(exp.enabled, bool)
-
-    def test_span_context_manager(self) -> None:
-        exp = OTelExporter()
-        with exp.span("test_span") as s:
-            # If otel is installed, s is a real span; otherwise _NoOpSpan
-            assert s is not None
-
-    def test_span_with_attributes(self) -> None:
-        exp = OTelExporter()
-        with exp.span("test", attributes={"k": "v"}) as s:
-            s.set_attribute("extra", 42)
+    """Names, labels and values that the exporter refuses."""
 
     @pytest.mark.parametrize("name", ["", "bad\nspan", True])
     def test_span_rejects_invalid_name(self, name: object) -> None:
@@ -105,10 +216,6 @@ class TestOTelExporter:
         ):
             pass
 
-    def test_record_step_no_error(self) -> None:
-        exp = OTelExporter()
-        exp.record_step(_make_state(), step_idx=0)
-
     @pytest.mark.parametrize("step_idx", [-1, 1.5, True])
     def test_record_step_rejects_invalid_step_index(self, step_idx: object) -> None:
         exp = OTelExporter()
@@ -126,16 +233,6 @@ class TestOTelExporter:
         with pytest.raises(ValueError, match="stability_proxy"):
             exp.record_step(state, step_idx=0)
 
-    def test_record_step_repeated(self) -> None:
-        exp = OTelExporter()
-        state = _make_state()
-        for i in range(10):
-            exp.record_step(state, step_idx=i)
-
-    def test_record_regime_change_no_error(self) -> None:
-        exp = OTelExporter()
-        exp.record_regime_change("coherent", "incoherent")
-
     @pytest.mark.parametrize(
         ("old", "new"),
         [("", "next"), ("old", ""), ("bad\nold", "new"), ("old", True)],
@@ -149,30 +246,17 @@ class TestOTelExporter:
         with pytest.raises(ValueError, match="regime"):
             _call(exp.record_regime_change, old, new)
 
-    def test_custom_service_name(self) -> None:
-        exp = OTelExporter(service_name="custom_spo")
-        assert exp._service_name == "custom_spo"
-
     @pytest.mark.parametrize("service_name", ["", "1spo", "bad name", "bad/name"])
     def test_invalid_service_name_rejected(self, service_name: str) -> None:
         with pytest.raises(ValueError, match="service_name"):
             OTelExporter(service_name=service_name)
 
-    def test_hyphenated_service_name_is_valid(self) -> None:
-        exp = OTelExporter(service_name="test-svc")
-        assert exp._service_name == "test-svc"
-
-    def test_default_service_name(self) -> None:
-        exp = OTelExporter()
-        assert exp._service_name == "spo"
-
-    def test_multiple_spans_nested(self) -> None:
-        exp = OTelExporter()
-        with exp.span("outer"), exp.span("inner") as s2:
-            s2.set_attribute("depth", 2)
-
-    def test_regime_change_multiple(self) -> None:
-        exp = OTelExporter()
-        exp.record_regime_change("coherent", "incoherent")
-        exp.record_regime_change("incoherent", "chimera")
-        exp.record_regime_change("chimera", "coherent")
+    @pytest.mark.parametrize(
+        ("arguments", "scope"), [((), "spo"), (("custom-spo.v2",), "custom-spo.v2")]
+    )
+    def test_the_service_name_is_the_scope(
+        self, backend: TelemetryBackend, arguments: tuple[str, ...], scope: str
+    ) -> None:
+        with OTelExporter(*arguments).span("named"):
+            pass
+        assert "named" in [span.name for span in backend.spans(scope)]

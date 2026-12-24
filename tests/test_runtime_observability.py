@@ -249,6 +249,19 @@ def test_runtime_observability_exports_digital_twin_operator_evidence() -> None:
     assert " 0.031000" in text
 
 
+def test_digital_twin_metrics_leave_out_what_was_never_measured() -> None:
+    """Without an accepted envelope there is no sequence and no residual to report."""
+    spec = load_binding_spec("domainpacks/digital_twin_nchannel/binding_spec.yaml")
+    contract = build_digital_twin_binding_contract(spec)
+    evidence = build_digital_twin_operator_evidence(contract, ())
+
+    text = RuntimeObservability().digital_twin_prometheus_text(evidence)
+
+    assert "spo_digital_twin_unhealthy_adapter_count" in text
+    assert "spo_digital_twin_latest_sequence" not in text
+    assert "spo_digital_twin_max_abs_residual" not in text
+
+
 def test_digital_twin_operator_metrics_reject_invalid_evidence() -> None:
     exporter = MetricsExporter()
     malformed = {

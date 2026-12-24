@@ -147,27 +147,47 @@ The `Upgrade`/`Connection` headers are required for WebSocket passthrough.
 
 ## OpenTelemetry
 
-Configure the `OTelExporter` to send traces and metrics to a collector:
+`OTelExporter` records into the tracer and meter provider of the process. Set
+both up once and point them at an OpenTelemetry collector:
+
+```bash
+pip install "scpn-phase-orchestrator[otel]" opentelemetry-exporter-otlp-proto-grpc
+```
 
 ```python
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanExporter
+from opentelemetry import metrics, trace
+from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
-from opentelemetry import trace, metrics
-
-trace.set_tracer_provider(TracerProvider())
-trace.get_tracer_provider().add_span_processor(
-    BatchSpanExporter(OTLPSpanExporter(endpoint="http://jaeger:4317"))
-)
-metrics.set_meter_provider(MeterProvider())
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
 from scpn_phase_orchestrator.runtime.observability import OTelExporter
+
+collector = "http://otel-collector:4317"
+resource = Resource.create({"service.name": "spo-production"})
+
+tracer_provider = TracerProvider(resource=resource)
+tracer_provider.add_span_processor(
+    BatchSpanProcessor(OTLPSpanExporter(endpoint=collector, insecure=True))
+)
+trace.set_tracer_provider(tracer_provider)
+
+reader = PeriodicExportingMetricReader(
+    OTLPMetricExporter(endpoint=collector, insecure=True)
+)
+metrics.set_meter_provider(MeterProvider(metric_readers=[reader], resource=resource))
+
 exporter = OTelExporter(service_name="spo-production")
 ```
 
-Exported metrics:
+`insecure=True` sends the data without TLS; use it only inside a trusted network.
+The name given to `OTelExporter` is the instrumentation scope. The name that a
+backend shows as the service comes from `service.name` of the resource.
+
+Exported metrics, each with the attribute `spo.regime`:
 
 | Metric | Type | Description |
 |--------|------|-------------|
@@ -175,10 +195,11 @@ Exported metrics:
 | `spo.stability_proxy` | gauge | Mean R across layers |
 | `spo.steps_total` | counter | Total UPDE integration steps |
 
-Spans: `spo.regime_change` with attributes `spo.regime.old`, `spo.regime.new`.
+Spans: `spo.regime_change` with attributes `spo.regime.old`, `spo.regime.new`,
+and one span for every `exporter.span(name)`.
 
-Without the `otel` extra installed, `OTelExporter` silently discards all
-spans and metrics (no-op fallback).
+Without a provider the spans and metrics are discarded, also when the `otel`
+extra is installed.
 
 ## Prometheus
 
