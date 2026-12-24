@@ -240,7 +240,8 @@ when amplitude is constant (i.e., all oscillators on their limit cycle).
 
 ### 4.1 Three Integration Methods
 
-Same as `UPDEEngine`: Euler, RK4, Dormand-Prince RK45 (adaptive).
+Same as `UPDEEngine`: Euler, RK4, Dormand-Prince RK45 (adaptive substeps that
+together cover `dt`).
 Applied to the combined $(2N)$-dimensional system.
 
 ### 4.2 Amplitude-Weighted Order Parameter
@@ -371,7 +372,7 @@ amplitudes = state[N_chim:]
 ```python
 engine = StuartLandauEngine(N, dt=0.01, method="rk45", atol=1e-8, rtol=1e-5)
 state = engine.step(state, omegas, mu, knm, knm_r, 0.0, 0.0, alpha)
-print(f"Adaptive dt: {engine.last_dt:.6f}")
+print(f"Next substep: {engine.last_dt:.6f}")
 ```
 
 ### 5.6 JAX Neural Network Layer
@@ -459,7 +460,7 @@ Rust `last_dt` must be a strictly positive finite real scalar.
 |--------|---------|-------------|
 | `compute_order_parameter(state)` | `(R, ψ)` | Amplitude-weighted order parameter |
 | `compute_mean_amplitude(state)` | `float` | $\bar{r} = \frac{1}{N}\sum r_i$ |
-| `last_dt` | `float` | Last accepted dt (RK45) |
+| `last_dt` | `float` | Proposal for the next RK45 substep, at most `dt` |
 
 ### 6.5 Exceptions
 
@@ -514,7 +515,7 @@ Total: $3N^2 + 4N$ floats. For RK45: add $7 \times 2N + 2N$ stage buffers.
 |----------|--------|-----|-------|
 | Quick exploration | euler | 0.01 | Fast but $O(\Delta t)$ error |
 | Production SCPN | rk4 | 0.01 | Balanced accuracy/speed |
-| Amplitude chimera research | rk45 | auto | Handles stiffness near death |
+| Amplitude chimera research | rk45 | 0.01 | Handles stiffness near death with shorter substeps |
 | JAX training loop | euler | 0.01 | Differentiable, fast forward |
 
 ### 7.6 Amplitude Death Detection Speed
@@ -529,8 +530,8 @@ The `r ≥ 0` clamp is applied AFTER each full step. During intermediate
 RK4 stages, $r$ can go negative. The derivative evaluation uses
 `r_clamped = max(r, 0)` for the coupling term, preventing sign flips
 in the amplitude coupling. This is a pragmatic fix — for rigorous
-treatment, switch to RK45 which adapts dt to keep $r$ non-negative
-throughout.
+treatment, switch to RK45, whose substeps keep the error of $r$ within the
+tolerance; the clamp is applied once at the end of the step there too.
 
 ---
 

@@ -369,6 +369,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   action and applied nothing.
 - `value: yes` was read as 1.0. A truth value where a number belongs is now refused.
 
+### Fixed — 2026-12-23 — one step of the adaptive method lasts `dt`
+
+- Incompatible: with `method="rk45"` a step now covers exactly the configured `dt`, in as many substeps as the
+  tolerance needs. Until now it covered the last step proposal, which grew to ten times `dt`: 100 steps of 0.01
+  integrated 9.86 time units, while the clock of the engine showed 1.0. Every result computed with `rk45` in more than
+  one step changes.
+- This concerns `UPDEEngine`, `SparseUPDEEngine`, `StuartLandauEngine`, `upde_run` and `upde_run_omega_schedule` in
+  Python, Rust, Go, Julia and Mojo, and `DopplerEngine` and `MovingFrameUPDEEngine`, which use `rk45` unless told
+  otherwise. The moving frame moved positions by one time and phases by another. `SheafUPDEEngine` was right already.
+- Incompatible: a step that cannot meet its tolerance raises `ValueError` and leaves the state as it was. The last of
+  four trials was returned before, whatever its error.
+- `last_dt` is never longer than `dt`.
+- To repeat an earlier adaptive run, use a larger `dt`; the time that the old steps covered was not recorded.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

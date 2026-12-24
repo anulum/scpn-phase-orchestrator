@@ -32,24 +32,29 @@ Fourth-order. Use for stiff systems or when accuracy matters more than speed. 4x
 
 ### RK45 (Dormand-Prince)
 
-Embedded pair: 5th-order solution with 4th-order error estimate, 6 stages per attempt.
+Embedded pair: 5th-order solution with 4th-order error estimate, 7 stages per attempt.
+One call advances the configured `dt`, as with the other methods, in one or more substeps.
 
 ```text
-k_i = f(theta + dt * sum_j A[i,j] * k_j)   for i = 0..5
-y5  = theta + dt * sum_i B5[i] * k_i        (5th-order, accepted)
-y4  = theta + dt * sum_i B4[i] * k_i        (4th-order, error reference)
+k_i = f(theta + h * sum_j A[i,j] * k_j)    for i = 0..6
+y5  = theta + h * sum_i B5[i] * k_i         (5th-order, accepted)
+y4  = theta + h * sum_i B4[i] * k_i         (4th-order, error reference)
 err = max_i |y5_i - y4_i| / (atol + rtol * max(|theta_i|, |y5_i|))
 ```
 
-Adaptive step-size control:
+Control of the substep `h`:
 
-- **Accept** (`err <= 1`): grow dt by `min(5, 0.9 * err^{-0.2})`, capped at `10 * dt_base`.
-- **Reject** (`err > 1`): shrink dt by `max(0.2, 0.9 * err^{-0.25})`, retry up to 3 times.
-- After 3 rejections the current result is accepted to avoid stalling.
+- **Accept** (`err <= 1`): scale `h` by `min(5, 0.9 * err^{-0.2})`, never above `dt`.
+- **Reject** (`err > 1`): scale `h` by `max(0.2, 0.9 * err^{-0.25})` and repeat from the same state.
+- The last substep is cut so that the substeps add up to `dt`.
+- **Refuse** with an error when a trial is not finite, when `h` is too short to advance the time, or
+  after 100,000 trials in one call. The state stays as it was.
 
-Parameters: `atol=1e-6`, `rtol=1e-3` (defaults). The accepted dt is stored in `engine.last_dt` for diagnostics.
+Parameters: `atol=1e-6`, `rtol=1e-3` (defaults). The proposal for the next `h` is kept between calls.
 
-Use when oscillator frequencies vary by > 10x or coupling transients create short-lived stiff intervals. ~6x cost per accepted step vs Euler, but permits larger dt when dynamics are smooth.
+Use when oscillator frequencies vary by > 10x or coupling transients create short-lived stiff intervals. A call costs at least 7 derivative evaluations. The tolerance, not `dt`, limits the error of a substep.
+
+`SheafUPDEEngine` has its own control with the same meaning of `dt`; see its reference page.
 
 Coefficients: Dormand & Prince (1980), *J. Comput. Appl. Math.* 6(1), 19–26.
 

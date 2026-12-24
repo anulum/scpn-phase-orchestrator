@@ -29,7 +29,6 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.upde import _ref_kernel as ref_kernel_mod
 from scpn_phase_orchestrator.upde import engine as eng_mod
 from scpn_phase_orchestrator.upde.engine import upde_run
 
@@ -151,37 +150,6 @@ class TestMethodDispatch:
             method=method,
         )
         assert np.all(np.isfinite(out))
-
-
-def test_rk45_step_falls_back_after_failed_adaptation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def bad_dp_stages(*args: object) -> tuple[FloatArray, FloatArray]:
-        phases = np.asarray(args[0], dtype=np.float64)
-        y5 = phases + 0.5
-        y4 = phases
-        return y5, y4
-
-    monkeypatch.setattr(ref_kernel_mod, "_dp_stages", bad_dp_stages)
-    phases = np.array([0.1, 0.2], dtype=np.float64)
-    omegas = np.array([1.0, 1.2], dtype=np.float64)
-    knm = np.array([[0.0, 0.5], [0.5, 0.0]], dtype=np.float64)
-    alpha = np.zeros((2, 2), dtype=np.float64)
-    out, last_dt = ref_kernel_mod._rk45_step(
-        phases,
-        omegas,
-        knm,
-        alpha,
-        zeta=0.0,
-        psi=0.0,
-        atol=1e-6,
-        rtol=1e-3,
-        dt_config=0.1,
-        last_dt=0.1,
-    )
-
-    assert np.allclose(out, phases + 0.5)
-    assert np.isclose(last_dt, 0.00016, rtol=1e-12, atol=0.0)
 
 
 class TestSubstepping:

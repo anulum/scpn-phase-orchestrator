@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Sparse UPDE solver
 
+use crate::adaptive_step::{worst_ratio, IntervalControl, Verdict};
 use crate::dp_tableau as dp;
 use crate::plasticity::PlasticityModel;
 use spo_types::{IntegrationConfig, Method, SpoError, SpoResult};
@@ -155,9 +156,10 @@ impl SparseUPDEStepper {
         let previous_dt = self.last_dt;
         let previous_sin = self.sin_theta.clone();
         let previous_cos = self.cos_theta.clone();
+        let mut outcome = Ok(());
         match self.method {
             Method::RK45 => {
-                self.rk45_step(
+                outcome = self.rk45_step(
                     phases,
                     omegas,
                     row_ptr,
@@ -207,14 +209,17 @@ impl SparseUPDEStepper {
             }
         }
         wrap_phases(phases);
-        if phases.iter().any(|phase| !phase.is_finite()) {
+        if outcome.is_ok() && phases.iter().any(|phase| !phase.is_finite()) {
+            outcome = Err(SpoError::IntegrationDiverged(
+                "output phases contain NaN/Inf".into(),
+            ));
+        }
+        if outcome.is_err() {
             phases.copy_from_slice(&previous_phases);
             self.last_dt = previous_dt;
             self.sin_theta.copy_from_slice(&previous_sin);
             self.cos_theta.copy_from_slice(&previous_cos);
-            return Err(SpoError::IntegrationDiverged(
-                "output phases contain NaN/Inf".into(),
-            ));
+            return outcome;
         }
         if let Some(ref plast) = self.plasticity {
             plast.update_sparse(
@@ -413,11 +418,12 @@ impl SparseUPDEStepper {
         psi: f64,
         alpha_values: &[f64],
         alpha_zero: bool,
-    ) {
+    ) -> SpoResult<()> {
         #[allow(unused_variables)]
         let n = self.n;
-        let mut dt = self.last_dt;
-        for _ in 0..=3 {
+        let mut control = IntervalControl::new(self.dt, self.last_dt);
+        loop {
+            let dt = control.next_trial()?;
             compute_derivative(
                 n,
                 phases,
@@ -567,26 +573,18 @@ impl SparseUPDEStepper {
                         + dp::B4[6] * self.k7[i]);
                 let err_i = (self.y5[i] - y4).abs();
                 let scale = self.atol + self.rtol * phases[i].abs().max(self.y5[i].abs());
-                let ratio = err_i / scale;
-                if ratio > err_norm {
-                    err_norm = ratio;
+                err_norm = worst_ratio(err_norm, err_i / scale);
+            }
+            match control.judge(err_norm)? {
+                Verdict::Retry => {}
+                Verdict::Continue => phases.copy_from_slice(&self.y5[..n]),
+                Verdict::Finished => {
+                    phases.copy_from_slice(&self.y5[..n]);
+                    self.last_dt = control.proposal();
+                    return Ok(());
                 }
             }
-            if err_norm <= 1.0 {
-                let factor = if err_norm > 0.0 {
-                    (0.9 * err_norm.powf(-0.2)).min(5.0)
-                } else {
-                    5.0
-                };
-                self.last_dt = (dt * factor).min(self.dt * 10.0);
-                phases.copy_from_slice(&self.y5[..n]);
-                return;
-            }
-            let factor = (0.9 * err_norm.powf(-0.25)).max(0.2);
-            dt *= factor;
         }
-        self.last_dt = dt;
-        phases.copy_from_slice(&self.y5[..n]);
     }
 }
 
@@ -769,6 +767,49 @@ mod sparse_upde_stepper_tests {
 
         assert_eq!(stepper.n(), 2);
         assert_eq!(stepper.last_dt(), 0.1);
+    }
+
+    #[test]
+    fn adaptive_steps_cover_the_configured_time_or_refuse() {
+        let config = IntegrationConfig {
+            method: Method::RK45,
+            ..Default::default()
+        };
+        let dt = config.dt;
+        let mut stepper = SparseUPDEStepper::new(2, config).unwrap();
+        let (omegas, rows, columns, lags) = ([1.0, 2.0], [0, 1, 2], [1, 0], [0.0; 2]);
+        let mut phases = vec![0.1, 1.0];
+        let mut steep = vec![1e300; 2];
+        let refused = stepper.step(
+            &mut phases,
+            &omegas,
+            &rows,
+            &columns,
+            &mut steep,
+            0.0,
+            0.0,
+            &lags,
+        );
+        assert!(refused.unwrap_err().to_string().contains("cannot meet"));
+        assert_eq!(phases, [0.1, 1.0]);
+
+        let mut none = vec![0.0; 2];
+        stepper
+            .run(
+                &mut phases,
+                &omegas,
+                &rows,
+                &columns,
+                &mut none,
+                0.0,
+                0.0,
+                &lags,
+                100,
+            )
+            .unwrap();
+        assert!((phases[0] - 0.1 - 100.0 * dt).abs() < 1e-12);
+        assert!((phases[1] - 1.0 - 200.0 * dt).abs() < 1e-12);
+        assert!((stepper.last_dt() - dt).abs() < 1e-15);
     }
 
     #[test]

@@ -26,6 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._adaptive_step import cover_interval
 
 __all__ = ["StuartLandauEngine"]
 
@@ -220,7 +221,6 @@ class StuartLandauEngine:
 
         if method == "rk45":
             self._ks = [np.empty(2 * n, dtype=np.float64) for _ in range(7)]
-            self._err_buf = np.empty(2 * n, dtype=np.float64)
 
         # Serialise concurrent step() callers on this instance so the
         # pre-allocated scratch arrays above are not shared across threads.
@@ -500,35 +500,21 @@ class StuartLandauEngine:
         return self._post_step(state + (dt / 6.0) * weighted)
 
     def _rk45_step(self, state: FloatArray, p: _Params) -> FloatArray:
-        """Advance the Stuart-Landau state one adaptive RK45 step."""
-        dt = self._last_dt
-        A = self._DP_A
-        ks = self._ks
-        max_reject = 3
+        """Advance one outer step with error-controlled Dormand-Prince substeps."""
 
-        for _ in range(max_reject + 1):
-            ks[0][:] = self._derivative(state, p)
+        def trial(start: FloatArray, size: float) -> tuple[FloatArray, FloatArray]:
+            """Return the fifth- and fourth-order states after one substep."""
+            ks = self._ks
+            ks[0][:] = self._derivative(start, p)
             for i in range(1, 7):
-                stage = state + dt * np.dot(A[i, :i], np.array(ks[:i]))
+                stage = start + size * np.dot(self._DP_A[i, :i], np.array(ks[:i]))
                 ks[i][:] = self._derivative(stage, p)
+            stages = np.array(ks)
+            fifth: FloatArray = start + size * np.dot(self._DP_B5, stages)
+            fourth: FloatArray = start + size * np.dot(self._DP_B4, stages)
+            return fifth, fourth
 
-            ks_arr = np.array(ks)
-            y5 = state + dt * np.dot(self._DP_B5, ks_arr)
-            y4 = state + dt * np.dot(self._DP_B4, ks_arr)
-
-            np.subtract(y5, y4, out=self._err_buf)
-            np.abs(self._err_buf, out=self._err_buf)
-            scale = self._atol + self._rtol * np.maximum(np.abs(state), np.abs(y5))
-            err_norm = float(np.max(self._err_buf / scale))
-
-            if err_norm <= 1.0:
-                # PI controller: exponent -1/5 for 5th-order method
-                factor = min(5.0, 0.9 * err_norm ** (-0.2)) if err_norm > 0.0 else 5.0
-                self._last_dt = min(dt * factor, self._dt * 10.0)
-                return self._post_step(y5.copy())
-
-            factor = max(0.2, 0.9 * err_norm ** (-0.25))  # pragma: no cover
-            dt = dt * factor  # pragma: no cover
-
-        self._last_dt = dt  # pragma: no cover
-        return self._post_step(y5.copy())  # pragma: no cover
+        advanced, self._last_dt = cover_interval(
+            trial, state, self._dt, self._last_dt, self._atol, self._rtol
+        )
+        return self._post_step(advanced)

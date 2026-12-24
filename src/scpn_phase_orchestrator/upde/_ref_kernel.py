@@ -26,6 +26,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator.upde._adaptive_step import cover_interval
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 __all__ = ["upde_run_omega_schedule_python", "upde_run_python"]
@@ -157,18 +158,13 @@ def _rk45_step(
     dt_config: float,
     last_dt: float,
 ) -> tuple[FloatArray, float]:
-    """One Dormand-Prince step with PI step-size control."""
-    dt = last_dt
-    for _ in range(4):
-        y5, y4 = _dp_stages(phases, omegas, knm, alpha, zeta, psi, dt)
-        err = np.abs(y5 - y4)
-        scale = atol + rtol * np.maximum(np.abs(phases), np.abs(y5))
-        err_norm = float(np.max(err / scale))
-        if err_norm <= 1.0:
-            factor = min(0.9 * err_norm ** (-0.2), 5.0) if err_norm > 0.0 else 5.0
-            return y5, min(dt * factor, dt_config * 10.0)
-        dt = dt * max(0.9 * err_norm ** (-0.25), 0.2)
-    return y5, dt
+    """Advance one outer step with error-controlled Dormand-Prince substeps."""
+
+    def trial(state: FloatArray, size: float) -> tuple[FloatArray, FloatArray]:
+        """Return the fifth- and fourth-order states after one substep."""
+        return _dp_stages(state, omegas, knm, alpha, zeta, psi, size)
+
+    return cover_interval(trial, phases, dt_config, last_dt, atol, rtol)
 
 
 def _rk4_substep(

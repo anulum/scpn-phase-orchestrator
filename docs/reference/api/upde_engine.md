@@ -70,7 +70,8 @@ Error $O(\Delta t^4)$. Four derivative evaluations per step.
 Coefficients from Hairer, Nørsett & Wanner, *Solving Ordinary Differential
 Equations I*, Table 5.2.
 
-Adaptive step-size control via PI controller:
+One call covers the configured $\Delta t$ in one or more substeps $h$. The step
+size follows the error of the last trial (proportional control):
 
 $$
 h_{new} = 0.9 \cdot h \cdot \left(\frac{1}{\text{err\_norm}}\right)^{1/5}
@@ -83,7 +84,10 @@ $$
 $$
 
 Step accepted when $\text{err\_norm} \leq 1$. Rejected steps shrink $h$ with
-exponent $-1/4$ and safety factor 0.9.
+exponent $-1/4$ and safety factor 0.9. No substep is longer than what is left of
+$\Delta t$. The call raises `ValueError` and keeps the phases when a trial is
+not finite, when $h$ becomes too short to advance the time, or after 100,000
+trials.
 
 ### 1.3 Phase Wrapping
 
@@ -145,7 +149,7 @@ and $\psi$ is the mean phase. The engine delegates this computation to
 **Stiffness.** The coupling term $K_{ij}\sin(\cdot)$ is non-stiff for moderate
 $K$, making explicit Runge-Kutta methods efficient. However, for very large
 $K/N$ ratios (strong coupling), the system becomes stiff and RK45 adaptive
-stepping automatically reduces $\Delta t$.
+stepping automatically takes shorter substeps within $\Delta t$.
 
 **Phase wrapping.** Dense output is projected after stage evaluation.
 Producers use the floating period of their actual precision and map only a
@@ -244,7 +248,7 @@ All specialised engines share the same `step()` → `run()` API pattern.
 |--------|-------|-------------------|----------|----------|
 | `euler` | 1 | 1 | No | Fast prototyping, large N |
 | `rk4` | 4 | 4 | No | Production accuracy |
-| `rk45` | 5(4) | 7 | Yes | Variable-stiffness systems |
+| `rk45` | 5(4) | 7 per substep | Yes | Variable-stiffness systems |
 
 ### 4.2 Input Validation
 
@@ -489,8 +493,8 @@ Delegates to `order_params.compute_order_parameter`. Returns $(R, \psi)$.
 Property: configured timestep for the native dense backend and fixed methods,
 or the most recently retained NumPy RK45 `step()` proposal. Batch `run()` calls
 leave this diagnostic unchanged, and the dense wrapper does not synchronise
-the native RK45 proposal into it. Neither value is the elapsed time of an
-accepted adaptive step.
+the native RK45 proposal into it. The proposal is never longer than the
+configured timestep, which is the time that every call covers.
 
 ### 6.4 Exceptions
 
@@ -501,6 +505,7 @@ accepted adaptive step.
 | `ValueError` | NaN or Inf in input arrays |
 | `ValueError` | Non-finite zeta or psi |
 | `ValueError` | Non-finite computed phases after integration |
+| `ValueError` | RK45 cannot meet its tolerance |
 
 ---
 
@@ -527,6 +532,9 @@ CPython 3.12.3, NumPy 2.5.3, Rust 1.98.1 release build and embedded Julia 1.11.9
 | 64 | euler | 21.8070 | 142.5860 | 28.8938 | 51.2086 | 43.6911 |
 | 64 | rk4 | 140.1609 | 161.2979 | 114.6480 | 331.2789 | 144.5777 |
 | 64 | rk45 | 144.5623 | 296.6771 | 233.4334 | 546.6765 | 326.0371 |
+
+The `rk45` rows were measured before one step covered exactly `dt`: those runs
+integrated up to ten times the requested time, with one substep per call.
 
 The [raw runtime record](../data/upde_phase_wrapping_benchmark_2026-10-01.json)
 contains exact source/artefact hashes, all five CPU comparisons, the scheduled,
@@ -558,7 +566,7 @@ amortise entry-time snapshot allocation across their inner timesteps.
 | `_derivative()` | $O(N^2)$ | $O(N^2)$ scratch |
 | `_euler_step()` | $O(N^2)$ | $O(N)$ result |
 | `_rk4_step()` | $4 \times O(N^2)$ | $O(N^2) + O(N)$ copies |
-| `_rk45_step()` | $7 \times O(N^2)$ | $O(N^2) + 7 \times O(N)$ stages |
+| `_rk45_step()` | $7 \times O(N^2)$ per substep | $O(N^2) + 7 \times O(N)$ stages |
 
 The coupling sum $\sum_j K_{ij}\sin(\theta_j - \theta_i - \alpha_{ij})$
 dominates — it is an $O(N^2)$ matrix-vector operation. For sparse coupling
@@ -570,7 +578,7 @@ graphs, use `SparseEngine` instead.
 |----------|-------------|--------|
 | Real-time (< 1ms budget) | `euler` + Rust | Minimal overhead per step |
 | Research accuracy | `rk4` | 4th-order, predictable cost |
-| Unknown stiffness | `rk45` | Auto-adapts dt |
+| Unknown stiffness | `rk45` | Adapts the substeps to the tolerance |
 | Large N (> 1000) | `euler` + Rust | O(N²) per eval, fewer evals |
 | Lyapunov spectrum | `rk4` | Fixed dt needed for Jacobian |
 | Long integration (> 10⁴ steps) | `rk45` | Error accumulation control |

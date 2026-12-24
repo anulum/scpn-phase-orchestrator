@@ -171,9 +171,10 @@ def _dp45(
     dt_config: float,
     last_dt: float,
 ) -> tuple[list[float], float]:
-    """Return one accepted Dormand–Prince step and the next trial step."""
-    h = last_dt
-    for _ in range(4):
+    """Cover ``dt_config`` with accepted substeps; return the next proposal too."""
+    size, left = last_dt, dt_config
+    while left > 0.0:
+        h = min(size, left)
         stages: list[list[float]] = []
         for row in _DP_A:
             stages.append(
@@ -191,11 +192,13 @@ def _dp45(
             abs(y5[i] - y4[i]) / (ATOL + RTOL * max(abs(theta[i]), abs(y5[i])))
             for i in range(N)
         )
-        if err <= 1.0:
-            factor = min(0.9 * err**-0.2, 5.0) if err > 0.0 else 5.0
-            return y5, min(h * factor, dt_config * 10.0)
-        h *= max(0.9 * err**-0.25, 0.2)
-    return y5, h
+        if err > 1.0:
+            size = h * max(0.9 * err**-0.25, 0.2)
+            continue
+        theta, left = y5, left - h
+        grown = h * (min(0.9 * err**-0.2, 5.0) if err > 0.0 else 5.0)
+        size = min(max(size, grown) if h < size else grown, dt_config)
+    return theta, size
 
 
 def _oracle(

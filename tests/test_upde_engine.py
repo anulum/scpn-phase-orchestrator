@@ -189,8 +189,7 @@ def test_rk45_produces_valid_phases() -> None:
     assert engine.last_dt > 0.0
 
 
-def test_rk45_converges_like_rk4() -> None:
-    """RK45 adaptive stepping grows dt, so we compare synchronization behavior."""
+def test_rk45_follows_the_same_trajectory_as_rk4() -> None:
     n = 8
     rng = np.random.default_rng(7)
     phases_init = rng.uniform(0, TWO_PI, size=n)
@@ -211,35 +210,15 @@ def test_rk45_converges_like_rk4() -> None:
     R_rk4, _ = engine_rk4.compute_order_parameter(phases_rk4)
     R_rk45, _ = engine_rk45.compute_order_parameter(phases_rk45)
     assert R_rk4 > 0.8
-    assert R_rk45 > 0.8
+    assert R_rk45 == pytest.approx(R_rk4, abs=1e-3)
+    distance = np.angle(np.exp(1j * (phases_rk45 - phases_rk4)))
+    np.testing.assert_allclose(distance, 0.0, atol=1e-3)
 
 
 def test_rk45_accepted_in_method_list() -> None:
     UPDEEngine(n_oscillators=4, dt=0.01, method="rk45")
     with pytest.raises(ValueError, match="Unknown method"):
         UPDEEngine(n_oscillators=4, dt=0.01, method="bogus")
-
-
-def test_rk45_exhausted_retries_returns_valid_phases() -> None:
-    """When RK45 exhausts all retry attempts, it falls back to the last y5 result."""
-    n = 4
-    rng = np.random.default_rng(99)
-    phases = rng.uniform(0, TWO_PI, size=n)
-    omegas = np.ones(n) * 100.0  # large omega → large derivatives → large error
-    knm = np.full((n, n), 50.0)
-    np.fill_diagonal(knm, 0.0)
-    alpha = np.zeros((n, n))
-
-    engine = UPDEEngine(n_oscillators=n, dt=0.01, method="rk45")
-    # Set extremely tight tolerances to force rejection
-    engine._atol = 1e-15
-    engine._rtol = 1e-15
-    result = engine.step(phases, omegas, knm, zeta=0.0, psi=0.0, alpha=alpha)
-    # Fallback must still produce valid wrapped phases
-    assert result.shape == (n,)
-    assert np.all(np.isfinite(result))
-    assert np.all(result >= 0.0)
-    assert np.all(result < TWO_PI)
 
 
 # Salvaged module-specific behavioural contracts from deleted broad tests.

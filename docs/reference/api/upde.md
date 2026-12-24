@@ -729,8 +729,9 @@ subtraction therefore follows the real-valued phase equation.
 Public Python construction leaves coupling plasticity disabled. The direct
 `spo_kernel.PySparseUPDEStepper` exposes `set_plasticity()` and
 `disable_plasticity()`; this is a distinct capability, not a public Python setter.
-`last_dt` is the configured timestep for Euler/RK4 and a next-step proposal for
-RK45. It is not the elapsed time of the accepted adaptive step.
+`last_dt` is the configured timestep for Euler/RK4 and the proposal for the next
+substep for RK45, never longer than the configured timestep. Every call covers
+the configured timestep.
 Both actual environments reject nonfinite output, malformed out-of-torus
 results, and nonpositive/nonfinite adaptive proposals. Producers canonicalise
 a rounded upper remainder and signed zero to positive zero, retaining interior

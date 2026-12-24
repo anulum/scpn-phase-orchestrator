@@ -29,6 +29,7 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator._compat import HAS_RUST as _HAS_RUST
 from scpn_phase_orchestrator._compat import TWO_PI
 from scpn_phase_orchestrator.upde import _run as _run_mod
+from scpn_phase_orchestrator.upde._adaptive_step import cover_interval
 from scpn_phase_orchestrator.upde._engine_validation import validate_upde_backend_output
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
@@ -408,7 +409,6 @@ class UPDEEngine:
 
         if method == "rk45":
             self._ks = [np.empty(n_oscillators, dtype=np.float64) for _ in range(7)]
-            self._err_buf = np.empty(n_oscillators, dtype=np.float64)
 
         # Serialise concurrent step()/run() callers on this instance — the
         # pre-allocated scratch arrays above are not safe to share. Reentrant
@@ -508,7 +508,6 @@ class UPDEEngine:
         omega_vec = self._omega_for_step(omegas)
         self._validate_inputs(phases, omega_vec, knm, alpha, zeta, psi)
         with self._lock:
-            step_dt = self._last_dt if self._method == "rk45" else self._dt
             previous_dt = self._last_dt
             try:
                 if self._rust is not None:
@@ -533,7 +532,7 @@ class UPDEEngine:
             except ValueError:
                 self._last_dt = previous_dt
                 raise
-            self._time += step_dt
+            self._time += self._dt
             self._omega_current = omega_vec.copy()
             return result
 
@@ -844,30 +843,17 @@ class UPDEEngine:
         psi: float,
         alpha: FloatArray,
     ) -> FloatArray:
-        """Dormand-Prince RK45 with embedded error estimation and adaptive dt."""
-        dt = self._last_dt
-        max_reject = 3
-        ks = self._ks
+        """Advance one outer step with error-controlled Dormand-Prince substeps."""
 
-        for _ in range(max_reject + 1):
-            self._rk45_stage_vector(phases, omegas, knm, zeta, psi, alpha, dt)
-            ks_arr = np.array(ks)
-            y5 = phases + dt * np.dot(self._DP_B5, ks_arr)
-            y4 = phases + dt * np.dot(self._DP_B4, ks_arr)
+        def trial(state: FloatArray, size: float) -> tuple[FloatArray, FloatArray]:
+            """Return the fifth- and fourth-order states after one substep."""
+            self._rk45_stage_vector(state, omegas, knm, zeta, psi, alpha, size)
+            stages = np.array(self._ks)
+            fifth: FloatArray = state + size * np.dot(self._DP_B5, stages)
+            fourth: FloatArray = state + size * np.dot(self._DP_B4, stages)
+            return fifth, fourth
 
-            # Mixed tolerance scaling (Hairer & Wanner).
-            np.subtract(y5, y4, out=self._err_buf)
-            np.abs(self._err_buf, out=self._err_buf)
-            scale = self._atol + self._rtol * np.maximum(np.abs(phases), np.abs(y5))
-            err_norm = float(np.max(self._err_buf / scale))
-
-            if err_norm <= 1.0:
-                factor = min(5.0, 0.9 * err_norm ** (-0.2)) if err_norm > 0.0 else 5.0
-                self._last_dt = min(dt * factor, self._dt * 10.0)
-                return wrap_phases(y5)
-
-            factor = max(0.2, 0.9 * err_norm ** (-0.25))
-            dt = dt * factor
-
-        self._last_dt = dt
-        return wrap_phases(y5)
+        advanced, self._last_dt = cover_interval(
+            trial, phases, self._dt, self._last_dt, self._atol, self._rtol
+        )
+        return wrap_phases(advanced)

@@ -138,6 +138,17 @@ function rk4_substep!(
 end
 
 
+# Most trials of one outer step, as in spo-engine/src/adaptive_step.rs.
+const MAX_TRIALS = 100_000
+
+"""
+    rk45_step!(phases, ..., dt_config, last_dt, ...) -> Float64
+
+Advance ``phases`` by exactly ``dt_config`` with error-controlled substeps and
+return the proposal for the next substep, never longer than ``dt_config``. When
+a trial is not finite or the tolerance cannot be met, fill ``phases`` with NaN,
+which the caller's output check refuses, and return ``last_dt``.
+"""
 function rk45_step!(
     phases::AbstractVector{Float64},
     omegas::AbstractVector{Float64},
@@ -160,8 +171,10 @@ function rk45_step!(
     tmp::AbstractVector{Float64},
     n::Int,
 )
-    dt = last_dt
-    for _ in 0:3
+    size = last_dt
+    remaining = dt_config
+    for _ in 1:MAX_TRIALS
+        dt = min(size, remaining)
         compute_derivative!(k1, phases, omegas, knm, alpha, zeta, psi, n)
         @inbounds for i in 1:n
             tmp[i] = phases[i] + dt * A21 * k1[i]
@@ -203,26 +216,26 @@ function rk45_step!(
             )
             err_i = abs(y5[i] - y4_i)
             scale = atol + rtol * max(abs(phases[i]), abs(y5[i]))
-            ratio = err_i / scale
-            if ratio > err_norm
-                err_norm = ratio
-            end
+            # `max` returns NaN when either value is NaN.
+            err_norm = max(err_norm, err_i / scale)
         end
-        if err_norm <= 1.0
-            factor = err_norm > 0.0 ? min(0.9 * err_norm^(-0.2), 5.0) : 5.0
-            new_last_dt = min(dt * factor, dt_config * 10.0)
-            @inbounds for i in 1:n
-                phases[i] = y5[i]
-            end
-            return new_last_dt
+        isfinite(err_norm) || break
+        if err_norm > 1.0
+            size = dt * max(0.9 * err_norm^(-0.25), 0.2)
+            remaining - size == remaining && break
+            continue
         end
-        factor = max(0.9 * err_norm^(-0.25), 0.2)
-        dt *= factor
+        @inbounds for i in 1:n
+            phases[i] = y5[i]
+        end
+        remaining -= dt
+        grown = dt * (err_norm > 0.0 ? min(0.9 * err_norm^(-0.2), 5.0) : 5.0)
+        # The end of the interval may have cut this substep: keep the longer proposal.
+        size = min(dt < size ? max(size, grown) : grown, dt_config)
+        remaining <= 0.0 && return size
     end
-    @inbounds for i in 1:n
-        phases[i] = y5[i]
-    end
-    return dt
+    fill!(phases, NaN)
+    return last_dt
 end
 
 

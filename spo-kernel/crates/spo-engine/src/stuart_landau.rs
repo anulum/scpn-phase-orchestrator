@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — Stuart-Landau model
 
+use crate::adaptive_step::{worst_ratio, IntervalControl, Verdict};
 use crate::dp_tableau as dp;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, Method, SpoError, SpoResult};
@@ -79,8 +80,9 @@ impl StuartLandauStepper {
     /// Advance one Stuart-Landau timestep in place.
     ///
     /// # Errors
-    /// Currently returns `Ok(())` after construction-time validation; the result
-    /// type is retained for API parity with other Rust steppers.
+    /// Returns `InvalidDimension` on a shape mismatch and `IntegrationDiverged`
+    /// when an input is not finite or the adaptive method cannot meet its
+    /// tolerance; the state and the step proposal then stay as they were.
     pub fn step(
         &mut self,
         state: &mut [f64],
@@ -129,9 +131,11 @@ impl StuartLandauStepper {
         let alpha_zero = alpha.iter().all(|&a| a == 0.0);
         match self.method {
             Method::RK45 => {
+                let previous = state.to_vec();
                 self.rk45_step(
                     state, omegas, mu, knm, knm_r, zeta, psi, alpha, epsilon, alpha_zero,
-                );
+                )
+                .inspect_err(|_| state.copy_from_slice(&previous))?;
             }
             _ => {
                 let sub_dt = self.dt / f64::from(self.n_substeps);
@@ -181,7 +185,7 @@ impl StuartLandauStepper {
     pub fn n(&self) -> usize {
         self.n
     }
-    /// Return the most recent timestep used by the integrator.
+    /// Return the proposal for the next adaptive substep, or `dt` otherwise.
     pub fn last_dt(&self) -> f64 {
         self.last_dt
     }
@@ -332,10 +336,11 @@ impl StuartLandauStepper {
         alpha: &[f64],
         epsilon: f64,
         alpha_zero: bool,
-    ) {
+    ) -> SpoResult<()> {
         let dim = 2 * self.n;
-        let mut dt = self.last_dt;
-        for _ in 0..=3 {
+        let mut control = IntervalControl::new(self.dt, self.last_dt);
+        loop {
+            let dt = control.next_trial()?;
             compute_derivative(
                 self.n,
                 state,
@@ -492,26 +497,18 @@ impl StuartLandauStepper {
                         + dp::B4[6] * self.k7[i]);
                 let err_i = (self.y5[i] - y4).abs();
                 let scale = self.atol + self.rtol * state[i].abs().max(self.y5[i].abs());
-                let ratio = err_i / scale;
-                if ratio > err_norm {
-                    err_norm = ratio;
+                err_norm = worst_ratio(err_norm, err_i / scale);
+            }
+            match control.judge(err_norm)? {
+                Verdict::Retry => {}
+                Verdict::Continue => state.copy_from_slice(&self.y5[..dim]),
+                Verdict::Finished => {
+                    state.copy_from_slice(&self.y5[..dim]);
+                    self.last_dt = control.proposal();
+                    return Ok(());
                 }
             }
-            if err_norm <= 1.0 {
-                let factor = if err_norm > 0.0 {
-                    (0.9 * err_norm.powf(-0.2)).min(5.0)
-                } else {
-                    5.0
-                };
-                self.last_dt = (dt * factor).min(self.dt * 10.0);
-                state.copy_from_slice(&self.y5[..dim]);
-                return;
-            }
-            let factor = (0.9 * err_norm.powf(-0.25)).max(0.2);
-            dt *= factor;
         }
-        self.last_dt = dt;
-        state.copy_from_slice(&self.y5[..dim]);
     }
 }
 
@@ -752,5 +749,32 @@ mod tests {
             assert!((state[i] - 0.01).abs() < 1e-12);
             assert!((state[n + i] - 1.0).abs() < 1e-12);
         }
+    }
+
+    #[test]
+    fn adaptive_steps_cover_the_configured_time_or_refuse() {
+        let config = IntegrationConfig {
+            method: Method::RK45,
+            ..Default::default()
+        };
+        let dt = config.dt;
+        let mut s = StuartLandauStepper::new(2, config).expect("valid config");
+        let (omegas, mu, none) = ([1.0, 2.0], [1.0; 2], [0.0; 4]);
+        let steep = [0.0, 1e300, 1e300, 0.0];
+        let start = [0.1, 1.0, 1.0, 1.0];
+        let mut state = start.to_vec();
+        let refused = s.step(
+            &mut state, &omegas, &mu, &steep, &none, 0.0, 0.0, &none, 0.0,
+        );
+        assert!(refused.unwrap_err().to_string().contains("cannot meet"));
+        assert_eq!(state, start);
+
+        s.run(
+            &mut state, &omegas, &mu, &none, &none, 0.0, 0.0, &none, 0.0, 100,
+        )
+        .expect("run");
+        assert!((state[0] - 0.1 - 100.0 * dt).abs() < 1e-12);
+        assert!((state[1] - 1.0 - 200.0 * dt).abs() < 1e-12);
+        assert!((s.last_dt() - dt).abs() < 1e-15);
     }
 }

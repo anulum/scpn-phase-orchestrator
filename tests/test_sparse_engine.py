@@ -675,9 +675,9 @@ class TestSparseEngineEdgeCases:
         with pytest.raises(AssertionError):
             np.testing.assert_allclose(out_rk45, out_rk4, atol=1e-12, rtol=1e-12)
 
-    def test_rk45_sparse_fallback_returns_after_reject_budget(self) -> None:
-        """A genuine stiff trajectory returns after exhausting adaptive rejections."""
-        engine = SparseUPDEEngine(2, dt=10.0, method="rk45", atol=1e-16, rtol=1e-16)
+    def test_rk45_long_step_of_a_stiff_pair_reaches_the_locked_state(self) -> None:
+        """One long step ends where the exact solution of a strong pair ends."""
+        engine = SparseUPDEEngine(2, dt=10.0, method="rk45", atol=1e-9, rtol=1e-9)
         phases = np.array([0.1, 2.0], dtype=np.float64)
         omegas = np.array([10.0, -20.0], dtype=np.float64)
         row_ptr = np.array([0, 1, 2], dtype=np.int64)
@@ -687,10 +687,14 @@ class TestSparseEngineEdgeCases:
 
         out = engine.step(phases, omegas, row_ptr, col, kv, 0.0, 0.0, alpha)
 
-        assert engine.last_dt == pytest.approx(10.0 * (0.2**4))
-        assert np.all(np.isfinite(out))
-        assert np.all(out >= 0.0)
-        assert np.all(out < 2 * np.pi)
+        # The mean phase moves with the mean frequency; the difference settles
+        # where the coupling balances the detuning: -30 = 200 sin(difference).
+        half = 0.5 * np.arcsin(-30.0 / 200.0)
+        mean = np.mean(phases) + 10.0 * np.mean(omegas)
+        expected = np.exp(1j * np.array([mean - half, mean + half]))
+        np.testing.assert_allclose(np.exp(1j * out), expected, atol=1e-6, rtol=0.0)
+        assert 0.0 < engine.last_dt < 1.0
+        assert np.all((out >= 0.0) & (out < 2 * np.pi))
 
 
 def _empty_sparse_inputs(
@@ -772,36 +776,35 @@ def test_sparse_real_wrap_rounding_canonicalises_upper_endpoint(operation: str) 
     np.testing.assert_allclose(recovered, np.full(3, 0.01), atol=1e-15, rtol=0.0)
 
 
-@pytest.mark.parametrize("operation", ["step", "run"])
-def test_sparse_real_adaptive_underflow_refuses_invalid_last_dt(operation: str) -> None:
-    """Real adaptive rejection can underflow its next-step proposal to zero."""
-    minimum = float(np.nextafter(0.0, 1.0))
-    engine = SparseUPDEEngine(3, minimum, method="rk45", atol=minimum, rtol=minimum)
-    phases = np.zeros(3)
-    with (
-        np.errstate(over="ignore", invalid="ignore", divide="ignore"),
-        pytest.raises(ValueError, match="Sparse last_dt"),
-    ):
-        _call_sparse_operation(engine, operation, phases, np.full(3, 1e308))
-    assert engine.last_dt == minimum
-    np.testing.assert_array_equal(phases, np.zeros(3))
+@pytest.mark.parametrize("dt, frequency", [(5e-324, 1e308), (1e308, 0.0)])
+def test_sparse_adaptive_step_of_extreme_length_keeps_its_proposal(
+    dt: float, frequency: float
+) -> None:
+    """The proposal neither vanishes nor overflows at the ends of the range."""
+    engine = SparseUPDEEngine(3, dt, method="rk45", atol=1e-12, rtol=1e-12)
+    _, _, rows, columns, coupling, lags = _empty_sparse_inputs(3)
+    phases, omegas = np.zeros(3), np.full(3, frequency)
+    out = engine.step(phases, omegas, rows, columns, coupling, 0.0, 0.0, lags)
+    np.testing.assert_allclose(out, dt * omegas, rtol=1e-12, atol=0.0)
+    out = engine.run(phases, omegas, rows, columns, coupling, 0.0, 0.0, lags, 2)
+    np.testing.assert_allclose(out, 2 * (dt * omegas), rtol=1e-12, atol=0.0)
+    assert engine.last_dt == dt
 
 
-@pytest.mark.parametrize("operation", ["step", "run"])
-def test_sparse_rust_output_publishes_valid_last_dt(operation: str) -> None:
-    """Real adaptive calls preserve uncoupled phases and the next-step proposal."""
+@pytest.mark.parametrize("operation, steps", [("step", 1), ("run", 2)])
+def test_sparse_adaptive_calls_cover_the_configured_time(
+    operation: str, steps: int
+) -> None:
+    """Uncoupled phases advance by the configured time of every step."""
     engine = SparseUPDEEngine(3, dt=0.01, method="rk45")
     phases, omegas, row_ptr, col, kv, av = _empty_sparse_inputs(3)
     if operation == "step":
         result = engine.step(phases, omegas, row_ptr, col, kv, 0.0, 0.0, av)
-        elapsed = 0.01
-        next_dt = 0.05
     else:
-        result = engine.run(phases, omegas, row_ptr, col, kv, 0.0, 0.0, av, 2)
-        elapsed = 0.06
-        next_dt = 0.1
-    np.testing.assert_allclose(result, phases + elapsed * omegas, atol=1e-12, rtol=0.0)
-    assert engine.last_dt == pytest.approx(next_dt)
+        result = engine.run(phases, omegas, row_ptr, col, kv, 0.0, 0.0, av, steps)
+    expected = phases + steps * 0.01 * omegas
+    np.testing.assert_allclose(result, expected, atol=1e-12, rtol=0.0)
+    assert engine.last_dt == 0.01
 
 
 # Coverage exception: admitted inputs and both real producers always return an
@@ -863,22 +866,16 @@ def test_sparse_integer_buffers_follow_real_equation(
     np.testing.assert_array_equal(coupling, [1, 2])
 
 
-def test_sparse_batch_numerical_refusal_restores_entry_diagnostic() -> None:
-    """A genuine second-step proposal overflow must retain the pre-run value."""
-    initial_dt = 2e307
+def test_sparse_batch_refusal_restores_entry_diagnostic() -> None:
+    """A tolerance out of reach keeps the phases and the value before the run."""
     phases, omegas, rows, columns, coupling, lags = _empty_sparse_inputs(3)
     original_phases = phases.copy()
-    omegas.fill(0.0)
-    single = SparseUPDEEngine(3, initial_dt, method="rk45")
-    first = single.step(phases, omegas, rows, columns, coupling, 0.0, 0.0, lags)
-    np.testing.assert_array_equal(first, phases)
-    assert single.last_dt == 1e308
-
-    batch = SparseUPDEEngine(3, initial_dt, method="rk45")
+    omegas.fill(1e200)
+    batch = SparseUPDEEngine(3, 1e200, method="rk45")
     with (
         np.errstate(over="ignore", invalid="ignore"),
-        pytest.raises(ValueError, match="Sparse last_dt"),
+        pytest.raises(ValueError, match="NaN/Inf|cannot meet"),
     ):
         batch.run(phases, omegas, rows, columns, coupling, 0.0, 0.0, lags, 2)
-    assert batch.last_dt == initial_dt
+    assert batch.last_dt == 1e200
     np.testing.assert_array_equal(phases, original_phases)

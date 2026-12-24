@@ -121,14 +121,23 @@ func rk4Substep(
 	}
 }
 
+// Most trials of one outer step, as in spo-engine/src/adaptive_step.rs.
+const maxTrialsUPDE = 100000
+
+// rk45Step advances phases by exactly dtConfig with error-controlled substeps
+// and returns the proposal for the next substep, never longer than dtConfig.
+// When a trial is not finite or the tolerance cannot be met, it fills phases
+// with NaN, which the caller's output check refuses, and returns lastDt.
 func rk45Step(
 	phases, omegas, knm, alpha []float64,
 	k1, k2, k3, k4, k5, k6, k7, y5, tmp []float64,
 	zeta, psi, atol, rtol, dtConfig, lastDt float64,
 	n int,
 ) float64 {
-	dt := lastDt
-	for attempt := 0; attempt < 4; attempt++ {
+	size := lastDt
+	remaining := dtConfig
+	for trial := 0; trial < maxTrialsUPDE; trial++ {
+		dt := math.Min(size, remaining)
 		computeDerivative(k1, phases, omegas, knm, alpha, zeta, psi, n)
 		for i := 0; i < n; i++ {
 			tmp[i] = phases[i] + dt*dpA21*k1[i]
@@ -160,25 +169,38 @@ func rk45Step(
 				dpB4_4*k5[i]+dpB4_5*k6[i]+dpB4_6*k7[i])
 			errI := math.Abs(y5[i] - y4)
 			scale := atol + rtol*math.Max(math.Abs(phases[i]), math.Abs(y5[i]))
-			ratio := errI / scale
-			if ratio > errNorm {
-				errNorm = ratio
-			}
+			// math.Max returns NaN when either value is NaN.
+			errNorm = math.Max(errNorm, errI/scale)
 		}
-		if errNorm <= 1.0 {
-			factor := 5.0
-			if errNorm > 0.0 {
-				factor = math.Min(0.9*math.Pow(errNorm, -0.2), 5.0)
-			}
-			newLast := math.Min(dt*factor, dtConfig*10.0)
-			copy(phases[:n], y5[:n])
-			return newLast
+		if math.IsNaN(errNorm) || math.IsInf(errNorm, 0) {
+			break
 		}
-		factor := math.Max(0.9*math.Pow(errNorm, -0.25), 0.2)
-		dt *= factor
+		if errNorm > 1.0 {
+			size = dt * math.Max(0.9*math.Pow(errNorm, -0.25), 0.2)
+			if remaining-size == remaining {
+				break
+			}
+			continue
+		}
+		copy(phases[:n], y5[:n])
+		remaining -= dt
+		grown := dt * 5.0
+		if errNorm > 0.0 {
+			grown = dt * math.Min(0.9*math.Pow(errNorm, -0.2), 5.0)
+		}
+		if dt < size {
+			// The end of the interval cut this substep: keep the longer proposal.
+			grown = math.Max(size, grown)
+		}
+		size = math.Min(grown, dtConfig)
+		if remaining <= 0.0 {
+			return size
+		}
 	}
-	copy(phases[:n], y5[:n])
-	return dt
+	for i := 0; i < n; i++ {
+		phases[i] = math.NaN()
+	}
+	return lastDt
 }
 
 func upderRun(

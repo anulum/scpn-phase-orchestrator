@@ -141,6 +141,10 @@ def pow_f64(x: Float64, p: Float64) -> Float64:
     return exp(p * log_fn(x))
 
 
+# Most trials of one outer step, as in spo-engine/src/adaptive_step.rs.
+comptime MAX_TRIALS: Int = 100000
+
+
 def rk45_step(
     mut phases: List[Float64],
     omegas: List[Float64],
@@ -163,8 +167,18 @@ def rk45_step(
     mut y5: List[Float64],
     mut tmp: List[Float64],
 ) -> Float64:
-    var dt = last_dt
-    for _ in range(4):
+    """Advance phases by exactly dt_config with error-controlled substeps.
+
+    Returns the proposal for the next substep, never longer than dt_config. When
+    a trial is not finite or the tolerance cannot be met, phases are filled with
+    NaN, which the caller's output check refuses, and last_dt is returned.
+    """
+    var size = last_dt
+    var remaining = dt_config
+    for _ in range(MAX_TRIALS):
+        var dt = size
+        if remaining < dt:
+            dt = remaining
         compute_derivative(phases, omegas, knm, alpha, zeta, psi, n, k1)
         for i in range(n):
             tmp[i] = phases[i] + dt * A21 * k1[i]
@@ -195,6 +209,7 @@ def rk45_step(
             )
         compute_derivative(y5, omegas, knm, alpha, zeta, psi, n, k7)
         var err_norm: Float64 = 0.0
+        var finite = True
         for i in range(n):
             var y4_i = phases[i] + dt * (
                 B4_0 * k1[i] + B4_2 * k3[i] + B4_3 * k4[i]
@@ -208,28 +223,41 @@ def rk45_step(
                 mx = ay
             var scale = atol + rtol * mx
             var ratio = err_i / scale
+            # A ratio minus itself is zero only for a finite ratio.
+            if ratio - ratio != 0.0:
+                finite = False
             if ratio > err_norm:
                 err_norm = ratio
-        if err_norm <= 1.0:
-            var factor: Float64 = 5.0
-            if err_norm > 0.0:
-                var cand = 0.9 * pow_f64(err_norm, -0.2)
-                if cand < 5.0:
-                    factor = cand
-            var new_last_dt = dt * factor
-            var cap = dt_config * 10.0
-            if new_last_dt > cap:
-                new_last_dt = cap
-            for i in range(n):
-                phases[i] = y5[i]
-            return new_last_dt
-        var factor = 0.9 * pow_f64(err_norm, -0.25)
-        if factor < 0.2:
-            factor = 0.2
-        dt = dt * factor
+        if not finite:
+            break
+        if err_norm > 1.0:
+            var shrink = 0.9 * pow_f64(err_norm, -0.25)
+            if shrink < 0.2:
+                shrink = 0.2
+            size = dt * shrink
+            if remaining - size == remaining:
+                break
+            continue
+        for i in range(n):
+            phases[i] = y5[i]
+        remaining -= dt
+        var factor: Float64 = 5.0
+        if err_norm > 0.0:
+            var cand = 0.9 * pow_f64(err_norm, -0.2)
+            if cand < 5.0:
+                factor = cand
+        var grown = dt * factor
+        # The end of the interval may have cut this substep: keep the longer proposal.
+        if dt < size and grown < size:
+            grown = size
+        size = grown
+        if size > dt_config:
+            size = dt_config
+        if remaining <= 0.0:
+            return size
     for i in range(n):
-        phases[i] = y5[i]
-    return dt
+        phases[i] = 0.0 / 0.0
+    return last_dt
 
 
 def fmod_positive(x: Float64, m: Float64) -> Float64:

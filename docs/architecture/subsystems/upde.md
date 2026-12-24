@@ -30,7 +30,7 @@ accepted before a later refusal are not rolled back.
 ## Processing model
 
 Integration methods: forward Euler, classical RK4, and adaptive RK45
-(Dormand–Prince 5/4 with PI step control). Geometric variants use an
+(Dormand–Prince 5/4 with error-controlled substeps that together cover `dt`). Geometric variants use an
 exponential map on the unit circle; the stochastic layer uses Euler–Maruyama;
 the Ott–Antonsen reduction is an O(1) mean-field predictor (Bessel `I0`, `I1`).
 
@@ -61,7 +61,7 @@ The sparse engine has its own Python/optional-Rust selection, independent of
 the stateless dense chain. Finite real input phases may lie outside the torus;
 returned native phases must have exact oscillator cardinality and lie inside
 `[0, 2*pi)`. A positive finite native timestep diagnostic is copied into public
-`last_dt` only after output validation. RK45 reports a next-step proposal.
+`last_dt` only after output validation. RK45 reports the next substep proposal.
 Readonly phase/frequency/CSR/lag inputs are snapshotted before mutable native
 coupling admission; aliased inputs keep entry-time values during a run. The
 native binding requires writable contiguous coupling, whereas the NumPy-only

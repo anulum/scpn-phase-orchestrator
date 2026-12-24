@@ -13,6 +13,7 @@
 #![allow(clippy::must_use_candidate)] // stepper methods have side effects via &mut self
 #![allow(clippy::needless_range_loop)] // indices used as mathematical variables
 
+mod adaptive_step;
 pub mod coupling;
 pub mod dp_tableau;
 pub mod imprint;

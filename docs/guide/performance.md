@@ -6,7 +6,7 @@
 |--------|--------------|----------|----------|
 | `euler` | 1 derivative eval | O(dt) | Fastest. Sufficient when dt satisfies CFL bound |
 | `rk4` | 4 derivative evals | O(dt^4) | Good default. Use for stiff coupling or when accuracy matters |
-| `rk45` | 6 derivative evals (adaptive) | O(dt^5) | Oscillator frequencies vary by >10x or coupling transients create short stiff intervals |
+| `rk45` | 7 derivative evals per substep, at least one substep | set by the tolerance | Oscillator frequencies vary by >10x or coupling transients create short stiff intervals |
 
 For most applications, `rk4` with a dt satisfying the CFL bound is the right
 choice. `euler` can be evaluated for latency-constrained applications when
@@ -79,6 +79,9 @@ stateful steps per method:
 | Euler | 120.9 | 138.8 |
 | RK4 | 209.3 | 135.1 |
 | RK45 | 198.6 | 138.8 |
+
+The RK45 row was measured before one step covered exactly `dt`: those runs
+integrated up to ten times the requested time, with one substep per step.
 
 Both paths remain O(N²). These are the maintained comparison's formatted
 aggregate wall times, with different NumPy versions on a shared host; they do

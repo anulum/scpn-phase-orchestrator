@@ -8,6 +8,7 @@
 
 use spo_types::{IntegrationConfig, Method, SpoError, SpoResult};
 
+use crate::adaptive_step::{worst_ratio, IntervalControl, Verdict};
 use crate::dp_tableau as dp;
 use crate::plasticity::PlasticityModel;
 use rayon::prelude::*;
@@ -92,7 +93,8 @@ impl UPDEStepper {
     ///
     /// # Errors
     /// Returns dimension errors for mismatched state/coupling inputs and
-    /// divergence errors for non-finite phase or drive values or computed phases.
+    /// divergence errors for non-finite phase or drive values or computed phases
+    /// and for an adaptive step that cannot meet its tolerance.
     /// A divergent step preserves caller phases and the adaptive-step proposal.
     pub fn step(
         &mut self,
@@ -152,9 +154,10 @@ impl UPDEStepper {
         let previous_sin = self.sin_theta.clone();
         let previous_cos = self.cos_theta.clone();
 
+        let mut outcome = Ok(());
         match self.method {
             Method::RK45 => {
-                self.rk45_step(phases, omegas, knm, zeta, psi, alpha, alpha_zero);
+                outcome = self.rk45_step(phases, omegas, knm, zeta, psi, alpha, alpha_zero);
             }
             _ => {
                 let sub_dt = self.dt / f64::from(self.n_substeps);
@@ -177,14 +180,17 @@ impl UPDEStepper {
         }
 
         wrap_phases(phases);
-        if phases.iter().any(|phase| !phase.is_finite()) {
+        if outcome.is_ok() && phases.iter().any(|phase| !phase.is_finite()) {
+            outcome = Err(SpoError::IntegrationDiverged(
+                "output phases contain NaN/Inf".into(),
+            ));
+        }
+        if outcome.is_err() {
             phases.copy_from_slice(&previous_phases);
             self.last_dt = previous_dt;
             self.sin_theta.copy_from_slice(&previous_sin);
             self.cos_theta.copy_from_slice(&previous_cos);
-            return Err(SpoError::IntegrationDiverged(
-                "output phases contain NaN/Inf".into(),
-            ));
+            return outcome;
         }
         if let Some(ref plast) = self.plasticity {
             plast.update(
@@ -433,7 +439,7 @@ impl UPDEStepper {
     pub fn n(&self) -> usize {
         self.n
     }
-    /// Return the most recent timestep used by the integrator.
+    /// Return the proposal for the next adaptive substep, or `dt` otherwise.
     pub fn last_dt(&self) -> f64 {
         self.last_dt
     }
@@ -561,11 +567,12 @@ impl UPDEStepper {
         psi: f64,
         alpha: &[f64],
         alpha_zero: bool,
-    ) {
+    ) -> SpoResult<()> {
         #[allow(unused_variables)]
         let n = self.n;
-        let mut dt = self.last_dt;
-        for _ in 0..=3 {
+        let mut control = IntervalControl::new(self.dt, self.last_dt);
+        loop {
+            let dt = control.next_trial()?;
             compute_derivative(
                 n,
                 phases,
@@ -701,26 +708,18 @@ impl UPDEStepper {
                         + dp::B4[6] * self.k7[i]);
                 let err_i = (self.y5[i] - y4).abs();
                 let scale = self.atol + self.rtol * phases[i].abs().max(self.y5[i].abs());
-                let ratio = err_i / scale;
-                if ratio > err_norm {
-                    err_norm = ratio;
+                err_norm = worst_ratio(err_norm, err_i / scale);
+            }
+            match control.judge(err_norm)? {
+                Verdict::Retry => {}
+                Verdict::Continue => phases.copy_from_slice(&self.y5[..n]),
+                Verdict::Finished => {
+                    phases.copy_from_slice(&self.y5[..n]);
+                    self.last_dt = control.proposal();
+                    return Ok(());
                 }
             }
-            if err_norm <= 1.0 {
-                let factor = if err_norm > 0.0 {
-                    (0.9 * err_norm.powf(-0.2)).min(5.0)
-                } else {
-                    5.0
-                };
-                self.last_dt = (dt * factor).min(self.dt * 10.0);
-                phases.copy_from_slice(&self.y5[..n]);
-                return;
-            }
-            let factor = (0.9 * err_norm.powf(-0.25)).max(0.2);
-            dt *= factor;
         }
-        self.last_dt = dt;
-        phases.copy_from_slice(&self.y5[..n]);
     }
 }
 

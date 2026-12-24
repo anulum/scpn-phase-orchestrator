@@ -262,6 +262,9 @@ Linux x86-64, CPython 3.12.3 and the Rust 1.98.1 release build.
 | RK4 | 209.3 | 135.1 |
 | RK45 | 198.6 | 138.8 |
 
+The RK45 row was measured before one step covered exactly `dt`: those runs
+integrated up to ten times the requested time, with one substep per step.
+
 Reproduce with `.venv/bin/python -m benchmarks.engine_comparison` and
 `PYTHONPATH=src /usr/bin/python3 -m benchmarks.engine_comparison` in a genuinely
 kernel-absent interpreter. The maintained CLI emits formatted aggregate times,
@@ -326,8 +329,8 @@ copying; dtype conversion and strided copies can create writable native buffers
 while leaving the original input unchanged. The actual NumPy-only fallback
 accepts readonly coupling without mutation.
 Public zero-step runs validate and return a copy without advancing the solver.
-`last_dt` reports the configured fixed timestep or the RK45 next-step proposal,
-not the elapsed time of an accepted adaptive step.
+`last_dt` reports the configured fixed timestep or the proposal for the next RK45
+substep, never longer than the configured timestep that every call covers.
 The public wrapper validates real results in both environments. Producers
 canonicalise a remainder rounded to the excluded upper endpoint, and signed
 zero, to positive zero; interior phases remain. Nonfinite computed output and
@@ -337,9 +340,9 @@ valid input can use the same solver. Public `last_dt` retains its pre-call
 value on a failed run, but earlier accepted native steps are not rewound if a
 later batch step refuses. Buffer-borrow recovery remains possible with writable
 contiguous inputs. Native dense/CSR rollback snapshots retain phases and trigonometric caches, adding O(N) storage per step.
-Recovery above concerns nonfinite phase computation. A separate invalid native
-adaptive diagnostic, including zero-proposal underflow, retains the public
-diagnostic but requires reconstruction with suitable numerical controls.
+A refused adaptive step also keeps the native proposal of before the call. The
+proposal stays between zero and the configured timestep, so the same solver can
+be used again after every refusal.
 
 The maintained sparse chain is Python → PyO3 → Rust. The stateless dense
 Go/Julia/Mojo accelerators are separate surfaces and do not implement CSR sparse

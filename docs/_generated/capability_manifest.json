@@ -1,18 +1,18 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "counts": {
-    "core_engine_modules": 367,
+    "core_engine_modules": 368,
     "domainpacks": 36,
     "github_workflows": 26,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 776,
+    "python_package_modules": 777,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
-    "rust_kernel_files": 132,
-    "test_files": 1198
+    "rust_kernel_files": 133,
+    "test_files": 1199
   },
   "documentation": {
     "public_pages": [
@@ -677,6 +677,7 @@
       "src/scpn_phase_orchestrator/supervisor/topology.py",
       "src/scpn_phase_orchestrator/supervisor/topos_policy.py",
       "src/scpn_phase_orchestrator/upde/__init__.py",
+      "src/scpn_phase_orchestrator/upde/_adaptive_step.py",
       "src/scpn_phase_orchestrator/upde/_basin_stability_go.py",
       "src/scpn_phase_orchestrator/upde/_basin_stability_julia.py",
       "src/scpn_phase_orchestrator/upde/_basin_stability_mojo.py",
@@ -1868,6 +1869,7 @@
     "src/scpn_phase_orchestrator/supervisor/topology.py",
     "src/scpn_phase_orchestrator/supervisor/topos_policy.py",
     "src/scpn_phase_orchestrator/upde/__init__.py",
+    "src/scpn_phase_orchestrator/upde/_adaptive_step.py",
     "src/scpn_phase_orchestrator/upde/_basin_stability_go.py",
     "src/scpn_phase_orchestrator/upde/_basin_stability_julia.py",
     "src/scpn_phase_orchestrator/upde/_basin_stability_mojo.py",
@@ -2042,6 +2044,7 @@
       "tests/test_adapters_network_validation.py",
       "tests/test_adapters_slice_c.py",
       "tests/test_adaptive_kuramoto.py",
+      "tests/test_adaptive_step.py",
       "tests/test_adjoint.py",
       "tests/test_afdb_af_evidence.py",
       "tests/test_analytic_phase_pipeline.py",
@@ -3202,6 +3205,7 @@
     "spo-kernel/crates/spo-engine/benches/twin_confidence_bench.rs",
     "spo-kernel/crates/spo-engine/benches/upde_bench.rs",
     "spo-kernel/crates/spo-engine/benches/utility_bench.rs",
+    "spo-kernel/crates/spo-engine/src/adaptive_step.rs",
     "spo-kernel/crates/spo-engine/src/attnres.rs",
     "spo-kernel/crates/spo-engine/src/basin_stability.rs",
     "spo-kernel/crates/spo-engine/src/bifurcation.rs",

@@ -26,6 +26,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator._compat import HAS_RUST as _HAS_RUST
 from scpn_phase_orchestrator._compat import TWO_PI
+from scpn_phase_orchestrator.upde._adaptive_step import cover_interval
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
 __all__ = ["SparseUPDEEngine"]
@@ -582,32 +583,20 @@ class SparseUPDEEngine:
         psi: float,
         alpha_values: FloatArray,
     ) -> FloatArray:
-        """Advance the sparse phase state one adaptive RK45 step."""
-        dt = self._last_dt
-        max_reject = 3
-        for _ in range(max_reject + 1):
-            stages = self._rk45_stage_vector(
-                phases,
-                omegas,
-                row_ptr,
-                col_indices,
-                knm_values,
-                zeta,
-                psi,
-                alpha_values,
-                dt,
-            )
-            y5 = phases + dt * sum(self._DP_B5[i] * stages[i] for i in range(7))
-            y4 = phases + dt * sum(self._DP_B4[i] * stages[i] for i in range(7))
-            scale = self._atol + self._rtol * np.maximum(np.abs(phases), np.abs(y5))
-            err_norm = float(np.max(np.abs(y5 - y4) / scale))
-            if err_norm <= 1.0:
-                factor = min(5.0, 0.9 * err_norm ** (-0.2)) if err_norm > 0.0 else 5.0
-                self._last_dt = min(dt * factor, self._dt * 10.0)
-                return wrap_phases(y5)
-            dt *= max(0.2, 0.9 * err_norm ** (-0.25))
-        self._last_dt = dt
-        return wrap_phases(y5)
+        """Advance one outer step with error-controlled Dormand-Prince substeps."""
+        args = (omegas, row_ptr, col_indices, knm_values, zeta, psi, alpha_values)
+
+        def trial(state: FloatArray, size: float) -> tuple[FloatArray, FloatArray]:
+            """Return the fifth- and fourth-order states after one substep."""
+            stages = np.array(self._rk45_stage_vector(state, *args, size))
+            fifth: FloatArray = state + size * np.dot(self._DP_B5, stages)
+            fourth: FloatArray = state + size * np.dot(self._DP_B4, stages)
+            return fifth, fourth
+
+        advanced, self._last_dt = cover_interval(
+            trial, phases, self._dt, self._last_dt, self._atol, self._rtol
+        )
+        return wrap_phases(advanced)
 
     def _euler_step(
         self,
