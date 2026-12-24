@@ -14,10 +14,15 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/formal-model-checkers.yml"
-      - "src/scpn_phase_orchestrator/supervisor/formal_export.py"
+      - "src/scpn_phase_orchestrator/supervisor/formal_export/**"
+      - "src/scpn_phase_orchestrator/supervisor/formal.py"
+      - "src/scpn_phase_orchestrator/supervisor/petri_net.py"
+      - "src/scpn_phase_orchestrator/supervisor/policy_rules.py"
       - "src/scpn_phase_orchestrator/supervisor/__init__.py"
       - "tools/formal_model_checker_ci.py"
+      - "tools/formal_export_checker_ci.py"
       - "tests/test_formal_model_checker_ci.py"
+      - "tests/test_formal_export_checker_ci.py"
       - "benchmarks/reference_suite.py"
       - "tests/test_reference_benchmark_suite.py"
       - "domainpacks/cardiac_rhythm/binding_spec.yaml"
@@ -31,14 +36,20 @@ on:
       - "domainpacks/swarm_robotics/binding_spec.yaml"
       - "domainpacks/manufacturing_spc/binding_spec.yaml"
       - "domainpacks/robotic_cpg/binding_spec.yaml"
+      - "domainpacks/*/policy.yaml"
   pull_request:
     branches: [main]
     paths:
       - ".github/workflows/formal-model-checkers.yml"
-      - "src/scpn_phase_orchestrator/supervisor/formal_export.py"
+      - "src/scpn_phase_orchestrator/supervisor/formal_export/**"
+      - "src/scpn_phase_orchestrator/supervisor/formal.py"
+      - "src/scpn_phase_orchestrator/supervisor/petri_net.py"
+      - "src/scpn_phase_orchestrator/supervisor/policy_rules.py"
       - "src/scpn_phase_orchestrator/supervisor/__init__.py"
       - "tools/formal_model_checker_ci.py"
+      - "tools/formal_export_checker_ci.py"
       - "tests/test_formal_model_checker_ci.py"
+      - "tests/test_formal_export_checker_ci.py"
       - "benchmarks/reference_suite.py"
       - "tests/test_reference_benchmark_suite.py"
       - "domainpacks/cardiac_rhythm/binding_spec.yaml"
@@ -52,6 +63,7 @@ on:
       - "domainpacks/swarm_robotics/binding_spec.yaml"
       - "domainpacks/manufacturing_spc/binding_spec.yaml"
       - "domainpacks/robotic_cpg/binding_spec.yaml"
+      - "domainpacks/*/policy.yaml"
 
 permissions:
   contents: read
@@ -92,3 +104,50 @@ jobs:
 
       - name: Execute SPIN/Z3 smoke and safety-domain packages
         run: python tools/formal_model_checker_ci.py --execute-ci-smoke
+
+  prism-tlc-exports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install PRISM and TLC
+        env:
+          PRISM_VERSION: "4.12"
+          PRISM_SHA256: "c3afc1725ab7baf953822b210de8370af72dd7aaabefea751caa82b30105eb32"
+          TLA_TOOLS_VERSION: "1.8.0"
+          TLA_TOOLS_SHA256: "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+        run: |
+          checkers="$RUNNER_TEMP/checkers"
+          mkdir -p "$checkers/bin"
+          prism="prism-${PRISM_VERSION}-linux64-x86"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$checkers/$prism.tar.gz" \
+            "https://github.com/prismmodelchecker/prism/releases/download/v${PRISM_VERSION}/$prism.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$checkers/tla2tools.jar" \
+            "https://github.com/tlaplus/tlaplus/releases/download/v${TLA_TOOLS_VERSION}/tla2tools.jar"
+          printf '%s  %s\n' "$PRISM_SHA256" "$checkers/$prism.tar.gz" \
+            "$TLA_TOOLS_SHA256" "$checkers/tla2tools.jar" | sha256sum --check --strict
+          tar -xzf "$checkers/$prism.tar.gz" -C "$checkers"
+          (cd "$checkers/$prism" && ./install.sh)
+          ln -s "$checkers/$prism/bin/prism" "$checkers/bin/prism"
+          printf '#!/bin/sh\nexec java -XX:+UseSerialGC -cp "%s" tlc2.TLC "$@"\n' \
+            "$checkers/tla2tools.jar" > "$checkers/bin/tlc"
+          chmod +x "$checkers/bin/tlc"
+          echo "$checkers/bin" >> "$GITHUB_PATH"
+
+      - name: Install package
+        run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
+
+      - name: Compare the exported models with the runtime
+        run: python tools/formal_export_checker_ci.py

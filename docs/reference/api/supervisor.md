@@ -971,6 +971,10 @@ feasibility artefact derived from the domainpack safety boundaries, preserving
 the disabled runtime-execution contract while allowing remote CI to execute the
 external checker commands in an isolated environment.
 
+A second job of the workflow gives exported protocol nets and every shipped
+policy to PRISM and TLC and requires the number of states that the runtime reaches
+(`tools/formal_export_checker_ci.py`).
+
 For builtin STL automata, `synthesise_stl_controller_candidates()` provides a
 non-actuating controller-synthesis bridge. It proposes signal-level candidate
 actions from the weakest violated predicate and records `actuating=False`; the

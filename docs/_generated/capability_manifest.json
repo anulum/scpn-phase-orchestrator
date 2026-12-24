@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 132,
-    "test_files": 1189
+    "test_files": 1191
   },
   "documentation": {
     "public_pages": [
@@ -2415,6 +2415,7 @@
       "tests/test_fmi_cosimulation.py",
       "tests/test_formal.py",
       "tests/test_formal_export.py",
+      "tests/test_formal_export_checker_ci.py",
       "tests/test_formal_export_checker_inputs.py",
       "tests/test_formal_export_modules.py",
       "tests/test_formal_export_residual.py",
@@ -3176,6 +3177,7 @@
       "tests/test_winding_validation_guards.py",
       "tests/test_winfree.py",
       "tests/test_workflow_container_pins.py",
+      "tests/test_workflow_path_filters.py",
       "tests/test_workflow_security_policy.py",
       "tests/test_yaml_lint_policy.py",
       "tests/test_z_pinch_diagnostic_plan_review.py",
