@@ -274,6 +274,21 @@ class TestMultiverseRiskGateFieldGuards:
                 _manifest(_valid_branch(min_R=0.9, max_R=0.1))
             )
 
+    @pytest.mark.parametrize(
+        ("overrides", "message"),
+        [
+            ({"max_R": 1.5}, "has invalid R interval"),
+            ({"min_R": -0.2}, "has invalid R interval"),
+            ({"mean_R": 7.0}, "mean_R lies outside its R interval"),
+            ({"final_R": 0.1}, "final_R lies outside its R interval"),
+        ],
+    )
+    def test_rejects_impossible_order_parameters(
+        self, overrides: dict[str, float], message: str
+    ) -> None:
+        with pytest.raises(ValueError, match=message):
+            evaluate_multiverse_branch_risk(_manifest(_valid_branch(**overrides)))
+
     def test_rejects_negative_branch_topology_scale(self) -> None:
         branch = _valid_branch(topology_scale=-0.5)
         del branch["topology_edge_count"]
@@ -292,6 +307,22 @@ class TestMultiverseRiskGateRejectionPaths:
 
         assert report.rejected_count == 1
         assert "topology_scale_exceeds_limit" in report.rejection_reasons
+
+    @pytest.mark.parametrize("zero_first", [True, False])
+    def test_a_topology_scale_of_zero_is_the_least_pressure(
+        self, zero_first: bool
+    ) -> None:
+        branches = []
+        for name, scale in (("zero", 0.0), ("large", 1.0e6)):
+            branch = _valid_branch(branch_id=name, topology_scale=scale)
+            del branch["topology_edge_count"]
+            branches.append(branch)
+        if not zero_first:
+            branches.reverse()
+
+        report = evaluate_multiverse_branch_risk({"branches": branches})
+
+        assert report.safest_branch_id == "zero"
 
     def test_all_rejected_yields_no_safest_branch(self) -> None:
         thresholds = MultiverseRiskThresholds(min_mean_R=0.99)

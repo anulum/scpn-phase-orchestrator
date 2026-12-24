@@ -158,6 +158,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `quorum` must be an integer; `True` and `1.5` are refused. A key with surrounding whitespace verifies the signatures
   that `sign_policy_proposal` makes with it.
 
+### Fixed — 2026-12-23 — the branch-risk gate refuses impossible order parameters
+
+- `evaluate_multiverse_branch_risk` raises `ValueError` if `min_R` or `max_R` lies outside 0 to 1, or if `mean_R` or
+  `final_R` lies outside `min_R` to `max_R`. Such a branch could be approved.
+- A `topology_scale` of zero ranks as the least topology pressure; it used to rank as the highest.
+
 ### Fixed — 2026-12-23 — the Hodge decomposition accepts a backend in every unit of the coupling
 
 - `hodge_decomposition` compared a backend with the NumPy reference by a fixed difference of `1e-12`. A named backend was

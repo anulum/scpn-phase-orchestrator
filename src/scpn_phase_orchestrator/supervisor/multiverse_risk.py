@@ -23,6 +23,8 @@ __all__ = [
     "evaluate_multiverse_branch_risk",
 ]
 
+_R_SLACK = 1e-12  # rounding of the mean over a trajectory
+
 
 @dataclass(frozen=True)
 class MultiverseRiskThresholds:
@@ -181,6 +183,12 @@ def _extract_manifest_branches(
     return tuple(branches)
 
 
+def _require_inside(value: float, low: float, high: float, name: str) -> None:
+    """Refuse an order parameter outside the interval of its own trajectory."""
+    if not low - _R_SLACK <= value <= high + _R_SLACK:
+        raise ValueError(f"{name} lies outside its R interval")
+
+
 def _build_branch_decision(
     branch: Mapping[str, object],
     thresholds: MultiverseRiskThresholds,
@@ -201,7 +209,7 @@ def _build_branch_decision(
         branch.get("action_count"), f"branch[{branch_id}].action_count"
     )
 
-    if min_R > max_R:
+    if not -_R_SLACK <= min_R <= max_R <= 1.0 + _R_SLACK:
         raise ValueError(f"branch[{branch_id}] has invalid R interval")
 
     topology_edge_count: int | None = None
@@ -223,6 +231,8 @@ def _build_branch_decision(
         raise ValueError(
             f"branch[{branch_id}] must include topology_edge_count or topology_scale"
         )
+    _require_inside(final_R, min_R, max_R, f"branch[{branch_id}].final_R")
+    _require_inside(mean_R, min_R, max_R, f"branch[{branch_id}].mean_R")
 
     reasons: list[str] = []
     if mean_R < thresholds.min_mean_R:
@@ -279,11 +289,11 @@ def _select_safest_branch(
         decision: BranchRiskDecision,
     ) -> tuple[float, float, int, float, str]:
         """Return the sort key ranking a branch by safety."""
-        topo_pressure = (
-            float(decision.topology_edge_count)
-            if decision.topology_edge_count is not None
-            else decision.topology_scale or float("inf")
-        )
+        edges, scale = decision.topology_edge_count, decision.topology_scale
+        if edges is not None:
+            topo_pressure = float(edges)
+        else:  # a scale of zero is the least pressure, not a missing one
+            topo_pressure = scale if scale is not None else float("inf")
         return (
             decision.mean_R,
             decision.final_R,
