@@ -478,14 +478,13 @@ It extracts the instantaneous phase of target brainwaves (e.g., Alpha or Gamma
 rhythms) and provides them as input to the `ActiveInferenceAgent` for
 predictive entrainment.
 
-Captured samples must be finite real EEG amplitudes, not boolean aliases, and
-LSL timestamps must be finite non-negative values before samples enter the
-Hilbert phase buffer.
+Without a current phase the bridge raises an error and never returns a
+substitute. The guide lists the cases.
 
 ### Features
 
-- **Real-Time Phase Extraction:** Uses Hilbert transforms on sliding windows
-  to track neural phase state.
+- **Real-Time Phase Extraction:** Uses the endpoint-corrected Hilbert transform
+  of one frequency band on a sliding window (`oscillators.endpoint_phase`).
 - **Hardware Agnostic:** Supports any EEG device with an LSL outlet.
 - **Review-only stimulation targets (research scaffold):** can compute proposed
   auditory/visual stimulation targets from the measured phase, for offline

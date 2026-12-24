@@ -77,7 +77,7 @@ OPERATOR_RUNTIMES = {"lava", "sc_neurocore"}
 
 # Both lists: entries that end on their date.
 UNTIL = date(2027, 1, 31)
-UNDECLARED_FOR_NOW = {"brainflow", "pylsl", "redis"}
+UNDECLARED_FOR_NOW = {"brainflow", "redis"}
 UNUSED_FOR_NOW = {"scpn-control"}
 
 MODULES = {

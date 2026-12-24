@@ -2791,6 +2791,7 @@ numpy==2.4.6 \
     #   optax
     #   pandas
     #   persim
+    #   pylsl
     #   pypet
     #   ripser
     #   scikit-learn
@@ -3274,6 +3275,14 @@ pygments==2.21.1 \
     #   readme-renderer
     #   rich
     #   scpn-phase-orchestrator (pyproject.toml)
+pylsl==1.20.1 \
+    --hash=sha256:107a3c5d8636e92f10b1f9321cac0f1b3968bd6c48f953b67e200934dd6e3423 \
+    --hash=sha256:47208fb4202c5e505e6c0d2c9106f3f8699b3db83311afc4e0db9f8be72a7e49 \
+    --hash=sha256:7ba8843d04346dbce628ada464a9255bf0d1b581c264be941128a9c418000005 \
+    --hash=sha256:7e7a8c0b4afe8b747910da17c759f5087953db188447930dfb44ddece5282951 \
+    --hash=sha256:ab73a9ca7d2fd87a7b24c70dc90f952a0d6a76076929c8441bf09d4b81c5d604 \
+    --hash=sha256:b287e64e63521f6e2d416e9cea31352a69bf8e6b4b70a8e6de7232ab33a451cd
+    # via scpn-phase-orchestrator (pyproject.toml)
 pymdown-extensions==14.0.1 \
     --hash=sha256:1b55d280bae14180ff4f1322202419b21c9d3e3884a61685cbba3ccb16983c83 \
     --hash=sha256:5fd246a805a10c0e79f3ef3b9348c06d6554800d02e782b3434c28b7df892331

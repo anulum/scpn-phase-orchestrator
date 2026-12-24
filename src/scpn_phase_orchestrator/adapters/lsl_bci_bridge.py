@@ -6,31 +6,37 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — LSL BCI Entrainment Bridge
 
-"""Lab Streaming Layer BCI bridge for buffered phase extraction.
+"""Phase of one EEG rhythm from a Lab Streaming Layer stream.
 
-The bridge optionally connects to a configured LSL stream, captures one target
-channel into a bounded background buffer, and extracts the current Hilbert phase
-from recent samples. Configuration rejects invalid stream names, channels, and
-buffer durations. When LSL is unavailable or disconnected, it fails without
-leaking stream identifiers in shared error messages.
+The bridge connects to a named stream, keeps the newest samples of one channel in
+a background thread and estimates the phase of one frequency band at the newest
+sample. Without a current phase it raises an error and never returns a substitute.
+Errors do not name the stream, so shared logs do not show it.
 """
 
 from __future__ import annotations
 
 import threading
-from collections.abc import Sequence
+import time
+from collections import deque
 from math import ceil, isfinite
 from numbers import Integral, Real
 from typing import Any
 
 import numpy as np
-from scipy.signal import hilbert
+
+from scpn_phase_orchestrator.oscillators.endpoint_phase import (
+    MIN_PERIODS,
+    endpoint_phase,
+    validate_band,
+)
 
 try:
     import pylsl
 
     HAS_LSL = True
-except ImportError:
+except (ImportError, RuntimeError):
+    # pylsl raises RuntimeError if it is installed without its native library.
     pylsl = None
     HAS_LSL = False
 
@@ -56,77 +62,40 @@ def _validate_target_channel(target_channel: int) -> int:
     return channel
 
 
-def _validate_buffer_size_s(buffer_size_s: float) -> float:
-    """Return the buffer size (s) as a validated positive value, else raise."""
+def _validate_seconds(value: float, field: str) -> float:
+    """Return a positive, finite number of seconds, else raise."""
     if (
-        isinstance(buffer_size_s, bool)
-        or not isinstance(buffer_size_s, Real)
-        or not isfinite(float(buffer_size_s))
-        or float(buffer_size_s) <= 0.0
+        isinstance(value, bool)
+        or not isinstance(value, Real)
+        or not isfinite(float(value))
+        or float(value) <= 0.0
     ):
-        raise ValueError("buffer_size_s must be a finite positive real value")
-    return float(buffer_size_s)
-
-
-def _validate_connect_timeout(connect_timeout: float) -> float:
-    """Return the connection timeout as a validated positive value, else raise."""
-    if (
-        isinstance(connect_timeout, bool)
-        or not isinstance(connect_timeout, Real)
-        or not isfinite(float(connect_timeout))
-        or float(connect_timeout) <= 0.0
-    ):
-        raise ValueError("connect_timeout must be a finite positive real value")
-    return float(connect_timeout)
-
-
-def _validate_nominal_srate(nominal_srate: Any) -> float:
-    """Return the nominal sampling rate as a validated positive value, else raise."""
-    if (
-        isinstance(nominal_srate, bool)
-        or not isinstance(nominal_srate, Real)
-        or not isfinite(float(nominal_srate))
-        or float(nominal_srate) <= 0.0
-    ):
-        raise ValueError("stream nominal sample rate must be a finite positive value")
-    return float(nominal_srate)
-
-
-def _is_valid_sample(sample: Any) -> bool:
-    """Return whether an LSL sample is valid."""
-    if isinstance(sample, bool):
-        return False
-    try:
-        value = float(sample)
-    except (TypeError, ValueError):
-        return False
-    return isfinite(value)
-
-
-def _is_valid_timestamp(timestamp: Any) -> bool:
-    """Return whether an LSL timestamp is valid."""
-    if isinstance(timestamp, bool):
-        return False
-    try:
-        value = float(timestamp)
-    except (TypeError, ValueError):
-        return False
-    return isfinite(value) and value >= 0.0
+        raise ValueError(f"{field} must be a finite positive real value")
+    return float(value)
 
 
 class LSLBCIBridge:
-    """Real-time BCI Entrainment Bridge via Lab Streaming Layer (LSL).
+    """Phase of one EEG rhythm from a Lab Streaming Layer (LSL) stream.
 
-    This bridge enables direct human-machine synchronization. It streams
-    raw EEG data from LSL (e.g., from OpenBCI or Muse), extracts the
-    instantaneous phase of target neural oscillations, and provides them
-    to the SCPN orchestrator for closed-loop entrainment.
+    Parameters
+    ----------
+    stream_name : str
+        Name of the LSL stream.
+    target_channel : int
+        Index of the EEG channel, from zero.
+    buffer_size_s : float
+        Length of the window in seconds. It must hold two periods of the lowest
+        frequency of the band.
+    band_hz : tuple[float, float]
+        Lowest and highest frequency of the rhythm; alpha by default.
+    max_sample_age_s : float
+        Seconds without a sample after which there is no current phase and the
+        window starts again.
 
     Attributes
     ----------
-        stream_name: Name of the LSL stream to listen to.
-        target_channel: Index of the EEG channel to use.
-        sampling_rate: Sampling rate of the EEG stream (Hz).
+    sampling_rate : float
+        Nominal rate of the connected stream in hertz.
     """
 
     def __init__(
@@ -134,18 +103,33 @@ class LSLBCIBridge:
         stream_name: str = "EEG",
         target_channel: int = 0,
         buffer_size_s: float = 2.0,
+        *,
+        band_hz: tuple[float, float] = (8.0, 12.0),
+        max_sample_age_s: float = 0.5,
     ):
         self.stream_name = _validate_stream_name(stream_name)
         self.target_channel = _validate_target_channel(target_channel)
-        self.buffer_size_s = _validate_buffer_size_s(buffer_size_s)
+        self.buffer_size_s = _validate_seconds(buffer_size_s, "buffer_size_s")
+        self.band_hz = validate_band(band_hz)
+        self.max_sample_age_s = _validate_seconds(max_sample_age_s, "max_sample_age_s")
+        if self.buffer_size_s * self.band_hz[0] < MIN_PERIODS:
+            raise ValueError(
+                "buffer_size_s must hold two periods of the lowest frequency"
+            )
 
-        self._running = False
-        self._thread_lock = threading.Lock()
+        self._control = threading.Lock()
         self._inlet: Any = None
-        self._data_buffer: list[float] = []
-        self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
-        self._buffer_len: int = 0
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._samples: deque[float] = deque()
+        self._newest = 0.0
+
+    @property
+    def is_running(self) -> bool:
+        """Whether samples are being captured; false after the stream has ended."""
+        thread = self._thread
+        return thread is not None and thread.is_alive()
 
     def connect(self, timeout: float = 5.0) -> bool:
         """Resolve and connect to the LSL stream.
@@ -153,142 +137,144 @@ class LSLBCIBridge:
         Parameters
         ----------
         timeout : float
-            Connection timeout in seconds.
+            Seconds to wait for the stream, and then for its description.
 
         Returns
         -------
         bool
-            ``True`` when the LSL stream is resolved and connected.
+            ``True`` when connected; ``False`` when LSL is not installed, there is
+            no such stream, or it has no regular sample rate.
+
+        Raises
+        ------
+        ValueError
+            If the timeout is not a positive number, the stream carries text or
+            does not have the channel, or the band does not fit its sample rate.
+        RuntimeError
+            If samples are being captured; stop the capture first.
         """
-        timeout = _validate_connect_timeout(timeout)
+        timeout = _validate_seconds(timeout, "connect_timeout")
+        with self._control:
+            if self.is_running:
+                raise RuntimeError("stop the capture before connecting again")
+            return self._connect(timeout)
 
-        if not HAS_LSL or pylsl is None:
+    def _connect(self, timeout: float) -> bool:
+        """Connect with the control lock held."""
+        if pylsl is None:
             return False
-
-        streams = pylsl.resolve_byprop("name", self.stream_name, timeout=timeout)
-        if not streams:
-            return False
-
-        inlet = pylsl.StreamInlet(streams[0])
-        info = inlet.info()
         try:
-            nominal_srate = _validate_nominal_srate(info.nominal_srate())
-        except ValueError:
+            streams = pylsl.resolve_byprop("name", self.stream_name, timeout=timeout)
+            if not streams:
+                return False
+            inlet = pylsl.StreamInlet(streams[0])
+            info = inlet.info(timeout=timeout)
+        except RuntimeError:
             return False
+        rate = float(info.nominal_srate())
+        if not (isfinite(rate) and rate > 0.0):
+            return False
+        if info.channel_format() == pylsl.cf_string:
+            raise ValueError("the stream carries text, not samples")
+        if self.target_channel >= info.channel_count():
+            raise ValueError("target_channel is not a channel of the stream")
+        if self.band_hz[1] >= rate / 2.0:
+            raise ValueError("band_hz must lie below half of the stream's sample rate")
+        with self._lock:
+            self._samples = deque(maxlen=ceil(self.buffer_size_s * rate))
+        self.sampling_rate = rate
         self._inlet = inlet
-        self.sampling_rate = nominal_srate
-        self._buffer_len = max(1, int(ceil(self.buffer_size_s * nominal_srate)))
-
         return True
 
     def start(self) -> None:
-        """Start the background capture thread.
+        """Start the background capture; connect first if necessary.
+
+        A capture that is already running goes on. After the end of a stream this
+        connects again.
 
         Raises
         ------
         RuntimeError
-            If the capture thread cannot start.
+            If there is no connection to the stream.
+        ValueError
+            If the channel or the band does not fit the stream, or it carries text.
         """
-        with self._thread_lock:
-            if self._running:
+        with self._control:
+            if self.is_running:
                 return
-
-            thread = self._thread
-            is_alive = getattr(thread, "is_alive", None)
-            if thread is not None and callable(is_alive) and is_alive():
-                # Defensively avoid duplicate capture loops.
-                self._running = True
-                return
-
-            if self._inlet is None:
-                try:
-                    connected = self.connect()
-                except ValueError:
-                    connected = False
-            else:
-                connected = True
-
-            if not connected:
-                # Do not echo the configured stream_name — keep the error
-                # message independent of the user-configured identifier so
-                # shared logs never broadcast deployment topology.
+            if self._inlet is None and not self._connect(5.0):
                 raise RuntimeError(
                     "Could not connect to configured LSL stream "
                     "(check stream configuration)"
                 )
-
-            self._running = True
-            if self._thread is None:
-                self._thread = threading.Thread(target=self._capture_loop, daemon=True)
+            self._stop = threading.Event()
+            self._thread = threading.Thread(
+                target=self._capture_loop, args=(self._inlet, self._stop), daemon=True
+            )
+            self._inlet = None
             self._thread.start()
 
     def stop(self) -> None:
-        """Stop capture and disconnect."""
-        with self._thread_lock:
-            self._running = False
-            thread = self._thread
-
-        if thread and thread.is_alive():
-            thread.join(timeout=1.0)
-
-        with self._thread_lock:
+        """Stop the capture, disconnect and forget the samples."""
+        with self._control:
+            self._stop.set()
+            if self._thread is not None:
+                self._thread.join()
+                self._thread = None
             self._inlet = None
-            if thread and thread.is_alive():
-                return
-            self._thread = None
 
     def get_instantaneous_phase(self) -> float:
-        """Extract the current phase from the buffered signal.
+        """Return the phase of the rhythm at the newest sample.
 
-        Uses Hilbert transform on the recent buffer window.
-        Returns phase in [0, 2*pi).
+        The phase is zero at a maximum of the rhythm. It belongs to the time of the
+        newest sample; the rhythm goes on while the sample travels.
 
         Returns
         -------
         float
-            Extract the current phase from the buffered signal.
+            Phase in ``[0, 2 * pi)``.
+
+        Raises
+        ------
+        RuntimeError
+            If there is no current phase: the window is not full yet, the newest
+            sample is too old, the stream has ended, or the channel has nothing
+            measurable in the band.
         """
         with self._lock:
-            signal = np.array(
-                [sample for sample in self._data_buffer if _is_valid_sample(sample)],
-                dtype=float,
-            )
-            if len(signal) < 32:  # Hilbert needs >=32 samples for stability
-                return 0.0
+            full = len(self._samples) == self._samples.maxlen
+            signal = np.array(self._samples, dtype=np.float64)
+            age = time.monotonic() - self._newest
+        if not full:
+            raise RuntimeError("no current phase: the window is not full")
+        if age > self.max_sample_age_s:
+            raise RuntimeError("no current phase: the newest sample is too old")
+        try:
+            return endpoint_phase(signal, self.sampling_rate, self.band_hz)
+        except ValueError:
+            raise RuntimeError(
+                "no current phase: the channel has nothing measurable in the band"
+            ) from None
 
-        # Analytic signal via Hilbert transform
-        analytic_signal = hilbert(signal)
-        # Instantaneous phase is the angle of the complex signal
-        # We take the last value as the 'current' phase
-        phase = np.angle(analytic_signal[-1])
-
-        return float(phase % (2 * np.pi))
-
-    def _capture_loop(self) -> None:
-        """Background thread reading samples into the buffer."""
-        while self._running:
+    def _capture_loop(self, inlet: Any, stop: threading.Event) -> None:
+        """Read samples until the capture is stopped or the stream ends."""
+        while not stop.is_set():
             try:
-                sample, timestamp = self._inlet.pull_sample(timeout=0.1)
-            except (OSError, ValueError, RuntimeError):
-                continue
-
+                sample, timestamp = inlet.pull_sample(timeout=0.1)
+            except RuntimeError:
+                break
             if sample is None:
                 continue
-            if not _is_valid_timestamp(timestamp):
-                continue
-            if not isinstance(sample, Sequence):
-                continue
-            try:
-                if self.target_channel >= len(sample):
-                    continue
-                value = sample[self.target_channel]
-            except (TypeError, IndexError):
-                continue
-
-            if not _is_valid_sample(value):
-                continue
-
+            value = float(sample[self.target_channel])
+            now = time.monotonic()
             with self._lock:
-                self._data_buffer.append(float(value))
-                if len(self._data_buffer) > self._buffer_len:
-                    self._data_buffer.pop(0)
+                # A gap in the window would shift the phase of every later sample.
+                if now - self._newest > self.max_sample_age_s:
+                    self._samples.clear()
+                if isfinite(value) and isfinite(timestamp) and timestamp >= 0.0:
+                    self._samples.append(value)
+                    self._newest = now
+                else:
+                    self._samples.clear()
+        with self._lock:
+            self._samples.clear()

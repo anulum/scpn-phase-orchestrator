@@ -550,3 +550,22 @@ states = extractor.extract(codon_indices, sample_rate=1.0)
 
 See [numerical source types](numerical_source_types.md) for text, boolean and
 temporal refusal, numeric-object compatibility and current language measurements.
+
+## Phase at the Newest Sample
+
+The Hilbert transform is least accurate at the last sample of a window, the one that
+a live signal needs. `endpoint_phase` corrects the end of the window for one frequency
+band (Schreglmann et al. 2021, Nature Communications 12, 363). Root mean square
+error for a rhythm of 8.5 to 11.5 Hz with pink noise, 500 samples at 250 Hz, 1,500
+random windows (2026-12-23):
+
+| Noise to signal (RMS) | `endpoint_phase`, 8 to 12 Hz | Plain Hilbert transform |
+|-----------------------|------------------------------|-------------------------|
+| 0 | 0.40 rad | 0.96 rad |
+| 0.5 | 0.44 rad | 1.12 rad |
+| 1 | 0.49 rad | 1.36 rad |
+| 2 | 0.75 rad | 1.60 rad |
+
+A random phase has an error of 1.81 rad.
+
+::: scpn_phase_orchestrator.oscillators.endpoint_phase

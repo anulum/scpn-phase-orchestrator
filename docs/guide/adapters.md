@@ -438,10 +438,30 @@ accepts heartbeats.
 
 ### LSLBCIBridge
 
-Live BCI ingress uses Lab Streaming Layer samples as a phase-extraction input.
-The buffer accepts only finite real EEG amplitudes with finite non-negative LSL
-timestamps; boolean samples are rejected before Hilbert phase extraction so
-binary flags cannot enter the oscillator phase channel as amplitudes.
+Estimates the phase of one EEG rhythm from a Lab Streaming Layer stream. Install
+it with `pip install "scpn-phase-orchestrator[lsl]"`.
+
+```python
+from scpn_phase_orchestrator.adapters.lsl_bci_bridge import LSLBCIBridge
+
+bridge = LSLBCIBridge("EEG", target_channel=3, band_hz=(8.0, 12.0))
+bridge.start()
+try:
+    theta = bridge.get_instantaneous_phase()
+except RuntimeError as reason:  # no current phase
+    print(reason)
+bridge.stop()
+```
+
+The phase belongs to the newest sample and is zero at a maximum of the rhythm.
+There is no phase, and the call raises `RuntimeError`, until the window of
+`buffer_size_s` is full, when no sample came for `max_sample_age_s`, after the end
+of the stream, and when the channel has nothing measurable in the band. A sample
+that is not finite, a negative timestamp or a pause starts the window again.
+
+`is_running` turns false when the stream ends; `start()` connects again. The bridge
+does not correct for the time that a sample travels: at 10 Hz the phase advances by
+0.06 rad per millisecond.
 
 ### Hybrid Neuromorphic-Quantum Co-Compiler
 

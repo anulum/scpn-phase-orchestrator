@@ -4151,6 +4151,23 @@ wheels = [
 ]
 
 [[package]]
+name = "pylsl"
+version = "1.20.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7a/68/3470e7e65cb4b4d0c01ffddf77be82c574cc96f42af07c0bb59e50ff5607/pylsl-1.20.1.tar.gz", hash = "sha256:ab73a9ca7d2fd87a7b24c70dc90f952a0d6a76076929c8441bf09d4b81c5d604", size = 49429, upload-time = "2026-12-06T21:50:03.732Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/68/24/9e7e602d847bb70d9709f23822a31cf4ea1df7eaa357dc21d9c6c7121351/pylsl-1.20.1-py3-none-any.whl", hash = "sha256:b287e64e63521f6e2d416e9cea31352a69bf8e6b4b70a8e6de7232ab33a451cd", size = 52736, upload-time = "2026-12-06T21:49:58.658Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/f6/00cd836cdffb1b83edb3772c9d5652210d28a1f82dba4ee00ec5fb0e93ba/pylsl-1.20.1-py3-none-macosx_11_0_universal2.whl", hash = "sha256:7ba8843d04346dbce628ada464a9255bf0d1b581c264be941128a9c418000005", size = 799841, upload-time = "2026-12-06T21:49:59.5Z" },
+    { url = "https://files.pythonhosted.org/packages/42/0e/440830fb01a85bc78953d2fd3d1690a5d379c84df77d56964d889a90514b/pylsl-1.20.1-py3-none-manylinux_2_35_x86_64.whl", hash = "sha256:7e7a8c0b4afe8b747910da17c759f5087953db188447930dfb44ddece5282951", size = 1390221, upload-time = "2026-12-06T21:50:00.614Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/e4/89845a48fa9b9c8a9d914a536fb805c136d767781b5ad4a199a7b2feefa2/pylsl-1.20.1-py3-none-win32.whl", hash = "sha256:107a3c5d8636e92f10b1f9321cac0f1b3968bd6c48f953b67e200934dd6e3423", size = 318024, upload-time = "2026-12-06T21:50:01.884Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/a1/4798a49b623cb269f745749d5ff12d014d7754437fba3894971d76ed9e74/pylsl-1.20.1-py3-none-win_amd64.whl", hash = "sha256:47208fb4202c5e505e6c0d2c9106f3f8699b3db83311afc4e0db9f8be72a7e49", size = 352556, upload-time = "2026-12-06T21:50:02.804Z" },
+]
+
+[[package]]
 name = "pymdown-extensions"
 version = "14.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -5088,6 +5105,7 @@ dev = [
     { name = "opentelemetry-sdk" },
     { name = "pre-commit" },
     { name = "pygments" },
+    { name = "pylsl" },
     { name = "pymdown-extensions" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -5133,6 +5151,9 @@ jax = [
 ]
 julia = [
     { name = "juliacall" },
+]
+lsl = [
+    { name = "pylsl" },
 ]
 mpc = [
     { name = "osqp" },
@@ -5271,6 +5292,8 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.35.1,<8.0" },
     { name = "pyedflib", marker = "extra == 'eeg'", specifier = ">=0.1.42,<0.2" },
     { name = "pygments", marker = "extra == 'dev'", specifier = ">=2.20,<3.0" },
+    { name = "pylsl", marker = "extra == 'dev'", specifier = ">=1.18,<2.0" },
+    { name = "pylsl", marker = "extra == 'lsl'", specifier = ">=1.18,<2.0" },
     { name = "pymdown-extensions", marker = "extra == 'dev'", specifier = ">=11.0.1,<15.0" },
     { name = "pymodbus", marker = "extra == 'full'", specifier = ">=3.8.6,<4.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.3,<9.3" },
@@ -5307,7 +5330,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'queuewaves'", specifier = ">=12.0,<18.0" },
     { name = "wfdb", marker = "extra == 'cardiac'", specifier = ">=6.0,<7" },
 ]
-provides-extras = ["rust", "server", "quantum", "plasma", "fusion", "scpn-all", "queuewaves", "studio", "nn", "jax", "mpc", "eeg", "cardiac", "nengo", "lava", "otel", "opcua", "mqtt", "pqc", "plot", "julia", "notebook", "full", "dev"]
+provides-extras = ["rust", "server", "quantum", "plasma", "fusion", "scpn-all", "queuewaves", "studio", "nn", "jax", "mpc", "eeg", "cardiac", "nengo", "lava", "otel", "opcua", "lsl", "mqtt", "pqc", "plot", "julia", "notebook", "full", "dev"]
 
 [[package]]
 name = "scpn-quantum-control"

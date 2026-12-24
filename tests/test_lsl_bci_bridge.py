@@ -4,447 +4,395 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Phase Orchestrator — LSL BCI bridge tests
+# SCPN Phase Orchestrator — LSL bridge tests
+
+"""The LSL bridge on real streams that do not leave this machine."""
 
 from __future__ import annotations
 
-import importlib
+import importlib.util
+import math
+import shutil
+import socket
 import sys
-import types
-from collections.abc import Callable, Sequence
-from typing import TypeVar, overload
-from unittest.mock import MagicMock
+import threading
+import time
+import uuid
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
 
 import numpy as np
+import pylsl
 import pytest
+from numpy.typing import NDArray
 
-import scpn_phase_orchestrator.adapters.lsl_bci_bridge as lsl_mod
-from scpn_phase_orchestrator.adapters.lsl_bci_bridge import HAS_LSL, LSLBCIBridge
+from scpn_phase_orchestrator.adapters import lsl_bci_bridge
+from scpn_phase_orchestrator.adapters.lsl_bci_bridge import LSLBCIBridge
 
-_R_CALL = TypeVar("_R_CALL")
-
-
-def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CALL:
-    """Call ``fn`` with arguments mypy cannot check: invalid or dynamic kwargs."""
-    return fn(*args, **kwargs)
-
-
-class TestInit:
-    def test_defaults(self) -> None:
-        bridge = LSLBCIBridge()
-        assert bridge.stream_name == "EEG"
-        assert bridge.target_channel == 0
-        assert bridge.buffer_size_s == 2.0
-
-    def test_custom_params(self) -> None:
-        bridge = LSLBCIBridge(stream_name="BCI", target_channel=3, buffer_size_s=5.0)
-        assert bridge.stream_name == "BCI"
-        assert bridge.target_channel == 3
-        assert bridge.buffer_size_s == 5.0
-
-    @pytest.mark.parametrize("stream_name", ["", "bad\nstream", object()])
-    def test_rejects_invalid_stream_name(self, stream_name: object) -> None:
-        with pytest.raises(ValueError, match="stream_name"):
-            _call(LSLBCIBridge, stream_name=stream_name)
-
-    @pytest.mark.parametrize("target_channel", [-1, True, 1.5, "0"])
-    def test_rejects_invalid_target_channel(self, target_channel: object) -> None:
-        with pytest.raises(ValueError, match="target_channel"):
-            _call(LSLBCIBridge, target_channel=target_channel)
-
-    @pytest.mark.parametrize("buffer_size_s", [0.0, -1.0, True, float("nan"), "2.0"])
-    def test_rejects_invalid_buffer_size_s(self, buffer_size_s: object) -> None:
-        with pytest.raises(ValueError, match="buffer_size_s"):
-            _call(LSLBCIBridge, buffer_size_s=buffer_size_s)
-
-    def test_rejects_stream_name_control_character_without_echoing_value(self) -> None:
-        stream_name = "PRIVATE_TOPOLOGY\rEEG"
-
-        with pytest.raises(ValueError) as excinfo:
-            LSLBCIBridge(stream_name=stream_name)
-
-        message = str(excinfo.value)
-        assert message == "stream_name must not contain control characters"
-        assert "PRIVATE_TOPOLOGY" not in message
-
-    def test_initial_state(self) -> None:
-        bridge = LSLBCIBridge()
-        assert bridge._running is False
-        assert bridge._inlet is None
-        assert len(bridge._data_buffer) == 0
+_RATE = 250.0
+_WINDOW = 500
+_CENTRE = math.sqrt(8.0 * 12.0)
+#: Streams of other test runs on this machine stay invisible.
+_SESSION = uuid.uuid4().hex
 
 
-@pytest.mark.skipif(HAS_LSL, reason="pylsl is installed; the absent-LSL path is not")
-class TestConnectWithoutLSL:
-    def test_returns_false(self) -> None:
-        bridge = LSLBCIBridge()
-        assert bridge.connect(timeout=0.1) is False
-
-
-class TestConnectWithLSL:
-    def test_returns_false_when_named_stream_is_absent(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        fake_pylsl = types.SimpleNamespace(
-            resolve_byprop=MagicMock(return_value=()),
-            StreamInlet=MagicMock(),
-        )
-        monkeypatch.setitem(sys.modules, "pylsl", fake_pylsl)
-        reloaded = importlib.reload(lsl_mod)
-        try:
-            bridge = reloaded.LSLBCIBridge(stream_name="EEG")
-
-            assert bridge.connect(timeout=0.25) is False
-
-            fake_pylsl.resolve_byprop.assert_called_once_with(
-                "name",
-                "EEG",
-                timeout=0.25,
-            )
-            fake_pylsl.StreamInlet.assert_not_called()
-        finally:
-            monkeypatch.delitem(sys.modules, "pylsl", raising=False)
-            importlib.reload(lsl_mod)
-
-    def test_resolves_stream_and_records_buffer_length(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class FakeInfo:
-            def nominal_srate(self) -> float:
-                return 128.0
-
-        class FakeInlet:
-            def __init__(self, stream: object) -> None:
-                self.stream = stream
-
-            def info(self) -> FakeInfo:
-                return FakeInfo()
-
-        fake_pylsl = types.SimpleNamespace(
-            resolve_byprop=MagicMock(return_value=("stream-1",)),
-            StreamInlet=FakeInlet,
-        )
-        monkeypatch.setitem(sys.modules, "pylsl", fake_pylsl)
-        reloaded = importlib.reload(lsl_mod)
-        try:
-            bridge = reloaded.LSLBCIBridge(stream_name="EEG", buffer_size_s=0.5)
-
-            assert bridge.connect(timeout=0.25) is True
-
-            fake_pylsl.resolve_byprop.assert_called_once_with(
-                "name",
-                "EEG",
-                timeout=0.25,
-            )
-            assert bridge._inlet.stream == "stream-1"
-            assert bridge.sampling_rate == 128.0
-            assert bridge._buffer_len == 64
-        finally:
-            monkeypatch.delitem(sys.modules, "pylsl", raising=False)
-            importlib.reload(lsl_mod)
-
-    @pytest.mark.parametrize("timeout", [True, 0.0, -0.1, float("nan"), "0.25"])
-    def test_rejects_invalid_connect_timeout_before_stream_resolution(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        timeout: object,
-    ) -> None:
-        fake_pylsl = types.SimpleNamespace(
-            resolve_byprop=MagicMock(return_value=("stream-1",)),
-            StreamInlet=MagicMock(),
-        )
-        monkeypatch.setitem(sys.modules, "pylsl", fake_pylsl)
-        reloaded = importlib.reload(lsl_mod)
-        try:
-            bridge = reloaded.LSLBCIBridge(stream_name="EEG")
-
-            with pytest.raises(ValueError, match="connect_timeout"):
-                bridge.connect(timeout=timeout)
-
-            fake_pylsl.resolve_byprop.assert_not_called()
-            fake_pylsl.StreamInlet.assert_not_called()
-        finally:
-            monkeypatch.delitem(sys.modules, "pylsl", raising=False)
-            importlib.reload(lsl_mod)
-
-    @pytest.mark.parametrize("nominal_srate", [0.0, -1.0, True, float("nan"), "250"])
-    def test_invalid_nominal_srate_fails_closed_without_retaining_inlet(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        nominal_srate: object,
-    ) -> None:
-        class FakeInfo:
-            def nominal_srate(self) -> object:
-                return nominal_srate
-
-        class FakeInlet:
-            def info(self) -> FakeInfo:
-                return FakeInfo()
-
-        fake_pylsl = types.SimpleNamespace(
-            resolve_byprop=MagicMock(return_value=("stream-1",)),
-            StreamInlet=MagicMock(return_value=FakeInlet()),
-        )
-        monkeypatch.setitem(sys.modules, "pylsl", fake_pylsl)
-        reloaded = importlib.reload(lsl_mod)
-        try:
-            bridge = reloaded.LSLBCIBridge(stream_name="EEG")
-
-            assert bridge.connect(timeout=0.25) is False
-            assert bridge._inlet is None
-            assert bridge._buffer_len == 0
-        finally:
-            monkeypatch.delitem(sys.modules, "pylsl", raising=False)
-            importlib.reload(lsl_mod)
-
-
-class TestGetInstantaneousPhase:
-    def test_empty_buffer_returns_zero(self) -> None:
-        bridge = LSLBCIBridge()
-        assert bridge.get_instantaneous_phase() == 0.0
-
-    def test_short_buffer_returns_zero(self) -> None:
-        bridge = LSLBCIBridge()
-        bridge._data_buffer = [0.0] * 10
-        assert bridge.get_instantaneous_phase() == 0.0
-
-    def test_sufficient_buffer_returns_phase(self) -> None:
-        bridge = LSLBCIBridge()
-        t = np.linspace(0, 2 * np.pi, 64)
-        bridge._data_buffer = list(np.sin(t))
-        phase = bridge.get_instantaneous_phase()
-        assert 0.0 <= phase < 2 * np.pi
-
-    def test_phase_in_range(self) -> None:
-        bridge = LSLBCIBridge()
-        rng = np.random.default_rng(42)
-        bridge._data_buffer = list(rng.normal(0, 1, 128))
-        phase = bridge.get_instantaneous_phase()
-        assert 0.0 <= phase < 2 * np.pi
-
-    def test_constant_signal_phase(self) -> None:
-        bridge = LSLBCIBridge()
-        bridge._data_buffer = [1.0] * 64
-        phase = bridge.get_instantaneous_phase()
-        assert np.isfinite(phase)
-
-    def test_boolean_sample_buffer_is_ignored_before_phase_extraction(self) -> None:
-        bridge = LSLBCIBridge()
-        bridge._data_buffer = [True] * 64
-        assert bridge.get_instantaneous_phase() == 0.0
-
-    def test_sinusoidal_advances(self) -> None:
-        bridge = LSLBCIBridge()
-        t1 = np.linspace(0, 4 * np.pi, 128)
-        bridge._data_buffer = list(np.sin(t1[:64]))
-        p1 = bridge.get_instantaneous_phase()
-        bridge._data_buffer = list(np.sin(t1[32:96]))
-        p2 = bridge.get_instantaneous_phase()
-        # Phases should differ (signal shifted)
-        assert p1 != p2
-
-
-class TestStartWithoutInlet:
-    @pytest.mark.skipif(
-        HAS_LSL, reason="pylsl is installed; the absent-LSL path is not"
+@pytest.fixture(scope="module", autouse=True)
+def _streams_stay_on_this_machine(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[None]:
+    """Configure liblsl, which reads its file when it is first used."""
+    file = tmp_path_factory.mktemp("lsl") / "lsl_api.cfg"
+    file.write_text(
+        "[ports]\nIPv6 = disable\n"
+        "[multicast]\nResolveScope = machine\n"
+        f"[lab]\nKnownPeers = {{127.0.0.1}}\nSessionID = {_SESSION}\n"
+        "[log]\nlevel = -3\n",
+        encoding="utf-8",
     )
-    def test_start_without_connect_raises(self) -> None:
-        bridge = LSLBCIBridge(stream_name="TOPOLOGY_DETAIL")
-        with pytest.raises(RuntimeError) as excinfo:
-            bridge.start()
-        msg = str(excinfo.value)
-        assert "Could not connect" in msg
-        # Stream name must not be echoed (may reveal deployment topology).
-        assert "TOPOLOGY_DETAIL" not in msg
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("LSLAPICFG", str(file))
+        yield
 
 
-class TestStartWithInlet:
-    def test_start_uses_existing_inlet_and_starts_capture_thread(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class FakeThread:
-            def __init__(self) -> None:
-                self.started = False
+def _outlet(
+    name: str, *, rate: float = _RATE, channels: int = 2, kind: str = "double64"
+) -> pylsl.StreamOutlet:
+    """Offer a stream; it ends when the outlet is released."""
+    return pylsl.StreamOutlet(pylsl.StreamInfo(name, "EEG", channels, rate, kind, ""))
 
-            def start(self) -> None:
-                self.started = True
 
-        bridge = LSLBCIBridge()
-        fake_thread = FakeThread()
-        bridge._inlet = object()
-        # The duck-typed fake is not a threading.Thread; inject it untyped.
-        monkeypatch.setattr(bridge, "_thread", fake_thread)
+def _rhythm(phase: float, size: int = _WINDOW) -> NDArray[np.float64]:
+    """Return two channels, a flat one and a rhythm with an offset.
 
+    The rhythm has the given phase at the last sample.
+    """
+    seconds = (np.arange(size) - (size - 1)) / _RATE
+    wave = 40.0 + np.cos(2.0 * np.pi * _CENTRE * seconds + phase)
+    return np.column_stack([np.zeros(size), wave])
+
+
+def _wait_for(condition: Callable[[], bool]) -> None:
+    """Wait until the condition holds, for half a minute at most."""
+    deadline = time.monotonic() + 30.0
+    while not condition():
+        assert time.monotonic() < deadline, "the condition did not come true"
+        time.sleep(0.01)
+
+
+def _refusal(bridge: LSLBCIBridge) -> str:
+    """Return why there is no phase, or nothing if there is one."""
+    try:
+        bridge.get_instantaneous_phase()
+    except RuntimeError as error:
+        return str(error)
+    return ""
+
+
+def _assert_phase(bridge: LSLBCIBridge, phase: float) -> None:
+    """Assert that a phase comes and is the expected one."""
+    _wait_for(lambda: _refusal(bridge) == "")
+    error = math.remainder(bridge.get_instantaneous_phase() - phase, 2.0 * math.pi)
+    assert abs(error) < 0.2
+
+
+@pytest.fixture
+def capture() -> Iterator[Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]]]:
+    """Start a bridge on the rhythm of a new stream and stop it afterwards."""
+    bridges = []
+
+    def start(
+        name: str, channel: int = 1, max_sample_age_s: float = 60.0
+    ) -> tuple[LSLBCIBridge, pylsl.StreamOutlet]:
+        outlet = _outlet(name)
+        bridge = LSLBCIBridge(name, channel, max_sample_age_s=max_sample_age_s)
+        bridges.append(bridge)
         bridge.start()
+        assert outlet.wait_for_consumers(30.0)
+        return bridge, outlet
 
-        assert bridge._running is True
-        assert fake_thread.started is True
-
-
-class TestStopIdempotent:
-    def test_stop_before_start(self) -> None:
-        bridge = LSLBCIBridge()
-        bridge.stop()  # should not raise
-        assert bridge._running is False
-        assert bridge._inlet is None
-
-    def test_double_stop(self) -> None:
-        bridge = LSLBCIBridge()
-        bridge.stop()
+    yield start
+    for bridge in bridges:
         bridge.stop()
 
-    def test_stop_joins_live_capture_thread(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class FakeThread:
-            def __init__(self) -> None:
-                self.join_timeout: float | None = None
 
-            def is_alive(self) -> bool:
-                return True
-
-            def join(self, timeout: float) -> None:
-                self.join_timeout = timeout
-
-        bridge = LSLBCIBridge()
-        fake_thread = FakeThread()
-        # The duck-typed fake is not a threading.Thread; inject it untyped.
-        monkeypatch.setattr(bridge, "_thread", fake_thread)
-        bridge._inlet = object()
-        bridge._running = True
-
-        bridge.stop()
-
-        assert bridge._running is False
-        assert bridge._inlet is None
-        assert fake_thread.join_timeout == 1.0
-
-
-class TestCaptureLoop:
-    def _run_capture(self, bridge: LSLBCIBridge, samples: Sequence[object]) -> None:
-        """Helper: feed samples into capture loop then stop it."""
-        call_count = 0
-
-        def pull_side_effect(timeout: float = 0.1) -> object:
-            nonlocal call_count
-            if call_count < len(samples):
-                val = samples[call_count]
-                call_count += 1
-                if isinstance(val, Exception):
-                    raise val
-                return val
-            bridge._running = False
-            raise OSError("stop")
-
-        mock_inlet = MagicMock()
-        mock_inlet.pull_sample.side_effect = pull_side_effect
-        bridge._inlet = mock_inlet
-        bridge._running = True
-        bridge._capture_loop()
-
-    def test_appends_to_buffer(self) -> None:
-        bridge = LSLBCIBridge(target_channel=0)
-        bridge._buffer_len = 10
-        self._run_capture(bridge, [([0.5, 0.1], 100.0), ([0.6, 0.2], 100.1)])
-        assert len(bridge._data_buffer) == 2
-        assert bridge._data_buffer[0] == 0.5
-        assert bridge._data_buffer[1] == 0.6
-
-    def test_buffer_capped(self) -> None:
-        bridge = LSLBCIBridge(target_channel=0)
-        bridge._buffer_len = 3
-        samples = [([float(i)], float(i)) for i in range(5)]
-        self._run_capture(bridge, samples)
-        assert len(bridge._data_buffer) == 3
-        assert bridge._data_buffer[0] == 2.0
-
-    def test_none_sample_skipped(self) -> None:
-        bridge = LSLBCIBridge(target_channel=0)
-        bridge._buffer_len = 100
-        self._run_capture(bridge, [(None, None), ([1.0], 100.0)])
-        assert len(bridge._data_buffer) == 1
-
-    def test_boolean_samples_and_invalid_timestamps_are_skipped(self) -> None:
-        bridge = LSLBCIBridge(target_channel=0)
-        bridge._buffer_len = 100
-        self._run_capture(
-            bridge,
-            [
-                ([True], 100.0),
-                ([0.5], -1.0),
-                ([0.6], np.nan),
-                ([0.7], 100.1),
-            ],
-        )
-        assert bridge._data_buffer == [0.7]
-
-
-def _run_capture_loop(
-    bridge: LSLBCIBridge, samples: list[tuple[object, object]]
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"stream_name": ""}, "stream_name must be a non-empty string"),
+        ({"stream_name": 7}, "stream_name must be a non-empty string"),
+        ({"target_channel": -1}, "target_channel must be a non-negative integer"),
+        ({"target_channel": True}, "target_channel must be a non-negative integer"),
+        ({"target_channel": 1.0}, "target_channel must be a non-negative integer"),
+        ({"buffer_size_s": 0.0}, "buffer_size_s must be a finite positive"),
+        ({"buffer_size_s": math.inf}, "buffer_size_s must be a finite positive"),
+        ({"buffer_size_s": True}, "buffer_size_s must be a finite positive"),
+        ({"buffer_size_s": "2"}, "buffer_size_s must be a finite positive"),
+        ({"buffer_size_s": 0.2}, "two periods of the lowest frequency"),
+        ({"band_hz": (12.0, 8.0)}, "0 < low < high"),
+        ({"max_sample_age_s": 0.0}, "max_sample_age_s must be a finite positive"),
+    ],
+)
+def test_arguments_that_make_no_sense_are_refused(
+    arguments: dict[str, object], message: str
 ) -> None:
-    """Feed one batch of samples through the capture loop, then stop it."""
-    state = {"index": 0}
-
-    def pull_side_effect(timeout: float = 0.1) -> tuple[object, object]:
-        if state["index"] < len(samples):
-            value = samples[state["index"]]
-            state["index"] += 1
-            return value
-        bridge._running = False
-        raise OSError("stop")
-
-    mock_inlet = MagicMock()
-    mock_inlet.pull_sample.side_effect = pull_side_effect
-    bridge._inlet = mock_inlet
-    bridge._running = True
-    bridge._capture_loop()
+    make: Callable[..., LSLBCIBridge] = LSLBCIBridge
+    with pytest.raises(ValueError, match=message):
+        make(**arguments)
 
 
-class _UnindexableSequence(Sequence[float]):
-    """A Sequence whose length passes the bound check but indexing raises."""
-
-    def __len__(self) -> int:
-        return 2
-
-    @overload
-    def __getitem__(self, index: int) -> float: ...
-
-    @overload
-    def __getitem__(self, index: slice) -> Sequence[float]: ...
-
-    def __getitem__(self, index: int | slice) -> float | Sequence[float]:
-        raise IndexError("unindexable")
+def test_a_control_character_in_the_name_is_refused_without_an_echo() -> None:
+    with pytest.raises(ValueError, match="control characters") as refusal:
+        LSLBCIBridge("ward-7\x1b[2J")
+    assert "ward-7" not in str(refusal.value)
 
 
-def test_is_valid_timestamp_rejects_bool_and_non_float() -> None:
-    assert lsl_mod._is_valid_timestamp(True) is False
-    assert lsl_mod._is_valid_timestamp("not-a-number") is False
+def test_the_phase_is_that_of_the_newest_sample(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("rhythm")
+    assert bridge.sampling_rate == _RATE
+    assert bridge.is_running
+    assert "window is not full" in _refusal(bridge)
+
+    for phase in (0.0, 1.0, 2.5, 4.0, 5.5):
+        outlet.push_chunk(_rhythm(phase))
+        _wait_for(partial(_near, bridge, phase))
 
 
-def test_start_is_idempotent_when_capture_thread_already_alive() -> None:
-    bridge = LSLBCIBridge()
-    bridge._running = False
-    bridge._thread = MagicMock()
-    bridge._thread.is_alive.return_value = True
+def _near(bridge: LSLBCIBridge, phase: float) -> bool:
+    """Return whether the bridge reports the phase."""
+    if _refusal(bridge):
+        return False
+    error = math.remainder(bridge.get_instantaneous_phase() - phase, 2.0 * math.pi)
+    return abs(error) < 0.2
+
+
+def test_a_flat_channel_has_no_phase(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("flat", channel=0)
+    outlet.push_chunk(_rhythm(1.0))
+
+    _wait_for(lambda: "nothing measurable" in _refusal(bridge))
+
+
+def test_a_phase_that_is_too_old_is_not_reported(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("pause", max_sample_age_s=0.4)
+    outlet.push_chunk(_rhythm(1.0))
+
+    _wait_for(lambda: "too old" in _refusal(bridge))
+    assert bridge.is_running
+
+
+def test_the_window_starts_again_after_a_pause(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("gap", max_sample_age_s=0.4)
+    outlet.push_chunk(_rhythm(1.0))
+    _wait_for(lambda: "too old" in _refusal(bridge))
+
+    outlet.push_chunk(_rhythm(4.0)[:-1])
+    _wait_for(lambda: "not full" in _refusal(bridge))
+
+
+@pytest.mark.parametrize(
+    ("value", "timestamp"),
+    [
+        pytest.param(math.nan, 0.0, id="a lost electrode"),
+        pytest.param(math.inf, 0.0, id="an overflow"),
+        pytest.param(1.0, -5.0, id="a negative time"),
+    ],
+)
+def test_a_sample_that_is_no_measurement_starts_the_window_again(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+    value: float,
+    timestamp: float,
+) -> None:
+    bridge, outlet = capture(f"invalid {value} {timestamp}")
+    outlet.push_chunk(_rhythm(1.0))
+    _assert_phase(bridge, 1.0)
+
+    outlet.push_sample([0.0, value], timestamp)
+    _wait_for(lambda: "not full" in _refusal(bridge))
+    outlet.push_chunk(_rhythm(4.0))
+    _assert_phase(bridge, 4.0)
+
+
+def test_the_end_of_the_stream_ends_the_capture_and_a_new_one_can_follow() -> None:
+    bridge = LSLBCIBridge("twice", 1, max_sample_age_s=60.0)
+    for phase in (1.0, 4.0):
+        outlet = _outlet("twice")
+        bridge.start()
+        assert outlet.wait_for_consumers(30.0)
+        outlet.push_chunk(_rhythm(phase))
+        _assert_phase(bridge, phase)
+
+        del outlet
+        _wait_for(lambda: not bridge.is_running)
+        assert "window is not full" in _refusal(bridge)
+    bridge.stop()
+
+
+def test_a_running_capture_goes_on_and_cannot_be_connected_again(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("running")
+    outlet.push_chunk(_rhythm(1.0))
+    _assert_phase(bridge, 1.0)
+    threads = set(threading.enumerate())
 
     bridge.start()
+    with pytest.raises(RuntimeError, match="stop the capture"):
+        bridge.connect()
 
-    assert bridge._running is True
-
-
-def test_capture_loop_skips_non_sequence_sample() -> None:
-    bridge = LSLBCIBridge(target_channel=0)
-    bridge._buffer_len = 100
-
-    _run_capture_loop(bridge, [(object(), 100.0), ([0.7], 100.1)])
-
-    assert bridge._data_buffer == [0.7]
+    assert set(threading.enumerate()) == threads
+    _assert_phase(bridge, 1.0)
 
 
-def test_capture_loop_skips_unindexable_sequence_sample() -> None:
-    bridge = LSLBCIBridge(target_channel=0)
-    bridge._buffer_len = 100
+def test_stop_forgets_the_phase_and_can_be_repeated(
+    capture: Callable[..., tuple[LSLBCIBridge, pylsl.StreamOutlet]],
+) -> None:
+    bridge, outlet = capture("stopped")
+    outlet.push_chunk(_rhythm(1.0))
+    _assert_phase(bridge, 1.0)
 
-    _run_capture_loop(bridge, [(_UnindexableSequence(), 100.0), ([0.8], 100.1)])
+    bridge.stop()
+    bridge.stop()
 
-    assert bridge._data_buffer == [0.8]
+    assert not bridge.is_running
+    assert "window is not full" in _refusal(bridge)
+
+
+def test_start_uses_the_connection_that_exists() -> None:
+    outlet = _outlet("prepared")
+    bridge = LSLBCIBridge("prepared", 1, max_sample_age_s=60.0)
+    assert bridge.connect(timeout=30.0)
+    assert not bridge.is_running
+
+    bridge.start()
+    assert outlet.wait_for_consumers(30.0)
+    outlet.push_chunk(_rhythm(2.0))
+    _assert_phase(bridge, 2.0)
+    bridge.stop()
+
+
+def test_a_missing_stream_is_not_named_in_the_error() -> None:
+    bridge = LSLBCIBridge("ward-7-bed-2")
+    assert not bridge.connect(timeout=0.2)
+
+    with pytest.raises(RuntimeError, match="Could not connect") as refusal:
+        bridge.start()
+
+    assert "ward-7" not in str(refusal.value)
+    assert not bridge.is_running
+    assert "window is not full" in _refusal(bridge)
+
+
+@pytest.mark.parametrize("timeout", [0.0, -1.0, math.nan, math.inf, True, "1"])
+def test_a_timeout_that_makes_no_sense_is_refused(timeout: float) -> None:
+    with pytest.raises(ValueError, match="connect_timeout must be a finite positive"):
+        LSLBCIBridge().connect(timeout)
+
+
+def test_a_stream_without_a_regular_rate_is_refused() -> None:
+    outlet = _outlet("markers", rate=pylsl.IRREGULAR_RATE)
+
+    assert not LSLBCIBridge("markers").connect(timeout=30.0)
+    del outlet
+
+
+@pytest.mark.parametrize(
+    ("kind", "channel", "band", "message"),
+    [
+        ("string", 0, (8.0, 12.0), "carries text"),
+        ("double64", 2, (8.0, 12.0), "not a channel of the stream"),
+        ("double64", 0, (100.0, 125.0), "half of the stream's sample rate"),
+    ],
+)
+def test_a_stream_that_does_not_fit_is_refused(
+    kind: str, channel: int, band: tuple[float, float], message: str
+) -> None:
+    outlet = _outlet(f"misfit {message[:9]}", kind=kind)
+    bridge = LSLBCIBridge(f"misfit {message[:9]}", channel, band_hz=band)
+
+    with pytest.raises(ValueError, match=message):
+        bridge.start()
+    assert not bridge.is_running
+    del outlet
+
+
+def test_a_stream_that_vanishes_before_it_is_read_is_no_connection() -> None:
+    """A peer announces a stream whose data port nobody answers any more."""
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer,
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM) as closed,
+    ):
+        closed.bind(("127.0.0.1", 0))
+        for port in range(16572, 16604):
+            try:
+                peer.bind(("127.0.0.1", port))
+                break
+            except OSError:
+                continue
+        peer.settimeout(30.0)
+        description = pylsl.StreamInfo("ghost", "EEG", 1, _RATE, "double64", "")
+        with ThreadPoolExecutor(1) as pool:
+            announced = pool.submit(
+                _announce, peer, description.as_xml(), closed.getsockname()[1]
+            )
+            connected = LSLBCIBridge("ghost").connect(timeout=5.0)
+
+        assert announced.result()
+        assert not connected
+
+
+def _announce(peer: socket.socket, description: str, port: int) -> bool:
+    """Answer the first query for the stream as an outlet of LSL does."""
+    while True:
+        try:
+            query, (host, _) = peer.recvfrom(65536)
+        except ConnectionResetError:
+            # Windows reports a datagram that nobody received on the next read.
+            continue
+        header, wanted, answer_to = query.decode().split("\r\n")[:3]
+        if header == "LSL:shortinfo" and "ghost" in wanted:
+            break
+    return_port, query_id = answer_to.split()
+    for field in ("v4data_port", "v4service_port"):
+        description = description.replace(f"<{field}>0<", f"<{field}>{port}<")
+    description = description.replace("<uid />", "<uid>ghost</uid>")
+    description = description.replace(
+        "<session_id />", f"<session_id>{_SESSION}</session_id>"
+    )
+    answer = f"{query_id}\r\n{description}".encode()
+    return peer.sendto(answer, (host, int(return_port))) == len(answer)
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_the_bridge_can_be_imported_without_the_native_library(
+    installed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The wheel of pylsl for any platform, ARM Linux for one, has no liblsl."""
+    monkeypatch.delenv("PYLSL_LIB", raising=False)
+    for name in [key for key in sys.modules if key.split(".")[0] == "pylsl"]:
+        monkeypatch.delitem(sys.modules, name)
+    if installed:
+        source = Path(pylsl.__file__).parent
+        libraries = shutil.ignore_patterns("*.so*", "*.dylib", "*.dll", "__pycache__")
+        shutil.copytree(source, tmp_path / "pylsl", ignore=libraries)
+        monkeypatch.syspath_prepend(tmp_path)
+    else:
+        monkeypatch.setitem(sys.modules, "pylsl", None)
+    spec = importlib.util.spec_from_file_location(
+        "bridge_without_library", lsl_bci_bridge.__file__
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    assert module.HAS_LSL is False
+    assert module.LSLBCIBridge().connect(timeout=0.1) is False

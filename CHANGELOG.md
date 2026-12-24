@@ -98,6 +98,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `otel` extra asks for OpenTelemetry 1.23 or later (before: 1.20). `OTelExporter` fails with 1.20 and 1.22, which
   have no gauge for direct values.
 
+### Fixed — 2026-12-23 — the LSL bridge reports a phase only when there is one
+
+- After the end of a stream `LSLBCIBridge` went on returning the last phase, also after `stop()`, and used one processor
+  core without a pause. Before the first samples it returned 0.0. Incompatible: `get_instantaneous_phase` raises
+  `RuntimeError` when there is no current phase, and `is_running` turns false when the stream ends.
+- The phase came from the unfiltered window at the point where the Hilbert transform is least accurate. For a rhythm of
+  10.3 Hz the error was 0.97 rad, with an offset as in raw EEG 1.74 rad; a random phase has 1.81 rad. The bridge now
+  uses `band_hz` (8 to 12 Hz by default) and the new `endpoint_phase`; the reference has the measured errors.
+- `import scpn_phase_orchestrator.adapters` failed if `pylsl` was installed without its native library, as on ARM Linux.
+- Added the extra `lsl`. A stream that carries text, lacks the channel or is too slow for the band is refused.
+
 ### Fixed — 2026-12-23 — the neuromorphic schedule is simulated before it says so
 
 - `build_neuromorphic_schedule_manifest` compared its rate estimate with itself, so `simulator_parity_passed` was always
