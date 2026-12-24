@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SCPN Phase Orchestrator — Continuous adjoint UDE-Kuramoto solver (diffrax)
+# SCPN Phase Orchestrator — Differentiable adaptive UDE-Kuramoto solver (diffrax)
 
-"""Continuous-time adjoint integration of the UDE-Kuramoto vector field.
+"""Differentiable adaptive integration of the UDE-Kuramoto vector field.
 
 The explicit ``jax.lax.scan`` Euler map in :mod:`scpn_phase_orchestrator.nn.ude`
 stores every intermediate state, so reverse-mode gradients cost ``O(n_steps)``
@@ -15,12 +15,13 @@ memory. This module integrates the *same* vector field
     dθ_i/dt = ω_i + Σ_j K_ij · [sin(θ_j − θ_i) + NN_φ(θ_j − θ_i)]
 
 with an adaptive higher-order solver (``diffrax.Tsit5`` by default) under a
-configurable adjoint. ``diffrax.RecursiveCheckpointAdjoint`` gives logarithmic
-checkpointing; ``diffrax.BacksolveAdjoint`` reconstructs the forward trajectory
-backwards for ``O(1)`` memory. Both differentiate through the coupling matrix
-``K`` and the learned residual, so this is the production gradient path the
-finite-difference estimator in :mod:`scpn_phase_orchestrator.upde.adjoint`
-approximates.
+configurable adjoint. ``diffrax.RecursiveCheckpointAdjoint`` differentiates the
+numerical solution and keeps a number of checkpoints set by ``max_steps``;
+``diffrax.BacksolveAdjoint`` solves the continuous adjoint equation, reconstructing
+the forward trajectory backwards for ``O(1)`` memory and an approximate gradient.
+Both differentiate through the coupling matrix ``K`` and the learned residual, so
+this is the production gradient path the finite-difference estimator in
+:mod:`scpn_phase_orchestrator.upde.adjoint` approximates.
 
 The integration runs on the *unwrapped* phase: the coupling depends only on
 phase differences and ``sin`` is ``2π``-periodic, so the vector field is
@@ -91,7 +92,7 @@ def solve_ude_adjoint(
     wrap: bool = True,
     throw: bool = True,
 ) -> jax.Array:
-    """Integrate UDE-Kuramoto with an adaptive solver and continuous adjoint.
+    """Integrate UDE-Kuramoto with an adaptive solver and a chosen adjoint.
 
     Parameters
     ----------

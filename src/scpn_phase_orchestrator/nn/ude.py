@@ -218,9 +218,9 @@ class UDEKuramotoLayer(eqx.Module):
             explicit ``jax.lax.scan`` map whose fixed grid keeps trajectory
             hashes stable; ``"diffrax"`` routes through
             :func:`scpn_phase_orchestrator.nn.neural_ode.solve_ude_adjoint`,
-            an adaptive solver under a checkpointed continuous adjoint that
-            samples the same ``n_steps`` grid, giving ``O(1)``-memory training
-            gradients. Requires the ``diffrax`` dependency.
+            an adaptive solver that samples the same ``n_steps`` grid and is
+            differentiated with a limited number of checkpoints. Requires the
+            ``diffrax`` dependency.
 
         Returns
         -------
@@ -252,7 +252,7 @@ class UDEKuramotoLayer(eqx.Module):
     def _forward_trajectory_diffrax(
         self, phases: jax.Array
     ) -> tuple[jax.Array, jax.Array]:
-        """Adaptive continuous-adjoint trajectory sampled on the Euler grid."""
+        """Adaptive checkpointed trajectory sampled on the Euler grid."""
         from .neural_ode import solve_ude_adjoint
 
         grid = self.dt * jnp.arange(1, self.n_steps + 1)

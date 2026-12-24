@@ -363,13 +363,15 @@ UDEKuramotoLayer(n, n_steps=50, dt=0.01, K_scale=0.1, hidden=16, key=key)
 
 ---
 
-## Neural-ODE continuous adjoint (diffrax)
+## Neural-ODE adjoints (diffrax)
 
 The explicit Euler map stores every step, so reverse-mode gradients cost
 `O(n_steps)` memory. `solve_ude_adjoint` integrates the same UDE-Kuramoto
 vector field with an adaptive solver (`diffrax.Tsit5` by default) under a
-configurable adjoint — `RecursiveCheckpointAdjoint` (logarithmic checkpointing)
-or `BacksolveAdjoint` (`O(1)` memory). Integration runs on the unwrapped phase
+configurable adjoint — `RecursiveCheckpointAdjoint` (the default; differentiates
+the numerical solution and keeps a number of checkpoints set by `max_steps`) or
+`BacksolveAdjoint` (the continuous adjoint: `O(1)` memory, approximate gradient).
+Integration runs on the unwrapped phase
 (the coupling is `2π`-periodic, so the field is wrap-invariant while an adaptive
 solver must not see the `% 2π` discontinuities); wrapping is applied once, to the
 returned states. The solver never mutates the global `jax_enable_x64` flag, so

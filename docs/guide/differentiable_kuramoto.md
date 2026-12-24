@@ -332,13 +332,15 @@ grads = loss(layer)  # grads.K, grads.omegas, grads.residual all updated
 Rackauckas et al. 2020; Frontiers Comp. Neuro. 2025.
 First Python UDE implementation for oscillator networks.
 
-### Continuous adjoint (diffrax)
+### Adaptive solver with checkpointing (diffrax)
 
 The explicit-Euler roll-out stores every step, so reverse-mode gradients
 cost `O(n_steps)` memory. `solve_ude_adjoint` integrates the same field
-with an adaptive solver under a checkpointed continuous adjoint, giving
-`O(1)`-memory gradients. It requires the `diffrax` dependency, shipped in
-the `nn`, `jax`, and `full` extras.
+with an adaptive solver and differentiates the numerical solution, keeping a
+number of checkpoints set by `max_steps` and recomputing the states between
+them. Pass `adjoint=diffrax.BacksolveAdjoint()` for the continuous adjoint with
+`O(1)` memory and an approximate gradient. It requires the `diffrax` dependency,
+shipped in the `nn`, `jax`, and `full` extras.
 
 ```python
 from scpn_phase_orchestrator.nn import solve_ude_adjoint
@@ -346,7 +348,7 @@ from scpn_phase_orchestrator.nn import solve_ude_adjoint
 # Adaptive Tsit5 forward under RecursiveCheckpointAdjoint (defaults)
 final = solve_ude_adjoint(phases, layer.omegas, layer.K, layer.residual, t1=0.5)
 
-# Train through the continuous adjoint: the layer forwards the backend
+# Train through the adaptive solver: the layer forwards the backend
 from scpn_phase_orchestrator.nn import trajectory_loss
 
 def loss(model):

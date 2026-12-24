@@ -28,7 +28,7 @@ Layer API (jax + equinox):
 
 Neural-ODE API (jax + equinox + diffrax):
     solve_ude_adjoint — adaptive-solver UDE-Kuramoto integration under a
-    configurable continuous adjoint (O(1)-memory reverse-mode gradients)
+    configurable adjoint (checkpointed reverse mode by default)
 
 All imports are lazy: ``import scpn_phase_orchestrator.nn`` succeeds without
 JAX installed.  Symbols are resolved on first attribute access.

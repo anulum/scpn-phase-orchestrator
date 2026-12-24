@@ -7,17 +7,17 @@
 # SCPN Phase Orchestrator — Adjoint sensitivity for SSGF gradient
 #
 # The accelerated path integrates the Kuramoto-Sakaguchi field with a diffrax
-# adaptive solver and differentiates through it with a continuous adjoint, for
-# gradients at O(1) memory cost. The numpy finite-difference path is the
-# reference estimator and the fallback for environments without JAX.
+# adaptive solver and differentiates through its steps with checkpointing, which
+# keeps the memory use low. The numpy finite-difference path is the reference
+# estimator and the fallback for environments without JAX.
 
 """Adjoint and finite-difference sensitivities for UPDE coupling gradients.
 
 The module defines the synchronization cost ``1 - R`` and two gradient paths:
 a deterministic NumPy finite-difference estimator over coupling entries and a
-diffrax continuous-adjoint implementation when the optional JAX/diffrax stack is
-installed. The finite-difference path mutates only local coupling copies for
-each perturbation; the continuous-adjoint path integrates the same
+reverse-mode implementation when the optional JAX/diffrax stack is installed. The
+finite-difference path mutates only local coupling copies for each perturbation;
+the reverse-mode path integrates the same
 Kuramoto-Sakaguchi field and differentiates through the solver, agreeing with
 the finite-difference reference in direction and — in the fine-``dt`` limit — in
 magnitude. It fails explicitly with ``ImportError`` when the dependency is
@@ -199,7 +199,7 @@ def gradient_knm_jax(
     n_steps: int = 100,
     dt: float = 0.01,
 ) -> FloatArray:
-    """Gradient of ``cost_R`` w.r.t. ``knm`` via a diffrax continuous adjoint.
+    """Gradient of ``cost_R`` w.r.t. ``knm`` by reverse mode through a solver.
 
     Integrates the Kuramoto-Sakaguchi field
 
@@ -207,9 +207,11 @@ def gradient_knm_jax(
 
     over ``[0, n_steps·dt]`` with an adaptive solver (``diffrax.Tsit5``) and a
     ``RecursiveCheckpointAdjoint``, then differentiates ``cost_R`` of the final
-    phases with respect to ``knm`` using reverse-mode autodiff. This is the
-    ``O(1)``-memory continuous-adjoint path the finite-difference estimator in
-    :func:`gradient_knm_fd` approximates; the two agree in direction and, in the
+    phases with respect to ``knm`` using reverse-mode autodiff. The gradient is that
+    of the numerical solution (discretise-then-optimise); the solver keeps a
+    limited number of checkpoints and recomputes the states between them. The
+    finite-difference estimator in :func:`gradient_knm_fd` approximates the same
+    quantity; the two agree in direction and, in the
     fine-``dt`` limit, in magnitude (the finite-difference reference
     differentiates the discrete explicit-Euler map, so a fixed ``dt`` leaves an
     ``O(dt)`` discretisation gap).
@@ -241,7 +243,7 @@ def gradient_knm_jax(
     Returns
     -------
     FloatArray
-        The continuous-adjoint gradient of the cost with respect to ``knm``.
+        The reverse-mode gradient of the cost with respect to ``knm``.
 
     Raises
     ------
@@ -271,7 +273,7 @@ def gradient_knm_jax(
         return om + jnp.sum(coupling * jnp.sin(diff), axis=1)
 
     def _cost(knm_j: Any) -> Any:
-        """Continuous-adjoint roll-out to the sync cost ``1 − R``."""
+        """Differentiable roll-out to the sync cost ``1 − R``."""
         solution = diffrax.diffeqsolve(
             diffrax.ODETerm(_field),
             diffrax.Tsit5(),

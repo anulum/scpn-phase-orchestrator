@@ -83,7 +83,7 @@ def trajectory_loss(
         Integration backend forwarded to the layer. ``"euler"`` (default)
         calls ``forward_with_trajectory(phases)`` unchanged, so any
         trajectory-capable layer works and existing hashes are preserved.
-        ``"diffrax"`` requests the checkpointed continuous-adjoint path and
+        ``"diffrax"`` requests the checkpointed adaptive-solver path and
         therefore requires a backend-aware layer such as
         :class:`~scpn_phase_orchestrator.nn.ude.UDEKuramotoLayer`.
 

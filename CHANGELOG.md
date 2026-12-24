@@ -433,6 +433,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   change. For a network with a repelling edge it reported 9e-10 for a model whose residual is 0.30. Such a target is
   now solved again with couplings bounded below by zero, and the residual belongs to the returned means.
 
+### Documentation — 2026-12-23 — which gradient the adaptive solvers give
+
+- The pages and docstrings of `solve_ude_adjoint`, the `diffrax` backend of the UDE layer and `gradient_knm_jax` called
+  the default a continuous adjoint with `O(1)` memory. The default differentiates the numerical solution and keeps a
+  number of checkpoints set by `max_steps`; only `BacksolveAdjoint` solves the continuous adjoint equation.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
