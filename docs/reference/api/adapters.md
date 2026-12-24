@@ -296,7 +296,10 @@ the tag's declared waveform extractor (`hilbert`/`physical`, `wavelet`, or
 `zero_crossing`), with no network dependency. Live reads use the optional
 `asyncua` dependency (`opcua` extra): `collect_live` connects, reads
 `samples_per_tag` values per tag, and disconnects; `read_live` reads from an
-already-connected client. The bridge never writes to the server.
+already-connected client. Each tag is read at its `sample_rate_hz`, so 128 samples
+at 10 Hz take 12.7 s, and a reading late by more than one period ends in
+`TimeoutError`. With `interval_s` you choose the spacing yourself, and late
+readings are not refused. The bridge never writes to the server.
 
 Without a security policy the connection is neither signed nor encrypted. A
 secured connection names the policy, the mode and three files, and the bridge

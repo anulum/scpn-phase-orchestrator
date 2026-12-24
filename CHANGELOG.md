@@ -485,6 +485,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Upgrade note: a configuration with a security policy needs all three files, and `connect()` refuses it. Policy and
   mode must be set together. Without a policy nothing changes, except two new fields in the audit record.
 
+### Fixed — 2026-12-23 — live OPC UA readings at the declared sample rate
+
+- `read_live` and `collect_live` read all samples at once, while `extract_phases` computed with `sample_rate_hz`.
+  With 50 samples at 10 Hz the reading took 0.02 s, and a signal of 0.7 Hz came out as 0.0 Hz. Each tag is now read
+  at its own rate, and a reading late by more than one sample period ends in `TimeoutError`.
+- Upgrade note: a reading now takes `(samples_per_tag - 1) / sample_rate_hz` seconds. `interval_s=0.0`, the former
+  default, still reads without a pause, and with any `interval_s` late readings are not refused.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

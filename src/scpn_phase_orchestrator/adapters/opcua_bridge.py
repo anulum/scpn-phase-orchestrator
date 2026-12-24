@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from numbers import Real
@@ -398,7 +399,9 @@ class OpcUaPhaseBridge:
         ----------
         reader : Callable[[str], float]
             Returns the current value for a node identifier; called
-            ``samples_per_tag`` times per tag in declaration order.
+            ``samples_per_tag`` times per tag in declaration order, without a
+            pause. The reader keeps the sample rate, for example by waiting for
+            the next sample or by reading a record.
         samples_per_tag : int
             Number of samples to collect per tag.
 
@@ -509,7 +512,7 @@ class OpcUaPhaseBridge:
         client: Any,
         *,
         samples_per_tag: int,
-        interval_s: float = 0.0,
+        interval_s: float | None = None,
     ) -> dict[str, list[float]]:
         """Read node values from a connected ``asyncua`` client.
 
@@ -522,7 +525,11 @@ class OpcUaPhaseBridge:
         samples_per_tag : int
             Number of samples to read per tag.
         interval_s : float, optional
-            Delay in seconds between sampling rounds (default ``0``).
+            Seconds between two samples of every tag. By default each tag is
+            read at its own ``sample_rate_hz``, the rate from which
+            :meth:`extract_phases` computes. With another interval the phases
+            and frequencies belong to that rate, not to the signal, and late
+            readings are not refused.
 
         Returns
         -------
@@ -534,29 +541,48 @@ class OpcUaPhaseBridge:
         ValueError
             If ``samples_per_tag`` is not positive, ``interval_s`` is negative, or
             a read value is not a finite real number.
+        TimeoutError
+            If a reading is late by more than one sample period, so that the
+            series would not have the declared rate.
         """
         count = _positive_int(samples_per_tag, field_name="samples_per_tag")
-        interval = _finite_real(interval_s, field_name="interval_s")
-        if interval < 0.0:
-            raise ValueError("interval_s must be >= 0")
+        periods = [1.0 / tag.sample_rate_hz for tag in self.config.tags]
+        if interval_s is not None:
+            interval = _finite_real(interval_s, field_name="interval_s")
+            if interval < 0.0:
+                raise ValueError("interval_s must be >= 0")
+            periods = [interval] * len(periods)
         references = self._node_references(client)
         nodes = {name: client.get_node(node) for name, node in references.items()}
         samples: dict[str, list[float]] = {tag.name: [] for tag in self.config.tags}
-        for index in range(count):
-            if index > 0 and interval > 0.0:
-                await asyncio.sleep(interval)
-            for tag in self.config.tags:
-                value = await nodes[tag.name].read_value()
-                samples[tag.name].append(
-                    _finite_real(value, field_name=f"{tag.name} reading")
+        # The clock of the event loop has steps of 16 ms on Windows.
+        start = time.perf_counter()
+        readings = sorted(
+            (index * period, position)
+            for position, period in enumerate(periods)
+            for index in range(count)
+        )
+        for due, position in readings:
+            tag = self.config.tags[position]
+            wait = start + due - time.perf_counter()
+            if wait > 0.0:
+                await asyncio.sleep(wait)
+            late = time.perf_counter() - start - due
+            if interval_s is None and late > periods[position]:
+                raise TimeoutError(
+                    f"tag {tag.name!r} cannot be read at {tag.sample_rate_hz:g} Hz"
                 )
+            value = await nodes[tag.name].read_value()
+            samples[tag.name].append(
+                _finite_real(value, field_name=f"{tag.name} reading")
+            )
         return samples
 
     async def collect_live(
         self,
         *,
         samples_per_tag: int,
-        interval_s: float = 0.0,
+        interval_s: float | None = None,
     ) -> dict[str, list[float]]:
         """Connect, read ``samples_per_tag`` samples per tag, and disconnect.
 
@@ -565,7 +591,11 @@ class OpcUaPhaseBridge:
         samples_per_tag : int
             Number of samples to read per tag.
         interval_s : float, optional
-            Delay in seconds between sampling rounds (default ``0``).
+            Seconds between two samples of every tag. By default each tag is
+            read at its own ``sample_rate_hz``, the rate from which
+            :meth:`extract_phases` computes. With another interval the phases
+            and frequencies belong to that rate, not to the signal, and late
+            readings are not refused.
 
         Returns
         -------

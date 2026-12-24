@@ -19,10 +19,11 @@ import importlib.util
 import json
 import socket
 import sys
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TypeVar
+from typing import NamedTuple, TypeVar
 
 import numpy as np
 import pytest
@@ -351,7 +352,15 @@ def test_bridge_audit_record() -> None:
 # Live read (real client, two asyncua servers on loopback)
 # ---------------------------------------------------------------------
 
-Endpoint = tuple[str, str]
+
+class Endpoint(NamedTuple):
+    """The address of a server and the names of its variables."""
+
+    url: str
+    node: str
+    clocks: tuple[str, ...] = ()
+
+
 Identities = dict[str, tuple[str, str]]
 
 
@@ -399,8 +408,20 @@ def _serve(identity: tuple[str, str] | None = None) -> Iterator[Endpoint]:
         )
     namespace = server.register_namespace("spo-opcua-test")
     variable = server.nodes.objects.add_variable(namespace, "Temp", 3.5)
+
+    def now(_node: ua.NodeId, _attribute: ua.AttributeIds) -> ua.DataValue:
+        """Return the moment of the reading."""
+        return ua.DataValue(ua.Variant(time.perf_counter(), ua.VariantType.Double))
+
+    clocks = [
+        server.nodes.objects.add_variable(namespace, name, 0.0)
+        for name in ("Clock", "Twin")
+    ]
+    for node in clocks:
+        server.set_attribute_value_callback(node.nodeid, now)
+    names = tuple(node.nodeid.to_string() for node in clocks)
     with server:
-        yield url, variable.nodeid.to_string()
+        yield Endpoint(url, variable.nodeid.to_string(), names)
 
 
 @pytest.fixture(scope="module")
@@ -417,11 +438,12 @@ def secured_server(identities: Identities) -> Iterator[Endpoint]:
         yield endpoint
 
 
-def _live_bridge(endpoint: Endpoint) -> OpcUaPhaseBridge:
+def _live_bridge(
+    endpoint: Endpoint, *, sample_rate_hz: float = 1.0
+) -> OpcUaPhaseBridge:
     """Return a bridge without security for the one variable."""
-    return OpcUaPhaseBridge.from_tags(
-        endpoint[0], [OpcUaTag(node_id=endpoint[1], name="temp")]
-    )
+    tag = OpcUaTag(node_id=endpoint[1], name="temp", sample_rate_hz=sample_rate_hz)
+    return OpcUaPhaseBridge.from_tags(endpoint[0], [tag])
 
 
 def _secured_bridge(
@@ -447,7 +469,7 @@ def _secured_bridge(
 
 async def test_read_live_uses_a_connected_client(open_server: Endpoint) -> None:
     """The caller may keep one connection for several readings."""
-    bridge = _live_bridge(open_server)
+    bridge = _live_bridge(open_server, sample_rate_hz=4.0)
     client = bridge.connect()
     async with client:
         for count in (1, 2):
@@ -461,6 +483,30 @@ async def test_collect_live_connects_and_reads(open_server: Endpoint) -> None:
     samples = await bridge.collect_live(samples_per_tag=3, interval_s=0.001)
     assert samples == {"temp": [3.5, 3.5, 3.5]}
     assert np.isfinite(bridge.extract_phases(samples)["temp"].theta)
+
+
+async def test_every_tag_is_read_at_its_own_rate(open_server: Endpoint) -> None:
+    """The variables are clocks, so the samples are the times of the readings."""
+    periods = {"slow": 0.5, "fast": 0.25}
+    tags = [
+        OpcUaTag(node_id=node, name=name, sample_rate_hz=1.0 / period)
+        for node, (name, period) in zip(
+            open_server.clocks, periods.items(), strict=True
+        )
+    ]
+    bridge = OpcUaPhaseBridge.from_tags(open_server.url, tags)
+    samples = await bridge.collect_live(samples_per_tag=4)
+    for name, period in periods.items():
+        elapsed = np.array(samples[name]) - samples[name][0]
+        np.testing.assert_allclose(elapsed, period * np.arange(4), atol=1.1 * period)
+        assert elapsed[-1] > 2.0 * period
+
+
+async def test_a_rate_the_server_cannot_keep_is_refused(open_server: Endpoint) -> None:
+    """A slower series would shift every frequency without a sign."""
+    bridge = _live_bridge(open_server, sample_rate_hz=1e6)
+    with pytest.raises(TimeoutError, match=r"'temp' cannot be read at 1e\+06 Hz"):
+        await bridge.collect_live(samples_per_tag=50)
 
 
 async def test_read_live_rejects_bad_count(open_server: Endpoint) -> None:
@@ -554,7 +600,7 @@ async def test_an_open_server_gets_no_secured_client(
 
 def test_connect_does_not_open_a_configured_security(identities: Identities) -> None:
     """The synchronous method cannot read the certificates and says so."""
-    bridge = _secured_bridge((ENDPOINT, "ns=2;i=4"), identities)
+    bridge = _secured_bridge(Endpoint(ENDPOINT, "ns=2;i=4"), identities)
     with pytest.raises(RuntimeError, match="prepare_client"):
         bridge.connect()
 
@@ -563,7 +609,9 @@ async def test_the_client_certificate_must_name_the_application(
     identities: Identities,
 ) -> None:
     """Servers compare the application URI, so a certificate without one fails."""
-    bridge = _secured_bridge((ENDPOINT, "ns=2;i=4"), identities, client="nameless")
+    bridge = _secured_bridge(
+        Endpoint(ENDPOINT, "ns=2;i=4"), identities, client="nameless"
+    )
     with pytest.raises(ValueError, match="names no application URI"):
         await bridge.prepare_client()
 
