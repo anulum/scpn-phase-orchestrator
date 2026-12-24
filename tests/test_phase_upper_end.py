@@ -64,15 +64,10 @@ ENGINES: dict[str, Callable[[], FloatArray]] = {
 }
 
 _NETWORK = (PHASES, DRIFT, NONE.ravel(), NONE.ravel(), N, 0.0, 0.0)
-_NODES, _STRENGTHS = np.zeros(0, dtype=np.int64), np.zeros(0)
-# Module and function stem, arguments and position of the phases in the result.
+# Module and function stem and the arguments. The job that runs these cases does not
+# build the hypergraph kernels; `test_hypergraph_backends.py` holds theirs.
 KERNELS: dict[str, tuple[str, tuple[object, ...]]] = {
     "geometric": ("torus_run", (*_NETWORK, DT, 1)),
-    "hypergraph": (
-        "hypergraph_run",
-        (PHASES, DRIFT, N, _NODES, _NODES, _STRENGTHS)
-        + (NONE.ravel(), NONE.ravel(), 0.0, 0.0, DT, 1),
-    ),
     "inertial": (
         "inertial_step",
         (PHASES, DRIFT, ZERO, NONE.ravel(), ONE, ONE, N, DT),

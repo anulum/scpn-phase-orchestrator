@@ -48,6 +48,7 @@ from scpn_phase_orchestrator.upde import (
 )
 from scpn_phase_orchestrator.upde import hypergraph as h_mod
 from scpn_phase_orchestrator.upde.hypergraph import HypergraphEngine
+from tests._runtime_owners import owner_params
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -204,6 +205,38 @@ class TestAlphaNonZero:
         ref = self._run("python", 7)
         got = self._run("julia", 7)
         assert np.max(np.abs(got - ref)) < TOL
+
+
+@pytest.mark.parametrize("owner", owner_params(("go", "julia", "mojo")))
+def test_kernel_returns_zero_for_a_phase_just_below_zero(owner: str) -> None:
+    """The remainder of -1e-17 is the period itself; the phase is positive zero."""
+    kernels: dict[str, BackendFn] = {
+        "go": hypergraph_run_go,
+        "julia": hypergraph_run_julia,
+        "mojo": hypergraph_run_mojo,
+    }
+    phases, drift, zeros = np.array([0.0, 1.0]), np.full(2, -1e-15), np.zeros(4)
+    no_edge, no_strength = np.zeros(0, dtype=np.int64), np.zeros(0)
+
+    moved = kernels[owner](
+        phases,
+        drift,
+        2,
+        no_edge,
+        no_edge,
+        no_strength,
+        zeros,
+        zeros,
+        0.0,
+        0.0,
+        0.01,
+        1,
+    )
+
+    assert np.remainder(0.01 * drift[0], TWO_PI) == TWO_PI
+    assert moved[0] == 0.0
+    assert not np.signbit(moved[0])
+    assert moved[1] == pytest.approx(1.0, abs=1e-12)
 
 
 class TestNoPairwise:
