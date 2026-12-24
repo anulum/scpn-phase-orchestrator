@@ -50,7 +50,7 @@ _REQUIREMENTS_DEV_EXTRAS = {
 # history (``debian.sh ... @1797552000``). They move together.
 _BASE = (
     "python:3.13-slim@sha256:"
-    "608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534"
+    "8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f"
 )
 _BASE_SNAPSHOT = "20261218T000000Z"
 _IMAGES = (("Dockerfile", 3), ("docker/Dockerfile.queuewaves", 2))

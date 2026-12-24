@@ -149,9 +149,9 @@ async-lru==2.5.0 \
     --hash=sha256:2d14abccef499234ac89b36c2ef6e330c55ea0b923137c3d8181dd354116a9dc \
     --hash=sha256:5b56919feb734a54b9d7bd1b574628030e0ff3115b168d77b5a53580e486f45a
     # via jupyterlab
-asyncua==3.0.0 \
-    --hash=sha256:3d4d85cf68d2a412c1bf434d7d5ae9e280a29fab44eb295591b509a2517d1cf0 \
-    --hash=sha256:ee755743ae153e12b79a9c890216127e8f9437537690db2aa0705040f765f516
+asyncua==3.0.1 \
+    --hash=sha256:b6a099f391ba8ede6a2d99a0808b66b1b8df5bff1ccd2fbd017b0203ee5240a0 \
+    --hash=sha256:c5f0da147a2f428e6278828e12025cb7b2ebd45e77fa1f0019535b9047d29424
     # via scpn-phase-orchestrator (pyproject.toml)
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
@@ -3301,9 +3301,9 @@ python-dateutil==4.0.0 \
     #   jupyter-client
     #   matplotlib
     #   pandas
-python-discovery==1.9.15 \
-    --hash=sha256:00d778df9a6305af0e7dbbe86a5c383f9e6e7480e847b4d7fa0b7675f4c4a63f \
-    --hash=sha256:8d15f34d9132be6d6c9aa3293f46a793341172c5f12aeefd591daa3adcc61d12
+python-discovery==1.9.16 \
+    --hash=sha256:9223903b3c5170eeeef83a545acdcb3ded286c1e6907a114b1d6d7d60b48156a \
+    --hash=sha256:e47994a5ee081f7e59bd697f239a786720db74728989c6c5c42ffa17d145712f
     # via virtualenv
 python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \

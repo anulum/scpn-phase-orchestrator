@@ -1,12 +1,12 @@
 # QueueWaves cascade failure detector
 # Multi-stage build for minimal image size
 
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS builder
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS builder
 WORKDIR /build
 COPY requirements/queuewaves-lock.txt requirements/queuewaves-lock.txt
 RUN pip install --no-cache-dir --prefix=/install --require-hashes --no-deps -r requirements/queuewaves-lock.txt
 
-FROM python:3.13-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 WORKDIR /app
 COPY --from=builder /install /usr/local
 # The runtime needs no installer, and pip has advisories of its own.

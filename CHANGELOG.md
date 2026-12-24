@@ -221,6 +221,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `dev` extra and `requirements-dev.txt` name `defusedxml`, which tests import, and add `types-defusedxml`. The type
   check of the tests now has no open finding, and its baseline is empty.
+- asyncua 3.0.0 → 3.0.1, python-discovery 1.9.15 → 1.9.16 and codecov-action 7.1.1 → 7.2.0.
 - `types-jsonschema`, `types-protobuf` and `types-pyyaml` move to their stubs of 2026-12-23, jsonpointer 3.12 → 3.13,
   tomlrt 2.3.7 → 2.4.0, thiserror 2.0.21 → 2.0.24 and `@vitejs/plugin-react` 6.3.1 → 6.4.0.
 - Cargo resolves the Rust workspace only to releases that support Rust 1.89, its oldest compiler. `wide` therefore stays
@@ -230,7 +231,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The Rust builder of `Dockerfile` installs Rust 1.95.0 → 1.100.1 with rustup 1.29.1 → 1.29.4, the compiler that CI
   uses.
-- The fuzzing image takes a newer digest of its base image.
+- The images take newer digests of the Python 3.13 base image and of the fuzzing base image.
 - Dependabot offers only new digests of the Python 3.13 base image, because the package supports Python 3.11 to 3.13.
 
 ## [1.7.0] - 2026-12-23
