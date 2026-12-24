@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -509,6 +510,48 @@ def test_category_graph_rejects_unknown_self_and_cyclic_dependencies() -> None:
     assert any("unknown categories" in error for error in errors)
     assert any("depends on itself" in error for error in errors)
     assert any("dependency cycle" in error for error in errors)
+
+
+def test_every_kernel_case_is_selected_by_a_hosted_job() -> None:
+    """The wide selections leave ``native_runtime`` out, so a job must name the module.
+
+    Two modules are run by hand: one needs a browser with WebGPU, the other takes
+    timing samples under the ``performance`` mark.
+    """
+    root = inventory.REPOSITORY_ROOT
+    selections = "\n".join(
+        re.sub(
+            r"--(?:ignore-glob|ignore|deselect)[=' ,]+[^\s,']+",
+            "",
+            str(step.get("run", "")),
+        )
+        for path in sorted((root / ".github" / "workflows").glob("*.yml"))
+        for job in yaml.safe_load(path.read_text())["jobs"].values()
+        for step in job.get("steps", [])
+    )
+    unnamed = [
+        name
+        for path in sorted((root / "tests").rglob("test_*.py"))
+        if re.search(r"native_runtime|owner_param", path.read_text(encoding="utf-8"))
+        and (name := path.relative_to(root).as_posix()) not in selections
+    ]
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", *unnamed, "-m", "native_runtime"]
+        + ["--collect-only", "-q", "-o", "addopts="],
+        cwd=root,
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    unselected = {
+        line.partition("::")[0]
+        for line in result.stdout.splitlines()
+        if line.startswith("tests/") and "::" in line
+    }
+    assert unselected == {
+        "tests/test_upde_phase_wrapping_benchmark.py",
+        "tests/test_upde_webgpu_phase_wrapping.py",
+    }
 
 
 def test_native_measurement_contracts_run_in_prepared_jobs() -> None:

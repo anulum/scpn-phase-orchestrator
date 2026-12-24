@@ -439,6 +439,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the default a continuous adjoint with `O(1)` memory. The default differentiates the numerical solution and keeps a
   number of checkpoints set by `max_steps`; only `BacksolveAdjoint` solves the continuous adjoint equation.
 
+### CI — 2026-12-23 — 22 kernel cases that no job selected
+
+- The chimera comparison, the live Julia probe and the compiled coupling reduction carry the `native_runtime` mark, but
+  no hosted job named their modules, so these 22 cases never ran. The native branch lane runs them now, and a test
+  collects every module that no job names and refuses kernel cases there, except the two modules run by hand.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes
