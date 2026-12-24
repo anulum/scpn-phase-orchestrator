@@ -460,6 +460,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ends at half the largest summed coupling of one oscillator.
 - `R` is the mean over the second half of each run instead of one final state, so the reported values change.
 
+### Changed — 2026-12-23 — the message for a heatmap without a layer
+
+- `coupling_heatmap_json` refuses a matrix without a layer with its own message instead of the error text of NumPy.
+  The error is still a `ValueError`.
+
 ## [1.7.0] - 2026-12-23
 
 ### Upgrade notes

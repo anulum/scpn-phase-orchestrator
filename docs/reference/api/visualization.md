@@ -230,9 +230,7 @@ Output contract:
 - every matrix entry is rounded to four decimal places,
 - `min` and `max` summarize the displayed matrix values.
 
-A zero-size square matrix is accepted by the shared matrix validator but cannot
-produce `min` or `max`; NumPy raises a zero-size reduction error.
-The dedicated tests document that boundary.
+A matrix without a layer has no `min` or `max` and is refused with `ValueError`.
 
 ### Heatmap example
 

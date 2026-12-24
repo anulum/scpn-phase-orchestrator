@@ -197,9 +197,16 @@ def coupling_heatmap_json(
     -------
     str
         Heatmap data JSON from coupling matrix.
+
+    Raises
+    ------
+    ValueError
+        If the matrix or the names are invalid, or the matrix has no layer.
     """
     knm = _validate_coupling_matrix(knm, name="knm")
     n = knm.shape[0]
+    if n == 0:
+        raise ValueError("knm must contain at least one layer")
     if layer_names is None:
         layer_names = [f"L{i}" for i in range(n)]
     else:

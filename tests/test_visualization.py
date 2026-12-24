@@ -289,7 +289,7 @@ class TestCouplingHeatmap:
             _call(coupling_heatmap_json, knm)
 
     def test_zero_size_coupling_matrix_rejects_stats(self) -> None:
-        with pytest.raises(ValueError, match="zero-size array"):
+        with pytest.raises(ValueError, match="knm must contain at least one layer"):
             coupling_heatmap_json(np.empty((0, 0)))
 
 
