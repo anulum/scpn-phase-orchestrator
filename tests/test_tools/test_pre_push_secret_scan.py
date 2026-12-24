@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,9 @@ KEY = "-----BEGIN RSA " + "PRIVATE KEY-----"
 FILLER = "".join(f"line {number} of an ordinary change\n" for number in range(20_000))
 
 
-def _git(repo: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+def _git(
+    repo: Path, *arguments: str, full: str = "0"
+) -> subprocess.CompletedProcess[str]:
     """Run Git in ``repo``, away from the user's configuration."""
     assert GIT is not None, "git is required by these tests"
     environment = {
@@ -41,7 +44,8 @@ def _git(repo: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         "GIT_COMMITTER_NAME": "Hook Test",
         "GIT_COMMITTER_EMAIL": "hook@example.invalid",
         "LC_ALL": "C.UTF-8",
-        "SPO_PREPUSH_FULL": "0",
+        "SPO_PREPUSH_FULL": full,
+        "SPO_VENV": sys.prefix,
     }
     return subprocess.run(
         [GIT, *arguments],
@@ -98,12 +102,34 @@ def test_key_at_the_start_of_a_large_change_is_refused(repo: Path) -> None:
     assert _read(repo.parent / "origin.git", "rev-parse", "main") == published
 
 
+def test_full_preflight_does_not_replace_the_scan(repo: Path) -> None:
+    """The scan runs first, also when the push asks for the full preflight."""
+    published = _read(repo, "rev-parse", "HEAD")
+    _commit(repo, f"{KEY}\n")
+    done = _git(repo, "push", "origin", "main", full="1")
+    assert done.returncode != 0, done.stdout + done.stderr
+    assert "possible secret in the outgoing diff" in done.stderr
+    assert "running full preflight" not in done.stdout + done.stderr
+    assert _read(repo.parent / "origin.git", "rev-parse", "main") == published
+
+
+def test_failing_full_preflight_stops_the_push(repo: Path) -> None:
+    """A clean change reaches the preflight, which this small repository lacks."""
+    published = _read(repo, "rev-parse", "HEAD")
+    _commit(repo, "second\n")
+    done = _git(repo, "push", "origin", "main", full="1")
+    assert done.returncode != 0, done.stdout + done.stderr
+    assert "running full preflight" in done.stdout + done.stderr
+    assert "preflight.py" in done.stderr
+    assert _read(repo.parent / "origin.git", "rev-parse", "main") == published
+
+
 def test_large_change_without_a_key_passes(repo: Path) -> None:
     """The same change without the key goes through every check of the hook."""
     pushed = _commit(repo, FILLER)
     done = _git(repo, "push", "origin", "main")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "cheap checks passed" in done.stdout + done.stderr
+    assert "pre-push: checks passed" in done.stdout + done.stderr
     assert _read(repo.parent / "origin.git", "rev-parse", "main") == pushed
 
 

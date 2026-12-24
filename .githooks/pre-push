@@ -16,18 +16,20 @@ set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
-# Resolve venv Python binary (activate may not override system python3).
-# SPO_VENV overrides auto-detection (NTFS venv per disk-space rules).
-VENV_PYTHON=""
-if [ -n "${SPO_VENV:-}" ] && [ -x "$SPO_VENV/bin/python3" ]; then
-    VENV_PYTHON="$SPO_VENV/bin/python3"
-elif [ -x "$REPO_ROOT/.venv-linux/bin/python3" ]; then
-    VENV_PYTHON="$REPO_ROOT/.venv-linux/bin/python3"
-elif [ -x "$REPO_ROOT/.venv/bin/python3" ]; then
-    VENV_PYTHON="$REPO_ROOT/.venv/bin/python3"
-else
-    VENV_PYTHON="python3"
-fi
+# Take the Python of a virtual environment: activation may leave the system
+# python3 first, and on Windows that name can be a link to the store.
+# SPO_VENV names an environment outside the repository.
+VENV_PYTHON="python3"
+for candidate in \
+    ${SPO_VENV:+"$SPO_VENV/bin/python3" "$SPO_VENV/Scripts/python.exe"} \
+    "$REPO_ROOT/.venv-linux/bin/python3" \
+    "$REPO_ROOT/.venv/bin/python3" \
+    "$REPO_ROOT/.venv/Scripts/python.exe"; do
+    if [ -x "$candidate" ]; then
+        VENV_PYTHON="$candidate"
+        break
+    fi
+done
 
 # Git writes the pushed refs on standard input once; keep them for every check.
 push_lines="$(cat)"
@@ -37,14 +39,6 @@ push_lines="$(cat)"
 #    docs/internal never leave this machine, even in a commit a later commit
 #    reverts.
 bash "$REPO_ROOT/tools/check_push_private_paths.sh" pre-push "$@" <<<"$push_lines"
-
-# Opt-in full local preflight (pre-directive behaviour).
-if [ "${SPO_PREPUSH_FULL:-0}" = "1" ]; then
-    echo "pre-push: running full preflight (SPO_PREPUSH_FULL=1)..."
-    exec "$VENV_PYTHON" "$REPO_ROOT/tools/preflight.py"
-fi
-
-echo "pre-push: cheap safety checks only (heavy preflight runs in CI)"
 
 ZERO="0000000000000000000000000000000000000000"
 
@@ -118,7 +112,16 @@ for range in "${ranges[@]}"; do
     fi
 done
 
-# 3. Fast lint on the working tree (sub-second; no tests, no whole-tree mypy).
+# 3. Opt-in full local preflight. It repeats neither the scan above nor all of
+#    the lint below, so it replaces neither.
+if [ "${SPO_PREPUSH_FULL:-0}" = "1" ]; then
+    echo "pre-push: running full preflight (SPO_PREPUSH_FULL=1)..."
+    "$VENV_PYTHON" "$REPO_ROOT/tools/preflight.py"
+else
+    echo "pre-push: cheap safety checks only (heavy preflight runs in CI)"
+fi
+
+# 4. Fast lint on the working tree (sub-second; no tests, no whole-tree mypy).
 if [ -x "$REPO_ROOT/.venv/bin/ruff" ]; then
     RUFF="$REPO_ROOT/.venv/bin/ruff"
 elif command -v ruff >/dev/null 2>&1; then
@@ -130,4 +133,4 @@ if [ -n "$RUFF" ]; then
     "$RUFF" check "$REPO_ROOT/src" "$REPO_ROOT/tools" "$REPO_ROOT/tests" >/dev/null
 fi
 
-echo "pre-push: cheap checks passed — CI runs the full suite"
+echo "pre-push: checks passed — CI runs the full suite"

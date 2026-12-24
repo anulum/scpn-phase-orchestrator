@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/check_test_module_linkage.py` compared names as text, so `supervisor.formal_export` in a test also counted for
   `supervisor.formal`. It now reads the imports, the strings in use and the opening docstring of every test file and
   compares complete names. Three test files name the module that they test.
+- The push hook with `SPO_PREPUSH_FULL=1` ended before its secret scan and its lint. Both now run in every push.
+- The push hook finds the Python of a virtual environment on Windows too. It used to start whatever `python3` was there.
 
 ## [1.7.0] - 2026-12-23
 
