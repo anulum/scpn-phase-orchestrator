@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the year of the last change, from 2026 to the current one, the same in both lines.
 - `TopologicalIntegrationObserver` returns a plain `bool` and `float`. The NumPy values it returned before could not be
   written as JSON.
+- `extract_initial_phases` takes the number of states of each symbolic family from that family. It used the number of
+  the first one for all of them and did not check the others. In the domain pack `traffic_flow` two of the 14 start
+  phases change; the other shipped packs start as before.
 - `tools/benchmark_summary.py` runs the scripts with its own interpreter and from any folder, and prints the time of each.
   It needed a command `python` and the repository root, and called a script that prints "Error" first a failure.
 - `benchmarks/sl_benchmark.py` runs again. Its random coupling had a diagonal, which the engine refuses.

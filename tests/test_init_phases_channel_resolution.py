@@ -85,25 +85,3 @@ class TestInitPhasesChannelResolution:
 
         assert _resolve_channel(None, {}, 0) == "P"
         assert _resolve_channel(None, {}, 5) == "P"
-
-    def test_get_n_states_no_symbolic_family_defaults_to_4(self) -> None:
-        """Without any symbolic family, n_states must default to 4."""
-        from scpn_phase_orchestrator.oscillators.init_phases import _get_n_states
-
-        families = {
-            "phys": OscillatorFamily(channel="P", extractor_type="hilbert", config={}),
-        }
-        assert _get_n_states(families) == 4
-
-    def test_get_n_states_from_symbolic_config(self) -> None:
-        """Symbolic family with explicit n_states must use that value."""
-        from scpn_phase_orchestrator.oscillators.init_phases import _get_n_states
-
-        families = {
-            "sym": OscillatorFamily(
-                channel="S",
-                extractor_type="symbolic",
-                config={"n_states": 8},
-            ),
-        }
-        assert _get_n_states(families) == 8

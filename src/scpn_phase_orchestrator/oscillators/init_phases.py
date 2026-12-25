@@ -42,6 +42,7 @@ TWO_PI = 2.0 * np.pi
 _PHYSICAL_EXTRACTORS = frozenset({"hilbert", "wavelet", "zero_crossing"})
 _INFORMATIONAL_EXTRACTORS = frozenset({"event"})
 _SYMBOLIC_EXTRACTORS = frozenset({"ring", "graph"})
+_NO_FAMILY = OscillatorFamily(channel="P", extractor_type="hilbert", config={})
 
 
 def _validate_n_states(value: object) -> int:
@@ -128,20 +129,18 @@ def extract_initial_phases(
         for name in ("hilbert", "wavelet", "zero_crossing")
     }
     informational_extractor = InformationalExtractor(node_id="init_informational")
-    symbolic_n_states = _get_n_states(families)
-    symbolic_extractor = SymbolicExtractor(
-        n_states=symbolic_n_states,
-        node_id="init_symbolic",
-    )
-    symbolic_pending: list[tuple[int, int]] = []
+    for family in families.values():
+        if family.channel == "S" or family.extractor_type in _SYMBOLIC_EXTRACTORS:
+            _get_n_states(family)
+    symbolic_pending: dict[int, list[tuple[int, int]]] = {}
 
     osc_idx = 0
     for layer in spec.layers:
         for _osc_id in layer.oscillator_ids:
             omega = omegas[osc_idx]
-            family = _resolve_family(layer.family, families, osc_idx)
-            channel = family.channel if family is not None else "P"
-            extractor_type = family.extractor_type if family is not None else "hilbert"
+            family = _resolve_family(layer.family, families, osc_idx) or _NO_FAMILY
+            channel = family.channel
+            extractor_type = family.extractor_type
 
             if channel == "P" or extractor_type in _PHYSICAL_EXTRACTORS:
                 signal = np.sin(omega * TWO_PI * t) + rng.normal(0, 0.1, len(t))
@@ -159,26 +158,25 @@ def extract_initial_phases(
                 phases[osc_idx] = states[-1].theta if states else rng.uniform(0, TWO_PI)
 
             elif channel == "S" or extractor_type in _SYMBOLIC_EXTRACTORS:
-                state_idx = int(rng.integers(0, symbolic_n_states))
-                symbolic_pending.append((osc_idx, state_idx))
+                n_states = _get_n_states(family)
+                state_idx = int(rng.integers(0, n_states))
+                symbolic_pending.setdefault(n_states, []).append((osc_idx, state_idx))
 
             else:
                 phases[osc_idx] = rng.uniform(0, TWO_PI)
 
             osc_idx += 1
 
-    if symbolic_pending:
+    for n_states, members in symbolic_pending.items():
         symbolic_indices = np.array(
-            [state_idx for _, state_idx in symbolic_pending],
+            [state_idx for _, state_idx in members],
             dtype=np.int64,
         )
-        symbolic_states = symbolic_extractor.extract(
-            cast(FloatArray, symbolic_indices),
-            sample_rate=1.0,
-        )
-        for (phase_idx, _), state in zip(
-            symbolic_pending, symbolic_states, strict=True
-        ):
+        symbolic_states = SymbolicExtractor(
+            n_states=n_states,
+            node_id="init_symbolic",
+        ).extract(cast(FloatArray, symbolic_indices), sample_rate=1.0)
+        for (phase_idx, _), state in zip(members, symbolic_states, strict=True):
             phases[phase_idx] = state.theta
 
     return phases
@@ -210,10 +208,6 @@ def _resolve_family(
     return ordered[osc_idx % len(ordered)]
 
 
-def _get_n_states(families: dict[str, OscillatorFamily]) -> int:
-    """Find n_states from the first symbolic-family extractor."""
-    for fam in families.values():
-        if fam.channel == "S" or fam.extractor_type in _SYMBOLIC_EXTRACTORS:
-            cfg = fam.config or {}
-            return _validate_n_states(cfg.get("n_states", 4))
-    return 4
+def _get_n_states(family: OscillatorFamily) -> int:
+    """Return the state count of a symbolic family, four without a configured one."""
+    return _validate_n_states((family.config or {}).get("n_states", 4))
