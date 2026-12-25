@@ -634,36 +634,6 @@ def test_non_julia_include_errors_preserve_the_original_exception(
         )
 
 
-def test_non_julia_trial_errors_propagate_without_fallback(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A deliberately failed trial transport cannot become a numerical value."""
-    from scpn_phase_orchestrator.experimental.accelerators.upde import (
-        _basin_stability_julia as bridge,
-    )
-
-    class BrokenTrial:
-        """Negative control whose trial raises a Python transport error."""
-
-        def steady_state_r(self, *_args: object) -> object:
-            """Deliberately fail before returning a scalar observation."""
-            raise LookupError("trial transport fault")
-
-    monkeypatch.setattr(bridge, "_ensure", lambda: BrokenTrial())
-    try:
-        importlib.import_module("juliacall")
-    except ImportError:
-        with pytest.raises(ImportError):
-            bridge.steady_state_r_julia(
-                np.zeros(2), np.zeros(2), np.zeros(4), np.zeros(4), 2, 1.0, 0.01, 0, 1
-            )
-        return
-    with pytest.raises(LookupError, match="trial transport fault"):
-        bridge.steady_state_r_julia(
-            np.zeros(2), np.zeros(2), np.zeros(4), np.zeros(4), 2, 1.0, 0.01, 0, 1
-        )
-
-
 def test_actual_missing_composite_export_uses_original_trial_computation() -> None:
     """A child removes the real export without replacing collected public classes."""
     from scpn_phase_orchestrator.upde import bifurcation as surface

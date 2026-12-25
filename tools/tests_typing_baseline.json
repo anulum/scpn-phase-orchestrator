@@ -4,7 +4,7 @@
   "files": {},
   "ignore_total": 0,
   "ignores": {},
-  "cast_total": 246,
+  "cast_total": 244,
   "casts": {
     "tests/measurement_samples.py": 3,
     "tests/test_attention_residuals.py": 7,
@@ -68,7 +68,6 @@
     "tests/test_integrated_information_contracts.py": 4,
     "tests/test_knm.py": 2,
     "tests/test_monitor_coupling_julia_runtime_contracts.py": 1,
-    "tests/test_moving_frame_validation_guards.py": 1,
     "tests/test_neuromorphic_ir_export.py": 2,
     "tests/test_nn_supervisor_contracts.py": 2,
     "tests/test_opt_entropy_measurement_inputs.py": 6,
@@ -104,7 +103,6 @@
     "tests/test_transfer_entropy_dispatch_contracts.py": 1,
     "tests/test_twin_confidence.py": 3,
     "tests/test_twin_confidence_backends.py": 1,
-    "tests/test_upde_doppler.py": 1,
     "tests/test_upde_engine_validation.py": 7
   }
 }

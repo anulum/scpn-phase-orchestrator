@@ -37,6 +37,8 @@ import numpy as np
 
 
 def plain(value):
+    if isinstance(value, dict):
+        value = tuple(value.values())
     if is_dataclass(value):
         value = tuple(getattr(value, field.name) for field in fields(value))
     if isinstance(value, complex):
@@ -46,17 +48,27 @@ def plain(value):
     return np.asarray(value).tolist()
 
 
+def found(function, geometry=()):
+    module, _, name = f"scpn_phase_orchestrator.{function}".partition(":")
+    call = importlib.import_module(module)
+    for part in name.split("."):
+        call = getattr(call, part)
+        call = call(*geometry) if isinstance(call, type) else call
+    return call
+
+
+def argument(value):
+    if isinstance(value, dict):
+        return found(*value.popitem())
+    return np.array(value) if isinstance(value, list) else value
+
+
 seen = []
 for answer, function, arguments, options, geometry in json.loads(sys.argv[1]):
     os.environ["ANSWER"] = answer
-    module, _, name = f"scpn_phase_orchestrator.{function}".partition(":")
-    values = [np.array(a) if isinstance(a, list) else a for a in arguments]
     try:
-        call = importlib.import_module(module)
-        for part in name.split("."):
-            call = getattr(call, part)
-            call = call(*geometry) if isinstance(call, type) else call
-        seen.append(plain(call(*values, **options)))
+        call = found(function, geometry)
+        seen.append(plain(call(*map(argument, arguments), **options)))
     except (ImportError, RuntimeError, TypeError, ValueError) as refusal:
         seen.append(str(refusal))
 print(json.dumps(seen))
@@ -178,7 +190,8 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
     root : Path
         Result of :func:`checkout_with_own_native_files`.
     calls : Sequence[Call]
-        The calls. A list among the arguments becomes an array.
+        The calls. A list among the arguments becomes an array, and a class that
+        stands for its own arguments, ``{"package.module:Class": [1.0]}``, an object.
 
     Returns
     -------

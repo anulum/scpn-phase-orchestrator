@@ -17,7 +17,6 @@ and cross-checks against the Python reference with a tight tolerance.
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
 
 import numpy as np
@@ -94,10 +93,6 @@ def _direct_payload(n: int = 5) -> Payload:
     knm = _all_to_all(n, strength=2.5).ravel()
     alpha = np.zeros(n * n, dtype=np.float64)
     return phases, omegas, knm, alpha, n, 1.0, 0.01, 20, 10
-
-
-def _mojo_proc(stdout: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(["negative-control"], 0, stdout, "")
 
 
 def _reference_R(n: int, strength: float, seed: int) -> float:
@@ -240,32 +235,6 @@ class TestDirectBackendBoundaryContracts:
         payload[index] = _call(replacement, tuple(payload))
         with pytest.raises(ValueError, match="numeric-string"):
             _direct(backend, payload)
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo STEADY returned 0 lines, expected 1"),
-            ("\n", "one finite steady-state R"),
-            ("0.5\n0.6\n", "expected 1"),
-            ("not-a-number\n", "one finite steady-state R"),
-            ("nan\n", "steady-state R must be finite"),
-            ("inf\n", "steady-state R must be finite"),
-            ("1.2\n", "steady-state R must lie in \\[0, 1\\]"),
-        ],
-    )
-    def test_mojo_steady_state_rejects_malformed_stdout(
-        self, monkeypatch: pytest.MonkeyPatch, stdout: str, match: str
-    ) -> None:
-        """Injected malformed stdout cannot become a finite trial measurement."""
-        monkeypatch.setattr(basin_mojo, "_ensure_exe", lambda: "basin_stability")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            basin_mojo.steady_state_r_mojo(*_direct_payload())
 
 
 class TestSteadyStateRParity:

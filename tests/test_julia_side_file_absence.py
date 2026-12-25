@@ -45,6 +45,7 @@ _JULIA_BRIDGES = (
     ("monitor._te_julia", "_ensure"),
     ("monitor._twin_confidence_julia", "_ensure"),
     ("monitor._winding_julia", "_ensure"),
+    ("upde._basin_stability_julia", "_ensure"),
     ("upde._delay_julia", "_ensure"),
     ("upde._engine_julia", "_ensure"),
     ("upde._geometric_julia", "_ensure"),

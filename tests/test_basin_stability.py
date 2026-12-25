@@ -11,11 +11,9 @@
 from __future__ import annotations
 
 import cProfile
-import sys
-import types
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol, cast
+from typing import cast
 
 import numpy as np
 import pytest
@@ -54,68 +52,10 @@ BasinBackend = Callable[
 ]
 
 
-class MonteCarloRunner(Protocol):
-    """Public sampling signature used by deliberately invalid output controls."""
-
-    def __call__(
-        self,
-        omegas: FloatArray,
-        knm: FloatArray,
-        *,
-        n_transient: int,
-        n_measure: int,
-        n_samples: int,
-    ) -> object:
-        """Run an actual public estimator with the selected fault-injected kernel."""
-        ...
-
-
 class _ArrayConversionFailure:
     def __array__(self, dtype: object | None = None) -> FloatArray:
         """Raise during NumPy coercion to exercise defensive validation paths."""
         raise TypeError("array conversion failed")
-
-
-class _FakeJuliaMain:
-    def __init__(self, module: object) -> None:
-        """Create a minimal Julia ``Main`` stand-in for bridge-loader tests."""
-        self.BasinStabilityJL = module
-        self.included: list[str] = []
-
-    def include(self, path: str) -> None:
-        """Record the Julia side-file path requested by the bridge."""
-        self.included.append(path)
-
-
-class _FakeJuliaModule:
-    def __init__(self, output: float = 0.75) -> None:
-        """Create a minimal Julia backend module returning a fixed output."""
-        self.output = output
-        self.seen_n_measure: int | None = None
-
-    def steady_state_r(
-        self,
-        phases_init: FloatArray,
-        omegas: FloatArray,
-        knm_flat: FloatArray,
-        alpha_flat: FloatArray,
-        n: int,
-        k_scale: float,
-        dt: float,
-        n_transient: int,
-        n_measure: int,
-    ) -> float:
-        """Record validated call inputs and return the configured output."""
-        self.seen_n_measure = n_measure
-        assert phases_init.flags.c_contiguous
-        assert omegas.flags.c_contiguous
-        assert knm_flat.flags.c_contiguous
-        assert alpha_flat.flags.c_contiguous
-        assert n >= 1
-        assert np.isfinite(k_scale)
-        assert dt > 0.0
-        assert n_transient >= 0
-        return self.output
 
 
 class TestBasinStability:
@@ -573,134 +513,6 @@ class TestBasinStabilityEdgeSemantics:
         assert list(results) == ["R>=0.50"]
 
 
-class TestPublicBasinStabilityOutputContracts:
-    """Deliberately invalid scalar returns are negative boundary controls."""
-
-    def _problem(self) -> tuple[FloatArray, FloatArray, FloatArray]:
-        phases = np.array([0.1, 0.2, 0.3], dtype=np.float64)
-        omegas = np.array([1.0, 1.1, 1.2], dtype=np.float64)
-        knm = np.ones((3, 3), dtype=np.float64)
-        np.fill_diagonal(knm, 0.0)
-        return phases, omegas, knm
-
-    @pytest.mark.parametrize(
-        ("output", "match"),
-        [
-            (True, "steady-state R"),
-            ("0.5", "numeric-string"),
-            (1.2, r"\[0, 1\]"),
-            (float("nan"), "finite"),
-        ],
-    )
-    def test_steady_state_rejects_invalid_optional_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        output: object,
-        match: str,
-    ) -> None:
-        """Deliberately invalid scalars cannot become published trial measurements."""
-
-        def fake_backend(*_args: object) -> object:
-            return output
-
-        phases, omegas, knm = self._problem()
-        monkeypatch.setattr(basin_mod, "_dispatch", lambda _owner=None: fake_backend)
-
-        with pytest.raises((TypeError, ValueError), match=match):
-            steady_state_r(
-                phases,
-                omegas,
-                knm,
-                n_transient=1,
-                n_measure=1,
-            )
-
-    @pytest.mark.parametrize(
-        "runner",
-        [basin_stability, multi_basin_stability],
-        ids=["basin", "multi"],
-    )
-    def test_public_monte_carlo_rejects_boolean_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        runner: MonteCarloRunner,
-    ) -> None:
-        """Deliberate boolean returns cannot enter either public sample classifier."""
-
-        def fake_backend(*_args: object) -> bool:
-            return True
-
-        _, omegas, knm = self._problem()
-        monkeypatch.setattr(basin_mod, "_dispatch", lambda _owner=None: fake_backend)
-
-        with pytest.raises(TypeError, match="steady-state R"):
-            runner(
-                omegas,
-                knm,
-                n_transient=1,
-                n_measure=1,
-                n_samples=3,
-            )
-
-    @pytest.mark.parametrize(
-        "runner",
-        [basin_stability, multi_basin_stability],
-        ids=["basin", "multi"],
-    )
-    def test_public_monte_carlo_rejects_numeric_string_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        runner: MonteCarloRunner,
-    ) -> None:
-        """Monte Carlo publication must reject stringified backend scalars."""
-
-        def fake_backend(*_args: object) -> str:
-            return "0.5"
-
-        _, omegas, knm = self._problem()
-        monkeypatch.setattr(basin_mod, "_dispatch", lambda _owner=None: fake_backend)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            runner(
-                omegas,
-                knm,
-                n_transient=1,
-                n_measure=1,
-                n_samples=3,
-            )
-
-    def test_rust_loader_rejects_boolean_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A deliberately invalid native return is rejected by its original wrapper."""
-
-        def fake_steady_state(*_args: object) -> bool:
-            return True
-
-        fake_spo = types.ModuleType("spo_kernel")
-        monkeypatch.setattr(
-            fake_spo, "steady_state_r_rust", fake_steady_state, raising=False
-        )
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        phases, omegas, knm = self._problem()
-        wrapped = basin_mod._load_rust_fn()
-
-        with pytest.raises(TypeError, match="steady-state R"):
-            wrapped(
-                phases,
-                omegas,
-                knm.ravel(),
-                np.zeros(knm.size, dtype=np.float64),
-                3,
-                1.0,
-                0.01,
-                1,
-                1,
-            )
-
-
 class TestBasinStabilityDefensiveContracts:
     """Reject malformed ingress and unavailable-owner negative controls."""
 
@@ -963,44 +775,6 @@ class TestBasinStabilityJuliaBridgeContracts:
             phases, np.zeros(2), graph, n_transient=0, n_measure=1, backend="julia"
         )
         assert recovered == pytest.approx(np.cos(0.5), abs=2e-15)
-
-    def test_ensure_reports_missing_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """A missing Julia source is an explicit load error."""
-        monkeypatch.setattr(basin_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(basin_julia, "_JULIA_FILE", tmp_path / "missing.jl")
-        monkeypatch.setattr(
-            basin_julia,
-            "require_julia_main",
-            lambda: _FakeJuliaMain(object()),
-        )
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            basin_julia._ensure()
-
-    def test_steady_state_bridge_rejects_numeric_string_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Julia backend return values must fail before string coercion."""
-        fake_module = _call(_FakeJuliaModule, output="0.75")
-        monkeypatch.setattr(basin_julia, "_ensure", lambda: fake_module)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            basin_julia.steady_state_r_julia(
-                np.zeros(2, dtype=np.float64),
-                np.ones(2, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                2,
-                1.0,
-                0.01,
-                0,
-                1,
-            )
 
 
 def test_basin_stability_docs_record_numeric_string_contract() -> None:

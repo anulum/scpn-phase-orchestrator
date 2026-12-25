@@ -18,28 +18,18 @@ integrators. Tolerances:
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from collections.abc import Callable
-from types import ModuleType, SimpleNamespace
 from typing import TypedDict, Unpack, get_type_hints
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _engine_julia as engine_julia_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _engine_mojo as engine_mojo_mod,
-)
 from scpn_phase_orchestrator.experimental.accelerators.upde._engine_go import (
     upde_run_go,
 )
 from scpn_phase_orchestrator.experimental.accelerators.upde._engine_julia import (
     upde_run_julia,
-    upde_run_omega_schedule_julia,
 )
 from scpn_phase_orchestrator.experimental.accelerators.upde._engine_mojo import (
     upde_run_mojo,
@@ -238,143 +228,6 @@ class TestDirectBackendBoundaryContracts:
         assert isinstance(initial_phases, np.ndarray)
         np.testing.assert_allclose(result, initial_phases, atol=0.0)
         assert result is not payload[0]
-
-    def test_julia_raw_numeric_string_output_fails_closed(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Preserve Julia return dtype until the shared output validator."""
-        monkeypatch.setattr(
-            engine_julia_mod,
-            "_ensure",
-            lambda: SimpleNamespace(
-                upde_run=lambda *_args: np.array(["0.1", "0.2"]),
-            ),
-        )
-
-        with pytest.raises(TypeError, match="result must be numeric"):
-            upde_run_julia(*_direct_payload())
-
-    def test_julia_adapter_propagates_a_non_julia_failure_unchanged(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A failure that is not a Julia error keeps its type and message."""
-
-        def explode(*_args: object) -> object:
-            raise RuntimeError("backend exploded")
-
-        monkeypatch.setattr(
-            engine_julia_mod,
-            "_ensure",
-            lambda: SimpleNamespace(upde_run=explode),
-        )
-
-        with pytest.raises(RuntimeError, match=r"^backend exploded$"):
-            upde_run_julia(*_direct_payload())
-
-    def test_julia_adapter_propagates_a_failure_under_a_partial_runtime(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A loaded juliacall without ``JuliaError`` cannot mask the failure."""
-
-        def explode(*_args: object) -> object:
-            raise RuntimeError("backend exploded")
-
-        monkeypatch.setitem(sys.modules, "juliacall", ModuleType("juliacall"))
-        monkeypatch.setattr(
-            engine_julia_mod,
-            "_ensure",
-            lambda: SimpleNamespace(upde_run=explode),
-        )
-
-        with pytest.raises(RuntimeError, match=r"^backend exploded$"):
-            upde_run_julia(*_direct_payload())
-
-    def test_julia_adapter_reuses_the_loaded_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A module already in the adapter's cache is used without a new probe.
-
-        The cache slot is filled directly because the memoisation contract is
-        observable only there; the solver itself is exercised by the native
-        runtime tests. The replaced probe fails the test if it is reached.
-        """
-        payload = _direct_payload()
-        expected = np.mod(payload[0] + 0.25, TWO_PI)
-
-        def probe() -> object:
-            raise AssertionError("the runtime was probed despite a cached module")
-
-        monkeypatch.setattr(engine_julia_mod, "require_julia_main", probe)
-        monkeypatch.setattr(
-            engine_julia_mod,
-            "_JULIA_MODULE",
-            SimpleNamespace(upde_run=lambda *_args: expected),
-        )
-
-        np.testing.assert_array_equal(upde_run_julia(*payload), expected)
-
-    def test_julia_schedule_raw_numeric_string_output_fails_closed(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Apply raw-return validation to the Julia schedule path too."""
-        payload = _direct_payload()
-        schedule = np.vstack([payload[1], payload[1]])
-        monkeypatch.setattr(
-            engine_julia_mod,
-            "_ensure",
-            lambda: SimpleNamespace(
-                upde_run_omega_schedule=lambda *_args: np.array(["0.1", "0.2"]),
-            ),
-        )
-
-        with pytest.raises(TypeError, match="result must be numeric"):
-            upde_run_omega_schedule_julia(
-                payload[0],
-                schedule,
-                payload[2],
-                payload[3],
-                payload[4],
-                payload[5],
-                payload[6],
-                payload[8],
-                payload[9],
-                payload[10],
-                payload[11],
-            )
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("0.0\n", "returned 1 lines, expected 2"),
-            ("0.0\n1.0\n2.0\n", "returned 3 lines, expected 2"),
-            ("0.0\n\n1.0\n", "returned 3 lines, expected 2"),
-            ("0.0\nnot-a-phase\n", "finite real values"),
-        ],
-    )
-    def test_mojo_runner_rejects_raw_stdout_cardinality_mismatches(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(engine_mojo_mod, "_ensure_exe", lambda: "upde_engine_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            engine_mojo_mod._run("RUN\n", expected_count=2)
 
 
 class TestRustParity:

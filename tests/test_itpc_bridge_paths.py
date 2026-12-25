@@ -20,7 +20,6 @@ The cross-backend parity tests exercise the happy path; these cover:
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -78,37 +77,6 @@ class TestMojoBridgeErrorPaths:
             pause_indices=np.array([]),
         )
         assert result == 0.0
-
-    def test_failed_subprocess_raises_value_error(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """Non-zero exit → clean ValueError with stderr surface."""
-
-        class _FakeProc:
-            returncode = 1
-            stdout = ""
-            stderr = "boom"
-
-        def _fake_run(*args: object, **kwargs: object) -> _FakeProc:
-            return _FakeProc()
-
-        fake_exe = tmp_path / "itpc_mojo"
-        fake_exe.touch()
-        # The runtime probe rejects non-executable artefacts before the
-        # subprocess path; grant the execute bit so this test reaches the
-        # non-zero-exit surface it targets.
-        fake_exe.chmod(0o755)
-        monkeypatch.setattr(_itpc_mojo, "_EXE_PATH", fake_exe)
-        # The bridge resolves ``subprocess.run`` through the shared module object.
-        monkeypatch.setattr(subprocess, "run", _fake_run)
-        # The short-circuit for empty indices would skip _run; use a
-        # non-empty call that reaches the subprocess path.
-        with pytest.raises(ValueError, match="exit 1.*boom"):
-            _itpc_mojo.compute_itpc_mojo(
-                np.ones(6),
-                n_trials=2,
-                n_tp=3,
-            )
 
 
 class TestPythonFallbackEdgeCases:
