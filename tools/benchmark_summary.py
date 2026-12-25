@@ -6,8 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Python benchmark runner summary
 
-"""Run the Python benchmark scripts under ``benchmarks/`` and print a
-compact summary of their stdout and wall-clock time.
+"""Run nine benchmark scripts of ``benchmarks/`` and print a compact summary
+of their output and wall-clock time.
 
 This is a convenience wrapper; the primary benchmark surface is the
 criterion bench family in ``spo-kernel/crates/spo-engine/benches/``
@@ -23,59 +23,79 @@ import sys
 import time
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 
-def run_bench(args: list[str], env: dict[str, str]) -> tuple[str, float]:
-    """Run a benchmark subprocess without a shell; return (stdout, seconds)."""
+#: Title and script below ``benchmarks/``, in the order of the summary.
+BENCHMARKS = (
+    ("UPDE (Dense, N=1000)", "scaling_benchmark.py"),
+    ("Sparse UPDE (N=1000, d=0.01)", "sparse_benchmark.py"),
+    ("Stuart-Landau (N=1000)", "sl_benchmark.py"),
+    ("Simplicial (N=1000)", "simplicial_benchmark.py"),
+    ("Hypergraph (N=1000)", "hypergraph_benchmark.py"),
+    ("Inertial (N=1000)", "inertial_benchmark.py"),
+    ("Delayed (N=1000, tau=10)", "delayed_benchmark.py"),
+    ("Swarmalator (N=500)", "swarmalator_benchmark.py"),
+    ("Recurrence (T=2000, d=10)", "recurrence_benchmark.py"),
+)
+
+
+def run_benchmark(script: Path, env: dict[str, str]) -> tuple[str, bool, float]:
+    """Run one script with this interpreter, from the repository root.
+
+    Parameters
+    ----------
+    script : Path
+        The benchmark script.
+    env : dict[str, str]
+        Environment of the new process.
+
+    Returns
+    -------
+    tuple[str, bool, float]
+        The output, or the error with its exit code; whether the script
+        succeeded; and the seconds that it took.
+    """
     start = time.perf_counter()
-    try:
-        result = subprocess.run(
-            args,
-            capture_output=True,
-            text=True,
-            check=True,
-            env=env,
-        )
-    except subprocess.CalledProcessError as exc:
-        elapsed = time.perf_counter() - start
-        return f"Error (exit {exc.returncode}): {exc.stderr.strip()}", elapsed
-    except FileNotFoundError as exc:
-        elapsed = time.perf_counter() - start
-        return f"Error: benchmark script not found: {exc}", elapsed
-    return result.stdout.strip(), time.perf_counter() - start
+    result = subprocess.run(
+        [sys.executable, str(script)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    elapsed = time.perf_counter() - start
+    if result.returncode != 0:
+        error = f"Error (exit {result.returncode}): {result.stderr.strip()}"
+        return error, False, elapsed
+    return result.stdout.strip(), True, elapsed
 
 
 def main() -> int:
+    """Run every benchmark and print its output and time.
+
+    Returns
+    -------
+    int
+        0 when every script succeeded, otherwise 1. A failure does not stop
+        the scripts after it.
+    """
     print("SCPN Phase Orchestrator — Optimisation Summary")
     print("=" * 50)
 
-    benchmarks: list[tuple[str, list[str]]] = [
-        ("UPDE (Dense, N=1000)", ["python", "benchmarks/scaling_benchmark.py"]),
-        ("Sparse UPDE (N=1000, d=0.01)", ["python", "benchmarks/sparse_benchmark.py"]),
-        ("Stuart-Landau (N=1000)", ["python", "benchmarks/sl_benchmark.py"]),
-        ("Simplicial (N=1000)", ["python", "benchmarks/simplicial_benchmark.py"]),
-        ("Hypergraph (N=1000)", ["python", "benchmarks/hypergraph_benchmark.py"]),
-        ("Inertial (N=1000)", ["python", "benchmarks/inertial_benchmark.py"]),
-        ("Delayed (N=1000, tau=10)", ["python", "benchmarks/delayed_benchmark.py"]),
-        ("Swarmalator (N=500)", ["python", "benchmarks/swarmalator_benchmark.py"]),
-        ("Recurrence (T=2000, d=10)", ["python", "benchmarks/recurrence_benchmark.py"]),
-    ]
-
-    env = os.environ.copy()
-    src_path = str(Path.cwd() / "src")
-    env["PYTHONPATH"] = (
-        f"{src_path}{os.pathsep}{env['PYTHONPATH']}"
-        if env.get("PYTHONPATH")
-        else src_path
-    )
+    inherited = os.environ.get("PYTHONPATH")
+    path = [str(ROOT / "src"), *([inherited] if inherited else [])]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(path)}
 
     exit_code = 0
-    for name, args in benchmarks:
-        print(f"Running {name}...")
-        output, _elapsed = run_bench(args, env)
+    for name, script in BENCHMARKS:
+        print(f"Running {name}...", flush=True)
+        output, succeeded, elapsed = run_benchmark(ROOT / "benchmarks" / script, env)
         print(output)
-        if output.startswith("Error"):
+        print(f"({elapsed:.1f} s)")
+        if not succeeded:
             exit_code = 1
-        print("-" * 30)
+        print("-" * 30, flush=True)
 
     return exit_code
 

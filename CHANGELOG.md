@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the year of the last change, from 2026 to the current one, the same in both lines.
 - `TopologicalIntegrationObserver` returns a plain `bool` and `float`. The NumPy values it returned before could not be
   written as JSON.
+- `tools/benchmark_summary.py` runs the scripts with its own interpreter and from any folder, and prints the time of each.
+  It needed a command `python` and the repository root, and called a script that prints "Error" first a failure.
+- `benchmarks/sl_benchmark.py` runs again. Its random coupling had a diagonal, which the engine refuses.
+- `tools/preflight.py` reports a tool that is not installed as a failed gate instead of a traceback, and refuses an
+  unknown option. It ignored one, so a misspelt `--no-tests` ran the tests.
 
 ## [1.7.0] - 2026-12-25
 

@@ -6,368 +6,249 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Tests for tools/preflight.py
 
-"""Unit tests for ``tools/preflight.py``.
-
-Local CI orchestrator that chains ruff, ruff-format, version-sync,
-mypy, product-boundaries, module-linkage, pytest, bandit, and the cargo
-gates. Tests run the two tight behavioural surfaces that don't need a
-full repo checkout: ``run_gate`` output formatting + return value, and
-``main`` flag parsing + gate assembly (with subprocess patched).
-"""
+"""The local preflight: which gates it selects, and what a run of gates reports."""
 
 from __future__ import annotations
 
-import importlib.util
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
-from unittest.mock import patch
 
 import pytest
 
-TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+from tools.preflight import (
+    BRANCH_COVERAGE_GATE,
+    PYTEST_HEAVY_IGNORES,
+    ROOT,
+    main,
+    run_gate,
+    run_gates,
+    select_gates,
+)
 
 
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "_preflight_test_mod", TOOLS_DIR / "preflight.py"
+def _python(code: str) -> list[str]:
+    """Return the command that runs a line of Python."""
+    return [sys.executable, "-c", code]
+
+
+# ---------------------------------------------------------------------
+# One gate
+# ---------------------------------------------------------------------
+
+
+def test_a_command_that_succeeds_passes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_gate("quiet", _python("print('not shown')"), tmp_path) is True
+    assert re.fullmatch(r"  PASS  quiet \(\d+\.\ds\)\n", capsys.readouterr().out)
+
+
+def test_a_failure_shows_the_last_ten_lines_of_both_streams(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = (
+        "import sys\n"
+        "for i in range(40): print('out', i); print('err', i, file=sys.stderr)\n"
+        "sys.exit(3)"
     )
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    assert run_gate("loud", _python(code), tmp_path) is False
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"  FAIL  loud \(\d+\.\ds\)", lines[0])
+    assert [line.strip() for line in lines[1:]] == [
+        f"{stream} {i}" for stream in ("out", "err") for i in range(30, 40)
+    ]
 
 
-mod = _load()
+def test_a_silent_failure_prints_one_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_gate("silent", _python("raise SystemExit(7)"), tmp_path) is False
+    assert len(capsys.readouterr().out.splitlines()) == 1
 
 
-def _completed(
-    returncode: int, stdout: str = "", stderr: str = ""
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(
-        args=["dummy"], returncode=returncode, stdout=stdout, stderr=stderr
+def test_a_command_runs_in_its_folder(tmp_path: Path) -> None:
+    code = "import pathlib; pathlib.Path('here').write_text('1')"
+    assert run_gate("folder", _python(code), tmp_path) is True
+    assert (tmp_path / "here").read_text(encoding="utf-8") == "1"
+
+
+@pytest.mark.parametrize("inherited", ["", "inherited"])
+def test_only_pytest_gets_the_sources_on_its_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inherited: str
+) -> None:
+    monkeypatch.setenv("PYTHONPATH", inherited)
+    code = (
+        "import os, pathlib, sys;"
+        "pathlib.Path(sys.argv[1]).write_text(os.environ['PYTHONPATH'])"
     )
+    assert run_gate("other", [*_python(code), "other"], tmp_path) is True
+    assert run_gate("tests", [*_python(code), "pytest"], tmp_path) is True
+    source = str((ROOT / "src").resolve())
+    expected = os.pathsep.join([source, *([inherited] if inherited else [])])
+    assert (tmp_path / "other").read_text(encoding="utf-8") == inherited
+    assert (tmp_path / "pytest").read_text(encoding="utf-8") == expected
 
 
 # ---------------------------------------------------------------------
-# run_gate
+# A run
 # ---------------------------------------------------------------------
 
 
-class TestRunGate:
-    def test_pass_prints_pass_and_returns_true(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        with patch.object(mod.subprocess, "run", return_value=_completed(0)):
-            ok = mod.run_gate("ruff", ["dummy"], tmp_path)
-        out = capsys.readouterr().out
-        assert ok is True
-        assert "PASS" in out
-        assert "ruff" in out
+def test_a_run_whose_gates_pass_is_clear(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gates = [(name, _python("pass"), tmp_path) for name in ("first", "second")]
+    assert run_gates(gates) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("preflight: 2 gates\n")
+    assert re.findall(r"PASS  (\w+)", out) == ["first", "second"]
+    assert "ALL CLEAR: ready to push" in out
 
-    def test_fail_prints_fail_and_returns_false(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        proc = _completed(1, stdout="compile error", stderr="traceback here")
-        with patch.object(mod.subprocess, "run", return_value=proc):
-            ok = mod.run_gate("mypy", ["dummy"], tmp_path)
-        out = capsys.readouterr().out
-        assert ok is False
-        assert "FAIL" in out
-        assert "mypy" in out
-        # Last 10 stdout + stderr lines are echoed on failure.
-        assert "compile error" in out
-        assert "traceback here" in out
 
-    def test_fail_truncates_output_to_last_ten_lines(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        long_stdout = "\n".join(f"line {i}" for i in range(40))
-        proc = _completed(1, stdout=long_stdout)
-        with patch.object(mod.subprocess, "run", return_value=proc):
-            mod.run_gate("pytest", ["dummy"], tmp_path)
-        out = capsys.readouterr().out
-        # First 30 lines must not leak through.
-        assert "line 0" not in out
-        assert "line 29" not in out
-        # Last 10 lines (30..39) should appear.
-        assert "line 39" in out
-        assert "line 30" in out
-
-    def test_empty_stdout_stderr_no_body_printed(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        proc = _completed(7, stdout="", stderr="")
-        with patch.object(mod.subprocess, "run", return_value=proc):
-            ok = mod.run_gate("silent", ["dummy"], tmp_path)
-        out = capsys.readouterr().out
-        assert ok is False
-        assert "FAIL" in out
-        # Header line is the only output when both streams are empty.
-        assert len(out.strip().splitlines()) == 1
-
-    def test_subprocess_run_receives_expected_args(self, tmp_path: Path) -> None:
-        with patch.object(mod.subprocess, "run", return_value=_completed(0)) as run:
-            mod.run_gate("cargo-fmt", ["cargo", "fmt", "--check"], tmp_path)
-        kwargs = run.call_args.kwargs
-        assert kwargs["cwd"] == tmp_path
-        assert kwargs["capture_output"] is True
-        assert kwargs["text"] is True
-        assert kwargs["check"] is False
+def test_the_first_failure_ends_the_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    after = "import pathlib; pathlib.Path('ran').touch()"
+    gates = [
+        ("good", _python("pass"), tmp_path),
+        ("bad", _python("raise SystemExit('boom')"), tmp_path),
+        ("after", _python(after), tmp_path),
+    ]
+    assert run_gates(gates) == 1
+    out = capsys.readouterr().out
+    assert "        boom\n" in out
+    assert "BLOCKED: bad (" in out
+    assert "ALL CLEAR" not in out
+    assert not (tmp_path / "ran").exists()
 
 
 # ---------------------------------------------------------------------
-# main
+# The selection
+# ---------------------------------------------------------------------
+
+_PYTHON = [
+    "pre-commit",
+    "tracked-ignored",
+    "ndarray-hygiene",
+    "ruff check",
+    "ruff format",
+    "version-sync",
+    "mypy",
+    "product-boundaries",
+    "module-linkage",
+    "ci-workflow-modularity",
+    "pytest",
+    "bandit",
+]
+_RUST = ["cargo fmt", "cargo clippy", "cargo test"]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, [*_PYTHON, *_RUST]),
+        ({"rust": False}, _PYTHON),
+        ({"tests": False, "rust": False}, [n for n in _PYTHON if n != "pytest"]),
+        (
+            {"coverage": True},
+            [*_PYTHON, *_RUST, "coverage (pytest)", "coverage (guard)"],
+        ),
+        (
+            {"branch_coverage": True, "rust": False},
+            [*_PYTHON, "branch coverage (pytest)", "branch coverage (guard)"],
+        ),
+    ],
+)
+def test_the_options_select_the_gates_in_order(
+    options: dict[str, bool], expected: list[str]
+) -> None:
+    assert [name for name, _, _ in select_gates(**options)] == expected
+
+
+def test_a_selection_leaves_the_next_one_alone() -> None:
+    select_gates(coverage=True, branch_coverage=True)
+    assert len(select_gates()) == len(_PYTHON) + len(_RUST)
+
+
+def test_every_file_that_a_gate_names_exists() -> None:
+    gates = select_gates(coverage=True, branch_coverage=True)
+    named = {
+        folder / word
+        for _, command, folder in gates
+        for word in command
+        if word.startswith(("tools/", "tests/", "src/"))
+    }
+    assert ROOT / "tools" / "coverage_guard_branch_thresholds.json" in named
+    assert sorted(str(path) for path in named if not path.exists()) == []
+    assert all(folder.is_dir() for _, _, folder in gates)
+
+
+def test_every_ignored_test_file_exists() -> None:
+    patterns = [option.partition("=")[2] for option in PYTEST_HEAVY_IGNORES]
+    assert [p for p in patterns if not list(ROOT.glob(p))] == []
+
+
+def test_the_branch_lane_leaves_out_performance_tests() -> None:
+    _, command, _ = BRANCH_COVERAGE_GATE
+    marker = command[
+        command.index("not slow and not performance and not native_runtime") - 1
+    ]
+    assert marker == "-m"
+    assert command[command.index("-k") + 1] == "not performance"
+    assert "--cov-branch" in command
+
+
+# ---------------------------------------------------------------------
+# The command
 # ---------------------------------------------------------------------
 
 
-class TestMain:
-    def test_all_pass_returns_zero(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """Every gate passes → exit 0 + ALL CLEAR banner."""
-        with (
-            patch.object(mod.shutil, "which", return_value=None),  # no cargo
-            patch.object(mod.subprocess, "run", return_value=_completed(0)),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 0
-        assert "ALL CLEAR" in out
+def test_a_machine_without_the_tools_is_blocked(tmp_path: Path) -> None:
+    """The whole command, with nothing in ``PATH``: its first gate cannot start."""
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "preflight.py"), "--no-tests"],
+        env={**os.environ, "PATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 1, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[:2] == [
+        "preflight: no cargo, the Rust gates are left out",
+        f"preflight: {len(_PYTHON) - 1} gates",
+    ]
+    assert lines[3] == "  FAIL  pre-commit (did not start)"
+    assert lines[4].startswith("        pre-commit: ")
+    assert lines[-1].startswith("BLOCKED: pre-commit (")
 
-    def test_first_failure_fails_fast(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """A failing gate short-circuits the rest (fail-fast)."""
-        calls: list[list[str]] = []
 
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            # First call fails; subsequent would pass but shouldn't run.
-            return _completed(1 if len(calls) == 1 else 0, stderr="boom")
+@pytest.mark.parametrize("option", ["--no-test", "--cov", "tests/"])
+def test_an_unknown_option_is_refused_before_a_gate_runs(option: str) -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "preflight.py"), option],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert f"unrecognized arguments: {option}" in result.stderr
 
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "BLOCKED" in out
-        # Only the first gate ran; the rest were skipped.
-        assert len(calls) == 1
 
-    def test_no_tests_flag_removes_pytest_gate(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-        # No gate should have invoked pytest.
-        assert not any("pytest" in " ".join(c) for c in calls)
-
-    def test_includes_product_boundary_gate(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-
-        assert any("tools/check_product_boundaries.py" in c for c in calls)
-
-    def test_includes_tracked_ignored_gate(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-
-        assert any("tools/check_tracked_ignored.py" in c for c in calls)
-
-    def test_includes_ci_workflow_modularity_gate(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-
-        assert any("tools/audit_ci_workflow_modularity.py" in c for c in calls)
-
-    def test_without_cargo_skips_rust_gates(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-        out = capsys.readouterr().out
-        assert "no cargo" in out
-        assert not any(c and c[0] == "cargo" for c in calls)
-
-    def test_with_cargo_includes_rust_gates(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value="/usr/bin/cargo"),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-        cargo_calls = [c for c in calls if c and c[0] == "cargo"]
-        # fmt + clippy + test = 3 cargo gates.
-        assert len(cargo_calls) == 3
-        names = {c[1] for c in cargo_calls}
-        assert names == {"fmt", "clippy", "test"}
-
-    def test_coverage_flag_runs_extra_gates(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """--coverage adds both the pytest --cov run and the guard."""
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests", "--coverage"]),
-        ):
-            rc = mod.main()
-        assert rc == 0
-        flattened = [" ".join(c) for c in calls]
-        assert any("--cov-report=xml" in s for s in flattened)
-        assert any("tools/coverage_guard.py" in s for s in flattened)
-
-    def test_branch_coverage_flag_runs_branch_gates(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """--branch-coverage adds the --cov-branch run and the branch guard."""
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests", "--branch-coverage"]),
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 0
-        assert "branch coverage" in out
-        flattened = [" ".join(c) for c in calls]
-        assert any("--cov-branch" in s for s in flattened)
-        assert any("coverage_guard_branch_thresholds.json" in s for s in flattened)
-
-    def test_branch_coverage_gate_deselects_performance_tests(self) -> None:
-        """The branch lane is perf-isolated: performance tests are deselected."""
-        _, cmd, _ = mod.BRANCH_COVERAGE_GATE
-        assert "not slow and not performance and not native_runtime" in cmd
-        assert "not performance" in cmd
-        assert "--cov-branch" in cmd
-
-    def test_branch_coverage_pytest_failure_blocks(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            if "--cov-branch" in cmd:
-                return _completed(1, stderr="branch run failed")
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests", "--branch-coverage"]),
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "BLOCKED" in out
-        assert "branch coverage (pytest --cov-branch)" in out
-
-    def test_branch_coverage_guard_failure_blocks(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            if "tools/coverage_guard.py" in cmd:
-                return _completed(1, stdout="Coverage guard FAILED")
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests", "--branch-coverage"]),
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "branch coverage (guard)" in out
-
-    def test_branch_gates_absent_without_flag(self) -> None:
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            calls.append(list(cmd))
-            return _completed(0)
-
-        with (
-            patch.object(mod.shutil, "which", return_value=None),
-            patch.object(mod.subprocess, "run", side_effect=fake_run),
-            patch.object(sys, "argv", ["preflight", "--no-tests"]),
-        ):
-            mod.main()
-        assert not any("--cov-branch" in " ".join(c) for c in calls)
+def test_the_help_names_every_option(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as end:
+        main(["--help"])
+    assert end.value.code == 0
+    out = capsys.readouterr().out
+    assert set(re.findall(r"--[a-z-]+", out)) == {
+        "--help",
+        "--no-tests",
+        "--coverage",
+        "--branch-coverage",
+    }

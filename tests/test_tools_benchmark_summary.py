@@ -6,209 +6,108 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Tests for tools/benchmark_summary.py
 
-"""Unit tests for ``tools/benchmark_summary.py``.
-
-The script fans out to the Python-side benchmark scripts under
-``benchmarks/``. Tests verify the two pure-logic surfaces with
-``subprocess.run`` patched out:
-
-* ``run_bench`` — happy path returns (stdout, seconds); the two
-  error surfaces (``CalledProcessError``, ``FileNotFoundError``)
-  map to an ``"Error ..."`` string rather than propagating the
-  exception.
-* ``main`` — constructs PYTHONPATH (prepending ``src/`` either as
-  the whole value or concatenated with the inherited one), iterates
-  the benchmark list, propagates exit code 1 whenever any run
-  returns an error string.
-"""
+"""The benchmark summary, run as a command over a folder of short scripts."""
 
 from __future__ import annotations
 
-import importlib.util
 import os
+import re
+import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
-from unittest.mock import patch
 
 import pytest
 
-TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = ROOT / "tools" / "benchmark_summary.py"
+BENCHMARKS: tuple[tuple[str, str], ...] = runpy.run_path(str(TOOL))["BENCHMARKS"]
+
+#: Prints what the summary decides about the process of a benchmark.
+REPORT = """\
+import os, pathlib, sys
+print(pathlib.Path(__file__).name, sys.executable, os.getcwd(), sep="|")
+print("path", os.environ["PYTHONPATH"])
+"""
 
 
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "_benchmark_summary_test_mod", TOOLS_DIR / "benchmark_summary.py"
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    """A repository with the summary and one short script for every benchmark."""
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "benchmarks").mkdir()
+    shutil.copy(TOOL, tmp_path / "tools" / TOOL.name)
+    for _, script in BENCHMARKS:
+        (tmp_path / "benchmarks" / script).write_text(REPORT, encoding="utf-8")
+    return tmp_path
+
+
+def _summary(tree: Path, **variables: str) -> subprocess.CompletedProcess[str]:
+    """Run the summary from another folder and without a ``python`` in ``PATH``."""
+    elsewhere = tree / "elsewhere"
+    elsewhere.mkdir()
+    kept = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    return subprocess.run(
+        [sys.executable, str(tree / "tools" / TOOL.name)],
+        cwd=elsewhere,
+        env={**kept, "PATH": str(elsewhere), "PYTHONUTF8": "1", **variables},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+        check=False,
     )
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 
-mod = _load()
+def test_every_listed_script_exists() -> None:
+    scripts = [script for _, script in BENCHMARKS]
+    assert len(set(scripts)) == len(scripts) == 9
+    assert [s for s in scripts if not (ROOT / "benchmarks" / s).is_file()] == []
 
 
-def _completed(
-    returncode: int, stdout: str = "", stderr: str = ""
-) -> subprocess.CompletedProcess[str]:
-    return subprocess.CompletedProcess(
-        args=["dummy"], returncode=returncode, stdout=stdout, stderr=stderr
-    )
+def test_every_script_runs_with_this_interpreter_from_the_root(tree: Path) -> None:
+    result = _summary(tree)
+    assert result.returncode == 0, result.stderr
+    assert re.findall(r"^Running (.*)\.\.\.$", result.stdout, re.M) == [
+        title for title, _ in BENCHMARKS
+    ]
+    seen = [line.split("|") for line in result.stdout.splitlines() if "|" in line]
+    assert [line[0] for line in seen] == [script for _, script in BENCHMARKS]
+    assert {line[1] for line in seen} == {sys.executable}
+    assert {Path(line[2]).resolve() for line in seen} == {tree.resolve()}
+    assert len(re.findall(r"^\(\d+\.\d s\)$", result.stdout, re.M)) == 9
 
 
-# ---------------------------------------------------------------------
-# run_bench
-# ---------------------------------------------------------------------
+@pytest.mark.parametrize("inherited", ["", "inherited"])
+def test_the_sources_come_first_on_the_path(tree: Path, inherited: str) -> None:
+    result = _summary(tree, PYTHONPATH=inherited)
+    expected = [str(tree.resolve() / "src"), *([inherited] if inherited else [])]
+    found = re.findall(r"^path (.*)$", result.stdout, re.M)
+    assert found == [os.pathsep.join(expected)] * 9
 
 
-class TestRunBench:
-    def test_happy_path_returns_stripped_stdout(self) -> None:
-        with patch.object(
-            mod.subprocess, "run", return_value=_completed(0, stdout="  10 Mflop/s\n")
-        ):
-            out, elapsed = mod.run_bench(["python", "x.py"], env={})
-        assert out == "10 Mflop/s"
-        assert elapsed >= 0.0
-
-    def test_called_process_error_returns_error_string(self) -> None:
-        err = subprocess.CalledProcessError(
-            returncode=2, cmd=["python", "x.py"], stderr="  boom\n"
-        )
-        with patch.object(mod.subprocess, "run", side_effect=err):
-            out, elapsed = mod.run_bench(["python", "x.py"], env={})
-        assert out.startswith("Error (exit 2):")
-        assert "boom" in out
-        assert elapsed >= 0.0
-
-    def test_file_not_found_returns_error_string(self) -> None:
-        with patch.object(
-            mod.subprocess,
-            "run",
-            side_effect=FileNotFoundError("no such file: xyz"),
-        ):
-            out, _ = mod.run_bench(["python", "xyz.py"], env={})
-        assert out.startswith("Error: benchmark script not found")
-        assert "xyz" in out
-
-    def test_args_and_env_forwarded_to_subprocess(self, tmp_path: Path) -> None:
-        env = {"PYTHONPATH": str(tmp_path / "src")}
-        with patch.object(mod.subprocess, "run", return_value=_completed(0)) as run:
-            mod.run_bench(["python", "-c", "pass"], env=env)
-        call = run.call_args
-        assert call.args[0] == ["python", "-c", "pass"]
-        assert call.kwargs["env"] == env
-        assert call.kwargs["capture_output"] is True
-        assert call.kwargs["check"] is True
+def test_a_failure_is_reported_and_the_others_still_run(tree: Path) -> None:
+    broken = tree / "benchmarks" / BENCHMARKS[1][1]
+    broken.write_text("raise SystemExit('no such engine')\n", encoding="utf-8")
+    (tree / "benchmarks" / BENCHMARKS[4][1]).unlink()
+    result = _summary(tree)
+    assert result.returncode == 1
+    assert "Error (exit 1): no such engine\n" in result.stdout
+    assert re.search(rf"^Error \(exit 2\): .*{BENCHMARKS[4][1]}", result.stdout, re.M)
+    assert sum("|" in line for line in result.stdout.splitlines()) == 7
 
 
-# ---------------------------------------------------------------------
-# main
-# ---------------------------------------------------------------------
+def test_an_output_that_begins_with_error_is_no_failure(tree: Path) -> None:
+    script = tree / "benchmarks" / BENCHMARKS[0][1]
+    script.write_text("print('Error norm 1e-9')\n", encoding="utf-8")
+    result = _summary(tree)
+    assert result.returncode == 0
+    assert "\nError norm 1e-9\n" in result.stdout
 
 
-class TestMain:
-    def test_all_benchmarks_pass_returns_zero(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        with patch.object(
-            mod.subprocess, "run", return_value=_completed(0, stdout="ok")
-        ):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 0
-        # All 9 hardcoded benchmarks run.
-        assert out.count("Running ") == 9
-
-    def test_any_failure_returns_one(self, capsys: pytest.CaptureFixture[str]) -> None:
-        """A single failing sub-benchmark → exit 1; subsequent runs
-        still execute (no fail-fast at this layer)."""
-
-        def fake_run(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-            if "sparse_benchmark.py" in args[1]:
-                raise subprocess.CalledProcessError(
-                    returncode=1, cmd=args, stderr="nope"
-                )
-            return _completed(0, stdout="ok")
-
-        with patch.object(mod.subprocess, "run", side_effect=fake_run):
-            rc = mod.main()
-        out = capsys.readouterr().out
-        assert rc == 1
-        assert "Error (exit 1)" in out
-        # Subsequent benchmarks still ran — we saw all 9 headers.
-        assert out.count("Running ") == 9
-
-    def test_pythonpath_prepends_to_existing(self) -> None:
-        """If PYTHONPATH is already set, ``src/`` is prepended."""
-        captured_envs: list[dict[str, str]] = []
-
-        def fake_run(
-            _: list[str], **kwargs: object
-        ) -> subprocess.CompletedProcess[str]:
-            env = kwargs["env"]
-            assert isinstance(env, dict)
-            captured_envs.append(env)
-            return _completed(0)
-
-        old_env = os.environ.copy()
-        try:
-            os.environ["PYTHONPATH"] = "/existing/path"
-            with patch.object(mod.subprocess, "run", side_effect=fake_run):
-                mod.main()
-        finally:
-            os.environ.clear()
-            os.environ.update(old_env)
-
-        assert captured_envs, "subprocess.run was not invoked"
-        pp = captured_envs[0]["PYTHONPATH"]
-        assert pp.endswith(f"{os.pathsep}/existing/path")
-        assert pp.split(os.pathsep)[0].endswith("src")
-
-    def test_pythonpath_without_existing_uses_src_only(self) -> None:
-        captured_envs: list[dict[str, str]] = []
-
-        def fake_run(
-            _: list[str], **kwargs: object
-        ) -> subprocess.CompletedProcess[str]:
-            env = kwargs["env"]
-            assert isinstance(env, dict)
-            captured_envs.append(env)
-            return _completed(0)
-
-        old_env = os.environ.copy()
-        try:
-            os.environ.pop("PYTHONPATH", None)
-            with patch.object(mod.subprocess, "run", side_effect=fake_run):
-                mod.main()
-        finally:
-            os.environ.clear()
-            os.environ.update(old_env)
-
-        assert captured_envs
-        assert captured_envs[0]["PYTHONPATH"].endswith("src")
-        # No separator — just a single src path.
-        assert os.pathsep not in captured_envs[0]["PYTHONPATH"]
-
-    def test_all_nine_benchmarks_are_enumerated(
-        self, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """Regression guard: the benchmark list in main() must cover
-        the nine expected modules."""
-        with patch.object(mod.subprocess, "run", return_value=_completed(0)):
-            mod.main()
-        out = capsys.readouterr().out
-        for marker in (
-            "UPDE (Dense",
-            "Sparse UPDE",
-            "Stuart-Landau",
-            "Simplicial",
-            "Hypergraph",
-            "Inertial",
-            "Delayed",
-            "Swarmalator",
-            "Recurrence",
-        ):
-            assert marker in out, f"Missing benchmark group {marker!r}"
+def test_the_stuart_landau_benchmark_runs(capsys: pytest.CaptureFixture[str]) -> None:
+    script = runpy.run_path(str(ROOT / "benchmarks" / "sl_benchmark.py"))
+    script["run_sl_bench"](n=8, n_steps=2)
+    line = r"Stuart-Landau Engine \(N=8\): \d+\.\d steps/s, R=0\.\d{4}\n"
+    assert re.fullmatch(line, capsys.readouterr().out)

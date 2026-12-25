@@ -19,12 +19,18 @@ skips the plain pytest gate.
 
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
+from typing import TypeAlias
+
+#: Name, command and working directory of one gate.
+Gate: TypeAlias = tuple[str, list[str], Path]
 
 ROOT = Path(__file__).resolve().parent.parent
 _PY = sys.executable
@@ -43,7 +49,7 @@ PYTEST_HEAVY_IGNORES = [
     "--ignore-glob=tests/test_nn_physics_validation*.py",
 ]
 
-PYTHON_GATES: list[tuple[str, list[str], Path]] = [
+PYTHON_GATES: list[Gate] = [
     (
         "pre-commit",
         ["pre-commit", "run", "--all-files"],
@@ -107,7 +113,7 @@ PYTHON_GATES: list[tuple[str, list[str], Path]] = [
     ),
 ]
 
-RUST_GATES: list[tuple[str, list[str], Path]] = [
+RUST_GATES: list[Gate] = [
     ("cargo fmt", ["cargo", "fmt", "--check"], ROOT / _KERNEL),
     (
         "cargo clippy",
@@ -130,7 +136,7 @@ RUST_GATES: list[tuple[str, list[str], Path]] = [
     ),
 ]
 
-COVERAGE_GATE: tuple[str, list[str], Path] = (
+COVERAGE_GATE: Gate = (
     "coverage (pytest)",
     [
         _PY,
@@ -146,7 +152,7 @@ COVERAGE_GATE: tuple[str, list[str], Path] = (
     ],
     ROOT,
 )
-COVERAGE_CHECK: tuple[str, list[str], Path] = (
+COVERAGE_CHECK: Gate = (
     "coverage (guard)",
     [_PY, "tools/coverage_guard.py", "--coverage-xml", "coverage-python.xml"],
     ROOT,
@@ -155,7 +161,7 @@ COVERAGE_CHECK: tuple[str, list[str], Path] = (
 # Branch instrumentation flips host-sensitive wall-clock performance tests,
 # so the branch lane deselects them instead of enabling branch coverage in
 # the default lanes (mirrors the CI branch-coverage job).
-BRANCH_COVERAGE_GATE: tuple[str, list[str], Path] = (
+BRANCH_COVERAGE_GATE: Gate = (
     "branch coverage (pytest)",
     [
         _PY,
@@ -176,7 +182,7 @@ BRANCH_COVERAGE_GATE: tuple[str, list[str], Path] = (
     ],
     ROOT,
 )
-BRANCH_COVERAGE_CHECK: tuple[str, list[str], Path] = (
+BRANCH_COVERAGE_CHECK: Gate = (
     "branch coverage (guard)",
     [
         _PY,
@@ -191,25 +197,45 @@ BRANCH_COVERAGE_CHECK: tuple[str, list[str], Path] = (
 
 
 def run_gate(name: str, cmd: list[str], cwd: Path) -> bool:
-    """Run one gate command, print PASS/FAIL with timing, return success."""
+    """Run one gate command and print PASS or FAIL with its time.
+
+    Parameters
+    ----------
+    name : str
+        Name of the gate in the output.
+    cmd : list[str]
+        The command and its arguments.
+    cwd : Path
+        Working directory of the command.
+
+    Returns
+    -------
+    bool
+        Whether the command exited with 0. The last ten lines of both
+        streams of a failed command are printed, or why it did not start.
+    """
     env = os.environ.copy()
     if "pytest" in cmd:
         src_path = str((ROOT / "src").resolve())
         existing = env.get("PYTHONPATH")
-        if existing:
-            env["PYTHONPATH"] = f"{src_path}:{existing}"
-        else:
-            env["PYTHONPATH"] = src_path
+        env["PYTHONPATH"] = (
+            f"{src_path}{os.pathsep}{existing}" if existing else src_path
+        )
 
     t0 = time.monotonic()
-    result = subprocess.run(
-        cmd,
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+    except OSError as error:
+        print(f"  FAIL  {name} (did not start)")
+        print(f"        {cmd[0]}: {error.strerror}")
+        return False
     elapsed = time.monotonic() - t0
     if result.returncode == 0:
         print(f"  PASS  {name} ({elapsed:.1f}s)")
@@ -224,56 +250,100 @@ def run_gate(name: str, cmd: list[str], cwd: Path) -> bool:
     return False
 
 
-def main() -> int:
-    """Run the selected preflight gates; return the process exit code."""
-    coverage = "--coverage" in sys.argv
-    branch_coverage = "--branch-coverage" in sys.argv
-    skip_tests = "--no-tests" in sys.argv
-    has_cargo = shutil.which("cargo") is not None
+def select_gates(
+    *,
+    tests: bool = True,
+    rust: bool = True,
+    coverage: bool = False,
+    branch_coverage: bool = False,
+) -> list[Gate]:
+    """Return the gates of one run in their order.
 
-    gates: list[tuple[str, list[str], Path]] = list(PYTHON_GATES)
-    if skip_tests:
-        gates = [(n, c, d) for n, c, d in gates if n != "pytest"]
-    if has_cargo:
-        gates.extend(RUST_GATES)
+    Parameters
+    ----------
+    tests : bool, optional
+        Include the plain pytest gate.
+    rust : bool, optional
+        Include the Cargo gates.
+    coverage : bool, optional
+        End with the line-coverage run and its guard.
+    branch_coverage : bool, optional
+        End with the branch-coverage run and its guard.
 
-    parts = [f"{len(gates)} gates"]
-    if not has_cargo:
-        parts.append("no cargo")
+    Returns
+    -------
+    list[Gate]
+        Name, command and working directory of every gate.
+    """
+    gates = [gate for gate in PYTHON_GATES if tests or gate[0] != "pytest"]
+    if rust:
+        gates += RUST_GATES
     if coverage:
-        parts.append("coverage")
+        gates += [COVERAGE_GATE, COVERAGE_CHECK]
     if branch_coverage:
-        parts.append("branch coverage")
-    print(f"preflight: {', '.join(parts)}")
+        gates += [BRANCH_COVERAGE_GATE, BRANCH_COVERAGE_CHECK]
+    return gates
+
+
+def run_gates(gates: Sequence[Gate]) -> int:
+    """Run the gates in order until one fails, and print the verdict.
+
+    Parameters
+    ----------
+    gates : Sequence[Gate]
+        The gates, for example from :func:`select_gates`.
+
+    Returns
+    -------
+    int
+        0 when every gate passed, 1 when one failed.
+    """
+    print(f"preflight: {len(gates)} gates")
     print()
-
-    t_start = time.monotonic()
-    failed: list[str] = []
-
-    for name, cmd, cwd in gates:
-        if not run_gate(name, cmd, cwd):
-            failed.append(name)
-            break  # fail fast
-
-    if not failed and coverage:
-        if not run_gate(*COVERAGE_GATE):
-            failed.append("coverage (pytest --cov)")
-        elif not run_gate(*COVERAGE_CHECK):
-            failed.append("coverage (guard)")
-
-    if not failed and branch_coverage:
-        if not run_gate(*BRANCH_COVERAGE_GATE):
-            failed.append("branch coverage (pytest --cov-branch)")
-        elif not run_gate(*BRANCH_COVERAGE_CHECK):
-            failed.append("branch coverage (guard)")
-
-    elapsed = time.monotonic() - t_start
+    start = time.monotonic()
+    failed = next((gate[0] for gate in gates if not run_gate(*gate)), None)
+    elapsed = time.monotonic() - start
     print()
-    if failed:
-        print(f"BLOCKED: {', '.join(failed)} ({elapsed:.1f}s)")
+    if failed is not None:
+        print(f"BLOCKED: {failed} ({elapsed:.1f}s)")
         return 1
     print(f"ALL CLEAR: ready to push ({elapsed:.1f}s)")
     return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the gates that the options select.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, optional
+        The options; those of the process by default.
+
+    Returns
+    -------
+    int
+        The exit code of :func:`run_gates`.
+    """
+    parser = argparse.ArgumentParser(
+        prog="preflight.py", description="Run the CI gates locally.", allow_abbrev=False
+    )
+    parser.add_argument("--no-tests", action="store_true", help="omit the pytest gate")
+    parser.add_argument("--coverage", action="store_true", help="add line coverage")
+    parser.add_argument(
+        "--branch-coverage", action="store_true", help="add branch coverage"
+    )
+    options = parser.parse_args(argv)
+    rust = shutil.which("cargo") is not None
+    if not rust:
+        print("preflight: no cargo, the Rust gates are left out")
+    return run_gates(
+        select_gates(
+            tests=not options.no_tests,
+            rust=rust,
+            coverage=options.coverage,
+            branch_coverage=options.branch_coverage,
+        )
+    )
 
 
 if __name__ == "__main__":
