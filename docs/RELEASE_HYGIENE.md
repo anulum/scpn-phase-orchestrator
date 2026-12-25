@@ -24,6 +24,7 @@ Run:
 ```bash
 python tools/check_github_action_refs.py .github/workflows/publish.yml
 python tools/check_version_sync.py
+python tools/check_kernel_version.py
 GITHUB_REF_NAME=vX.Y.Z python tools/check_release_tag_version.py
 python tools/check_meta_distribution.py
 python tools/build_reproducible_release.py --outdir dist
@@ -72,6 +73,14 @@ version only after CI and the local release guards pass.
 If PyPI upload succeeds but a later release job fails, do not reuse the same
 version. PyPI files are immutable, so the repair must land on `main` with a new
 patch version and a new tag.
+
+`spo-kernel` has a version of its own, and the publish run leaves out files that
+PyPI holds already. A changed kernel under an old version therefore never
+reaches its users; this happened with release 1.7.0. Give the kernel a new
+version in `spo-kernel/crates/spo-ffi/pyproject.toml` with its first change after
+a release, and ask for that version in the `rust` extra.
+`tools/check_kernel_version.py` compares the kernel with the first release tag of
+its version. It runs in CI and before every upload, and it needs the tags.
 
 For Rust wheel builds in `publish.yml`, Linux manylinux jobs must pass an
 explicit CPython interpreter path such as

@@ -34,6 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the kernel's version is compared with the release tags
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -60,6 +61,7 @@ jobs:
           -m "not slow and not performance and not native_runtime"
           -k "not performance"
       - run: python tools/check_version_sync.py
+      - run: python tools/check_kernel_version.py
       - run: python tools/check_release_tag_version.py
       - run: python tools/check_meta_distribution.py
       - run: cargo clippy --workspace --exclude spo-ffi -- -D warnings
@@ -340,6 +342,7 @@ jobs:
           path: dist/
       # skip-existing: the kernel keeps its own version; a main-package tag
       # that does not bump spo-kernel must not fail on the duplicate upload.
+      # The preflight refuses a changed kernel under a published version.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true

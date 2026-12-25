@@ -28,9 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "guide" / "install_profiles.md"
 PYPROJECT = ROOT / "pyproject.toml"
 
-# Separate products that SPO extras install. Each was checked on public PyPI on
-# 2026-12-03 (``https://pypi.org/pypi/<name>/json`` -> HTTP 200: spo-kernel 0.5.11,
-# scpn-fusion 4.1.0). Re-check and update this record when one is added.
+# Separate products that SPO extras install. Each was checked on public PyPI
+# (``https://pypi.org/pypi/<name>/json`` -> HTTP 200: scpn-fusion 4.1.0 on 2026-12-03,
+# spo-kernel 0.5.11 on 2026-12-25). Re-check and update this record when one is added.
 SEPARATE_PRODUCTS = frozenset({"spo-kernel", "scpn-fusion"})
 
 # ``scpn-fusion-core`` was never a PyPI distribution (HTTP 404, 2026-12-03); the

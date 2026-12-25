@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `spo-kernel` is released again, as 0.5.12, and the `rust` extra asks for it. Release 1.7.0 changed the kernel but left
+  its version at 0.5.11, which PyPI held since release 1.5.0, so the upload left the new files out. An installation of
+  1.7.0 with the kernel from PyPI therefore lacks the repairs that its notes describe for Rust: `rk45` steps still move
+  the phases for the wrong time, a phase that ends a rounding error below zero still ends some engines with an error,
+  and repeated Petri arcs and a cooldown in Rust still count wrongly. Called directly, `poincare_section_rust` still does
+  not end for a trajectory without samples. An installation without the kernel, a kernel built from the source and the
+  container image are not affected.
+- `tools/check_kernel_version.py` refuses a kernel that differs from the first release of its version. It runs in CI, in
+  the local preflight and before every upload.
 - Rust kernel, called directly: an array whose length does not match its counts raises `ValueError` and names both. It
   aborted the call with a `PanicException` before, or the values beyond the array were never read. A group index that
   names no oscillator is refused; negative ones were dropped without a word.

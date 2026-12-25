@@ -72,6 +72,7 @@ PYTHON_GATES: list[Gate] = [
         ROOT,
     ),
     ("version-sync", [_PY, "tools/check_version_sync.py"], ROOT),
+    ("kernel-version", [_PY, "tools/check_kernel_version.py"], ROOT),
     (
         "mypy",
         [_PY, "-m", "mypy", _SRC],

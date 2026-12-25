@@ -43,7 +43,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-rust = ["spo-kernel>=0.5.11"]
+rust = ["spo-kernel>=0.5.12"]
 server = [
     "fastapi>=0.163.2,<1.0", # security floor
     "starlette>=1.11.2,<2.0", # security floor under FastAPI

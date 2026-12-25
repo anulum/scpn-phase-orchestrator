@@ -283,7 +283,7 @@ def test_installer_run_from_the_checkout_installs_into_a_uv_environment(
     assert record["ok"] is True
     verified = json.loads(record["stdout"])
     assert set(verified) == {"version", "extension", "sha256"}
-    assert verified["version"] == "0.5.11"
+    assert verified["version"] == "0.5.12"
     assert verified["extension"] == record["extension"]
     assert verified["sha256"] == record["extension_sha256"]
     assert record["extension_sha256"] == _sha256(library)
