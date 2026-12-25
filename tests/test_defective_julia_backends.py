@@ -73,6 +73,11 @@ phase_transfer_entropy(source, target, bins) = only(numbers())
 transfer_entropy_matrix(series, oscillators, n, bins) = numbers()
 end
 """,
+    "twin_confidence": """module TwinConfidence
+twin_divergence(tick...) =
+    [parse(Float64, number) for number in split(ENV["ANSWER"])]
+end
+""",
     "envelope": """module EnvelopeJL
 numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
 extract_envelope(amplitudes, window) = numbers()
@@ -218,6 +223,18 @@ CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
             "0 0.1 0 0": "exact transfer-entropy reference",
             "0.1 0 0 0": "diagonal must be zero",
             "0 0": "size 2 does not match 4",
+        },
+    ),
+    (
+        "twin_confidence",
+        "twin_divergence",
+        [[0.1, 0.2], [0.3, 0.4], [0.5], [0.6], 2, 1, 8],
+        "0.1 0.2",
+        {
+            "0.1": "is not (2,)",
+            "0.1 nan": "finite",
+            "0.9 0.1": "outside [0, ln 2]",
+            "0.1 1.5": "outside [0, 1]",
         },
     ),
     (
