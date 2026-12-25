@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A checkout with its own Go or Mojo files: a file that fails or prints nonsense no longer stops the import of
   `upde.envelope` and `upde.splitting` or the first call into `upde.order_params` and `upde.pac`. These modules time
   every owner first and now pass over one that refuses.
+- `spo doctor` reports a Rust kernel whose supervisor probe fails, whatever the error. Only four kinds were expected; any
+  other, such as a `RuntimeError`, ended the command with a traceback.
 
 ## [1.7.0] - 2026-12-25
 

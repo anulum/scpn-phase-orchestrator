@@ -8,212 +8,128 @@
 
 from __future__ import annotations
 
-import importlib
-import math
-from collections.abc import Mapping, Sequence
-from types import SimpleNamespace
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.supervisor.rust_backend import (
     SUPERVISOR_RUST_SYMBOLS,
     audit_rust_supervisor_backend,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
+)
+from tests.kernel_absent import run_without_rust_kernel
+
+SMOKE = ["nominal", "critical", "critical", 1, 0.8, 0.2]
+SYMBOLS = list(SUPERVISOR_RUST_SYMBOLS)
+KERNEL = """
+import math
+import os
+
+class PyRegimeManager:
+    def __init__(self, cooldown_steps):
+        pass
+
+    def evaluate(self, coherence, violations):
+        if os.environ["ANSWER"] == "regime":
+            return "unknown"
+        return "critical" if min(coherence) < 0.3 else "nominal"
+
+    def force_transition(self, regime):
+        return regime
+
+class PyBoundaryObserver:
+    def observe(self, definitions, values):
+        wrong = {"boundaries": [], "violations": {"hard_violations": "R_floor"}}
+        return wrong.get(os.environ["ANSWER"], {"hard_violations": [definitions]})
+
+class PyCoherenceMonitor:
+    def __init__(self, good, bad):
+        pass
+
+    def compute_r_good(self, coherence):
+        return math.inf if os.environ["ANSWER"] == "coherence" else coherence[0]
+
+    def compute_r_bad(self, coherence):
+        if os.environ["ANSWER"] == "memory":
+            raise MemoryError("no memory")
+        return coherence[1]
+
+class PyActiveInferenceAgent: pass
+class PyActionProjector: pass
+class PySupervisorPolicy: pass
+class PyPetriNet: pass
+class PyRuleEngine: pass
+"""
+PROBE = "supervisor.rust_backend:audit_rust_supervisor_backend"
 
 
-class _FakeRegimeManager:
-    def __init__(
-        self,
-        *,
-        hysteresis: float = 0.05,
-        cooldown_steps: int = 0,
-        hysteresis_hold_steps: int = 0,
-    ) -> None:
-        self.hysteresis = hysteresis
-        self.cooldown_steps = cooldown_steps
-        self.hysteresis_hold_steps = hysteresis_hold_steps
-        self.current = "nominal"
-
-    def evaluate(
-        self, layer_rs: Sequence[float], hard_violations: Sequence[str]
-    ) -> str:
-        if hard_violations or min(layer_rs) < 0.3:
-            self.current = "critical"
-        elif min(layer_rs) < 0.6:
-            self.current = "degraded"
-        else:
-            self.current = "nominal"
-        return self.current
-
-    def force_transition(self, regime: str) -> str:
-        self.current = regime
-        return self.current
-
-
-class _FakeBoundaryObserver:
-    def observe(
-        self,
-        definitions: Sequence[tuple[str, str, float | None, float | None, str]],
-        values: Mapping[str, float],
-    ) -> dict[str, object]:
-        hard_violations: list[dict[str, object]] = []
-        for name, variable, lower, upper, severity in definitions:
-            value = values[variable]
-            breached = (lower is not None and value < lower) or (
-                upper is not None and value > upper
-            )
-            if breached and severity == "hard":
-                hard_violations.append({"name": name, "variable": variable})
-        return {
-            "violations": hard_violations,
-            "soft_violations": [],
-            "hard_violations": hard_violations,
-        }
-
-
-class _FakeCoherenceMonitor:
-    def __init__(self, good_layers: Sequence[int], bad_layers: Sequence[int]) -> None:
-        self.good_layers = tuple(good_layers)
-        self.bad_layers = tuple(bad_layers)
-
-    def compute_r_good(self, layer_rs: Sequence[float]) -> float:
-        return layer_rs[self.good_layers[0]]
-
-    def compute_r_bad(self, layer_rs: Sequence[float]) -> float:
-        return layer_rs[self.bad_layers[0]]
-
-
-class _NonMappingBoundaryObserver:
-    def observe(
-        self,
-        definitions: Sequence[tuple[str, str, float | None, float | None, str]],
-        values: Mapping[str, float],
-    ) -> list[object]:
-        del definitions, values
-        return []
-
-
-class _StringHardBoundaryObserver(_FakeBoundaryObserver):
-    def observe(
-        self,
-        definitions: Sequence[tuple[str, str, float | None, float | None, str]],
-        values: Mapping[str, float],
-    ) -> dict[str, object]:
-        del definitions, values
-        return {"hard_violations": "R_floor"}
-
-
-class _NonFiniteCoherenceMonitor(_FakeCoherenceMonitor):
-    def compute_r_good(self, layer_rs: Sequence[float]) -> float:
-        del layer_rs
-        return math.inf
-
-
-class _MalformedRegimeManager(_FakeRegimeManager):
-    def evaluate(
-        self, layer_rs: Sequence[float], hard_violations: Sequence[str]
-    ) -> str:
-        del layer_rs, hard_violations
-        return "unknown"
-
-
-def _fake_module(**overrides: object) -> SimpleNamespace:
-    symbols: dict[str, object] = {
-        symbol: type(symbol, (), {}) for symbol in SUPERVISOR_RUST_SYMBOLS
+def test_a_kernel_that_answers_wrongly_is_not_available(tmp_path: Path) -> None:
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, KERNEL)
+    failures = {
+        "regime": "unexpected regime for nominal_regime: 'unknown'",
+        "boundaries": "boundary_record must be a mapping",
+        "violations": "hard_violations must be a sequence",
+        "coherence": "r_good must be finite",
+        "memory": "no memory",
     }
-    symbols.update(
-        {
-            "PyRegimeManager": _FakeRegimeManager,
-            "PyBoundaryObserver": _FakeBoundaryObserver,
-            "PyCoherenceMonitor": _FakeCoherenceMonitor,
-        }
+    right, *seen = outcomes(root, [Call(a, PROBE, []) for a in ("right", *failures)])
+    passed = "spo-supervisor FFI symbols and deterministic smoke checks passed"
+    assert right == [True, SYMBOLS, [], passed, SMOKE]
+    assert seen == [
+        [False, SYMBOLS, [], f"supervisor FFI smoke failed: {failure}", []]
+        for failure in failures.values()
+    ]
+
+
+def test_an_older_kernel_lacks_the_named_classes(tmp_path: Path) -> None:
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, KERNEL + "del PyCoherenceMonitor, PyRuleEngine\n")
+    missing = ["PyCoherenceMonitor", "PyRuleEngine"]
+    detail = "missing supervisor FFI symbols: PyCoherenceMonitor, PyRuleEngine"
+    assert outcomes(root, [Call("right", PROBE, [])]) == [
+        [False, SYMBOLS, missing, detail, []]
+    ]
+
+
+def test_the_record_without_the_kernel(tmp_path: Path) -> None:
+    observed = run_without_rust_kernel(
+        tmp_path,
+        """
+import json
+from scpn_phase_orchestrator.supervisor.rust_backend import (
+    audit_rust_supervisor_backend,
+)
+print(json.dumps(audit_rust_supervisor_backend().to_audit_record()))
+""",
     )
-    symbols.update(overrides)
-    return SimpleNamespace(**symbols)
+    assert observed == {
+        "backend": "rust-supervisor",
+        "status": "warn",
+        "available": False,
+        "symbols": SYMBOLS,
+        "missing_symbols": SYMBOLS,
+        "detail": "spo_kernel not importable: ModuleNotFoundError",
+        "smoke": {},
+    }
 
 
-def test_audit_rust_supervisor_backend_accepts_valid_ffi_contract() -> None:
-    status = audit_rust_supervisor_backend(module=_fake_module())
-
-    assert status.available is True
-    assert status.missing_symbols == ()
-    assert status.smoke["nominal_regime"] == "nominal"
-    assert status.smoke["critical_regime"] == "critical"
-    assert status.smoke["forced_regime"] == "critical"
-    assert status.smoke["hard_boundary_count"] == 1
-    assert status.smoke["r_good"] == 0.8
-    assert status.smoke["r_bad"] == 0.2
-    assert status.to_audit_record()["status"] == "ok"
-
-
-def test_audit_rust_supervisor_backend_reports_missing_import(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    real_import = importlib.import_module
-
-    def fake_import(name: str, package: str | None = None) -> object:
-        if name == "spo_kernel":
-            raise ModuleNotFoundError(name)
-        return real_import(name, package)
-
-    monkeypatch.setattr(importlib, "import_module", fake_import)
-
-    status = audit_rust_supervisor_backend()
-
+def test_a_given_module_is_probed_itself() -> None:
+    status = audit_rust_supervisor_backend(np)
     assert status.available is False
     assert status.missing_symbols == SUPERVISOR_RUST_SYMBOLS
-    assert status.smoke == {}
-    assert "not importable" in status.detail
 
 
-def test_audit_rust_supervisor_backend_reports_missing_symbols() -> None:
-    module = _fake_module()
-    delattr(module, "PyCoherenceMonitor")
-
-    status = audit_rust_supervisor_backend(module=module)
-
-    assert status.available is False
-    assert status.missing_symbols == ("PyCoherenceMonitor",)
-    assert status.smoke == {}
-    assert "missing supervisor FFI symbols" in status.detail
-
-
-def test_audit_rust_supervisor_backend_fails_closed_on_malformed_smoke() -> None:
-    status = audit_rust_supervisor_backend(
-        module=_fake_module(PyRegimeManager=_MalformedRegimeManager)
-    )
-
-    assert status.available is False
-    assert status.missing_symbols == ()
-    assert status.smoke == {}
-    assert "unexpected regime" in status.detail
-
-
-def test_audit_rust_supervisor_backend_fails_closed_on_non_mapping_boundary() -> None:
-    status = audit_rust_supervisor_backend(
-        module=_fake_module(PyBoundaryObserver=_NonMappingBoundaryObserver)
-    )
-
-    assert status.available is False
-    assert status.smoke == {}
-    assert "boundary_record must be a mapping" in status.detail
-
-
-def test_audit_rust_supervisor_backend_fails_closed_on_bad_boundary_sequence() -> None:
-    status = audit_rust_supervisor_backend(
-        module=_fake_module(PyBoundaryObserver=_StringHardBoundaryObserver)
-    )
-
-    assert status.available is False
-    assert status.smoke == {}
-    assert "hard_violations must be a sequence" in status.detail
-
-
-def test_audit_rust_supervisor_backend_fails_closed_on_non_finite_coherence() -> None:
-    status = audit_rust_supervisor_backend(
-        module=_fake_module(PyCoherenceMonitor=_NonFiniteCoherenceMonitor)
-    )
-
-    assert status.available is False
-    assert status.smoke == {}
-    assert "r_good must be finite" in status.detail
+def test_the_installed_kernel_is_available() -> None:
+    pytest.importorskip("spo_kernel", reason="the Rust kernel is not installed")
+    record = audit_rust_supervisor_backend().to_audit_record()
+    assert record["status"] == "ok"
+    smoke = record["smoke"]
+    assert isinstance(smoke, dict)
+    assert list(smoke.values()) == SMOKE

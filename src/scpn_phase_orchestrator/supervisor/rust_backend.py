@@ -116,8 +116,7 @@ def audit_rust_supervisor_backend(
     Parameters
     ----------
     module : object | None
-        Optional module-like object used by tests. When ``None``, ``spo_kernel``
-        is imported lazily.
+        The imported kernel to probe. When ``None``, ``spo_kernel`` is imported.
 
     Returns
     -------
@@ -148,7 +147,7 @@ def audit_rust_supervisor_backend(
 
     try:
         smoke = _run_supervisor_smoke(module)
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+    except Exception as exc:
         return RustSupervisorBackendStatus(
             available=False,
             symbols=SUPERVISOR_RUST_SYMBOLS,
