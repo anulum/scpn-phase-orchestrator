@@ -200,10 +200,10 @@ class TopologicalIntegrationObserver:
                 p_h1=0.0, is_integrated=False, s_h1=0.0, method="ripser"
             )
         s_h1 = float(np.max(lifetimes[finite_mask]))
-        p_h1 = 1.0 / (1.0 + np.exp(-self._beta * s_h1))
+        p_h1 = float(1.0 / (1.0 + np.exp(-self._beta * s_h1)))
         return TopologicalIntegrationState(
             p_h1=p_h1,
-            is_integrated=p_h1 > self._tau_h1,
+            is_integrated=bool(p_h1 > self._tau_h1),
             s_h1=s_h1,
             method="ripser",
         )
@@ -238,10 +238,10 @@ class TopologicalIntegrationObserver:
         mean_plv = plv_sum / count if count > 0 else 0.0
 
         s_h1 = mean_plv  # proxy
-        p_h1 = 1.0 / (1.0 + np.exp(-self._beta * (s_h1 - 0.3)))
+        p_h1 = float(1.0 / (1.0 + np.exp(-self._beta * (s_h1 - 0.3))))
         return TopologicalIntegrationState(
             p_h1=p_h1,
-            is_integrated=p_h1 > self._tau_h1,
+            is_integrated=bool(p_h1 > self._tau_h1),
             s_h1=s_h1,
             method="plv_approx",
         )

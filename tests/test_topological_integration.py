@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+from dataclasses import asdict
 from typing import get_type_hints
-from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -44,12 +45,9 @@ class TestTopologicalIntegrationObserverInit:
         assert obs.tau_h1 == 0.5
 
     def test_public_array_contracts_are_parameterised(self) -> None:
-        for hint in [
-            get_type_hints(TopologicalIntegrationObserver.observe)["phases"],
-            get_type_hints(TopologicalIntegrationObserver._delay_embed)["return"],
-        ]:
-            assert_precise_ndarray_hint(hint)
-            assert "float64" in str(hint)
+        hint = get_type_hints(TopologicalIntegrationObserver.observe)["phases"]
+        assert_precise_ndarray_hint(hint)
+        assert "float64" in str(hint)
 
 
 class TestTopologicalIntegrationInsufficient:
@@ -91,27 +89,44 @@ class TestTopologicalIntegrationRipser:
         result = obs.observe(np.array([0.0, 0.0]))
         assert result.p_h1 >= 0.0
 
-    def test_window_truncation(self) -> None:
-        obs = TopologicalIntegrationObserver(window_size=10, embed_dim=2, embed_delay=1)
-        for i in range(50):
-            obs.observe(np.array([float(i), float(i) * 0.5]))
-        assert len(obs._history) <= 10 + 2 * 1
+    def test_a_loop_has_the_lifetime_of_its_shape(self) -> None:
+        """Four corners of a unit square: born at the side, gone at the diagonal."""
+        obs = TopologicalIntegrationObserver(window_size=4, embed_dim=1, beta=8.0)
+        for corner in ([0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]):
+            state = obs.observe(np.array(corner))
+        lifetime = np.sqrt(2.0) - 1.0
+        assert state.s_h1 == pytest.approx(lifetime, abs=1e-6)
+        assert state.p_h1 == pytest.approx(1.0 / (1.0 + np.exp(-8.0 * lifetime)))
+        assert state.is_integrated is True
 
+    def test_the_state_is_made_of_plain_python_values(self) -> None:
+        obs = TopologicalIntegrationObserver(window_size=4, embed_dim=1)
+        for corner in ([0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]):
+            state = obs.observe(np.array(corner))
+        assert json.loads(json.dumps(asdict(state))) == asdict(state)
 
-class TestTopologicalIntegrationDelayEmbed:
-    def test_embed_shape(self) -> None:
-        obs = TopologicalIntegrationObserver(window_size=20, embed_dim=3, embed_delay=2)
-        for _ in range(25):
-            obs.observe(np.ones(4))
-        cloud = obs._delay_embed()
-        assert cloud.ndim == 2
-        assert cloud.shape[1] == 3 * 4
+    @pytest.mark.parametrize("delay", [1, 2, 3])
+    def test_the_delay_embedding_pairs_a_phase_with_its_past(self, delay: int) -> None:
+        """A phase that takes 0, 1, 1, 0 for ``delay`` steps each draws a square."""
+        obs = TopologicalIntegrationObserver(
+            window_size=5 * delay, embed_dim=2, embed_delay=delay
+        )
+        for value in np.repeat([0.0, 1.0, 1.0, 0.0, 0.0], delay):
+            state = obs.observe(np.array([value]))
+        assert state.s_h1 == pytest.approx(np.sqrt(2.0) - 1.0, abs=1e-6)
 
-    def test_embed_small_T(self) -> None:
-        obs = TopologicalIntegrationObserver(window_size=3, embed_dim=3, embed_delay=2)
-        obs._history = [np.ones(2)] * 3
-        cloud = obs._delay_embed()
-        assert cloud.shape[0] >= 2
+    def test_only_the_last_window_counts(self) -> None:
+        rng = np.random.default_rng(3)
+        window = rng.uniform(0.0, 2.0 * np.pi, (12, 2))
+        fresh = TopologicalIntegrationObserver(window_size=12, embed_dim=2)
+        used = TopologicalIntegrationObserver(window_size=12, embed_dim=2)
+        for row in rng.uniform(-50.0, 50.0, (40, 2)):
+            used.observe(row)
+        for row in window:
+            expected = fresh.observe(row)
+            state = used.observe(row)
+        assert expected.s_h1 > 0.0
+        assert state == expected
 
 
 class TestTopologicalIntegrationReset:
@@ -120,7 +135,6 @@ class TestTopologicalIntegrationReset:
         for _ in range(10):
             obs.observe(np.zeros(4))
         obs.reset()
-        assert len(obs._history) == 0
         result = obs.observe(np.zeros(4))
         assert result.method == "insufficient_data"
 
@@ -170,34 +184,24 @@ class TestTopologicalIntegrationBehavioural:
         assert state.method in ("ripser", "plv_approx")
 
     @pytest.mark.skipif(not _HAS_RIPSER, reason="ripser not installed")
-    def test_ripser_empty_h1_gives_zero(self) -> None:
+    def test_phases_that_stand_still_have_no_loop(self) -> None:
         obs = TopologicalIntegrationObserver(window_size=10, embed_dim=2, embed_delay=1)
         for _ in range(15):
-            obs.observe(np.array([0.1, 0.2, 0.3]))
-        mock_result = {"dgms": [np.array([[0, 1]]), np.array([]).reshape(0, 2)]}
-        with patch(
-            "scpn_phase_orchestrator.ssgf.topological_integration._ripser",
-            return_value=mock_result,
-        ):
             state = obs.observe(np.array([0.1, 0.2, 0.3]))
-        assert state.p_h1 == 0.0
-        assert state.method == "ripser"
+        assert state == TopologicalIntegrationState(
+            p_h1=0.0, is_integrated=False, s_h1=0.0, method="ripser"
+        )
 
     @pytest.mark.skipif(not _HAS_RIPSER, reason="ripser not installed")
-    def test_ripser_infinite_lifetimes_gives_zero(self) -> None:
-        obs = TopologicalIntegrationObserver(window_size=10, embed_dim=2, embed_delay=1)
-        for _ in range(15):
-            obs.observe(np.array([0.1, 0.2, 0.3]))
-        h1 = np.array([[0.0, np.inf], [0.5, np.inf]])
-        mock_result = {"dgms": [np.array([[0, 1]]), h1]}
-        with patch(
-            "scpn_phase_orchestrator.ssgf.topological_integration._ripser",
-            return_value=mock_result,
-        ):
-            state = obs.observe(np.array([0.1, 0.2, 0.3]))
-        assert state.p_h1 == 0.0
-
-
-# ---------------------------------------------------------------------------
-# Policy engine: metric extraction wiring
-# ---------------------------------------------------------------------------
+    def test_a_loop_that_never_closes_gives_zero(self) -> None:
+        """ripser measures in single precision, where this diagonal is infinite."""
+        side = 3.0e38
+        diagonal = float(np.sqrt(2.0) * side)
+        assert side < float(np.finfo(np.float32).max) < diagonal
+        obs = TopologicalIntegrationObserver(window_size=4, embed_dim=1)
+        with pytest.warns(RuntimeWarning, match="overflow encountered in cast"):
+            for corner in ([0.0, 0.0], [side, 0.0], [side, side], [0.0, side]):
+                state = obs.observe(np.array(corner))
+        assert state == TopologicalIntegrationState(
+            p_h1=0.0, is_integrated=False, s_h1=0.0, method="ripser"
+        )

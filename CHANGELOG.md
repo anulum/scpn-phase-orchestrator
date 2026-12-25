@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A branch profile states the year in which it was made in its ownership lines. The tests of the licence files accept
   the year of the last change, from 2026 to the current one, the same in both lines.
+- `TopologicalIntegrationObserver` returns a plain `bool` and `float`. The NumPy values it returned before could not be
+  written as JSON.
 
 ## [1.7.0] - 2026-12-25
 
