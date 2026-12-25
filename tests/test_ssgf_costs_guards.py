@@ -8,19 +8,20 @@
 
 from __future__ import annotations
 
-import importlib
-import sys
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
-import scpn_phase_orchestrator.coupling.spectral as spectral_mod
-import scpn_phase_orchestrator.ssgf.costs as costs_mod
-from scpn_phase_orchestrator.ssgf.costs import (
-    _validate_rust_costs,
-    compute_ssgf_costs,
+from scpn_phase_orchestrator.ssgf.costs import compute_ssgf_costs
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
 )
+from tests.kernel_absent import run_without_rust_kernel
 
 _W = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
 _PHASES = np.array([0.1, 0.2], dtype=np.float64)
@@ -65,116 +66,85 @@ class TestComputeSsgfCostsGuards:
             compute_ssgf_costs(W, phases, weights)
 
 
-def _rust_costs(c1: float, c2: float, c3: float, c4: float) -> tuple[float, ...]:
-    total = _WEIGHTS[0] * c1 + _WEIGHTS[1] * c2 + _WEIGHTS[2] * c3 + _WEIGHTS[3] * c4
-    return (c1, c2, c3, c4, total)
+KERNEL = """
+import os
+
+def compute_ssgf_costs_rust(*state):
+    if os.environ["ANSWER"] == "text":
+        return ("0.5", -0.3, 0.1, 0.0, 0.36)
+    return tuple(float(number) for number in os.environ["ANSWER"].split())
+"""
+WRONG_COSTS = {
+    "0.5 -0.3 0.1": "must contain five cost terms",
+    "text": "synchronisation deficit must be a finite non-boolean real",
+    "nan -0.3 0.1 0 0": "synchronisation deficit must be finite",
+    "1.5 -0.3 0.1 0 0": "synchronisation deficit must stay in [0, 1]",
+    "-0.5 -0.3 0.1 0 0": "synchronisation deficit must stay in [0, 1]",
+    "0.5 0.3 0.1 0 0": "spectral cost must be non-positive",
+    "0.5 -0.3 -0.1 0 0": "sparsity cost must be non-negative",
+    "0.5 -0.3 0.1 -0.1 0": "symmetry cost must be non-negative",
+    "0.5 -0.3 0.1 0 0.35": "weighted total must equal the weighted SSGF cost terms",
+}
 
 
-class TestValidateRustCosts:
-    def test_valid_round_trips(self) -> None:
-        result = _validate_rust_costs(
-            _rust_costs(0.5, -0.3, 0.1, 0.0), weights=_WEIGHTS
-        )
-        assert result.c1_sync == pytest.approx(0.5)
-
-    def test_rejects_wrong_term_count(self) -> None:
-        with pytest.raises(ValueError, match="five cost terms"):
-            _validate_rust_costs((0.5, -0.3, 0.1), weights=_WEIGHTS)
-
-    def test_rejects_sync_deficit_out_of_range(self) -> None:
-        with pytest.raises(ValueError, match="synchronisation deficit must stay"):
-            _validate_rust_costs(_rust_costs(1.5, -0.3, 0.1, 0.0), weights=_WEIGHTS)
-
-    def test_rejects_positive_spectral_cost(self) -> None:
-        with pytest.raises(ValueError, match="spectral cost must be non-positive"):
-            _validate_rust_costs(_rust_costs(0.5, 0.3, 0.1, 0.0), weights=_WEIGHTS)
-
-    def test_rejects_negative_sparsity_cost(self) -> None:
-        with pytest.raises(ValueError, match="sparsity cost must be non-negative"):
-            _validate_rust_costs(_rust_costs(0.5, -0.3, -0.1, 0.0), weights=_WEIGHTS)
-
-    def test_rejects_negative_symmetry_cost(self) -> None:
-        with pytest.raises(ValueError, match="symmetry cost must be non-negative"):
-            _validate_rust_costs(_rust_costs(0.5, -0.3, 0.1, -0.1), weights=_WEIGHTS)
-
-    def test_rejects_inconsistent_weighted_total(self) -> None:
-        terms = (0.5, -0.3, 0.1, 0.0, 99.0)
-        with pytest.raises(ValueError, match="weighted total must equal"):
-            _validate_rust_costs(terms, weights=_WEIGHTS)
+def test_wrong_costs_of_the_kernel_are_refused(tmp_path: Path) -> None:
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, KERNEL)
+    function = "ssgf.costs:compute_ssgf_costs"
+    right, rounded, *seen = outcomes(
+        root,
+        [
+            Call(answer, function, [_W.tolist(), _PHASES.tolist()])
+            for answer in (
+                "0.5 -0.3 0.1 0 0.36",
+                "-1e-12 1e-12 -1e-12 -1e-12 0",
+                *WRONG_COSTS,
+            )
+        ],
+    )
+    assert right == [0.5, -0.3, 0.1, 0.0, 0.36]
+    assert rounded == [0.0, 0.0, 0.0, 0.0, 0.0]
+    for refusal, (answer, words) in zip(seen, WRONG_COSTS.items(), strict=True):
+        assert words in str(refusal), answer
 
 
-class TestNumpyFallback:
-    def test_python_path_computes_cost_terms(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(costs_mod, "_HAS_RUST", False)
-
-        costs = compute_ssgf_costs(_W, _PHASES, _WEIGHTS)
-
-        assert 0.0 <= costs.c1_sync <= 1.0
-        assert costs.c2_spectral_gap <= 1.0e-9  # -lambda2 is non-positive
-        assert costs.c3_sparsity >= 0.0
-        assert costs.c4_symmetry == pytest.approx(0.0)  # W is symmetric
-        assert np.isfinite(costs.u_total)
-
-    def test_module_marks_rust_absent_when_kernel_cannot_import(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Importing without ``spo_kernel`` drives the ImportError fallback.
-
-        A sandboxed copy of the module is executed with ``spo_kernel`` blocked
-        (a reload of the real module would change the ``SSGFCosts`` class
-        identity held by other test modules). The copy must mark the Rust
-        backend absent, keep the loader slot ``None``, and still compute costs
-        through the NumPy floor that agree with the reference values from the
-        untouched module.
+def test_costs_without_the_kernel(tmp_path: Path) -> None:
+    """Two phases 0.1 rad apart, joined by one edge of weight one."""
+    observed = run_without_rust_kernel(
+        tmp_path,
         """
-        original_has_rust = costs_mod._HAS_RUST
-        original_rust_costs = costs_mod._rust_costs
-        reference_costs = compute_ssgf_costs(_W, _PHASES, _WEIGHTS)
-        monkeypatch.setitem(sys.modules, "spo_kernel", None)
-        spec = importlib.util.spec_from_file_location(
-            "ssgf_costs_rustless_copy", costs_mod.__file__
-        )
-        assert spec is not None and spec.loader is not None
-        rustless = importlib.util.module_from_spec(spec)
-        # The dataclass decorator resolves cls.__module__ through sys.modules,
-        # so the sandboxed copy must be registered before its body executes.
-        monkeypatch.setitem(sys.modules, "ssgf_costs_rustless_copy", rustless)
+import dataclasses
+import json
+import numpy as np
+from scpn_phase_orchestrator._compat import HAS_RUST
+from scpn_phase_orchestrator.ssgf.costs import compute_ssgf_costs
 
-        spec.loader.exec_module(rustless)
-
-        assert rustless._HAS_RUST is False
-        assert rustless._rust_costs is None
-        monkeypatch.setattr(spectral_mod, "ACTIVE_BACKEND", "python")
-        monkeypatch.setattr(spectral_mod, "AVAILABLE_BACKENDS", ["python"])
-        monkeypatch.setattr(spectral_mod, "_RUST_CACHE", None)
-        python_costs = rustless.compute_ssgf_costs(_W, _PHASES, _WEIGHTS)
-        assert costs_mod._HAS_RUST is original_has_rust  # real module is untouched
-        assert costs_mod._rust_costs is original_rust_costs
-        assert python_costs.c1_sync == pytest.approx(reference_costs.c1_sync)
-        assert python_costs.c2_spectral_gap == pytest.approx(
-            reference_costs.c2_spectral_gap
-        )
-        assert python_costs.c3_sparsity == pytest.approx(reference_costs.c3_sparsity)
-        assert python_costs.c4_symmetry == pytest.approx(reference_costs.c4_symmetry)
-        assert python_costs.u_total == pytest.approx(reference_costs.u_total)
+costs = compute_ssgf_costs(np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([0.1, 0.2]))
+print(json.dumps(dataclasses.asdict(costs) | {"rust": HAS_RUST}))
+""",
+    )
+    deficit = 1.0 - np.cos(0.05)
+    assert observed.pop("rust") is False
+    assert observed == pytest.approx(
+        {
+            "c1_sync": deficit,
+            "c2_spectral_gap": -2.0,
+            "c3_sparsity": 0.5,
+            "c4_symmetry": 0.0,
+            "u_total": deficit - 0.95,
+        },
+        abs=1e-14,
+    )
 
 
-class TestBooleanAliasDetector:
-    def test_object_dtype_ndarray_with_boolean_is_an_alias(self) -> None:
-        """A boolean nested in an object-dtype ndarray must be detected."""
-        value = np.array([0.1, True], dtype=object)
+class TestObjectInputs:
+    """Python objects pass if every one of them is a real number."""
 
-        assert costs_mod._contains_boolean_alias(value) is True
+    @pytest.mark.parametrize("phases", [np.array([0.1, True], object), [0.1, True]])
+    def test_a_boolean_is_refused(self, phases: Any) -> None:
+        with pytest.raises(ValueError, match="phases must not contain boolean"):
+            compute_ssgf_costs(_W, phases)
 
-    def test_object_dtype_ndarray_without_boolean_is_clean(self) -> None:
-        """A purely numeric object-dtype ndarray passes the alias scan."""
-        value = np.array([0.1, 0.2], dtype=object)
-
-        assert costs_mod._contains_boolean_alias(value) is False
-
-    def test_plain_python_list_with_boolean_is_an_alias(self) -> None:
-        """A non-ndarray sequence goes through the object scan directly."""
-        assert costs_mod._contains_boolean_alias([0.1, True]) is True
-        assert costs_mod._contains_boolean_alias([0.1, 0.2]) is False
+    @pytest.mark.parametrize("phases", [np.array([0.1, 0.2], object), [0.1, 0.2]])
+    def test_numbers_are_taken(self, phases: Any) -> None:
+        assert compute_ssgf_costs(_W, phases) == compute_ssgf_costs(_W, _PHASES)

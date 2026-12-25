@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -17,6 +18,12 @@ from scpn_phase_orchestrator.upde.market import (
     detect_regimes,
     extract_phase,
     market_order_parameter,
+)
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
 )
 
 
@@ -54,23 +61,9 @@ class TestSignalVectorGuards:
             unchecked_detect(np.array([0.5, 0.6]), sync_threshold="high")
 
 
-class TestRegimeNumpyFallback:
-    def test_python_fallback_classifies_regimes(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import sys
-        import types
-
-        # Replace the compiled kernel with an empty stub so the inline
-        # ``from spo_kernel import detect_regimes_rust`` raises ImportError and
-        # the NumPy masking fallback runs. Deleting the attribute directly is
-        # unreliable on read-only C-extension modules across CI interpreters.
-        monkeypatch.setitem(sys.modules, "spo_kernel", types.ModuleType("spo_kernel"))
-
-        regimes = detect_regimes(
-            np.array([0.1, 0.5, 0.9], dtype=np.float64),
-            sync_threshold=0.7,
-            desync_threshold=0.3,
-        )
-
-        np.testing.assert_array_equal(regimes, np.array([0, 1, 2], dtype=np.int32))
+def test_regimes_with_a_kernel_that_does_not_know_them(tmp_path: Path) -> None:
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, "")
+    thresholds: dict[str, object] = {"sync_threshold": 0.7, "desync_threshold": 0.3}
+    call = Call("", "upde.market:detect_regimes", [[0.1, 0.5, 0.9]], thresholds)
+    assert outcomes(root, [call]) == [[0, 1, 2]]

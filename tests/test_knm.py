@@ -11,23 +11,19 @@
 from __future__ import annotations
 
 import dataclasses
-import sys
-import types
-import warnings
 from pathlib import Path
-from typing import NoReturn, cast
+from typing import cast
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.coupling.knm import CouplingBuilder, CouplingState
-
-
-class _ArrayProtocolFailure:
-    def __array__(self, *_args: object, **_kwargs: object) -> NoReturn:
-        """Model an impossible native array-protocol fault for public recovery."""
-        raise TypeError("array protocol failed")
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
+)
 
 
 def test_symmetric() -> None:
@@ -105,142 +101,75 @@ def test_alpha_initialized_to_zero() -> None:
     np.testing.assert_allclose(cs.alpha, 0.0)
 
 
-def test_invalid_rust_build_output_falls_back_to_numpy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Retain the unreachable native-NaN ABI refusal through public fallback.
+KERNEL = """
+import math
+import os
 
-    Rust construction from validated finite inputs cannot produce NaN. This
-    existing negative injection is justified by that invariant, not counted as
-    real-native success evidence. Actual native/absence tests cover construction.
+class NoArray:
+    def __array__(self, *state, **options):
+        raise TypeError("no array")
 
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that restores the separately reported corrupted ABI provider.
-    """
-    import scpn_phase_orchestrator.coupling.knm as knm_mod
+NONE = [0.0] * 4
+ANSWERS = {
+    "right": (2, [0.0, 0.25, 0.25, 0.0], NONE),
+    "count": (3, [0.0, 0.25, 0.25, 0.0], NONE),
+    "infinite weight": (2, [0.0, math.inf, math.inf, 0.0], NONE),
+    "infinite lag": (2, [0.0, 0.25, 0.25, 0.0], [0.0, math.nan, 0.0, 0.0]),
+    "negative weight": (2, [0.0, -0.25, -0.25, 0.0], NONE),
+    "one-sided weight": (2, [0.0, 0.25, 0.5, 0.0], NONE),
+    "own weight": (2, [0.25, 0.25, 0.25, 0.25], NONE),
+    "boolean weight": (2, [0.0, True, True, 0.0], NONE),
+    "boolean lag": (2, [0.0, 0.25, 0.25, 0.0], [False] * 4),
+    "complex weight": (2, [0.0, 0.25 + 0j, 0.25 + 0j, 0.0], NONE),
+    "complex lag": (2, [0.0, 0.25, 0.25, 0.0], [0j] * 4),
+    "numeric text": (2, ["0.0", "0.25", "0.25", "0.0"], NONE),
+    "text": (2, [0.0, 0.25, 0.25, 0.0], ["bad"] * 4),
+    "short": (2, [0.0, 0.25], NONE),
+    "no array": (2, NoArray(), NONE),
+}
 
-    class BadRustBuilder:
-        """Producer that corrupts finite native phase output with NaN."""
-
-        def build(
-            self, n_layers: int, _base_strength: float, _decay_alpha: float
-        ) -> dict[str, object]:
-            """Supply the documented invalid native matrix for public recovery.
-
-            Parameters
-            ----------
-            n_layers : int
-                Requested positive square-matrix dimension.
-            _base_strength : float
-                Validated phase strength ignored by this corrupted-output fixture.
-            _decay_alpha : float
-                Validated decay per layer ignored by this corrupted-output fixture.
-
-            Returns
-            -------
-            dict[str, object]
-                NaN phase weights and finite zero lags for negative ABI recovery.
-            """
-            knm = np.full((n_layers, n_layers), np.nan, dtype=np.float64)
-            alpha = np.zeros((n_layers, n_layers), dtype=np.float64)
-            return {"n": n_layers, "knm": knm.ravel(), "alpha": alpha.ravel()}
-
-    fake_spo = types.ModuleType("spo_kernel")
-    fake_spo.__dict__["PyCouplingBuilder"] = BadRustBuilder
-    monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-    monkeypatch.setattr(knm_mod, "_HAS_RUST", True)
-
-    state = CouplingBuilder().build(n_layers=4, base_strength=0.5, decay_alpha=0.3)
-
-    assert state.knm.shape == (4, 4)
-    assert np.all(np.isfinite(state.knm))
-    np.testing.assert_allclose(np.diag(state.knm), 0.0, atol=1e-15)
-    np.testing.assert_allclose(state.knm, state.knm.T, atol=1e-14)
+class PyCouplingBuilder:
+    def build(self, *state):
+        if os.environ["ANSWER"] == "refusal":
+            raise RuntimeError("no memory")
+        count, weights, lags = ANSWERS[os.environ["ANSWER"]]
+        return {"n": count, "knm": weights, "alpha": lags}
+"""
+WRONG_ANSWERS = [
+    "refusal",
+    "count",
+    "infinite weight",
+    "infinite lag",
+    "negative weight",
+    "one-sided weight",
+    "own weight",
+    "boolean weight",
+    "boolean lag",
+    "complex weight",
+    "complex lag",
+    "numeric text",
+    "text",
+    "short",
+    "no array",
+]
 
 
-@pytest.mark.parametrize(
-    ("field", "payload"),
-    [
-        (field, payload)
-        for field in ("knm", "alpha")
-        for payload in (
-            np.zeros(16, dtype=bool),
-            [0.0, True, *([0.0] * 14)],
-            np.full(16, 0.2j, dtype=np.complex128),
-            np.full(16, "0.0", dtype=object),
-            np.full(16, "bad", dtype=object),
-            np.array([0.0, 0.1, "bad", *([0.0] * 13)], dtype=object),
-        )
-    ],
-)
-def test_coercive_rust_build_output_falls_back_without_publication(
-    monkeypatch: pytest.MonkeyPatch,
-    field: str,
-    payload: object,
-) -> None:
-    """Retain native type-corruption refusal, separately from real runtime evidence.
-
-    The current PyO3 builder emits float lists only. Its finite-output invariant
-    makes these producer failures unreachable through genuine construction.
-    This negative ABI injection preserves public recovery; the actual producer
-    and genuinely absent runtime are exercised in separate commands.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that restores the separately reported corrupted ABI provider.
-    field : str
-        Name of the native output or scalar control replaced by this case.
-    payload : object
-        Original invalid producer field or JSON root; no coercion precedes admission.
-    """
-    import scpn_phase_orchestrator.coupling.knm as knm_mod
-
-    valid_knm = np.full((4, 4), 0.25, dtype=np.float64)
-    np.fill_diagonal(valid_knm, 0.0)
-    outputs: dict[str, object] = {"knm": valid_knm.ravel(), "alpha": np.zeros(16)}
-    outputs[field] = payload
-
-    class CoerciveRustBuilder:
-        """Producer that substitutes a non-real native field payload."""
-
-        def build(
-            self, n_layers: int, _base_strength: float, _decay_alpha: float
-        ) -> dict[str, object]:
-            """Supply the documented invalid native matrix for public recovery.
-
-            Parameters
-            ----------
-            n_layers : int
-                Requested positive square-matrix dimension.
-            _base_strength : float
-                Validated phase strength ignored by this corrupted-output fixture.
-            _decay_alpha : float
-                Validated decay per layer ignored by this corrupted-output fixture.
-
-            Returns
-            -------
-            dict[str, object]
-                A non-real replacement of one native matrix field.
-            """
-            return {"n": n_layers, **outputs}
-
-    fake_spo = types.ModuleType("spo_kernel")
-    fake_spo.__dict__["PyCouplingBuilder"] = CoerciveRustBuilder
-    monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-    monkeypatch.setattr(knm_mod, "_HAS_RUST", True)
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        state = CouplingBuilder().build(4, 0.5, 0.3)
-
-    distance = np.abs(np.arange(4)[:, None] - np.arange(4)[None, :])
-    expected = 0.5 * np.exp(-0.3 * distance)
-    np.fill_diagonal(expected, 0.0)
-    np.testing.assert_allclose(state.knm, expected, rtol=3e-15)
-    np.testing.assert_array_equal(state.alpha, 0.0)
+def test_a_wrong_answer_of_the_kernel_is_replaced(tmp_path: Path) -> None:
+    """Weights of 0.25 come from the kernel; NumPy finds 0.5 exp(-0.3)."""
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, KERNEL)
+    function = "coupling.knm:CouplingBuilder.build"
+    right, *replaced = outcomes(
+        root,
+        [Call(a, function, [2, 0.5, 0.3]) for a in ("right", *WRONG_ANSWERS)],
+    )
+    assert isinstance(right, list)
+    assert right[:2] == [[[0.0, 0.25], [0.25, 0.0]], [[0.0, 0.0], [0.0, 0.0]]]
+    for answer, state in zip(WRONG_ANSWERS, replaced, strict=True):
+        assert isinstance(state, list), (answer, state)
+        weight = pytest.approx(0.5 * np.exp(-0.3), rel=3e-15)
+        assert state[0] == [[0.0, weight], [weight, 0.0]], answer
+        assert state[1] == [[0.0, 0.0], [0.0, 0.0]], answer
 
 
 def test_real_numeric_object_inputs_remain_compatible() -> None:
@@ -256,174 +185,6 @@ def test_real_numeric_object_inputs_remain_compatible() -> None:
         state, "real_objects", {"real_objects": template}
     )
     np.testing.assert_array_equal(result.knm, template.astype(np.float64))
-
-
-@pytest.mark.parametrize(
-    ("knm", "alpha", "match"),
-    [
-        (np.zeros(4), np.array([0.0, np.nan, 0.0, 0.0]), "alpha"),
-        (np.array([0.0, -0.1, -0.1, 0.0]), np.zeros(4), "non-negative"),
-        (np.array([0.0, 0.1, 0.2, 0.0]), np.zeros(4), "symmetric"),
-        (np.array([0.1, 0.0, 0.0, 0.0]), np.zeros(4), "diagonal"),
-    ],
-)
-def test_coupling_output_physical_contract_branches(
-    monkeypatch: pytest.MonkeyPatch,
-    knm: NDArray[np.float64],
-    alpha: NDArray[np.float64],
-    match: str,
-) -> None:
-    """Corrupted native invariants recover through public NumPy construction.
-
-    The real producer cannot emit non-finite lags, negative weights, asymmetry
-    or self-coupling. These four negative ABI cases are reported separately;
-    actual producer and absent-runtime traces cover valid construction.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that restores the separately reported corrupted ABI provider.
-    knm : numpy.ndarray
-        Flat four-element phase payload violating a documented native invariant.
-    alpha : numpy.ndarray
-        Flat four-element lag payload used by the negative native ABI case.
-    match : str
-        Documented violated native invariant associated with this payload.
-    """
-    import scpn_phase_orchestrator.coupling.knm as knm_mod
-
-    # The installed Rust producer cannot emit these invalid matrices. This
-    # documented ABI fault injection exercises public fallback without removing
-    # its defence. Real producer/absence tests cover the nearest actual path;
-    # fault-injection coverage is reported separately from real-runtime coverage.
-    class InvalidNativeBuilder:
-        """Producer that violates a declared phase or lag invariant."""
-
-        def build(
-            self, n_layers: int, _base_strength: float, _decay_alpha: float
-        ) -> dict[str, object]:
-            """Inject an impossible native output to check public refusal.
-
-            Parameters
-            ----------
-            n_layers : int
-                Requested positive square-matrix dimension.
-            _base_strength : float
-                Validated phase strength ignored by this corrupted-output fixture.
-            _decay_alpha : float
-                Validated decay per layer ignored by this corrupted-output fixture.
-
-            Returns
-            -------
-            dict[str, object]
-                Phase or lag weights violating the selected native invariant.
-            """
-            return {"n": n_layers, "knm": knm, "alpha": alpha}
-
-    fake_spo = types.ModuleType("spo_kernel")
-    fake_spo.__dict__["PyCouplingBuilder"] = InvalidNativeBuilder
-    monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-    monkeypatch.setattr(knm_mod, "_HAS_RUST", True)
-    actual = CouplingBuilder().build(2, 0.5, 0.3)
-    assert actual.knm[0, 1] == pytest.approx(0.5 * np.exp(-0.3))
-    np.testing.assert_array_equal(actual.alpha, 0.0)
-
-
-def test_coupling_output_array_protocol_failure_recovers_publicly(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Documented impossible ABI protocol failure reaches public fallback only.
-
-    Real PyO3 output is lists of floats and cannot emit a failing array object.
-    This negative ABI injection is separate from real producer/absence evidence;
-    it preserves the existing recovery contract without calling private helpers.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that restores the separately reported corrupted ABI provider.
-    """
-    import scpn_phase_orchestrator.coupling.knm as knm_mod
-
-    class BrokenArrayNativeBuilder:
-        """Producer that emits a failing array protocol instead of float lists."""
-
-        def build(
-            self, n_layers: int, _base_strength: float, _decay_alpha: float
-        ) -> dict[str, object]:
-            """Supply an invalid array protocol solely to test ABI failure recovery.
-
-            Parameters
-            ----------
-            n_layers : int
-                Requested positive square-matrix dimension.
-            _base_strength : float
-                Validated phase strength ignored by this corrupted-output fixture.
-            _decay_alpha : float
-                Validated decay per layer ignored by this corrupted-output fixture.
-
-            Returns
-            -------
-            dict[str, object]
-                A failing array object in place of the native phase float list.
-            """
-            return {"n": n_layers, "knm": _ArrayProtocolFailure(), "alpha": np.zeros(4)}
-
-    provider = types.ModuleType("spo_kernel")
-    provider.__dict__["PyCouplingBuilder"] = BrokenArrayNativeBuilder
-    monkeypatch.setitem(sys.modules, "spo_kernel", provider)
-    monkeypatch.setattr(knm_mod, "_HAS_RUST", True)
-    actual = CouplingBuilder().build(2, 0.5, 0.3)
-    assert actual.knm[0, 1] == pytest.approx(0.5 * np.exp(-0.3))
-
-
-def test_mismatched_native_dimension_recovers_publicly(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Retain public refusal of an impossible producer dimension mismatch.
-
-    The current Rust builder copies its validated n into the result. A genuine
-    call cannot return another n; this documented negative ABI fault injection
-    preserves that refusal without claiming real producer coverage. The real
-    count/capacity and recovery contracts run against the installed kernel.
-
-    Parameters
-    ----------
-    monkeypatch : pytest.MonkeyPatch
-        Fixture that restores the separately reported corrupted ABI provider.
-    """
-    import scpn_phase_orchestrator.coupling.knm as knm_mod
-
-    class MismatchedNativeBuilder:
-        """Producer that returns a count different from its requested dimension."""
-
-        def build(
-            self, n_layers: int, _base_strength: float, _decay_alpha: float
-        ) -> dict[str, object]:
-            """Return a corrupt native count solely to exercise public recovery.
-
-            Parameters
-            ----------
-            n_layers : int
-                Requested positive square-matrix dimension.
-            _base_strength : float
-                Validated phase strength ignored by this corrupted-output fixture.
-            _decay_alpha : float
-                Validated decay per layer ignored by this corrupted-output fixture.
-
-            Returns
-            -------
-            dict[str, object]
-                A native-shaped result whose reported count is off by one.
-            """
-            return {"n": n_layers + 1, "knm": np.zeros(4), "alpha": np.zeros(4)}
-
-    provider = types.ModuleType("spo_kernel")
-    provider.__dict__["PyCouplingBuilder"] = MismatchedNativeBuilder
-    monkeypatch.setitem(sys.modules, "spo_kernel", provider)
-    monkeypatch.setattr(knm_mod, "_HAS_RUST", True)
-    actual = CouplingBuilder().build(2, 0.5, 0.3)
-    assert actual.knm[0, 1] == pytest.approx(0.5 * np.exp(-0.3))
 
 
 @pytest.mark.parametrize("payload", ["{", '{"matrix": null}', '{"matrix": [1]}'])

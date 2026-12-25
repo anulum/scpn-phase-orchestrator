@@ -11,20 +11,22 @@
 from __future__ import annotations
 
 import cProfile
-import sys
-import types
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
 import scpn_phase_orchestrator.coupling.hodge as hodge
 from scpn_phase_orchestrator.coupling import hodge_decomposition
 from scpn_phase_orchestrator.coupling.hodge import HodgeResult
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
+)
 
-FloatArray = NDArray[np.float64]
-IntArray = NDArray[np.int64]
 invalid_input_call_raw = hodge_decomposition
 assert callable(invalid_input_call_raw)
 invalid_input_call: Callable[[object, object], HodgeResult] = invalid_input_call_raw
@@ -34,34 +36,6 @@ invalid_input_call: Callable[[object, object], HodgeResult] = invalid_input_call
 def _python_backend() -> str:
     """Select the public NumPy implementation without replacing dispatch."""
     return "python"
-
-
-def _matrix_reference(
-    knm_flat: FloatArray,
-    phases: FloatArray,
-    n: int,
-    edges_flat: IntArray,
-    n_edges: int,
-    tris_flat: IntArray,
-    n_tris: int,
-) -> tuple[FloatArray, FloatArray, FloatArray]:
-    """Supply the real public NumPy baseline only to an explicit output fault."""
-    result = hodge_decomposition(knm_flat.reshape(n, n), phases, backend="python")
-    return result.gradient, result.curl, result.harmonic
-
-
-def _assert_public_output_refused(
-    monkeypatch: pytest.MonkeyPatch, output: object, match: str
-) -> None:
-    """Submit an explicitly malformed response through the public dispatcher."""
-
-    def malformed_backend(*args: object) -> object:
-        """Return the specified output fault rather than a numerical solver result."""
-        return output
-
-    monkeypatch.setattr(hodge, "_dispatch", lambda: malformed_backend)
-    with pytest.raises(ValueError, match=match):
-        hodge_decomposition(np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([0.0, 0.5]))
 
 
 class TestHodgeDecompositionSemantics:
@@ -162,79 +136,6 @@ class TestHodgeBackendDispatch:
         np.testing.assert_allclose(res.gradient, res.flow, atol=1e-12)
         np.testing.assert_allclose(res.curl, 0.0, atol=1e-12)
         np.testing.assert_allclose(res.harmonic, 0.0, atol=1e-12)
-
-    def test_invalid_backend_result_falls_back_to_python_reference(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A deliberately doubled native gradient falls back to the physical current."""
-
-        def fake_backend(
-            knm_flat: FloatArray,
-            phases: FloatArray,
-            n: int,
-            edges_flat: IntArray,
-            n_edges: int,
-            tris_flat: IntArray,
-            n_tris: int,
-        ) -> tuple[FloatArray, FloatArray, FloatArray]:
-            gradient, curl, harmonic = _matrix_reference(
-                knm_flat, phases, n, edges_flat, n_edges, tris_flat, n_tris
-            )
-            return gradient * 2.0, curl.copy(), harmonic.copy()
-
-        monkeypatch.setattr(hodge, "_dispatch", lambda: fake_backend)
-
-        phases = np.array([0.3, -0.2])
-        knm = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-        res = hodge_decomposition(knm, phases)
-
-        np.testing.assert_allclose(
-            res.gradient + res.curl + res.harmonic, res.flow, atol=1e-12
-        )
-        np.testing.assert_allclose(res.curl, 0.0, atol=1e-12)
-
-    def test_backend_boolean_output_alias_is_rejected_before_fallback(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A boolean response fault refuses before any fallback can publish it."""
-
-        def fake_backend(*args: object) -> tuple[object, object, object]:
-            n = args[2]
-            assert isinstance(n, int)
-            bad = np.zeros((n, n), dtype=object)
-            bad[0, 1] = np.bool_(True)
-            bad[1, 0] = -1.0
-            zeros = np.zeros((n, n), dtype=np.float64)
-            return bad, zeros, zeros.copy()
-
-        monkeypatch.setattr(hodge, "_dispatch", lambda: fake_backend)
-
-        phases = np.array([0.3, -0.2])
-        knm = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-        with pytest.raises(ValueError, match="finite real-valued"):
-            hodge_decomposition(knm, phases)
-
-    def test_backend_non_antisymmetric_output_is_rejected_before_fallback(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A symmetric response fault cannot be published as an alternating flow."""
-
-        def fake_backend(*args: object) -> tuple[object, object, object]:
-            n = args[2]
-            assert isinstance(n, int)
-            bad = np.full((n, n), 1.0, dtype=np.float64)
-            zeros = np.zeros((n, n), dtype=np.float64)
-            return bad, zeros, zeros.copy()
-
-        monkeypatch.setattr(hodge, "_dispatch", lambda: fake_backend)
-
-        phases = np.array([0.3, -0.2])
-        knm = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-        with pytest.raises(ValueError, match="antisymmetric"):
-            hodge_decomposition(knm, phases)
 
 
 class TestHodgeValidation:
@@ -345,76 +246,6 @@ class TestHodgeValidation:
         with pytest.raises(ValueError, match="knm must be a finite square matrix"):
             hodge_decomposition(knm, phases, backend=python_backend)
 
-    def test_backend_output_shape_is_validated(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected wrong-size response is refused through the public caller."""
-        _assert_public_output_refused(
-            monkeypatch,
-            (
-                np.zeros((1, 1), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-            ),
-            "invalid shape",
-        )
-
-    def test_backend_output_finiteness_is_validated(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected NaN response is refused through the public caller."""
-        _assert_public_output_refused(
-            monkeypatch,
-            (
-                np.full((2, 2), np.nan, dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-            ),
-            "non-finite",
-        )
-
-    def test_backend_output_boolean_alias_is_validated(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected boolean response is refused through the public caller."""
-        _assert_public_output_refused(
-            monkeypatch,
-            (
-                np.array([[0.0, np.bool_(True)], [-1.0, 0.0]], dtype=object),
-                np.zeros((2, 2), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-            ),
-            "finite real-valued",
-        )
-
-    def test_backend_output_complex_alias_is_validated(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected complex response is refused through the public caller."""
-        _assert_public_output_refused(
-            monkeypatch,
-            (
-                np.array([[0.0, 1.0 + 0.0j], [-1.0, 0.0]], dtype=object),
-                np.zeros((2, 2), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-            ),
-            "finite real-valued",
-        )
-
-    def test_backend_output_antisymmetry_is_validated(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected symmetric response is refused through the public caller."""
-        _assert_public_output_refused(
-            monkeypatch,
-            (
-                np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-            ),
-            "antisymmetric",
-        )
-
 
 def test_large_phase_values_preserve_phase_shift_invariance(
     python_backend: str,
@@ -518,59 +349,85 @@ class TestDispatchFallbackChain:
             np.testing.assert_allclose(result.harmonic, 0.0, atol=1e-12)
 
 
-@pytest.mark.parametrize("error_type", [ImportError, RuntimeError, OSError, KeyError])
-def test_explicit_backend_refuses_loader_fault(
-    monkeypatch: pytest.MonkeyPatch, error_type: type[Exception]
-) -> None:
-    """An injected loader fault cannot silently satisfy a native request."""
+KERNEL = """
+import math
+import os
 
-    def failed_loader() -> hodge.HodgeBackend:
-        raise error_type("injected native loader failure")
+FLOW = math.sin(0.4)
+NONE = [[0.0, 0.0], [0.0, 0.0]]
+GRADIENTS = {
+    "right": [[0.0, FLOW + 1e-12], [-FLOW - 1e-12, 0.0]],
+    "double": [[0.0, 2 * FLOW], [-2 * FLOW, 0.0]],
+    "short": [[0.0]],
+    "infinite": [[0.0, math.inf], [-math.inf, 0.0]],
+    "boolean": [[0.0, True], [-1.0, 0.0]],
+    "complex": [[0.0, 1.0 + 0j], [-1.0, 0.0]],
+    "symmetric": [[0.0, 1.0], [1.0, 0.0]],
+}
 
-    monkeypatch.setattr(hodge, "_BACKEND_CACHE", {})
-    monkeypatch.setitem(hodge._LOADERS, "rust", failed_loader)
-    with pytest.raises(ImportError, match="Hodge backend 'rust' is unavailable"):
-        hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]),
-            np.array([0.0, 0.4]),
-            backend="rust",
-        )
+def hodge_decomposition_rust(*state):
+    return GRADIENTS[os.environ["ANSWER"]], NONE, NONE
+"""
+DAMAGED_KERNEL = """
+import os
 
+FAILURES = {e.__name__: e for e in (ImportError, RuntimeError, OSError, KeyError)}
 
-def test_explicit_backend_refuses_numerical_fault(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A numerically wrong native response is refused under explicit selection."""
-
-    def wrong_result(
-        knm: FloatArray,
-        phases: FloatArray,
-        n: int,
-        edges: IntArray,
-        n_edges: int,
-        tris: IntArray,
-        n_tris: int,
-    ) -> hodge.HodgeTuple:
-        baseline = hodge_decomposition(knm.reshape(n, n), phases, backend="python")
-        return baseline.gradient * 2.0, baseline.curl, baseline.harmonic
-
-    monkeypatch.setattr(hodge, "_BACKEND_CACHE", {})
-    monkeypatch.setitem(hodge._LOADERS, "rust", lambda: wrong_result)
-    with pytest.raises(ValueError, match="disagrees with the reference"):
-        hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]),
-            np.array([0.0, 0.4]),
-            backend="rust",
-        )
+def __getattr__(name):
+    if name == "hodge_decomposition_rust" and os.environ["ANSWER"]:
+        raise FAILURES[os.environ["ANSWER"]]("damaged")
+    raise AttributeError(name)
+"""
+PAIR: list[object] = [[[0.0, 1.0], [1.0, 0.0]], [0.0, 0.4]]
 
 
-def test_explicit_rust_refuses_missing_export(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An installed-module export fault cannot hide behind the NumPy fallback."""
-    monkeypatch.setitem(sys.modules, "spo_kernel", types.ModuleType("spo_kernel"))
-    monkeypatch.setattr(hodge, "_BACKEND_CACHE", {})
-    with pytest.raises(ImportError, match="Hodge backend 'rust' is unavailable"):
-        hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]),
-            np.array([0.0, 0.4]),
-            backend="rust",
-        )
+def _decompositions(root: Path, answers: list[str], **options: str) -> list[object]:
+    """Decompose the flow of one edge with every answer of the kernel in ``root``."""
+    function = "coupling.hodge:hodge_decomposition"
+    return outcomes(root, [Call(answer, function, PAIR, options) for answer in answers])
+
+
+def _gradient(result: object) -> object:
+    """Return the gradient along the edge; no other component may be there."""
+    assert isinstance(result, list), result
+    (_, there), (back, _) = result[0]
+    assert back == -there
+    np.testing.assert_allclose(result[1:3], 0.0, rtol=0, atol=1e-15)
+    return there
+
+
+def test_answers_of_the_kernel(tmp_path: Path) -> None:
+    """A malformed answer is refused; a wrong one gives way to NumPy if it may."""
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, KERNEL)
+    malformed = {
+        "short": "invalid shape",
+        "infinite": "non-finite",
+        "boolean": "finite real-valued",
+        "complex": "finite real-valued",
+        "symmetric": "antisymmetric",
+    }
+    answers = ["right", "double", *malformed]
+    flow = np.sin(0.4)
+    chosen, replaced, *refusals = _decompositions(root, answers)
+    assert _gradient(chosen) == flow + 1e-12
+    assert _gradient(replaced) == pytest.approx(flow, rel=0, abs=1e-15)
+    named, disagreement, *more_refusals = _decompositions(root, answers, backend="rust")
+    assert _gradient(named) == flow + 1e-12
+    assert "disagrees with the reference" in str(disagreement)
+    for seen in (refusals, more_refusals):
+        for refusal, words in zip(seen, malformed.values(), strict=True):
+            assert words in str(refusal)
+
+
+def test_a_damaged_kernel_is_unavailable(tmp_path: Path) -> None:
+    """The last kernel has no such function, the others fail when it is looked up."""
+    root = checkout_with_own_native_files(tmp_path)
+    write_kernel(root, DAMAGED_KERNEL)
+    failures = ["ImportError", "RuntimeError", "OSError", "KeyError", ""]
+    for failure in failures:
+        (automatic,) = _decompositions(root, [failure])
+        assert _gradient(automatic) == pytest.approx(np.sin(0.4), rel=0, abs=1e-15)
+    assert _decompositions(root, failures, backend="rust") == [
+        "Hodge backend 'rust' is unavailable"
+    ] * len(failures)
