@@ -10,11 +10,10 @@
 
 from __future__ import annotations
 
-import ctypes
 import importlib.util
-import types
 from collections.abc import Callable
-from typing import Protocol, get_type_hints
+from pathlib import Path
+from typing import get_type_hints
 
 import numpy as np
 import pytest
@@ -36,9 +35,6 @@ from scpn_phase_orchestrator.experimental.accelerators.monitor._te_julia import 
     te_matrix_julia,
 )
 from scpn_phase_orchestrator.experimental.accelerators.monitor._te_mojo import (
-    _run as run_te_mojo,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor._te_mojo import (
     phase_te_mojo,
     te_matrix_mojo,
 )
@@ -49,16 +45,50 @@ from scpn_phase_orchestrator.monitor.transfer_entropy import (
     transfer_entropy_matrix,
 )
 from tests._runtime_owners import NEEDS_KERNEL, owner_params
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.transfer_entropy_oracle import oracle_phase_te, oracle_te_matrix
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 TWO_PI = 2.0 * np.pi
 
 
-class _DoubleByRef(Protocol):
-    """Typed view of ``ctypes.byref(c_double)``, which keeps its target in _obj."""
+DEFECTIVE_KERNEL = """
+import os
 
-    _obj: ctypes.c_double
+def transfer_entropy_matrix_rust(*arguments):
+    if os.environ["ANSWER"] == "refusal":
+        raise RuntimeError("no memory")
+    return [float(number) for number in os.environ["ANSWER"].split()]
+
+def phase_transfer_entropy_rust(*arguments):
+    return transfer_entropy_matrix_rust()[0]
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int PhaseTransferEntropy(const double *source, const double *target, int n, int bins,
+                         double *out) {
+  return fill(1, out);
+}
+int TransferEntropyMatrix(const double *series, int oscillators, int n, int bins,
+                          double *out) {
+  return fill(oscillators * oscillators, out);
+}
+"""
 
 
 def test__te_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -207,6 +237,165 @@ def test_dispatch_calls_active_backend_with_contiguous_arrays(owner: str) -> Non
         rtol=0.0,
         atol=atol,
     )
+
+
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
+
+    ADAPTERS = "experimental.accelerators.monitor._te_"
+    SOURCE: list[object] = [0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1, 4.0]
+    TARGET: list[object] = [0.1, 0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1]
+    PAIR = "transfer entropy backend output"
+    MATRIX = "transfer entropy matrix backend output"
+    WRONG = "diverged from exact transfer-entropy reference"
+
+    def _right(self) -> tuple[float, list[str]]:
+        """Return the entropy of the pair and the four entries of the matrix."""
+        source, target = np.array(self.SOURCE), np.array(self.TARGET)
+        forth = _reference_te(source, target, 2)
+        entries = _reference_matrix(np.vstack([source, target]), 2).ravel().tolist()
+        assert forth > 0.1
+        return forth, [repr(entry) for entry in entries]
+
+    def _pair(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:phase_te_{owner}"
+        return Call(answer, function, [self.SOURCE, self.TARGET, 2])
+
+    def _matrix(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:te_matrix_{owner}"
+        return Call(answer, function, [[*self.SOURCE, *self.TARGET], 2, 8, 2])
+
+    def _check_values(self, root: Path, owner: str, separator: str) -> None:
+        forth, entries = self._right()
+        pair, *wrong_pairs = outcomes(
+            root, [self._pair(a, owner) for a in (repr(forth), "0", "-0.1", "2")]
+        )
+        matrix, *wrong_matrices = outcomes(
+            root,
+            [
+                self._matrix(separator.join(answer), owner)
+                for answer in (
+                    entries,
+                    ["0"] * 4,
+                    ["0.1", *entries[1:]],
+                    ["0", "-0.1", "0", "0"],
+                    ["0", "2", "0", "0"],
+                    ["0", "nan", "0", "0"],
+                )
+            ],
+        )
+
+        assert pair == pytest.approx(forth, abs=1e-12)
+        assert wrong_pairs == [
+            f"{self.PAIR} {self.WRONG}",
+            f"{self.PAIR} must be non-negative",
+            f"{self.PAIR} must not exceed log(n_bins)",
+        ]
+        np.testing.assert_allclose(
+            np.ravel(np.asarray(matrix)),
+            [float(entry) for entry in entries],
+            atol=1e-12,
+        )
+        assert wrong_matrices == [
+            f"{self.MATRIX} {self.WRONG}",
+            f"{self.MATRIX} diagonal must be zero",
+            f"{self.MATRIX} must be non-negative",
+            f"{self.MATRIX} must not exceed log(n_bins)",
+            f"{self.MATRIX} must be finite",
+        ]
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libtransfer_entropy.so", DEFECTIVE_GO)
+
+        self._check_values(root, "go", " ")
+        assert outcomes(
+            root, [self._pair("refusal", "go"), self._matrix("refusal", "go")]
+        ) == ["Go PhaseTransferEntropy rc=7", "Go TransferEntropyMatrix rc=7"]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "transfer_entropy_mojo")
+
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._pair("refusal", "mojo"),
+                self._pair("", "mojo"),
+                self._pair("0.1\n0.2\n", "mojo"),
+                self._matrix("0\n\n0.1\n0\n0\n", "mojo"),
+                self._pair("none", "mojo"),
+            ],
+        ) == [
+            "Mojo transfer_entropy returned exit 1: no memory",
+            "Mojo PTE must emit exactly 1 scalar line(s), got 0",
+            "Mojo PTE must emit exactly 1 scalar line(s), got 2",
+            "Mojo MAT must emit exactly 4 scalar line(s), got 5",
+            "Mojo PTE emitted a non-scalar transfer-entropy value: 'none'",
+        ]
+
+    def test_owners_behind_the_public_functions(self, tmp_path: Path) -> None:
+        """A named owner that is wrong, failing or absent refuses, without NumPy."""
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        forth, entries = self._right()
+        module = "monitor.transfer_entropy"
+
+        pair, *pair_refusals = outcomes(
+            root,
+            [
+                Call(
+                    answer,
+                    f"{module}:phase_transfer_entropy",
+                    [self.SOURCE, self.TARGET, 2],
+                    {"backend": owner},
+                )
+                for answer, owner in (
+                    (repr(forth), "rust"),
+                    ("0", "rust"),
+                    ("refusal", "rust"),
+                    ("", "go"),
+                )
+            ],
+        )
+        matrix, *matrix_refusals = outcomes(
+            root,
+            [
+                Call(
+                    answer,
+                    f"{module}:transfer_entropy_matrix",
+                    [[self.SOURCE, self.TARGET], 2],
+                    {"backend": owner},
+                )
+                for answer, owner in (
+                    (" ".join(entries), "rust"),
+                    ("0 0 0 0", "rust"),
+                    ("refusal", "rust"),
+                    ("", "go"),
+                )
+            ],
+        )
+
+        assert pair == pytest.approx(forth, abs=1e-12)
+        np.testing.assert_allclose(
+            np.ravel(np.asarray(matrix)),
+            [float(entry) for entry in entries],
+            atol=1e-12,
+        )
+        failures = [
+            "transfer-entropy backend 'rust' failed",
+            "transfer-entropy backend 'go' unavailable",
+        ]
+        assert pair_refusals == [
+            "backend transfer entropy diverged from exact reference",
+            *failures,
+        ]
+        assert matrix_refusals == [
+            "transfer entropy matrix diverged from exact reference",
+            *failures,
+        ]
 
 
 class TestRustParity:
@@ -366,45 +555,6 @@ class TestCrossBackendConsistency:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 1, "PTE", "exactly 1 scalar"),
-            ("0.1\n0.2\n", 1, "PTE", "exactly 1 scalar"),
-            ("0.0\n\n0.1\n0.0\n0.0\n", 4, "MAT", "exactly 4 scalar"),
-            ("not-a-number\n", 1, "PTE", "non-scalar"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_transfer_entropy_stdout(
-        self,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_te_mojo._ensure_exe",
-            lambda: "transfer_entropy_mojo",
-        )
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_te_mojo.subprocess.run",
-            lambda *args, **kwargs: types.SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            run_te_mojo(
-                "PTE 3 4 0 1 2 1 2 3\n",
-                expected_count=expected_count,
-                label=label,
-            )
-
     @pytest.mark.parametrize("value", [0.0, 0.25, np.log(4) + 5.0e-13])
     def test_pairwise_te_backend_output_accepts_entropy_bounds(
         self,
@@ -574,63 +724,6 @@ class TestDirectBackendBoundaryContracts:
                 expected=np.array([["not-a-te", "0.1"], ["0.2", "0.0"]], dtype=object),
             )
 
-    @pytest.mark.parametrize("backend", ["go", "julia", "mojo"])
-    def test_direct_pairwise_backends_reject_exact_estimator_divergence(
-        self,
-        backend: str,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        source = np.array([0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1, 4.0])
-        target = np.array([0.1, 0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1])
-        wrong = 0.0
-
-        if backend == "go":
-            from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-                _te_go as te_go,
-            )
-
-            class _FakeGo:
-                @staticmethod
-                def PhaseTransferEntropy(
-                    _source_ptr: object,
-                    _target_ptr: object,
-                    _n: object,
-                    _n_bins: object,
-                    out_ptr: _DoubleByRef,
-                ) -> int:
-                    out_ptr._obj.value = wrong
-                    return 0
-
-            monkeypatch.setattr(te_go, "_load_lib", lambda: _FakeGo())
-            target_fn = phase_te_go
-        elif backend == "julia":
-
-            class _FakeJulia:
-                @staticmethod
-                def phase_transfer_entropy(
-                    _source: np.ndarray,
-                    _target: np.ndarray,
-                    _n_bins: int,
-                ) -> float:
-                    return wrong
-
-            monkeypatch.setattr(
-                "scpn_phase_orchestrator.experimental.accelerators.monitor."
-                "_te_julia._ensure",
-                lambda: _FakeJulia(),
-            )
-            target_fn = phase_te_julia
-        else:
-            monkeypatch.setattr(
-                "scpn_phase_orchestrator.experimental.accelerators.monitor."
-                "_te_mojo._run",
-                lambda payload, *, expected_count, label: [wrong],
-            )
-            target_fn = phase_te_mojo
-
-        with pytest.raises(ValueError, match="exact transfer-entropy reference"):
-            target_fn(source, target, 2)
-
     @pytest.mark.parametrize(
         ("fn", "label"),
         [
@@ -752,47 +845,3 @@ class TestDirectBackendBoundaryContracts:
 
         assert te_validation._contains_boolean_alias(object()) is False
         assert te_validation._contains_numeric_string_alias(object()) is False
-
-
-def test_public_transfer_entropy_rejects_exact_contract_divergence(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    source = np.array([0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1, 4.0])
-    target = np.array([0.1, 0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1])
-
-    def fake_phase_te(_src: np.ndarray, _tgt: np.ndarray, _n_bins: int) -> float:
-        return 0.0
-
-    kernels = {"phase_te": fake_phase_te, "te_matrix": lambda *_args: np.zeros(4)}
-    monkeypatch.setattr(te_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(te_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    monkeypatch.setitem(te_mod._BACKEND_CACHE, "go", kernels)
-    monkeypatch.setitem(te_mod._LOADERS, "go", lambda: kernels)
-
-    with pytest.raises(ValueError, match="exact reference"):
-        phase_transfer_entropy(source, target, 2)
-
-
-def test_public_transfer_entropy_matrix_rejects_exact_contract_divergence(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    source = np.array([0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1, 4.0])
-    target = np.array([0.1, 0.1, 0.1, 4.0, 0.1, 4.0, 4.0, 0.1])
-    series = np.vstack([source, target])
-
-    def fake_matrix(
-        _flat: np.ndarray,
-        _n_osc: int,
-        _n_time: int,
-        _n_bins: int,
-    ) -> np.ndarray:
-        return np.zeros(4, dtype=np.float64)
-
-    kernels = {"phase_te": lambda *_args: 0.0, "te_matrix": fake_matrix}
-    monkeypatch.setattr(te_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(te_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    monkeypatch.setitem(te_mod._BACKEND_CACHE, "go", kernels)
-    monkeypatch.setitem(te_mod._LOADERS, "go", lambda: kernels)
-
-    with pytest.raises(ValueError, match="exact reference|diverged"):
-        transfer_entropy_matrix(series, 2)

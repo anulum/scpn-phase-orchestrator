@@ -63,6 +63,16 @@ nearest_neighbor_distances(states, n, dimension) =
     (numbers()[1:n], numbers()[(n + 1):end])
 end
 """,
+    "entropy_prod": """module EntropyProd
+entropy_production_rate(problem...) = parse(Float64, ENV["ANSWER"])
+end
+""",
+    "te": """module TransferEntropy
+numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+phase_transfer_entropy(source, target, bins) = only(numbers())
+transfer_entropy_matrix(series, oscillators, n, bins) = numbers()
+end
+""",
     "lyapunov": """module LyapunovSpectrum
 lyapunov_spectrum(problem...) =
     [parse(Float64, number) for number in split(ENV["ANSWER"])]
@@ -82,6 +92,9 @@ end
 """,
 }
 
+# Modules whose file has another name than the adapter.
+FILES = {"te": "transfer_entropy"}
+
 # Two oscillators that turn once.
 TURNS: list[object] = [
     turns * 2.0 * math.pi for turns in (0.0, 0.375, 0.75, 1.125) for _ in range(2)
@@ -90,6 +103,7 @@ PATH: list[object] = [0.0, 2.0]
 OTHER_PATH: list[object] = [0.0, 3.0]
 PHASES: list[object] = [0.0, 0.25, 0.5, 0.75]
 RISING: list[object] = [0.0, 1.0, 2.0, 3.0]
+CONSTANT: list[object] = [1.0, 1.0, 1.0, 1.0]
 NO_COUPLING: list[object] = [[0.0, 0.0], [0.0, 0.0]]
 
 # Family, function, arguments, a right answer, and refusals by answer.
@@ -173,6 +187,31 @@ CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
         {"2 2 3 1.5 0 1": "integral", "2 2 3 1 1 1": "point to self"},
     ),
     (
+        "entropy_prod",
+        "entropy_production_rate",
+        [[0.0, 1.0], [0.1, 0.2], NO_COUPLING, 0.5, 0.01],
+        "0.5",
+        {"-0.01": "non-negative", "nan": "finite"},
+    ),
+    (
+        "te",
+        "phase_te",
+        [CONSTANT, CONSTANT, 2],
+        "0",
+        {"0.1": "exact transfer-entropy reference", "2": "log(n_bins)"},
+    ),
+    (
+        "te",
+        "te_matrix",
+        [[*CONSTANT, *CONSTANT], 2, 4, 2],
+        "0 0 0 0",
+        {
+            "0 0.1 0 0": "exact transfer-entropy reference",
+            "0.1 0 0 0": "diagonal must be zero",
+            "0 0": "size 2 does not match 4",
+        },
+    ),
+    (
         "lyapunov",
         "lyapunov_spectrum",
         [[0.0, 0.1], [1.0, 1.0], NO_COUPLING, NO_COUPLING, 0.01, 10, 2, 0.0, 0.0],
@@ -208,7 +247,9 @@ def observed(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], 
     """Run all calls once; return what each function made of each answer."""
     root = checkout_with_own_native_files(tmp_path_factory.mktemp("julia"))
     for family, source in MODULES.items():
-        (root / "julia" / f"{family}.jl").write_text(source, encoding="utf-8")
+        (root / "julia" / f"{FILES.get(family, family)}.jl").write_text(
+            source, encoding="utf-8"
+        )
     calls = {
         (name, answer): Call(
             answer,

@@ -17,9 +17,8 @@ Tolerances:
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -39,6 +38,15 @@ from scpn_phase_orchestrator.monitor.entropy_prod import (
     AVAILABLE_BACKENDS,
     entropy_production_rate,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 entropy_production_rate_go = _entropy_prod_go.entropy_production_rate_go
@@ -46,6 +54,28 @@ entropy_production_rate_julia = _entropy_prod_julia.entropy_production_rate_juli
 entropy_production_rate_mojo = _entropy_prod_mojo.entropy_production_rate_mojo
 
 TWO_PI = 2.0 * np.pi
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def entropy_production_rate(*arguments):
+    if os.environ["ANSWER"] == "refusal":
+        raise RuntimeError("no memory")
+    return float(os.environ["ANSWER"])
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+int EntropyProductionRate(const double *phases, const double *omegas,
+                          const double *knm, int n, double alpha, double dt,
+                          double *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  *out = atof(answer);
+  return 0;
+}
+"""
 
 
 def _force(backend: str) -> str:
@@ -202,62 +232,6 @@ def test__entropy_prod_validation_rejects_nonphysical_backend_output(
         _entropy_prod_validation.validate_entropy_prod_backend_output(value)
 
 
-def test_julia_backend_rejects_negative_entropy_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class _FakeJulia:
-        @staticmethod
-        def entropy_production_rate(*args: object) -> float:
-            return -0.01
-
-    phases, omegas, knm = _problem(41, n=3)
-    monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: _FakeJulia())
-
-    with pytest.raises(ValueError, match="non-negative"):
-        entropy_production_rate_julia(phases, omegas, knm, 0.5, 0.01)
-
-
-def test_mojo_backend_rejects_nonfinite_entropy_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases, omegas, knm = _problem(42, n=3)
-    monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda payload: np.inf)
-
-    with pytest.raises(ValueError, match="finite"):
-        entropy_production_rate_mojo(phases, omegas, knm, 0.5, 0.01)
-
-
-@pytest.mark.parametrize(
-    ("stdout", "match"),
-    [
-        ("", "exactly one scalar line"),
-        ("\n0.1\n", "exactly one scalar line"),
-        ("0.1\n\n", "exactly one scalar line"),
-        ("0.1\n0.2\n", "exactly one scalar line"),
-        ("not-a-number\n", "non-scalar"),
-        ("-0.01\n", "non-negative"),
-    ],
-)
-def test_mojo_runner_rejects_malformed_entropy_stdout(
-    stdout: str,
-    match: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(_entropy_prod_mojo, "_ensure_exe", lambda: "entropy_prod_mojo")
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0,
-            stdout=stdout,
-            stderr="",
-        ),
-    )
-
-    with pytest.raises(ValueError, match=match):
-        _entropy_prod_mojo._run("EP 2 0.5 0.01 0 1 0 0 0 0 0 0\n")
-
-
 def test_backend_array_contracts_are_parameterised() -> None:
     functions = (
         entropy_production_rate_go,
@@ -269,6 +243,93 @@ def test_backend_array_contracts_are_parameterised() -> None:
         for key in ("phases", "omegas", "knm"):
             assert_precise_ndarray_hint(hints[key])
             assert "float64" in str(hints[key])
+
+
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
+
+    @staticmethod
+    def _seen(
+        root: Path, owner: str, answers: list[str], dt: float = 0.01
+    ) -> list[object]:
+        module = f"experimental.accelerators.monitor._entropy_prod_{owner}"
+        function = f"{module}:entropy_production_rate_{owner}"
+        coupling: list[object] = [[0.0, 0.5], [0.5, 0.0]]
+        problem = [[0.0, 1.0], [0.1, 0.2], coupling, 0.5, dt]
+        return outcomes(root, [Call(answer, function, problem) for answer in answers])
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libentropy_prod.so", DEFECTIVE_GO)
+
+        assert self._seen(root, "go", ["0.5", "refusal", "-0.01", "inf"]) == [
+            0.5,
+            "Go EntropyProductionRate rc=7",
+            "entropy_production_rate must be non-negative",
+            "entropy_production_rate must be finite",
+        ]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "entropy_prod_mojo")
+        one_line = "Mojo entropy_prod must emit exactly one scalar line, got "
+        refusals = {
+            "refusal": "Mojo entropy_prod returned exit 1: no memory",
+            "": f"{one_line}0",
+            "\n0.1\n": f"{one_line}2",
+            "0.1\n\n": f"{one_line}2",
+            "0.1\n0.2\n": f"{one_line}2",
+            "none": "Mojo entropy_prod emitted a non-scalar entropy-production value: "
+            "'none'",
+            "-0.01": "entropy_production_rate must be non-negative",
+            "inf": "entropy_production_rate must be finite",
+        }
+
+        rate, *seen = self._seen(root, "mojo", ["0.5", *refusals])
+
+        assert rate == 0.5
+        assert seen == list(refusals.values())
+
+    @pytest.mark.parametrize("owner", ["go", "julia", "mojo"])
+    def test_inputs_are_refused_before_the_file_is_needed(
+        self, tmp_path: Path, owner: str
+    ) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+
+        assert self._seen(root, owner, [""], dt=-0.01) == [
+            "dt must be non-negative, got -0.01"
+        ]
+
+    def test_owners_behind_the_public_function(self, tmp_path: Path) -> None:
+        """A named owner that is wrong, failing or absent refuses, without NumPy."""
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        coupling: list[object] = [[0.0, 0.5], [0.5, 0.0]]
+        problem = [[0.0, 1.0], [0.1, 0.2], coupling, 0.5, 0.01]
+
+        rate, negative, failed, absent = outcomes(
+            root,
+            [
+                Call(
+                    answer,
+                    "monitor.entropy_prod:entropy_production_rate",
+                    problem,
+                    {"backend": owner},
+                )
+                for answer, owner in (
+                    ("0.5", "rust"),
+                    ("-0.01", "rust"),
+                    ("refusal", "rust"),
+                    ("", "go"),
+                )
+            ],
+        )
+
+        assert rate == 0.5
+        assert "must be non-negative" in str(negative)
+        assert failed == "entropy production backend 'rust' failed"
+        assert absent == "entropy production backend 'go' unavailable"
 
 
 class TestRustParity:
@@ -386,30 +447,22 @@ class TestCrossBackendConsistency:
 
 
 @pytest.mark.parametrize(
-    ("name", "backend"),
+    "backend",
     [
-        ("go", entropy_production_rate_go),
-        ("julia", entropy_production_rate_julia),
-        ("mojo", entropy_production_rate_mojo),
+        entropy_production_rate_go,
+        entropy_production_rate_julia,
+        entropy_production_rate_mojo,
     ],
+    ids=["go", "julia", "mojo"],
 )
 class TestEntropyProductionAdapterContracts:
     """Backend adapters reject invalid monitor inputs before polyglot execution."""
 
     def test_rejects_boolean_alias_arrays_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match="phases must not contain boolean values"):
             backend(
                 np.array([0.0, np.bool_(True)], dtype=object),
@@ -421,18 +474,9 @@ class TestEntropyProductionAdapterContracts:
 
     def test_rejects_numeric_string_arrays_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match="numeric-string"):
             backend(
                 np.array(["0.0", "1.0"], dtype=object),
@@ -444,18 +488,9 @@ class TestEntropyProductionAdapterContracts:
 
     def test_rejects_shape_mismatch_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match="omegas shape"):
             backend(
                 np.zeros(2),
@@ -467,18 +502,9 @@ class TestEntropyProductionAdapterContracts:
 
     def test_rejects_complex_arrays_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match="omegas must contain real-valued samples"):
             backend(
                 np.zeros(2),
@@ -490,18 +516,9 @@ class TestEntropyProductionAdapterContracts:
 
     def test_rejects_boolean_scalar_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match="alpha must be a finite real"):
             backend(
                 np.zeros(2),
@@ -598,10 +615,8 @@ class TestEntropyProductionAdapterContracts:
     )
     def test_rejects_invalid_numeric_contracts_before_runtime(
         self,
-        name: str,
         # Real adapter typed loosely: invalid inputs are passed deliberately.
         backend: Callable[..., float],
-        monkeypatch: pytest.MonkeyPatch,
         phases: np.ndarray,
         omegas: np.ndarray,
         knm: np.ndarray,
@@ -609,13 +624,6 @@ class TestEntropyProductionAdapterContracts:
         dt: object,
         match: str,
     ) -> None:
-        if name == "go":
-            monkeypatch.setattr(_entropy_prod_go, "_load_lib", lambda: None)
-        elif name == "julia":
-            monkeypatch.setattr(_entropy_prod_julia, "_ensure", lambda: None)
-        else:
-            monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: 0.0)
-
         with pytest.raises(ValueError, match=match):
             backend(phases, omegas, knm, alpha, dt)
 
@@ -624,14 +632,3 @@ def test_entropy_prod_validation_rejects_non_scalar_backend_output() -> None:
     """Backend scalar validation rejects non-castable production output."""
     with pytest.raises(ValueError, match="finite real scalar"):
         _entropy_prod_validation.validate_entropy_prod_backend_output("not-a-number")
-
-
-def test_mojo_backend_rejects_numeric_string_entropy_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Backend scalar validation rejects string-to-float output aliases."""
-    phases, omegas, knm = _problem(43, n=3)
-    monkeypatch.setattr(_entropy_prod_mojo, "_run", lambda _payload: "0.5")
-
-    with pytest.raises(ValueError, match="numeric-string"):
-        entropy_production_rate_mojo(phases, omegas, knm, 0.5, 0.01)
