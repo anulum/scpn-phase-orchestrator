@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unknown option. It ignored one, so a misspelt `--no-tests` ran the tests.
 - The request log of `spo serve` writes the path percent-encoded. A control character of a request reached the log as it
   was and could act in a terminal that shows it; line breaks and tabs were left out.
+- The Mojo adapter for ordinal patterns refuses a code that is not a whole number. It rounded the code before the check,
+  so 0.4 passed as 0.
 
 ## [1.7.0] - 2026-12-25
 

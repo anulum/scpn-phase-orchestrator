@@ -111,9 +111,8 @@ def ordinal_pattern_sequence_mojo(
         return np.zeros(0, dtype=np.int64)
     payload = f"OPS {n} {d} {tau} {_serialise(s)}\n"
     result = _run(payload, expected_count=count, label="OPS")
-    codes = np.rint(np.asarray(result, dtype=np.float64)).astype(np.int64)
     return validate_ordinal_pattern_backend_output(
-        codes,
+        result,
         n_windows=count,
         dimension=d,
         expected=expected_ordinal_pattern_backend_output(s, d, tau),

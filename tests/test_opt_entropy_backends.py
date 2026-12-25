@@ -362,6 +362,8 @@ class TestDefectiveNativeFiles:
                 self._entropy("", "mojo"),
                 self._entropy("0.1\n0.2\n", "mojo"),
                 self._codes("0\n\n1\n0\n0\n", "mojo"),
+                self._codes("1\n2\n0\n1.4\n", "mojo"),
+                self._codes("1\n2\n0\nnan\n", "mojo"),
                 self._entropy("none", "mojo"),
             ],
         ) == [
@@ -369,6 +371,8 @@ class TestDefectiveNativeFiles:
             "Mojo OTE must emit exactly 1 scalar line(s), got 0",
             "Mojo OTE must emit exactly 1 scalar line(s), got 2",
             "Mojo OPS must emit exactly 4 scalar line(s), got 5",
+            "ordinal pattern backend output must be integer-valued",
+            "ordinal pattern backend output must be finite",
             "Mojo OTE emitted a non-scalar value: 'none'",
         ]
 
