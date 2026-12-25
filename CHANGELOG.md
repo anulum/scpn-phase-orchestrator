@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `benchmarks/sl_benchmark.py` runs again. Its random coupling had a diagonal, which the engine refuses.
 - `tools/preflight.py` reports a tool that is not installed as a failed gate instead of a traceback, and refuses an
   unknown option. It ignored one, so a misspelt `--no-tests` ran the tests.
+- The request log of `spo serve` writes the path percent-encoded. A control character of a request reached the log as it
+  was and could act in a terminal that shows it; line breaks and tabs were left out.
 
 ## [1.7.0] - 2026-12-25
 

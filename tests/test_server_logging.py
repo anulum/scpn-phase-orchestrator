@@ -197,6 +197,33 @@ class TestServerHttpLogging:
         assert "sensitive-value" not in rec.getMessage()
         assert "token" not in rec.getMessage()
 
+    @pytest.mark.parametrize(
+        ("requested", "logged"),
+        [
+            ("/api/%1b[31mred", "/api/%1B%5B31mred"),
+            ("/api/config%0A", "/api/config%0A"),
+            ("/api/con%09fig", "/api/con%09fig"),
+            ("/api/%e2%80%a8", "/api/%E2%80%A8"),
+            ("/a%20b/100%25", "/a%20b/100%25"),
+            ("/a(1)/b;c=d:e@f,g", "/a(1)/b;c=d:e@f,g"),
+        ],
+    )
+    def test_the_logged_path_is_percent_encoded(
+        self, caplog: pytest.LogCaptureFixture, requested: str, logged: str
+    ) -> None:
+        testclient = pytest.importorskip("fastapi.testclient")
+        from scpn_phase_orchestrator.runtime.server import create_app
+
+        app = create_app(DOMAINPACK_DIR / "minimal_domain" / "binding_spec.yaml")
+        caplog.set_level(logging.INFO, logger="scpn_phase_orchestrator.runtime.server")
+
+        response = testclient.TestClient(app).get(requested)
+
+        assert response.status_code == 404
+        [rec] = [r for r in caplog.records if hasattr(r, "http_path")]
+        assert _extra(rec, "http_path") == logged
+        assert f" path={logged} " in rec.getMessage()
+
 
 # Pipeline wiring: observability is the only tool an operator has when a
 # deployment misbehaves in production. These tests make sure at least the

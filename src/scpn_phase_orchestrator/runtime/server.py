@@ -42,6 +42,7 @@ import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeAlias
+from urllib.parse import quote
 
 import numpy as np
 from numpy.typing import NDArray
@@ -523,7 +524,9 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
             return response
         finally:
             duration_ms = (time.perf_counter() - start) * 1000.0
-            path = request.url.path
+            # Percent-encoded: a control character would act in a terminal that
+            # shows the log, and ``request.url`` drops line breaks and tabs.
+            path = quote(request.scope["path"], safe="/!$&'()*+,;=:@")
             logger.info(
                 "http.request: method=%s path=%s status_code=%d duration_ms=%.3f",
                 request.method,
