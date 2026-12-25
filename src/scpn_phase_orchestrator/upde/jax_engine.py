@@ -8,7 +8,8 @@
 
 """JIT-compiled Kuramoto solver on the configured JAX device.
 
-Raises ImportError if JAX is not installed. Check HAS_JAX before use.
+Raises ImportError if JAX is not installed or does not start. Check HAS_JAX
+before use.
 Usage:
     from scpn_phase_orchestrator.upde.jax_engine import HAS_JAX
     if HAS_JAX:
@@ -33,6 +34,8 @@ ResultArray: TypeAlias = NDArray[np.float32 | np.float64]
 
 TWO_PI = 2.0 * np.pi
 
+_jax_refusal = "JAX not installed. Install with: pip install jax jaxlib"
+
 try:
     import jax.numpy as jnp
     from jax import jit
@@ -40,6 +43,10 @@ try:
     HAS_JAX = True
 except ImportError:
     HAS_JAX = False
+except RuntimeError as exc:
+    # jaxlib refuses a processor without the instructions it was built for.
+    HAS_JAX = False
+    _jax_refusal = f"JAX is installed but does not start: {exc}"
 
 if TYPE_CHECKING:
     import jax.numpy as jnp
@@ -242,13 +249,12 @@ class JaxUPDEEngine:
         Raises
         ------
         ImportError
-            JAX is not installed.
+            JAX is not installed or does not start.
         ValueError
             The oscillator count, timestep, or integration method is invalid.
         """
         if not HAS_JAX:
-            msg = "JAX not installed. Install with: pip install jax jaxlib"
-            raise ImportError(msg)
+            raise ImportError(_jax_refusal)
         self._n = _validate_positive_int(n, name="n")
         self._dt = _validate_positive_float(dt, name="dt")
         self._method = _validate_method(method)
@@ -337,13 +343,12 @@ class JaxStuartLandauEngine:
         Raises
         ------
         ImportError
-            JAX is not installed.
+            JAX is not installed or does not start.
         ValueError
             The oscillator count or timestep is invalid.
         """
         if not HAS_JAX:
-            msg = "JAX not installed. Install with: pip install jax jaxlib"
-            raise ImportError(msg)
+            raise ImportError(_jax_refusal)
         self._n = _validate_positive_int(n, name="n")
         self._dt = _validate_positive_float(dt, name="dt")
         self._sl_rk4 = _build_jax_sl_step()

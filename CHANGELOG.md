@@ -52,6 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `spo doctor`, the README and the guides name the extra `rust`, which installs the compiled kernel `spo-kernel` from
   PyPI. They said that the kernel is not there or has to be built from the source. The help for a failed build named a
   command that itself ends with an error.
+- A JAX that is installed but does not start, as on a processor without AVX2, counts as not available. `upde.jax_engine`
+  can be imported and its `HAS_JAX` is `False`; the exports of `nn` and `spo supervisor-baseline-experiment` are refused
+  with the reason. Each of them ended in the `RuntimeError` of jaxlib.
 
 ## [1.7.0] - 2026-12-25
 

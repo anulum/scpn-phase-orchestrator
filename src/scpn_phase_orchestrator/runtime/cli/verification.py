@@ -767,6 +767,8 @@ def supervisor_baseline_experiment(
         raise click.ClickException(
             "supervisor baseline experiments require the optional NN/JAX stack"
         ) from exc
+    except RuntimeError as exc:
+        raise click.ClickException(f"the NN/JAX stack does not start: {exc}") from exc
 
     n_oscillators = cast(int, scenario_config["n_oscillators"])
     phases = jnp.array(cast(list[float], scenario_config["phases"]))

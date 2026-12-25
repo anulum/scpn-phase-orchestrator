@@ -142,7 +142,8 @@ pip install scpn-phase-orchestrator[nn]
 ```
 
 JAX modules expose their own availability checks, such as `HAS_JAX` in the JAX
-UPDE engine. If JAX is missing, those modules raise an import or construction
+UPDE engine. If JAX is missing or does not start, as on a processor without the
+instructions that jaxlib needs, those modules raise an import or construction
 error instead of silently switching to NumPy, because autodiff semantics would
 change.
 

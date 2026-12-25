@@ -35,8 +35,12 @@ class TestJaxEngineImportGuard:
         """HAS_JAX must agree with whether jax is actually importable."""
         from scpn_phase_orchestrator.upde.jax_engine import HAS_JAX
 
-        jax_available = importlib.util.find_spec("jax") is not None
-        assert jax_available == HAS_JAX
+        try:
+            importlib.import_module("jax")
+        except (ImportError, RuntimeError):
+            assert not HAS_JAX
+        else:
+            assert HAS_JAX
 
     def test_jax_engine_usable_when_available(self) -> None:
         """If JAX is installed, JaxUPDEEngine must produce valid output."""
@@ -115,13 +119,11 @@ except AttributeError as exc:
 
     def test_nn_all_exports_exist(self) -> None:
         """Resolve declared exports or report an unavailable optional owner."""
-        import importlib.util
-
         import scpn_phase_orchestrator.nn as nn_mod
+        from scpn_phase_orchestrator.upde.jax_engine import HAS_JAX
 
-        has_jax = importlib.util.find_spec("jax") is not None
         for name in nn_mod.__all__:
-            if has_jax:
+            if HAS_JAX:
                 assert hasattr(nn_mod, name), (
                     f"nn.__all__ lists {name!r} but it's not accessible"
                 )
@@ -134,6 +136,63 @@ except AttributeError as exc:
                     pass  # expected
                 else:
                     pass  # some symbols (spectral, chimera) are numpy-only
+
+
+def test_a_jax_that_does_not_start_is_not_available(tmp_path: Path) -> None:
+    """The installed JAX refuses the processor, as jaxlib does without AVX2."""
+    own = tmp_path / "own"
+    (own / "jax").mkdir(parents=True)
+    reason = "This version of jaxlib was built using AVX2 instructions"
+    (own / "jax" / "__init__.py").write_text(f"raise RuntimeError({reason!r})\n")
+    observed = run_without_packages(
+        tmp_path,
+        frozenset({"jax", "jaxlib"}),
+        f"""
+import json
+import sys
+
+from click.testing import CliRunner
+
+sys.path.insert(0, {str(own)!r})
+
+import scpn_phase_orchestrator.nn as nn
+from scpn_phase_orchestrator.runtime.cli import main
+from scpn_phase_orchestrator.upde import jax_engine
+
+refusals = []
+for engine in (jax_engine.JaxUPDEEngine, jax_engine.JaxStuartLandauEngine):
+    try:
+        engine(4, dt=0.01)
+    except ImportError as exc:
+        refusals.append(str(exc))
+try:
+    nn.bold_signal
+except AttributeError as exc:
+    refusals.append(str(exc))
+options = ["config-json", "metrics-jsonl", "summary-json", "git-sha", "seed"]
+arguments = [f"--{{option}}=0" for option in options]
+arguments.append("--dependency-lock=requirements.txt:sha256:0")
+result = CliRunner().invoke(main, ["supervisor-baseline-experiment", *arguments])
+print(
+    json.dumps(
+        {{
+            "available": jax_engine.HAS_JAX,
+            "refusals": refusals,
+            "command": [result.exit_code, result.stderr],
+        }}
+    )
+)
+""",
+    )
+    assert observed == {
+        "available": False,
+        "refusals": [
+            f"JAX is installed but does not start: {reason}",
+            f"JAX is installed but does not start: {reason}",
+            f"nn.bold_signal requires JAX, which does not start: {reason}",
+        ],
+        "command": [1, f"Error: the NN/JAX stack does not start: {reason}\n"],
+    }
 
 
 class TestJuliaSignalHandlingGuard:

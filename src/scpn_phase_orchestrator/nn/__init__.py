@@ -311,6 +311,10 @@ def __getattr__(name: str) -> object:
         raise AttributeError(
             f"nn.{name} requires JAX: pip install scpn-phase-orchestrator[nn]"
         ) from exc
+    except RuntimeError as exc:
+        raise AttributeError(
+            f"nn.{name} requires JAX, which does not start: {exc}"
+        ) from exc
 
 
 def _resolve(name: str) -> object:
