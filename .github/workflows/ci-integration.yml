@@ -60,8 +60,10 @@ jobs:
         # Julia-only lane previously skipped these three unavailable owners.
         # Installed absence and Python/Rust cost parity require the separate
         # profiles provisioned and exercised in ethical-cost-runtime below.
+        # The modules that answer wrongly are measured in a step of their own.
         run: >
           pytest tests/ -k backends -m "not slow" --tb=short -p no:cacheprovider
+          --ignore-glob='tests/test_defective_*'
           --deselect=tests/test_chimera_backends.py::TestRustParity
           --deselect=tests/test_chimera_backends.py::TestGoParity
           --deselect=tests/test_chimera_backends.py::TestMojoParity
@@ -129,6 +131,17 @@ jobs:
               measurement.save()
           raise SystemExit(result)
           PY
+      - name: Measure the Julia adapters against modules that answer wrongly
+        env:
+          COVERAGE_FILE: .coverage.julia
+        run: >
+          python -m pytest
+          tests/test_defective_coupling_and_measure_backends.py
+          tests/test_defective_integrator_backends.py
+          tests/test_defective_julia_backends.py
+          tests/test_defective_phase_engines.py
+          -k julia --strict-markers --tb=short
+          --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0
       - name: Qualify required Julia phase attention runtime
         env:
           SPO_ATTNRES_REQUIRED_BACKENDS: "python,julia"
