@@ -1,0 +1,339 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — Which owner serves a call, by what is installed
+
+"""What the modules with native owners do when an owner is installed, damaged or absent.
+
+The package is loaded from a checkout whose native folders hold only what the test puts
+there, beside an own ``spo_kernel`` and an own ``juliacall``. The tests use the public
+names of the modules: ``ACTIVE_BACKEND``, ``AVAILABLE_BACKENDS`` and the functions.
+"""
+
+from __future__ import annotations
+
+import inspect
+import re
+from collections.abc import Sequence
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+
+from tests.defective_native import (
+    SOURCE,
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
+
+REPOSITORY = SOURCE.parents[1]
+MODULES = [
+    ".".join(path.relative_to(SOURCE).with_suffix("").parts)
+    for path in sorted(SOURCE.rglob("*.py"))
+    if "\n_LOADERS" in path.read_text("utf-8")
+]
+GO = [
+    source
+    for source in sorted((REPOSITORY / "go").glob("*.go"))
+    if not source.stem.endswith("_test")
+]
+MOJO = sorted((REPOSITORY / "mojo").glob("[!_]*.mojo"))
+OWNERS = ("rust", "mojo", "julia", "go")  # in the order in which they are preferred
+TIMED = {"upde.envelope", "upde.order_params", "upde.pac", "upde.splitting"}
+STRICT = {"coupling.attention_residuals", "monitor.chimera"}  # no automatic fallback
+
+PHASES: list[object] = [0.1, 0.2]
+RATES: list[object] = [1.0, 1.2]
+SQUARE: list[object] = [[0.0, 0.5], [0.5, 0.0]]
+NO_LAG: list[object] = [[0.0, 0.0], [0.0, 0.0]]
+SIGNAL: list[object] = [0.1, 0.9, 0.4, 1.3, 0.2, 0.8, 1.1, 0.3]
+BACKWARDS = SIGNAL[::-1]
+PATH: list[object] = [[0.1, 0.2], [0.3, 0.4], [0.6, 0.9], [1.0, 1.7]]
+CROSSING: list[object] = [[-1.0, 0.0], [1.0, 0.5], [-1.0, 1.0], [1.0, 2.0]]
+TURNS: list[object] = [[0.0, 0.0], [2.5, 1.0], [5.0, 2.0], [7.5, 3.0]]
+RUN: list[object] = [PHASES, RATES, SQUARE, 0.0, 0.0, NO_LAG, 2]
+CALLS = [
+    Call("", "coupling.hodge:hodge_decomposition", [SQUARE, PHASES]),
+    Call(
+        "",
+        "coupling.spatial_modulator:SpatialCouplingModulator.modulate",
+        [SQUARE, [[0.0], [1.0]]],
+        geometry=[1.0],
+    ),
+    Call("", "coupling.spectral:spectral_eig", [SQUARE]),
+    Call("", "monitor.dimension:correlation_integral", [PATH, [0.5, 1.0]]),
+    Call("", "monitor.dimension:kaplan_yorke_dimension", [[0.5, -1.0]]),
+    Call("", "monitor.embedding:delay_embed", [SIGNAL, 1, 2]),
+    Call("", "monitor.embedding:mutual_information", [SIGNAL, 1, 2]),
+    Call("", "monitor.embedding:nearest_neighbor_distances", [PATH]),
+    Call("", "monitor.embedding:optimal_delay", [SIGNAL, 3, 2]),
+    Call("", "monitor.embedding:optimal_dimension", [SIGNAL, 1, 2]),
+    Call(
+        "",
+        "monitor.entropy_prod:entropy_production_rate",
+        [PHASES, RATES, SQUARE, 0.5, 0.01],
+    ),
+    Call("", "monitor.itpc:compute_itpc", [PATH]),
+    Call("", "monitor.itpc:itpc_persistence", [PATH, [0]]),
+    Call(
+        "",
+        "monitor.koopman_edmd:fit_koopman_predictor",
+        [PATH, PATH[::-1], [[0.0], [1.0], [0.0], [2.0]]],
+        {"dictionary": {"monitor.koopman_edmd:KoopmanDictionary": ["identity", 2]}},
+    ),
+    Call(
+        "",
+        "monitor.lyapunov:lyapunov_spectrum",
+        [PHASES, RATES, SQUARE, NO_LAG, 0.01, 10, 2],
+    ),
+    Call("", "monitor.npe:phase_distance_matrix", [PHASES]),
+    Call("", "monitor.npe:compute_npe", [PHASES]),
+    Call("", "monitor.opt_entropy:ordinal_pattern_sequence", [SIGNAL]),
+    Call("", "monitor.opt_entropy:transition_entropy", [SIGNAL]),
+    Call("", "monitor.pid:redundancy", [PATH, [0], [1], 4]),
+    Call("", "monitor.pid:synergy", [PATH, [0], [1], 4]),
+    Call("", "monitor.poincare:poincare_section", [CROSSING, [1.0, 0.0]]),
+    Call("", "monitor.poincare:phase_poincare", [TURNS]),
+    Call("", "monitor.psychedelic:entropy_from_phases", [SIGNAL]),
+    Call("", "monitor.recurrence:recurrence_matrix", [PATH, 0.5]),
+    Call("", "monitor.recurrence:cross_recurrence_matrix", [PATH, PATH, 0.5]),
+    Call("", "monitor.transfer_entropy:phase_transfer_entropy", [SIGNAL, BACKWARDS, 2]),
+    Call(
+        "", "monitor.transfer_entropy:transfer_entropy_matrix", [[SIGNAL, BACKWARDS], 2]
+    ),
+    Call(
+        "",
+        "monitor.twin_confidence:phase_order_divergence",
+        [SIGNAL, BACKWARDS, [0.5, 0.6], [0.4, 0.6]],
+    ),
+    Call("", "monitor.winding:winding_numbers", [TURNS]),
+    Call(
+        "",
+        "upde._run:upde_run",
+        [PHASES, RATES, SQUARE, NO_LAG, 0.0, 0.0, 0.01, 2],
+    ),
+    Call(
+        "",
+        "upde._run:upde_run_omega_schedule",
+        [PHASES, [RATES], SQUARE, NO_LAG, 0.0, 0.0, 0.01],
+    ),
+    Call(
+        "",
+        "upde.basin_stability:steady_state_r",
+        [PHASES, RATES, SQUARE, None, 1.0, 0.01, 2, 2],
+    ),
+    Call(
+        "",
+        "upde.delay:DelayedEngine.run",
+        [PHASES, RATES, SQUARE, 0.0, 0.0, None, 3],
+        geometry=[2, 0.01, 1],
+    ),
+    Call("", "upde.envelope:extract_envelope", [SIGNAL, 2]),
+    Call("", "upde.envelope:envelope_modulation_depth", [SIGNAL]),
+    Call("", "upde.geometric:TorusEngine.run", RUN, geometry=[2, 0.01]),
+    Call(
+        "",
+        "upde.hypergraph:HypergraphEngine.run",
+        [PHASES, RATES, 2, SQUARE],
+        geometry=[2, 0.01],
+    ),
+    Call(
+        "",
+        "upde.inertial:InertialKuramotoEngine.step",
+        [PHASES, RATES, RATES, SQUARE, [1.0, 1.0], [0.1, 0.1]],
+        geometry=[2, 0.01],
+    ),
+    Call("", "upde.market:market_order_parameter", [PATH]),
+    Call("", "upde.market:market_plv", [PATH, 2]),
+    Call("", "upde.order_params:compute_order_parameter", [PHASES]),
+    Call("", "upde.order_params:compute_plv", [PHASES, RATES]),
+    Call("", "upde.order_params:compute_layer_coherence", [PHASES, [0]]),
+    Call("", "upde.pac:modulation_index", [SIGNAL, BACKWARDS]),
+    Call("", "upde.pac:pac_matrix", [PATH, PATH]),
+    Call(
+        "",
+        "upde.reduction:OttAntonsenReduction.run",
+        [0.2, 8],
+        geometry=[0.5, 0.1, 1.0],
+    ),
+    Call("", "upde.simplicial:SimplicialEngine.run", RUN, geometry=[2, 0.01, 0.5]),
+    Call("", "upde.splitting:SplittingEngine.run", RUN, geometry=[2, 0.01]),
+    Call(
+        "",
+        "upde.swarmalator:SwarmalatorEngine.step",
+        [[[0.0, 0.0], [1.0, 0.0]], PHASES, RATES],
+        geometry=[2, 2, 0.01],
+    ),
+]
+
+SELECTORS = [  # public functions that name the owner of an operation
+    Call("", "monitor.embedding:embedding_backend", ["de"]),
+    Call("", "monitor.entropy_prod:entropy_production_backend", []),
+    Call("", "monitor.itpc:itpc_backend", ["itpc"]),
+    Call("", "monitor.itpc:itpc_backend", ["persistence"]),
+    Call("", "monitor.lyapunov:lyapunov_backend", []),
+    Call("", "monitor.npe:npe_backend", ["phase_distance_matrix"]),
+    Call("", "monitor.npe:npe_backend", ["compute_npe"]),
+    Call("", "monitor.opt_entropy:opt_entropy_backend", ["ordinal_pattern_sequence"]),
+    Call("", "monitor.opt_entropy:opt_entropy_backend", ["transition_entropy"]),
+    Call("", "monitor.poincare:poincare_backend", ["section"]),
+    Call("", "monitor.poincare:poincare_backend", ["phase"]),
+    Call("", "monitor.recurrence:recurrence_backend", ["rm"]),
+    Call("", "monitor.recurrence:recurrence_backend", ["cross_rm"]),
+    Call("", "monitor.transfer_entropy:transfer_entropy_backend", ["phase_te"]),
+    Call("", "monitor.transfer_entropy:transfer_entropy_backend", ["te_matrix"]),
+    Call("", "monitor.winding:winding_backend", []),
+    Call("", "upde._run:upde_run_backend", ["step"]),
+    Call("", "upde._run:upde_run_backend", ["schedule"]),
+    Call("", "upde.envelope:envelope_backend", ["extract"]),
+    Call("", "upde.envelope:envelope_backend", ["mod"]),
+    Call("", "upde.market:market_backend", []),
+    Call("", "upde.order_params:order_params_backend", ["order_parameter"]),
+    Call("", "upde.order_params:order_params_backend", ["plv"]),
+    Call("", "upde.order_params:order_params_backend", ["layer_coherence"]),
+    Call("", "upde.reduction:reduction_backend", []),
+    Call("", "upde.splitting:splitting_backend", []),
+]
+
+
+def test_every_module_with_owners_has_a_call() -> None:
+    assert {call.function.partition(":")[0] for call in CALLS} | STRICT == set(MODULES)
+
+
+def _checkout(folder: Path, installed: Sequence[str] = ()) -> Path:
+    """Return a checkout with the ``installed`` owners, whose functions all fail.
+
+    The native files have the names and the functions of the sources in the repository.
+    Without Rust the kernel is empty. Julia is absent.
+    """
+    root = checkout_with_own_native_files(folder)
+    (root / "src" / "juliacall.py").write_text('raise ImportError("no Julia")\n')
+    bindings = (REPOSITORY / "spo-kernel/crates/spo-ffi/src/lib.rs").read_text("utf-8")
+    functions = re.findall(r"wrap_pyfunction!\(\s*(?:\w+::)*(\w+)", bindings)
+    classes = re.findall(r"add_class::<(\w+)>", bindings)
+    kernel = [f"def {name}(*state): raise RuntimeError\n" for name in functions]
+    kernel += [f"class {name}: pass\n" for name in classes]
+    write_kernel(root, "".join(kernel) if "rust" in installed else "")
+    if "go" in installed:
+        for source in GO:
+            names = re.findall(r"^//export (\w+)", source.read_text("utf-8"), re.M)
+            library = "\n".join(f"int {name}(void) {{ return 7; }}" for name in names)
+            write_library(root / "go" / f"lib{source.stem}.so", library)
+    if "mojo" in installed:
+        for source in MOJO:
+            write_program(root / "mojo" / f"{source.stem}_mojo")
+    return root
+
+
+def _found(root: Path) -> dict[str, tuple[object, object]]:
+    """Return the active owner and the available ones of every module in ``root``."""
+    names = ("ACTIVE_BACKEND", "AVAILABLE_BACKENDS")
+    seen = outcomes(
+        root, [Call("", f"{m}:{name}", []) for m in MODULES for name in names]
+    )
+    return dict(zip(MODULES, zip(seen[::2], seen[1::2], strict=True), strict=True))
+
+
+@pytest.mark.parametrize(
+    "installed",
+    [
+        (),
+        ("rust",),
+        pytest.param(("mojo",), marks=unix_files),
+        pytest.param(("go",), marks=unix_files),
+        pytest.param(("rust", "mojo", "go"), marks=unix_files),
+    ],
+)
+def test_installed_owners_are_found_in_the_order_of_preference(
+    tmp_path: Path, installed: tuple[str, ...]
+) -> None:
+    """The four modules that time their owners take Python, as all others fail."""
+    root = _checkout(tmp_path, installed)
+    owners = [*installed, "python"]
+
+    found = _found(root)
+    named = [
+        selector._replace(options={"backend": owner})
+        for selector in SELECTORS
+        for owner in owners
+    ]
+
+    assert found == {
+        module: ("python" if module in TIMED else owners[0], owners)
+        for module in MODULES
+    }
+    assert outcomes(root, named) == owners * len(SELECTORS)
+    for selector, owner in zip(SELECTORS, outcomes(root, SELECTORS), strict=True):
+        assert owner == found[selector.function.partition(":")[0]][0], selector.function
+
+
+def test_a_damaged_owner_is_passed_over(tmp_path: Path) -> None:
+    """Neither a file that is no library nor a program that cannot start is taken."""
+    root = _checkout(tmp_path)
+    write_kernel(root, 'raise ImportError("undefined symbol: PyInit_spo_kernel")\n')
+    for source in GO:
+        (root / "go" / f"lib{source.stem}.so").write_text("truncated")
+    for source in MOJO:
+        (root / "mojo" / f"{source.stem}_mojo").write_text("truncated")
+
+    assert _found(root) == {module: ("python", ["python"]) for module in MODULES}
+
+
+def test_an_owner_named_by_the_caller_is_required(tmp_path: Path) -> None:
+    """No other owner takes the place of one that is asked for but not installed."""
+    calls = [call for call in CALLS if "backend" in _parameters(call.function)]
+    seen = outcomes(
+        _checkout(tmp_path),
+        [
+            call._replace(options={**call.options, "backend": owner})
+            for call in [*calls, *SELECTORS]
+            for owner in (*OWNERS, "gone")
+        ],
+    )
+
+    for call in [*calls, *SELECTORS]:
+        *absent, unknown = map(str, seen[: len(OWNERS) + 1])
+        del seen[: len(OWNERS) + 1]
+        for owner, refusal in zip(OWNERS, absent, strict=True):
+            assert f"backend '{owner}' " in refusal, (call.function, refusal)
+            assert refusal.endswith("unavailable"), (call.function, refusal)
+        assert unknown.startswith("unknown "), (call.function, unknown)
+        assert unknown.endswith("backend: 'gone'"), (call.function, unknown)
+
+
+def _parameters(function: str) -> set[str]:
+    """Return the names of the parameters of a function or method of the package."""
+    module, _, path = function.partition(":")
+    found: object = import_module(f"scpn_phase_orchestrator.{module}")
+    for name in path.split("."):
+        found = getattr(found, name)
+    assert callable(found)
+    return set(inspect.signature(found).parameters)
+
+
+def test_the_reference_serves_when_the_active_owner_cannot_load(tmp_path: Path) -> None:
+    """``ACTIVE_BACKEND`` may name an owner that is not installed, or none at all."""
+    states: list[dict[str, object]] = [{"ACTIVE_BACKEND": "python"}]
+    states += [
+        {"ACTIVE_BACKEND": owner, "AVAILABLE_BACKENDS": [owner, *rest]}
+        for owner in (*OWNERS, "gone")
+        for rest in ([], ["python"])
+    ]
+    seen = outcomes(
+        _checkout(tmp_path),
+        [call._replace(state=state) for call in CALLS for state in states],
+    )
+
+    for call in CALLS:
+        reference, *others = seen[: len(states)]
+        del seen[: len(states)]
+        assert not isinstance(reference, str), (call.function, reference)
+        assert others == [reference] * len(others), call.function

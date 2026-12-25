@@ -64,11 +64,17 @@ def argument(value):
 
 
 seen = []
-for answer, function, arguments, options, geometry in json.loads(sys.argv[1]):
+for answer, function, arguments, options, geometry, state in json.load(sys.stdin):
     os.environ["ANSWER"] = answer
     try:
         call = found(function, geometry)
-        seen.append(plain(call(*map(argument, arguments), **options)))
+        module = f"scpn_phase_orchestrator.{function.partition(':')[0]}"
+        for name, value in state.items():
+            setattr(sys.modules[module], name, value)
+        if callable(call):
+            options = {name: argument(value) for name, value in options.items()}
+            call = call(*map(argument, arguments), **options)
+        seen.append(plain(call))
     except (ImportError, RuntimeError, TypeError, ValueError) as refusal:
         seen.append(str(refusal))
 print(json.dumps(seen))
@@ -91,13 +97,17 @@ unix_files = pytest.mark.skipif(
 
 
 class Call(NamedTuple):
-    """One call; the native file reads ``answer`` from the variable ``ANSWER``."""
+    """One call; the native file reads ``answer`` from the variable ``ANSWER``.
+
+    A name that is not a function, such as ``AVAILABLE_BACKENDS``, gives its value.
+    """
 
     answer: str
     function: str  # ``package.module:name`` below ``scpn_phase_orchestrator``
     arguments: list[object]
     options: Mapping[str, object] = {}
     geometry: Sequence[object] = ()  # what the class of a method is made with
+    state: Mapping[str, object] = {}  # public names of the module, set to stay
 
 
 def _link_except(source: Path, target: Path, name: str) -> Path:
@@ -190,8 +200,9 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
     root : Path
         Result of :func:`checkout_with_own_native_files`.
     calls : Sequence[Call]
-        The calls. A list among the arguments becomes an array, and a class that
-        stands for its own arguments, ``{"package.module:Class": [1.0]}``, an object.
+        The calls. A list among the arguments and options becomes an array, and a
+        class that stands for its own arguments, ``{"package.module:Class": [1.0]}``,
+        an object.
 
     Returns
     -------
@@ -201,7 +212,8 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
         raised.
     """
     result = subprocess.run(
-        [sys.executable, "-c", _PROGRAM, json.dumps(calls)],
+        [sys.executable, "-c", _PROGRAM],
+        input=json.dumps(calls),  # Windows refuses a command line of this length
         capture_output=True,
         text=True,
         check=False,
