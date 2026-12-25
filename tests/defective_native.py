@@ -49,7 +49,7 @@ for answer, function, arguments, options in json.loads(sys.argv[1]):
     try:
         call = getattr(importlib.import_module(module), name)
         seen.append(plain(call(*values, **options)))
-    except (ImportError, ValueError) as refusal:
+    except (ImportError, RuntimeError, ValueError) as refusal:
         seen.append(str(refusal))
 print(json.dumps(seen))
 """
@@ -173,7 +173,7 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
     -------
     list[object]
         For every call the result as plain values, or the text of the
-        ``ImportError`` or ``ValueError`` that it raised.
+        ``ImportError``, ``RuntimeError`` or ``ValueError`` that it raised.
     """
     result = subprocess.run(
         [sys.executable, "-c", _PROGRAM, json.dumps(calls)],

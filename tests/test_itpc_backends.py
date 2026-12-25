@@ -19,11 +19,9 @@ measured parity sits at ~5e-17 on this host (bit-equivalent).
 from __future__ import annotations
 
 import cmath
-import ctypes
 import math
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import Any, get_type_hints
 
 import numpy as np
@@ -31,15 +29,6 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _itpc_go as itpc_go_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _itpc_julia as itpc_julia_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _itpc_mojo as itpc_mojo_mod,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _itpc_validation as itpc_validation,
 )
@@ -62,6 +51,15 @@ from scpn_phase_orchestrator.monitor.itpc import (
     itpc_persistence,
 )
 from tests._runtime_owners import owner_params
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 ItpcKernel = Callable[[np.ndarray, int, int], object]
@@ -70,6 +68,36 @@ PersistenceKernel = Callable[[np.ndarray, int, int, np.ndarray], float]
 TWO_PI = 2.0 * np.pi
 ItpcBackend = Callable[[np.ndarray, object, object], np.ndarray]
 PersistenceBackend = Callable[[np.ndarray, object, object, object], float]
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def compute_itpc_rust(*arguments):
+    if os.environ["ANSWER"] == "refusal":
+        raise RuntimeError("no memory")
+    return [float(number) for number in os.environ["ANSWER"].split()]
+
+def itpc_persistence_rust(*arguments):
+    return compute_itpc_rust()[0]
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int ComputeITPC(const double *phases, int trials, int points, double *out) {
+  return fill(points, out);
+}
+int ITPCPersistence(const double *phases, int trials, int points,
+                    const long long *pauses, int count, double *out) {
+  return fill(1, out);
+}
+"""
 
 
 def test__itpc_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -139,94 +167,8 @@ def test_backend_array_contracts_are_parameterised() -> None:
             assert "float64" in str(hints["return"])
 
 
-class _FakeJuliaITPC:
-    def __init__(self, *, vector: object, persistence: object = 0.5) -> None:
-        self.vector = vector
-        self.persistence = persistence
-
-    def compute_itpc(
-        self,
-        _phases_flat: np.ndarray,
-        _n_trials: int,
-        _n_tp: int,
-    ) -> object:
-        return self.vector
-
-    def itpc_persistence(
-        self,
-        _phases_flat: np.ndarray,
-        _n_trials: int,
-        _n_tp: int,
-        _pause_indices: np.ndarray,
-    ) -> object:
-        return self.persistence
-
-
-class _FakeGoITPC:
-    def __init__(self, *, vector: np.ndarray, persistence: float = 0.5) -> None:
-        self.vector = vector
-        self.persistence = persistence
-
-    def ComputeITPC(
-        self,
-        _phases_ptr: object,
-        _n_trials: object,
-        n_tp: ctypes.c_int,
-        out_ptr: ctypes._Pointer[ctypes.c_double],
-    ) -> int:
-        out = np.ctypeslib.as_array(out_ptr, shape=(int(n_tp.value),))
-        out[:] = self.vector
-        return 0
-
-    def ITPCPersistence(
-        self,
-        _phases_ptr: object,
-        _n_trials: object,
-        _n_tp: object,
-        _indices_ptr: object,
-        _n_indices: object,
-        out_ptr: ctypes._CArgObject,
-    ) -> int:
-        ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_double))[0] = self.persistence
-        return 0
-
-
 class TestDirectBackendBoundaryContracts:
     """Direct optional ITPC backends validate before runtime loading."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 2, "ITPC", "exactly 2 scalar"),
-            ("0.25\n0.5\n0.75\n", 2, "ITPC", "exactly 2 scalar"),
-            ("0.25\n\n0.5\n", 2, "ITPC", "exactly 2 scalar"),
-            ("not-a-scalar\n", 1, "PERS", "non-scalar"),
-        ],
-    )
-    def test_mojo_itpc_stdout_contract_rejects_malformed_payloads(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        """Malformed Mojo executable output is refused."""
-        monkeypatch.setattr(itpc_mojo_mod, "_ensure_exe", lambda: "itpc_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0, stdout=stdout, stderr=""
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            itpc_mojo_mod._run(
-                "ITPC 2 2 0.0 0.2 0.4 0.6\n",
-                expected_count=expected_count,
-                label=label,
-            )
 
     @pytest.mark.parametrize(
         "backend",
@@ -314,89 +256,6 @@ class TestDirectBackendBoundaryContracts:
         assert _reference_pers(np.zeros((n_trials, n_tp)), pause) == 0.0
         assert backend(np.zeros(0), n_trials, n_tp, pause) == 0.0
 
-    @pytest.mark.parametrize(
-        ("backend_name", "match"),
-        [
-            ("go", "ITPC backend output"),
-            ("julia", "ITPC backend output"),
-            ("mojo", "ITPC backend output"),
-        ],
-    )
-    def test_compute_rejects_invalid_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-        match: str,
-    ) -> None:
-        """Invalid ITPC backend output is refused."""
-        phases = np.array([0.0, 0.2, 0.4, 0.6], dtype=np.float64)
-        if backend_name == "go":
-            fake = _FakeGoITPC(vector=np.array([0.25, 1.25], dtype=np.float64))
-            monkeypatch.setattr(itpc_go_mod, "_load_lib", lambda: fake)
-            backend = compute_itpc_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                itpc_julia_mod,
-                "_ensure",
-                lambda: _FakeJuliaITPC(vector=np.array([0.25, np.nan])),
-            )
-            backend = compute_itpc_julia
-        else:
-            monkeypatch.setattr(
-                itpc_mojo_mod,
-                "_run",
-                lambda _payload, *, expected_count, label: [0.25],
-            )
-            backend = compute_itpc_mojo
-
-        with pytest.raises(ValueError, match=match):
-            backend(phases, 2, 2)
-
-    @pytest.mark.parametrize(
-        ("backend_name", "invalid_value"),
-        [
-            ("go", np.inf),
-            ("julia", 1.25),
-            ("mojo", -0.1),
-        ],
-    )
-    def test_persistence_rejects_invalid_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-        invalid_value: float,
-    ) -> None:
-        """Invalid persistence backend output is refused."""
-        phases = np.array([0.0, 0.2, 0.4, 0.6], dtype=np.float64)
-        indices = np.array([0, 1], dtype=np.int64)
-        if backend_name == "go":
-            fake = _FakeGoITPC(
-                vector=np.array([0.25, 0.5], dtype=np.float64),
-                persistence=float(invalid_value),
-            )
-            monkeypatch.setattr(itpc_go_mod, "_load_lib", lambda: fake)
-            backend = itpc_persistence_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                itpc_julia_mod,
-                "_ensure",
-                lambda: _FakeJuliaITPC(
-                    vector=np.array([0.25, 0.5]),
-                    persistence=invalid_value,
-                ),
-            )
-            backend = itpc_persistence_julia
-        else:
-            monkeypatch.setattr(
-                itpc_mojo_mod,
-                "_run",
-                lambda _payload, *, expected_count, label: [invalid_value],
-            )
-            backend = itpc_persistence_mojo
-
-        with pytest.raises(ValueError, match="ITPC persistence backend output"):
-            backend(phases, 2, 2, indices)
-
     def test_compute_rejects_in_range_backend_output_that_breaks_exact_itpc(
         self,
     ) -> None:
@@ -446,81 +305,6 @@ class TestDirectBackendBoundaryContracts:
             itpc_validation.validate_itpc_persistence_backend_output(
                 np.array(0.5 + 0.25j, dtype=object),
             )
-
-    @pytest.mark.parametrize("backend_name", ["go", "julia", "mojo"])
-    def test_direct_compute_rejects_in_range_exact_itpc_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-    ) -> None:
-        """Direct adapters refuse ITPC output that diverges from the reference."""
-        phases = np.array([0.0, 0.2, 1.5, 1.7], dtype=np.float64)
-        wrong = np.zeros(2, dtype=np.float64)
-        if backend_name == "go":
-            monkeypatch.setattr(
-                itpc_go_mod,
-                "_load_lib",
-                lambda: _FakeGoITPC(vector=wrong),
-            )
-            backend = compute_itpc_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                itpc_julia_mod,
-                "_ensure",
-                lambda: _FakeJuliaITPC(vector=wrong),
-            )
-            backend = compute_itpc_julia
-        else:
-            monkeypatch.setattr(
-                itpc_mojo_mod,
-                "_run",
-                lambda _payload, *, expected_count, label: wrong.tolist(),
-            )
-            backend = compute_itpc_mojo
-
-        with pytest.raises(ValueError, match="exact reference"):
-            backend(phases, 2, 2)
-
-    @pytest.mark.parametrize("backend_name", ["go", "julia", "mojo"])
-    def test_direct_persistence_rejects_in_range_exact_itpc_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-    ) -> None:
-        """Direct adapters refuse persistence output off the reference."""
-        phases = np.array([0.0, 0.2, 1.5, 1.7], dtype=np.float64)
-        indices = np.array([0, 1], dtype=np.int64)
-        wrong = 0.0
-        if backend_name == "go":
-            monkeypatch.setattr(
-                itpc_go_mod,
-                "_load_lib",
-                lambda: _FakeGoITPC(
-                    vector=np.ones(2, dtype=np.float64),
-                    persistence=wrong,
-                ),
-            )
-            backend = itpc_persistence_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                itpc_julia_mod,
-                "_ensure",
-                lambda: _FakeJuliaITPC(
-                    vector=np.ones(2, dtype=np.float64),
-                    persistence=wrong,
-                ),
-            )
-            backend = itpc_persistence_julia
-        else:
-            monkeypatch.setattr(
-                itpc_mojo_mod,
-                "_run",
-                lambda _payload, *, expected_count, label: [wrong],
-            )
-            backend = itpc_persistence_mojo
-
-        with pytest.raises(ValueError, match="exact reference"):
-            backend(phases, 2, 2, indices)
 
 
 def _oracle_itpc(trials: list[list[float]]) -> list[float]:
@@ -632,34 +416,6 @@ def test_each_owner_averages_itpc_over_pause_indices(owner: str) -> None:
     )
 
 
-def test_named_owner_absent_or_failing_refuses(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A named owner that is absent or failing refuses instead of using NumPy."""
-
-    def broken_loader() -> dict[str, object]:
-        """Fail like a missing shared library."""
-        raise OSError("libitpc.so missing")
-
-    def crash(*_args: object) -> object:
-        """Fail like a crashed kernel."""
-        raise RuntimeError("kernel crashed")
-
-    phases, _ = _loader_case()
-    monkeypatch.setattr(it_mod, "_BACKEND_FN_CACHE", {})
-    monkeypatch.setitem(it_mod._LOADERS, "go", broken_loader)
-    with pytest.raises(RuntimeError, match="ITPC backend 'go' unavailable"):
-        compute_itpc(phases, backend="go")
-    monkeypatch.setitem(
-        it_mod._LOADERS, "go", lambda: {"itpc": crash, "persistence": crash}
-    )
-    it_mod._BACKEND_FN_CACHE.clear()
-    with pytest.raises(RuntimeError, match="ITPC backend 'go' failed"):
-        compute_itpc(phases, backend="go")
-    with pytest.raises(RuntimeError, match="ITPC backend 'go' failed"):
-        itpc_persistence(phases, [1, 2], backend="go")
-
-
 def test_named_owner_without_kernel_or_unknown_name_refuses(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -676,62 +432,141 @@ def test_named_owner_without_kernel_or_unknown_name_refuses(
         it_mod.itpc_backend("coherence")
 
 
-def test_public_itpc_rejects_backend_that_breaks_exact_contract(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Public ITPC refuses a backend that breaks the exact contract."""
-    phases = np.array([[0.0, 0.5, 1.0], [1.5, 2.0, 2.5]], dtype=np.float64)
-
-    def fake_itpc(_phases_flat: np.ndarray, _n_trials: int, _n_tp: int) -> np.ndarray:
-        return np.zeros(3, dtype=np.float64)
-
-    monkeypatch.setattr(it_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(it_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    monkeypatch.setitem(
-        it_mod._BACKEND_FN_CACHE,
-        "go",
-        {"itpc": fake_itpc, "persistence": lambda *_args: 0.0},
-    )
-    monkeypatch.setitem(
-        it_mod._LOADERS,
-        "go",
-        lambda: {"itpc": fake_itpc, "persistence": lambda *_args: 0.0},
-    )
-
-    with pytest.raises(ValueError, match="exact reference"):
-        compute_itpc(phases)
+def test_output_check_refuses_a_coherence_of_another_length() -> None:
+    with pytest.raises(ValueError, match=r"does not match \(2,\)"):
+        itpc_validation.validate_compute_itpc_backend_output(np.array([0.1]), 2)
 
 
-def test_public_persistence_rejects_backend_that_breaks_exact_contract(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Public persistence refuses a backend that breaks the exact contract."""
-    phases = np.array([[0.0, 0.25, 0.5], [1.0, 1.25, 1.5]], dtype=np.float64)
-    pause_indices = np.array([0, 2], dtype=np.int64)
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers.
 
-    def fake_persistence(
-        _phases_flat: np.ndarray,
-        _n_trials: int,
-        _n_tp: int,
-        _pause_indices: np.ndarray,
-    ) -> float:
-        return 0.0
+    Two trials 1.5 rad apart have the coherence cos(0.75) at both points.
+    """
 
-    monkeypatch.setattr(it_mod, "ACTIVE_BACKEND", "mojo")
-    monkeypatch.setattr(it_mod, "AVAILABLE_BACKENDS", ["mojo", "python"])
-    monkeypatch.setitem(
-        it_mod._BACKEND_FN_CACHE,
-        "mojo",
-        {"itpc": lambda *_args: np.array([]), "persistence": fake_persistence},
-    )
-    monkeypatch.setitem(
-        it_mod._LOADERS,
-        "mojo",
-        lambda: {"itpc": lambda *_args: np.array([]), "persistence": fake_persistence},
-    )
+    ADAPTERS = "experimental.accelerators.monitor._itpc_"
+    RIGHT = repr(math.cos(0.75))
+    COHERENCE = "ITPC backend output"
+    PERSISTENCE = "ITPC persistence backend output"
+    WRONG = "diverged from exact reference"
 
-    with pytest.raises(ValueError, match="exact reference"):
-        itpc_persistence(phases, pause_indices)
+    def _coherence(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:compute_itpc_{owner}"
+        return Call(answer, function, [[0.0, 0.0, 1.5, 1.5], 2, 2])
+
+    def _persistence(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:itpc_persistence_{owner}"
+        return Call(answer, function, [[0.0, 0.0, 1.5, 1.5], 2, 2, [0, 1]])
+
+    def _check_values(self, root: Path, owner: str, separator: str) -> None:
+        coherence, *wrong_coherence = outcomes(
+            root,
+            [
+                self._coherence(separator.join(answer), owner)
+                for answer in (
+                    [self.RIGHT, self.RIGHT],
+                    ["0", "0"],
+                    ["0.25", "1.25"],
+                    ["0.25", "nan"],
+                )
+            ],
+        )
+        persistence, *wrong_persistence = outcomes(
+            root,
+            [self._persistence(a, owner) for a in (self.RIGHT, "0", "-0.1", "inf")],
+        )
+
+        assert coherence == pytest.approx([math.cos(0.75)] * 2, abs=1e-12)
+        assert wrong_coherence == [
+            f"{self.COHERENCE} {self.WRONG}",
+            f"{self.COHERENCE} must lie in [0, 1]",
+            f"{self.COHERENCE} must contain only finite values",
+        ]
+        assert persistence == pytest.approx(math.cos(0.75), abs=1e-12)
+        assert wrong_persistence == [
+            f"{self.PERSISTENCE} {self.WRONG}",
+            f"{self.PERSISTENCE} must lie in [0, 1]",
+            f"{self.PERSISTENCE} must be finite",
+        ]
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libitpc.so", DEFECTIVE_GO)
+
+        self._check_values(root, "go", " ")
+        assert outcomes(
+            root, [self._coherence("refusal", "go"), self._persistence("refusal", "go")]
+        ) == ["Go ComputeITPC rc=7", "Go ITPCPersistence rc=7"]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "itpc_mojo")
+
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._coherence("refusal", "mojo"),
+                self._coherence("", "mojo"),
+                self._coherence("0.25\n0.5\n0.75\n", "mojo"),
+                self._coherence("0.25\n\n0.5\n", "mojo"),
+                self._persistence("none", "mojo"),
+            ],
+        ) == [
+            "Mojo itpc returned exit 1: no memory",
+            "Mojo ITPC must emit exactly 2 scalar line(s), got 0",
+            "Mojo ITPC must emit exactly 2 scalar line(s), got 3",
+            "Mojo ITPC must emit exactly 2 scalar line(s), got 3",
+            "Mojo PERS emitted a non-scalar ITPC value: 'none'",
+        ]
+
+    def test_owners_behind_the_public_functions(self, tmp_path: Path) -> None:
+        """A named owner that is wrong, failing or absent refuses, without NumPy."""
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        trials: list[object] = [[0.0, 0.0], [1.5, 1.5]]
+
+        coherence, *refusals = outcomes(
+            root,
+            [
+                Call(answer, "monitor.itpc:compute_itpc", [trials], {"backend": owner})
+                for answer, owner in (
+                    (f"{self.RIGHT} {self.RIGHT}", "rust"),
+                    ("0 0", "rust"),
+                    ("refusal", "rust"),
+                    ("", "go"),
+                )
+            ],
+        )
+        persistence, *more_refusals = outcomes(
+            root,
+            [
+                Call(
+                    answer,
+                    "monitor.itpc:itpc_persistence",
+                    [trials, [0, 1]],
+                    {"backend": owner},
+                )
+                for answer, owner in (
+                    (self.RIGHT, "rust"),
+                    ("0", "rust"),
+                    ("refusal", "rust"),
+                    ("", "go"),
+                )
+            ],
+        )
+
+        assert coherence == pytest.approx([math.cos(0.75)] * 2, abs=1e-12)
+        assert persistence == pytest.approx(math.cos(0.75), abs=1e-12)
+        for texts, output in (
+            (refusals, self.COHERENCE),
+            (more_refusals, self.PERSISTENCE),
+        ):
+            assert texts == [
+                f"{output} {self.WRONG}",
+                "ITPC backend 'rust' failed",
+                "ITPC backend 'go' unavailable",
+            ]
 
 
 class TestRustParity:

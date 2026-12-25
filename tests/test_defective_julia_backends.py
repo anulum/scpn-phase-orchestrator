@@ -49,6 +49,20 @@ correlation_integral(path, t, d, i, j, radii) = numbers()
 kaplan_yorke_dimension(spectrum) = only(numbers())
 end
 """,
+    "itpc": """module ITPC
+numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+compute_itpc(phases, trials, points) = numbers()
+itpc_persistence(phases, trials, points, pauses) = only(numbers())
+end
+""",
+    "embedding": """module EmbeddingJL
+numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+delay_embed(signal, delay, dimension) = numbers()
+mutual_information(signal, lag, bins) = only(numbers())
+nearest_neighbor_distances(states, n, dimension) =
+    (numbers()[1:n], numbers()[(n + 1):end])
+end
+""",
     "lyapunov": """module LyapunovSpectrum
 lyapunov_spectrum(problem...) =
     [parse(Float64, number) for number in split(ENV["ANSWER"])]
@@ -122,6 +136,41 @@ CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
         [[0.5, 0.1, -0.2, -0.5]],
         "3.8",
         {"1": "exact reference", "5": "[0, spectrum length]"},
+    ),
+    (
+        "itpc",
+        "compute_itpc",
+        [[0.0, 0.0, 0.0, 0.0], 2, 2],
+        "1 1",
+        {"0 0": "exact reference", "1 nan": "finite", "1": "does not match (2,)"},
+    ),
+    (
+        "itpc",
+        "itpc_persistence",
+        [[0.0, 0.0, 0.0, 0.0], 2, 2, [0, 1]],
+        "1",
+        {"0": "exact reference", "1.25": "[0, 1]"},
+    ),
+    (
+        "embedding",
+        "delay_embed",
+        [[0.0, 1.0, 2.0], 1, 2],
+        "0 1 1 2",
+        {"0 1 1 3": "exact indexing", "0 1": "does not match (2, 2)"},
+    ),
+    (
+        "embedding",
+        "mutual_information",
+        [[0.0, 1.0, 2.0], 1, 2],
+        "0.5",
+        {"-1": "non-negative"},
+    ),
+    (
+        "embedding",
+        "nearest_neighbor_distances",
+        [[0.0, 2.0, 5.0], 3, 1],
+        "2 2 3 1 0 1",
+        {"2 2 3 1.5 0 1": "integral", "2 2 3 1 1 1": "point to self"},
     ),
     (
         "lyapunov",

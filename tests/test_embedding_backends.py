@@ -21,11 +21,8 @@ Tolerances:
 
 from __future__ import annotations
 
-import subprocess
-import sys
-import types
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -60,11 +57,54 @@ from scpn_phase_orchestrator.monitor.embedding import (
     optimal_delay,
     optimal_dimension,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 DelayBackend = Callable[[np.ndarray, object, object], np.ndarray]
 MiBackend = Callable[[np.ndarray, object, object], float]
 NnBackend = Callable[[np.ndarray, object, object], tuple[np.ndarray, np.ndarray]]
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def delay_embed_rust(signal, delay, dimension):
+    return [float(number) for number in os.environ["ANSWER"].split()]
+
+optimal_delay_rust = optimal_dimension_rust = delay_embed_rust
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int DelayEmbed(const double *signal, int n, int delay, int dimension, double *out) {
+  return fill((n - (dimension - 1) * delay) * dimension, out);
+}
+int MutualInformation(const double *signal, int n, int lag, int bins, double *out) {
+  return fill(1, out);
+}
+int NearestNeighborDistances(const double *states, int n, int dimension,
+                             double *distances, long long *indices) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 9;
+  for (int i = 0; i < n; i++) distances[i] = strtod(rest, &rest);
+  for (int i = 0; i < n; i++) indices[i] = strtoll(rest, &rest, 10);
+  return 0;
+}
+"""
 
 
 def test__embedding_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -428,47 +468,127 @@ class TestDirectBackendBoundaryContracts:
                 t=2,
             )
 
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("0.0\n\n1.0\n", 2, "DE", "Mojo DE returned 3 lines"),
-            ("\n0.0\n", 1, "MI", "Mojo MI returned 2 lines"),
-            ("0.0\n1.0\n2.0\n", 2, "NN", "Mojo NN returned 3 lines"),
-        ],
-    )
-    def test_mojo_runner_rejects_raw_stdout_cardinality_mismatches(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_embedding_mojo._ensure_exe",
-            lambda: "embedding_mojo",
-        )
-        from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-            _embedding_mojo,
+
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
+
+    ADAPTERS = "experimental.accelerators.monitor._embedding_"
+    WINDOWS = "0 1 1 2 2 3"
+    WRONG_WINDOWS = "delay embedding backend output must match exact indexing"
+    NEIGHBOURS = "2 2 3 1 0 1"
+
+    def _windows(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:delay_embed_{owner}"
+        return Call(answer, function, [[0.0, 1.0, 2.0, 3.0], 1, 2])
+
+    def _information(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:mutual_information_{owner}"
+        return Call(answer, function, [[0.0, 1.0, 2.0, 3.0], 1, 2])
+
+    def _neighbours(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:nearest_neighbor_distances_{owner}"
+        return Call(answer, function, [[0.0, 2.0, 5.0], 3, 1])
+
+    def _check_values(self, root: Path, owner: str, separator: str) -> None:
+        def answers(call: Callable[[str, str], Call], *numbers: str) -> list[object]:
+            texts = [number.replace(" ", separator) for number in numbers]
+            return outcomes(root, [call(text, owner) for text in texts])
+
+        assert answers(self._windows, self.WINDOWS, "0 1 1 2 2 4", "0 1 1 2 2 nan") == [
+            [[0.0, 1.0], [1.0, 2.0], [2.0, 3.0]],
+            self.WRONG_WINDOWS,
+            "delay embedding backend output must be finite",
+        ]
+        information, negative = answers(self._information, "0.5", "-1")
+        assert information == 0.5
+        assert "non-negative" in str(negative)
+        assert answers(
+            self._neighbours,
+            self.NEIGHBOURS,
+            "2 -2 3 1 0 1",
+            "2 2 3 1 0 3",
+            "2 2 3 1 1 1",
+        ) == [
+            [[2.0, 2.0, 3.0], [1, 0, 1]],
+            "nearest-neighbor distances must be finite and non-negative",
+            "nearest-neighbor indices must be in range",
+            "nearest-neighbor indices must not point to self",
+        ]
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libembedding.so", DEFECTIVE_GO)
+
+        self._check_values(root, "go", " ")
+        assert outcomes(
+            root,
+            [
+                self._windows("refusal", "go"),
+                self._information("refusal", "go"),
+                self._neighbours("refusal", "go"),
+            ],
+        ) == [
+            "Go DelayEmbed rc=7",
+            "Go MutualInformation rc=7",
+            "Go NearestNeighborDistances rc=9",
+        ]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "embedding_mojo")
+
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._windows("refusal", "mojo"),
+                self._windows("0\n1\n1\n\n2\n2\n3\n", "mojo"),
+                self._information("\n0.5\n", "mojo"),
+                self._neighbours("2\n2\n3\n", "mojo"),
+                self._windows("0\n1\n1\n2\n2\nnone\n", "mojo"),
+                self._information("none", "mojo"),
+                self._neighbours("2\nnone\n3\n1\n0\n1\n", "mojo"),
+                self._neighbours("2\n2\n3\n1\nnone\n1\n", "mojo"),
+                self._neighbours("2\n2\n3\n1.5\n0\n1\n", "mojo"),
+            ],
+        ) == [
+            "Mojo embedding returned exit 1: no memory",
+            "Mojo DE returned 7 lines, expected 6",
+            "Mojo MI returned 2 lines, expected 1",
+            "Mojo NN returned 3 lines, expected 6",
+            "Mojo delay embedding output must be real-valued",
+            "Mojo MI output must be real-valued",
+            "Mojo NN distances must be real-valued",
+            "Mojo NN indices must be numeric",
+            "nearest-neighbor indices must be integral",
+        ]
+
+    def test_kernel_behind_the_public_function(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+
+        windows, wrong, too_few = outcomes(
+            root, [self._public(a) for a in (self.WINDOWS, "0 1 1 2 2 4", "0 1")]
         )
 
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
+        assert np.array_equal(np.ravel(np.asarray(windows)), [0, 1, 1, 2, 2, 3])
+        assert "exact indexing" in str(wrong)
+        assert "output shape" in str(too_few)
 
-        with pytest.raises(ValueError, match=match):
-            _embedding_mojo._run(
-                "DE 2 1 1 0 1\n",
-                expected_count=expected_count,
-                label=label,
-            )
+    def test_kernel_without_the_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, "")
+
+        assert outcomes(root, [self._public("")]) == [
+            "embedding backend 'rust' unavailable"
+        ]
+
+    @staticmethod
+    def _public(answer: str) -> Call:
+        signal: list[object] = [0.0, 1.0, 2.0, 3.0]
+        function = "monitor.embedding:delay_embed"
+        return Call(answer, function, [signal, 1, 2], {"backend": "rust"})
 
 
 class TestDelayEmbedParity:
@@ -579,32 +699,6 @@ class TestDispatcherFallthroughForRust:
         np.testing.assert_array_equal(auto_dist, owner_dist)
         np.testing.assert_array_equal(auto_idx, owner_idx)
 
-    def test_dispatch_rejects_shape_correct_wrong_delay_embedding(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sig = np.arange(8, dtype=np.float64)
-
-        def bad_loader() -> dict[str, object]:
-            return {
-                "de": lambda _signal, _delay, _dim: np.array(
-                    [[0.0, 2.0], [1.0, 99.0], [2.0, 4.0]],
-                    dtype=np.float64,
-                ),
-                "mi": None,
-                "nn": None,
-            }
-
-        monkeypatch.setattr(em_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-        monkeypatch.setitem(em_mod._LOADERS, "go", bad_loader)
-        monkeypatch.setitem(em_mod._BACKEND_CACHE, "go", bad_loader())
-        prev = _force("go")
-        try:
-            with pytest.raises(ValueError, match="output shape|exact indexing"):
-                delay_embed(sig, 2, 2)
-        finally:
-            _reset(prev)
-
     def test_dispatch_rejects_fractional_nearest_neighbor_indices(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -661,15 +755,6 @@ class TestDispatcherFallthroughForRust:
         got = delay_embed(signal, 2, 3, backend="rust")
         np.testing.assert_array_equal(got, _reference_de(signal, 2, 3))
         np.testing.assert_array_equal(signal, np.arange(10, dtype=np.float64) ** 2)
-
-    def test_rust_loader_refuses_a_kernel_without_its_exports(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A package lacking the delay-embedding exports is not admitted."""
-        monkeypatch.setitem(sys.modules, "spo_kernel", types.ModuleType("spo_kernel"))
-        with pytest.raises(ImportError, match="lacks callable delay-embedding"):
-            em_mod._load_rust_fns()
 
     def test_julia_loader_returns_bridge_callables(
         self,
