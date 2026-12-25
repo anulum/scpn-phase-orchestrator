@@ -73,6 +73,12 @@ phase_transfer_entropy(source, target, bins) = only(numbers())
 transfer_entropy_matrix(series, oscillators, n, bins) = numbers()
 end
 """,
+    "envelope": """module EnvelopeJL
+numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+extract_envelope(amplitudes, window) = numbers()
+envelope_modulation_depth(envelope) = only(numbers())
+end
+""",
     "lyapunov": """module LyapunovSpectrum
 lyapunov_spectrum(problem...) =
     [parse(Float64, number) for number in split(ENV["ANSWER"])]
@@ -94,6 +100,9 @@ end
 
 # Modules whose file has another name than the adapter.
 FILES = {"te": "transfer_entropy"}
+
+# Adapters outside the package ``monitor``.
+PACKAGES = {"envelope": "upde"}
 
 # Two oscillators that turn once.
 TURNS: list[object] = [
@@ -212,6 +221,20 @@ CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
         },
     ),
     (
+        "envelope",
+        "extract_envelope",
+        [[1.0, 2.0, 3.0], 2],
+        "1 2 3",
+        {"1 2": "must contain 3 values", "1 -2 3": "non-negative"},
+    ),
+    (
+        "envelope",
+        "envelope_modulation_depth",
+        [[1.0, 2.0, 3.0]],
+        "0.5",
+        {"1.5": "must lie in [0, 1]", "nan": "finite"},
+    ),
+    (
         "lyapunov",
         "lyapunov_spectrum",
         [[0.0, 0.1], [1.0, 1.0], NO_COUPLING, NO_COUPLING, 0.01, 10, 2, 0.0, 0.0],
@@ -253,7 +276,8 @@ def observed(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], 
     calls = {
         (name, answer): Call(
             answer,
-            f"experimental.accelerators.monitor._{family}_julia:{name}_julia",
+            f"experimental.accelerators.{PACKAGES.get(family, 'monitor')}"
+            f"._{family}_julia:{name}_julia",
             arguments,
         )
         for family, name, arguments, right, refusals in CASES

@@ -16,8 +16,6 @@ bit-equivalent (0.0) on Rust/Julia/Go and 3.3e-15 on Mojo.
 from __future__ import annotations
 
 import math
-import subprocess
-import types
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar, get_type_hints
@@ -27,12 +25,6 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _envelope_julia as envelope_julia_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _envelope_mojo as envelope_mojo_mod,
-)
 from scpn_phase_orchestrator.experimental.accelerators.upde._envelope_go import (
     envelope_modulation_depth_go,
     extract_envelope_go,
@@ -54,7 +46,44 @@ from scpn_phase_orchestrator.upde.envelope import (
     envelope_modulation_depth,
     extract_envelope,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
+
+DEFECTIVE_KERNEL = """
+import os
+
+def extract_envelope_rust(*arguments):
+    if os.environ["ANSWER"] == "refusal":
+        raise RuntimeError("no memory")
+    return [float(number) for number in os.environ["ANSWER"].split()]
+
+def envelope_modulation_depth_rust(*arguments):
+    return extract_envelope_rust()[0]
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int ExtractEnvelope(const double *amplitudes, int n, int window, double *out) {
+  return fill(n, out);
+}
+int EnvelopeModulationDepth(const double *envelope, int n, double *out) {
+  return fill(1, out);
+}
+"""
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -125,29 +154,6 @@ def _oracle_env(values: list[float], window: int) -> list[float]:
 
 def _amps(seed: int, n: int = 500) -> np.ndarray:
     return np.abs(np.random.default_rng(seed).normal(1.0, 0.3, n))
-
-
-class _FakeJuliaEnvelopeModule:
-    def __init__(
-        self,
-        *,
-        extract_output: object,
-        modulation_output: object,
-    ) -> None:
-        """Create a minimal Julia envelope module stand-in."""
-        self.extract_output = extract_output
-        self.modulation_output = modulation_output
-
-    def extract_envelope(self, amps: np.ndarray, window: int) -> object:
-        """Return the configured extraction payload."""
-        assert amps.flags.c_contiguous
-        assert window == 2
-        return self.extract_output
-
-    def envelope_modulation_depth(self, env: np.ndarray) -> object:
-        """Return the configured modulation-depth payload."""
-        assert env.flags.c_contiguous
-        return self.modulation_output
 
 
 class _ArrayConversionFailure:
@@ -339,91 +345,129 @@ class TestDirectBackendBoundaryContracts:
         assert backend(np.array([], dtype=np.float64)) == 0.0
         assert backend(np.array([-3.0, -1.0], dtype=np.float64)) == 0.0
 
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 3, "RMS", "Mojo envelope RMS returned 0 lines, expected 3"),
-            (
-                "0.5\n0.6\n",
-                3,
-                "RMS",
-                "Mojo envelope RMS returned 2 lines, expected 3",
-            ),
-            (
-                "0.5\n\n0.6\n",
-                2,
-                "RMS",
-                "Mojo envelope RMS returned 3 lines, expected 2",
-            ),
-            (
-                "0.5\n0.6\n0.7\n",
-                1,
-                "MOD",
-                "Mojo envelope MOD returned 3 lines, expected 1",
-            ),
-            ("not-a-number\n", 1, "MOD", "finite real values"),
-            ("inf\n", 1, "MOD", "finite real values"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        """The Mojo runner refuses malformed executable output."""
-        monkeypatch.setattr(envelope_mojo_mod, "_ensure_exe", lambda: "envelope")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: types.SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
+
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
+
+    AMPLITUDES: list[object] = [1.0, 2.0, 3.0]
+
+    def _extract(self, answer: str, owner: str) -> Call:
+        module = f"experimental.accelerators.upde._envelope_{owner}"
+        return Call(answer, f"{module}:extract_envelope_{owner}", [self.AMPLITUDES, 2])
+
+    def _depth(self, answer: str, owner: str) -> Call:
+        module = f"experimental.accelerators.upde._envelope_{owner}"
+        return Call(
+            answer, f"{module}:envelope_modulation_depth_{owner}", [self.AMPLITUDES]
         )
 
-        with pytest.raises(ValueError, match=match):
-            envelope_mojo_mod._run(
-                "MOD 1 0.5\n",
-                expected_count=expected_count,
-                label=label,
-            )
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libenvelope.so", DEFECTIVE_GO)
 
-    def test_julia_extract_validates_raw_output_before_float_coercion(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Julia extraction output is validated before float coercion."""
-        fake_module = _FakeJuliaEnvelopeModule(
-            extract_output=np.array(["0.5", "0.6", "0.7"], dtype=object),
-            modulation_output=0.25,
+        assert outcomes(
+            root,
+            [
+                *(self._extract(a, "go") for a in ("1 2 3", "refusal", "1 -2 3")),
+                *(self._depth(a, "go") for a in ("0.5", "refusal", "1.5", "nan")),
+            ],
+        ) == [
+            [1.0, 2.0, 3.0],
+            "Go ExtractEnvelope rc=7",
+            "envelope values must be non-negative",
+            0.5,
+            "Go EnvelopeModulationDepth rc=7",
+            "modulation depth must lie in [0, 1]",
+            "modulation depth must be finite",
+        ]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "envelope_mojo")
+        extracts = {
+            "refusal": "Mojo envelope exit 1: no memory",
+            "": "Mojo envelope RMS returned 0 lines, expected 3",
+            "0.5\n0.6\n": "Mojo envelope RMS returned 2 lines, expected 3",
+            "0.5\n\n0.6\n1\n": "Mojo envelope RMS returned 4 lines, expected 3",
+            "1\n-2\n3\n": "envelope values must be non-negative",
+        }
+        depths = {
+            "0.5\n0.6\n0.7\n": "Mojo envelope MOD returned 3 lines, expected 1",
+            "none": "Mojo envelope MOD output must be finite real values",
+            "inf": "Mojo envelope MOD output must be finite real values",
+            "1.5": "modulation depth must lie in [0, 1]",
+        }
+
+        envelope, *refused_envelopes = outcomes(
+            root, [self._extract(answer, "mojo") for answer in ("1\n2\n3\n", *extracts)]
         )
-        monkeypatch.setattr(envelope_julia_mod, "_ensure", lambda: fake_module)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            envelope_julia_mod.extract_envelope_julia(
-                np.array([1.0, 2.0, 3.0], dtype=np.float64),
-                2,
-            )
-
-    def test_julia_mod_validates_raw_output_before_float_coercion(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Julia modulation output is validated before float coercion."""
-        fake_module = _FakeJuliaEnvelopeModule(
-            extract_output=np.array([0.5, 0.6, 0.7], dtype=np.float64),
-            modulation_output="0.25",
+        depth, *refused_depths = outcomes(
+            root, [self._depth(answer, "mojo") for answer in ("0.5", *depths)]
         )
-        monkeypatch.setattr(envelope_julia_mod, "_ensure", lambda: fake_module)
 
-        with pytest.raises(ValueError, match="numeric-string"):
-            envelope_julia_mod.envelope_modulation_depth_julia(
-                np.array([0.5, 0.6, 0.7], dtype=np.float64)
-            )
+        assert envelope == [1.0, 2.0, 3.0]
+        assert refused_envelopes == list(extracts.values())
+        assert depth == 0.5
+        assert refused_depths == list(depths.values())
+
+    def test_owners_behind_the_public_functions(self, tmp_path: Path) -> None:
+        """A named owner that is wrong, failing or absent refuses, without NumPy."""
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        extract = "upde.envelope:extract_envelope"
+        depth = "upde.envelope:envelope_modulation_depth"
+
+        def calls(function: str, arguments: list[object], *answers: str) -> list[Call]:
+            """Ask the kernel for every answer, then the absent Go library."""
+            return [
+                *(Call(a, function, arguments, {"backend": "rust"}) for a in answers),
+                Call("", function, arguments, {"backend": "go"}),
+            ]
+
+        failures = [
+            "envelope backend 'rust' failed",
+            "envelope backend 'go' unavailable",
+        ]
+        assert outcomes(
+            root, calls(extract, [self.AMPLITUDES, 2], "1 2 3", "1 2", "refusal")
+        ) == [[1.0, 2.0, 3.0], "envelope must contain 3 values", *failures]
+        assert outcomes(
+            root, calls(depth, [self.AMPLITUDES], "0.5", "1.5", "refusal")
+        ) == [0.5, "modulation depth must lie in [0, 1]", *failures]
+
+    def test_automatic_choice_keeps_the_error_of_a_failing_kernel(
+        self, tmp_path: Path
+    ) -> None:
+        """The kernel works while the owners are timed and fails afterwards."""
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(
+            root,
+            """
+import os
+
+def extract_envelope_rust(amplitudes, window):
+    if os.environ["ANSWER"] == "refusal":
+        raise RuntimeError("no memory")
+    return amplitudes
+
+def envelope_modulation_depth_rust(envelope):
+    return extract_envelope_rust(envelope, 0)[0]
+""",
+        )
+
+        assert outcomes(
+            root,
+            [
+                Call("", "upde.envelope:envelope_backend", ["extract"]),
+                Call("refusal", "upde.envelope:extract_envelope", [self.AMPLITUDES, 2]),
+                Call(
+                    "refusal",
+                    "upde.envelope:envelope_modulation_depth",
+                    [self.AMPLITUDES],
+                ),
+            ],
+        ) == ["rust", "no memory", "no memory"]
 
 
 class TestRustParity:
@@ -623,56 +667,6 @@ class TestBackendTypingContracts:
 class TestBackendLoaderContracts:
     """Loader behaviour of the Julia and Rust envelope owners."""
 
-    def test_julia_loader_returns_cached_module(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The Julia loader returns its cached module."""
-        cached = object()
-        monkeypatch.setattr(envelope_julia_mod, "_JULIA_MODULE", cached)
-
-        assert envelope_julia_mod._ensure() is cached
-
-    def test_julia_loader_rejects_missing_side_file(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-    ) -> None:
-        """The Julia loader refuses a missing side file."""
-        monkeypatch.setattr(envelope_julia_mod, "_JULIA_MODULE", None)
-        monkeypatch.setattr(
-            envelope_julia_mod,
-            "require_julia_main",
-            lambda: types.SimpleNamespace(),
-        )
-        monkeypatch.setattr(envelope_julia_mod, "_JULIA_FILE", tmp_path / "missing.jl")
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            envelope_julia_mod._ensure()
-
-    def test_julia_loader_includes_side_file_and_caches_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """The Julia loader includes its side file once and caches the module."""
-        module = object()
-        included: list[str] = []
-        julia_file = tmp_path / "envelope.jl"
-        julia_file.write_text("module EnvelopeJL\nend\n", encoding="utf-8")
-        fake_main = types.SimpleNamespace(
-            EnvelopeJL=module,
-            include=lambda path: included.append(path),
-        )
-        monkeypatch.setattr(envelope_julia_mod, "_JULIA_MODULE", None)
-        monkeypatch.setattr(
-            envelope_julia_mod,
-            "require_julia_main",
-            lambda: fake_main,
-        )
-        monkeypatch.setattr(envelope_julia_mod, "_JULIA_FILE", julia_file)
-
-        assert envelope_julia_mod._ensure() is module
-        assert included == [str(julia_file)]
-        assert envelope_julia_mod._JULIA_MODULE is module
-
     def test_rust_loader_flattens_inputs_and_returns_float64(self) -> None:
         """The compiled Rust loader ravels 2-D and strided input to float64."""
         if "rust" not in AVAILABLE_BACKENDS:
@@ -733,19 +727,6 @@ class TestDispatchFallbackChain:
         assert float(fn(np.array([1.0], dtype=np.float64))) == 0.25
         assert calls == {"rust": 1, "go": 1}
 
-    def test_probe_returns_infinite_latency_for_broken_backend(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A broken owner probes as infinitely slow."""
-
-        def broken_loader() -> dict[str, object]:
-            raise RuntimeError("backend unavailable during probe")
-
-        monkeypatch.setitem(e_mod._LOADERS, "go", broken_loader)
-        e_mod._BACKEND_CACHE.pop("go", None)
-
-        assert e_mod._extract_probe_seconds("go") == float("inf")
-
     def test_dispatch_falls_back_to_python_when_active_backend_fails(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -776,20 +757,6 @@ class TestExplicitOwnerContracts:
         monkeypatch.setattr(e_mod, "_BACKEND_CACHE", {})
         monkeypatch.setitem(e_mod._LOADERS, "go", lambda: loaded)
 
-    def test_named_owner_whose_loader_fails_is_unavailable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A loader failure is a RuntimeError for a named owner."""
-
-        def broken_loader() -> dict[str, object]:
-            """Fail like a missing shared library."""
-            raise OSError("libenvelope.so missing")
-
-        monkeypatch.setattr(e_mod, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(e_mod._LOADERS, "go", broken_loader)
-        with pytest.raises(RuntimeError, match="'go' unavailable"):
-            e_mod.envelope_backend("extract", "go")
-
     def test_named_owner_without_the_operation_is_refused(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -798,27 +765,3 @@ class TestExplicitOwnerContracts:
         with pytest.raises(RuntimeError, match="'go' lacks extract"):
             extract_envelope(np.array([1.0, 2.0, 3.0]), 2, backend="go")
         assert e_mod.envelope_backend("extract") == "python"
-
-    @pytest.mark.parametrize("operation", ["extract", "mod"])
-    def test_failing_kernel_refuses_by_name_and_propagates_in_auto(
-        self, monkeypatch: pytest.MonkeyPatch, operation: str
-    ) -> None:
-        """A named owner that fails raises its own refusal; ``auto`` keeps the error."""
-
-        def crash(*_args: object) -> object:
-            """Fail like a crashed native kernel."""
-            raise RuntimeError("kernel crashed")
-
-        self._use_go(monkeypatch, {"extract": crash, "mod": crash})
-        amps = np.array([1.0, 2.0, 3.0])
-
-        def call(backend: str) -> object:
-            """Run the operation under test through the public function."""
-            if operation == "extract":
-                return extract_envelope(amps, 2, backend=backend)
-            return envelope_modulation_depth(amps, backend=backend)
-
-        with pytest.raises(RuntimeError, match="envelope backend 'go' failed"):
-            call("go")
-        with pytest.raises(RuntimeError, match="kernel crashed"):
-            call("auto")
