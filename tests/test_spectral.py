@@ -11,14 +11,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from scpn_phase_orchestrator.coupling import spectral as spectral_module
 from scpn_phase_orchestrator.coupling.spectral import (
     critical_coupling,
     fiedler_partition,
     fiedler_value,
     fiedler_vector,
     graph_laplacian,
-    spectral_eig,
     spectral_gap,
     sync_convergence_rate,
 )
@@ -163,34 +161,6 @@ class TestSpectralGap:
     def test_two_nodes(self) -> None:
         knm = np.array([[0.0, 1.0], [1.0, 0.0]])
         assert spectral_gap(knm) == 0.0  # only 2 eigenvalues
-
-
-class TestSpectralPrimitiveContract:
-    def test_invalid_optional_primitive_payload_fails_closed(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        knm = _chain_knm(4)
-
-        def invalid_primitive(
-            _flat: np.ndarray, n: int
-        ) -> tuple[np.ndarray, np.ndarray]:
-            return np.array([0.0, -1.0, 2.0, 3.0]), np.ones(n)
-
-        monkeypatch.setattr(spectral_module, "_primitive", lambda: invalid_primitive)
-
-        with pytest.raises(ValueError):
-            spectral_eig(knm)
-
-    def test_invalid_rust_fiedler_value_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(spectral_module, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(
-            spectral_module, "_rust_bundle", lambda: {"fv": lambda *_: -1.0}
-        )
-
-        with pytest.raises(ValueError, match="Fiedler value"):
-            fiedler_value(_chain_knm(4))
 
 
 class TestConvergenceRate:

@@ -117,65 +117,6 @@ class TestOrderParameter:
         with pytest.raises(ValueError, match="phases must be numeric"):
             debiased_squared_order_parameter(np.array(["0.0", "1.0"]))
 
-    @pytest.mark.parametrize("backend_r", [-0.1, 1.1])
-    def test_backend_material_order_parameter_bound_violation_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch, backend_r: float
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_order(phases: np.ndarray) -> tuple[float, float]:
-            return backend_r, float(phases[0])
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"order_parameter": fake_order},
-        )
-
-        with pytest.raises(ValueError, match="coherence magnitude"):
-            op_mod.compute_order_parameter(np.array([0.25], dtype=np.float64))
-
-    def test_backend_order_parameter_roundoff_overrun_is_clamped(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_order(phases: np.ndarray) -> tuple[float, float]:
-            return 1.0 + np.finfo(np.float64).eps, float(phases[0])
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"order_parameter": fake_order},
-        )
-
-        r, psi = op_mod.compute_order_parameter(np.array([0.25], dtype=np.float64))
-
-        assert r == 1.0
-        assert psi == 0.25
-
-    def test_backend_non_finite_mean_phase_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_order(phases: np.ndarray) -> tuple[float, float]:
-            return 0.5, float("nan")
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"order_parameter": fake_order},
-        )
-
-        with pytest.raises(ValueError, match="mean phase"):
-            op_mod.compute_order_parameter(np.array([0.25], dtype=np.float64))
-
 
 # ---------------------------------------------------------------------
 # compute_plv
@@ -238,62 +179,6 @@ class TestPLV:
     ) -> None:
         with pytest.raises(ValueError, match=match):
             compute_plv(a, b)
-
-    @pytest.mark.parametrize("backend_plv", [-0.1, 1.1])
-    def test_backend_material_plv_bound_violation_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch, backend_plv: float
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_plv(a: np.ndarray, b: np.ndarray) -> float:
-            return backend_plv
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_load_backend", lambda name: {"plv": fake_plv})
-
-        with pytest.raises(ValueError, match="coherence magnitude"):
-            op_mod.compute_plv(
-                np.array([0.0, 0.1], dtype=np.float64),
-                np.array([0.0, 0.1], dtype=np.float64),
-            )
-
-    def test_backend_plv_roundoff_overrun_is_clamped(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_plv(a: np.ndarray, b: np.ndarray) -> float:
-            assert a.shape == b.shape
-            return 1.0 + np.finfo(np.float64).eps
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(op_mod, "_load_backend", lambda name: {"plv": fake_plv})
-
-        val = op_mod.compute_plv(
-            np.array([0.0, 0.1], dtype=np.float64),
-            np.array([0.0, 0.1], dtype=np.float64),
-        )
-
-        assert val == 1.0
-
-    def test_backend_non_finite_plv_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_plv(a: np.ndarray, b: np.ndarray) -> float:
-            return float("nan")
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(op_mod, "_load_backend", lambda name: {"plv": fake_plv})
-
-        with pytest.raises(ValueError, match="coherence magnitude"):
-            op_mod.compute_plv(
-                np.array([0.0, 0.1], dtype=np.float64),
-                np.array([0.0, 0.1], dtype=np.float64),
-            )
 
 
 # ---------------------------------------------------------------------
@@ -370,75 +255,6 @@ class TestLayerCoherence:
     def test_rejects_invalid_layer_phase_values(self, phases: np.ndarray) -> None:
         with pytest.raises(ValueError, match="phases"):
             compute_layer_coherence(phases, np.array([0], dtype=np.int64))
-
-    @pytest.mark.parametrize("backend_r", [-0.1, 1.1])
-    def test_backend_material_layer_coherence_bound_violation_is_rejected(
-        self, monkeypatch: pytest.MonkeyPatch, backend_r: float
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_layer(phases: np.ndarray, indices: np.ndarray) -> float:
-            return backend_r
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"layer_coherence": fake_layer},
-        )
-
-        with pytest.raises(ValueError, match="coherence magnitude"):
-            op_mod.compute_layer_coherence(
-                np.array([0.0, 0.1], dtype=np.float64),
-                np.array([0, 1], dtype=np.int64),
-            )
-
-    def test_backend_layer_coherence_roundoff_overrun_is_clamped(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_layer(phases: np.ndarray, indices: np.ndarray) -> float:
-            assert phases.size >= indices.size
-            return 1.0 + np.finfo(np.float64).eps
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"layer_coherence": fake_layer},
-        )
-
-        r = op_mod.compute_layer_coherence(
-            np.array([0.0, 0.1], dtype=np.float64),
-            np.array([0, 1], dtype=np.int64),
-        )
-
-        assert r == 1.0
-
-    def test_backend_non_finite_layer_coherence_is_rejected(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def fake_layer(phases: np.ndarray, indices: np.ndarray) -> float:
-            return float("nan")
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", True)
-        monkeypatch.setattr(
-            op_mod,
-            "_load_backend",
-            lambda name: {"layer_coherence": fake_layer},
-        )
-
-        with pytest.raises(ValueError, match="coherence magnitude"):
-            op_mod.compute_layer_coherence(
-                np.array([0.0, 0.1], dtype=np.float64),
-                np.array([0, 1], dtype=np.int64),
-            )
 
 
 # ---------------------------------------------------------------------

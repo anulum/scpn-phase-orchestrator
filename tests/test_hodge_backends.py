@@ -18,9 +18,6 @@ runtime is loaded.
 from __future__ import annotations
 
 import cProfile
-import subprocess
-import sys
-import types
 from collections.abc import Callable
 from typing import get_type_hints
 
@@ -167,21 +164,6 @@ def _zeros_int() -> IntArray:
     return np.zeros(0, dtype=np.int64)
 
 
-def _mojo_proc(stdout: str) -> object:
-    return type("Proc", (), {"returncode": 0, "stdout": stdout, "stderr": ""})()
-
-
-class _FakeJuliaHodgeModule:
-    """Minimal Julia module stand-in for direct bridge output-boundary tests."""
-
-    def __init__(self, output: tuple[object, object, object]) -> None:
-        self._output = output
-
-    def hodge_decomposition(self, *_args: object) -> tuple[object, object, object]:
-        """Return the configured backend payload."""
-        return self._output
-
-
 class TestDirectBackendBoundaryContracts:
     """Direct optional Hodge backends validate before runtime loading."""
 
@@ -289,30 +271,6 @@ class TestDirectBackendBoundaryContracts:
         assert harmonic.dtype == np.float64
         assert gradient.shape == curl.shape == harmonic.shape == (0, 0)
 
-    def test_direct_julia_rejects_boolean_output_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Julia outputs are validated before object bools can widen to floats."""
-        bad_gradient = np.array([0.0, np.bool_(True), -1.0, 0.0], dtype=object)
-        zero = np.zeros(4, dtype=np.float64)
-        monkeypatch.setattr(
-            _hodge_julia,
-            "_ensure",
-            lambda: _FakeJuliaHodgeModule((bad_gradient, zero, zero.copy())),
-        )
-
-        with pytest.raises(ValueError, match="finite real-valued"):
-            hodge_decomposition_julia(
-                np.array([0.0, 1.0, 1.0, 0.0], dtype=np.float64),
-                np.array([0.0, 0.4], dtype=np.float64),
-                2,
-                np.array([0, 1], dtype=np.int64),
-                1,
-                _zeros_int(),
-                0,
-            )
-
     @pytest.mark.parametrize(
         ("backend", "patch_target"),
         [
@@ -374,65 +332,6 @@ class TestDirectBackendBoundaryContracts:
 
         with pytest.raises(ValueError, match="numeric-string"):
             backend(*args)
-
-    def test_direct_julia_rejects_numeric_string_output_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Julia outputs reject stringified numerics before float coercion."""
-        bad_gradient = np.array(["0.0", "1.0", "-1.0", "0.0"], dtype=object)
-        zero = np.zeros(4, dtype=np.float64)
-        monkeypatch.setattr(
-            _hodge_julia,
-            "_ensure",
-            lambda: _FakeJuliaHodgeModule((bad_gradient, zero, zero.copy())),
-        )
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            hodge_decomposition_julia(
-                np.array([0.0, 1.0, 1.0, 0.0], dtype=np.float64),
-                np.array([0.0, 0.4], dtype=np.float64),
-                2,
-                np.array([0, 1], dtype=np.int64),
-                1,
-                _zeros_int(),
-                0,
-            )
-
-
-class TestDirectMojoBoundaryContracts:
-    """Direct Mojo Hodge adapter rejects malformed backend stdout."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo HODGE returned 0 lines, expected 27"),
-            ("\n".join(str(i) for i in range(28)) + "\n", "expected 27"),
-            ("\n".join(["1"] * 13 + [""] + ["1"] * 13) + "\n", "finite gradient"),
-            ("\n".join(["1"] * 13 + ["bad"] + ["1"] * 13) + "\n", "finite gradient"),
-            ("\n".join(["1"] * 13 + ["nan"] + ["1"] * 13) + "\n", "finite gradient"),
-            ("\n".join(["1"] * 13 + ["inf"] + ["1"] * 13) + "\n", "finite gradient"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        knm = (np.ones((3, 3)) - np.eye(3)).ravel()
-        phases = np.array([0.0, 1.0, 2.3], dtype=np.float64)
-        monkeypatch.setattr(_hodge_mojo, "_ensure_exe", lambda: "hodge")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _hodge_mojo.hodge_decomposition_mojo(
-                knm, phases, 3, _K3_EDGES, 3, _K3_TRIS, 1
-            )
 
 
 @pytest.mark.native_runtime
@@ -569,34 +468,6 @@ class TestBackendLoaderDispatch:
         )
         np.testing.assert_allclose(result.curl, 0.0, atol=1e-12)
         np.testing.assert_allclose(result.harmonic, 0.0, atol=1e-12)
-
-    def test_rust_loader_rejects_boolean_output_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def fake_rust(*_args: object) -> tuple[object, object, object]:
-            bad_gradient = np.array([0.0, np.bool_(True), -1.0, 0.0], dtype=object)
-            zero = np.zeros(4, dtype=np.float64)
-            return bad_gradient, zero, zero.copy()
-
-        fake_module = types.ModuleType("spo_kernel")
-        monkeypatch.setattr(
-            fake_module, "hodge_decomposition_rust", fake_rust, raising=False
-        )
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_module)
-
-        backend = h_mod._load_rust_fn()
-
-        with pytest.raises(ValueError, match="finite real-valued"):
-            backend(
-                np.array([[0.0, 0.5], [-0.25, 0.0]], dtype=np.float64),
-                np.array([0.1, 0.4], dtype=np.float64),
-                2,
-                _K3_EDGES[:2],
-                1,
-                _zeros_int(),
-                0,
-            )
 
     @pytest.mark.native_runtime
     def test_julia_loader_requires_juliacall_then_returns_backend(self) -> None:

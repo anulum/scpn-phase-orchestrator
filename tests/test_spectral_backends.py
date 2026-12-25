@@ -24,7 +24,6 @@ than on raw values.
 from __future__ import annotations
 
 import contextlib
-import subprocess
 from collections.abc import Callable, Iterator
 from typing import get_type_hints
 
@@ -43,10 +42,6 @@ from scpn_phase_orchestrator.coupling.spectral import (
     graph_laplacian,
     spectral_eig,
     spectral_gap,
-)
-from scpn_phase_orchestrator.experimental.accelerators.coupling import (
-    _spectral_julia,
-    _spectral_mojo,
 )
 from scpn_phase_orchestrator.experimental.accelerators.coupling._spectral_go import (
     spectral_eig_go,
@@ -93,10 +88,6 @@ def _problem(seed: int, n: int = 6) -> np.ndarray:
     return W
 
 
-def _mojo_proc(stdout: str) -> object:
-    return type("Proc", (), {"returncode": 0, "stdout": stdout, "stderr": ""})()
-
-
 def _asymmetric_problem() -> np.ndarray:
     return np.array(
         [
@@ -106,14 +97,6 @@ def _asymmetric_problem() -> np.ndarray:
         ],
         dtype=np.float64,
     )
-
-
-class _FakeJuliaSpectralModule:
-    def __init__(self, output: tuple[object, object]) -> None:
-        self._output = output
-
-    def spectral_eig(self, _knm_flat: np.ndarray, _n: int) -> tuple[object, object]:
-        return self._output
 
 
 class TestDirectBackendBoundaryContracts:
@@ -184,112 +167,6 @@ class TestDirectBackendBoundaryContracts:
         assert eigvals.dtype == np.float64
         assert fiedler.dtype == np.float64
         assert eigvals.shape == fiedler.shape == (0,)
-
-    def test_direct_julia_rejects_boolean_output_alias_before_widening(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        output = (
-            np.array([0.0, np.bool_(True)], dtype=object),
-            np.array([1.0, -1.0], dtype=np.float64),
-        )
-        monkeypatch.setattr(
-            _spectral_julia,
-            "_ensure",
-            lambda: _FakeJuliaSpectralModule(output),
-        )
-
-        with pytest.raises(ValueError, match="real-valued numeric arrays"):
-            spectral_eig_julia(_problem(7, n=2).ravel(), 2)
-
-    def test_direct_julia_rejects_numeric_string_output_alias(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        output = (
-            np.array(["0.0", "1.0"], dtype=object),
-            np.array([1.0, -1.0], dtype=np.float64),
-        )
-        monkeypatch.setattr(
-            _spectral_julia,
-            "_ensure",
-            lambda: _FakeJuliaSpectralModule(output),
-        )
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            spectral_eig_julia(_problem(7, n=2).ravel(), 2)
-
-
-class TestDirectMojoBoundaryContracts:
-    """Direct Mojo spectral adapter rejects malformed backend stdout."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo EIG returned 0 lines, expected 6"),
-            ("0\n1\n2\n0.1\n0.2\n0.3\n0.4\n", "expected 6"),
-            ("0\n1\n\n0.1\n0.2\n0.3\n", "finite eigenvalues"),
-            ("0\nbad\n2\n0.1\n0.2\n0.3\n", "finite eigenvalues"),
-            ("0\nnan\n2\n0.1\n0.2\n0.3\n", "finite eigenvalues"),
-            ("0\n1\n2\n0.1\ninf\n0.3\n", "finite eigenvalues"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_spectral_mojo, "_ensure_exe", lambda: "spectral")
-        # The runner calls run through the shared subprocess module.
-        assert vars(_spectral_mojo)["subprocess"] is subprocess
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _spectral_mojo.spectral_eig_mojo(_problem(23, n=3).ravel(), 3)
-
-    def test_mojo_runner_preserves_lapack_error_payload(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(_spectral_mojo, "_ensure_exe", lambda: "spectral")
-        # The runner calls run through the shared subprocess module.
-        assert vars(_spectral_mojo)["subprocess"] is subprocess
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc("ERR: failed\n"),
-        )
-
-        with pytest.raises(ValueError, match="Mojo spectral LAPACK error"):
-            _spectral_mojo.spectral_eig_mojo(_problem(23, n=3).ravel(), 3)
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("-0.1\n1.0\n1.0\n-1.0\n", "non-negative"),
-            ("1.0\n0.0\n1.0\n-1.0\n", "sorted ascending"),
-            ("0.0\n1.0\n0.0\n0.0\n", "fiedler vector must be non-zero"),
-        ],
-    )
-    def test_mojo_runner_rejects_output_contract_violations(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_spectral_mojo, "_ensure_exe", lambda: "spectral")
-        # The runner calls run through the shared subprocess module.
-        assert vars(_spectral_mojo)["subprocess"] is subprocess
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _spectral_mojo.spectral_eig_mojo(_problem(23, n=2).ravel(), 2)
 
 
 def _run_backend(

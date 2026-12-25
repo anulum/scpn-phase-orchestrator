@@ -13,11 +13,9 @@ from __future__ import annotations
 import importlib
 import json
 import math
-import sys
 import types
 from collections.abc import Callable, Iterator
-from pathlib import Path
-from typing import Any, TypeAlias, TypeVar, get_type_hints
+from typing import Any, TypeAlias, get_type_hints
 
 import numpy as np
 import pytest
@@ -64,13 +62,6 @@ from scpn_phase_orchestrator.upde import swarmalator as sw_mod
 from scpn_phase_orchestrator.upde.swarmalator import SwarmalatorEngine
 from tests._runtime_owners import NEEDS_KERNEL
 from tests.typing_contracts import assert_precise_ndarray_hint
-
-_R_CALL = TypeVar("_R_CALL")
-
-
-def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CALL:
-    """Call ``fn`` with arguments mypy cannot check: invalid or dynamic kwargs."""
-    return fn(*args, **kwargs)
 
 
 def _num(value: object) -> float:
@@ -280,11 +271,6 @@ def test_swarmalator_python_reference_uses_bit_true_inverse_distance_kernel() ->
     np.testing.assert_allclose(got_phases, expected_phases, atol=1.0e-12)
 
 
-class _StringJuliaSpatialModule:
-    def spatial_modulate(self, *_args: object) -> object:
-        return np.array(["0.0", "0.2", "0.2", "0.0"], dtype=object)
-
-
 class _ArrayAliasRejector:
     def __array__(self, dtype: object | None = None) -> object:
         raise TypeError("array alias rejected")
@@ -430,47 +416,6 @@ def test_dispatch_skips_failed_optional_backend(
     assert sm_mod._dispatch() is None
 
 
-def test_direct_julia_ensure_cache_and_file_guards(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    cached = object()
-    monkeypatch.setattr(_spatial_modulator_julia, "_JULIA_MODULE", cached)
-    assert _spatial_modulator_julia._ensure() is cached
-
-    class _FakeJuliaMain:
-        def __init__(self, module: object) -> None:
-            self.SpatialModulatorJL = module
-            self.includes: list[str] = []
-
-        def include(self, path: str) -> None:
-            self.includes.append(path)
-
-    module = object()
-    side_file = tmp_path / "spatial_modulator.jl"
-    side_file.write_text("module SpatialModulatorJL end\n", encoding="utf-8")
-    fake_main = _FakeJuliaMain(module)
-    monkeypatch.setattr(_spatial_modulator_julia, "_JULIA_MODULE", None)
-    monkeypatch.setattr(_spatial_modulator_julia, "_JULIA_FILE", side_file)
-    monkeypatch.setattr(
-        _spatial_modulator_julia,
-        "require_julia_main",
-        lambda: fake_main,
-    )
-
-    assert _spatial_modulator_julia._ensure() is module
-    assert fake_main.includes == [str(side_file)]
-
-    monkeypatch.setattr(_spatial_modulator_julia, "_JULIA_MODULE", None)
-    monkeypatch.setattr(
-        _spatial_modulator_julia,
-        "_JULIA_FILE",
-        tmp_path / "missing.jl",
-    )
-    with pytest.raises(ImportError, match="julia side-file not found"):
-        _spatial_modulator_julia._ensure()
-
-
 @pytest.mark.parametrize(
     ("module", "fn_name", "loader_name"),
     [
@@ -536,28 +481,6 @@ def test_direct_go_julia_mojo_outputs_are_validated(owner: str) -> None:
         "mojo": _spatial_modulator_mojo.spatial_modulate_mojo,
     }[owner]
     _assert_kernel_follows_law(owner, direct)
-
-
-def test_direct_julia_rejects_boolean_output_alias(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class _BooleanJuliaSpatialModule:
-        def spatial_modulate(self, *_args: object) -> object:
-            return np.array([0.0, True, 0.5, 0.0], dtype=object)
-
-    monkeypatch.setattr(_spatial_modulator_julia, "_ensure", _BooleanJuliaSpatialModule)
-
-    with pytest.raises(ValueError, match="finite real-valued"):
-        _spatial_modulator_julia.spatial_modulate_julia(*_direct_args())
-
-
-def test_direct_julia_rejects_numeric_string_output_alias(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(_spatial_modulator_julia, "_ensure", _StringJuliaSpatialModule)
-
-    with pytest.raises(ValueError, match="numeric-string"):
-        _spatial_modulator_julia.spatial_modulate_julia(*_direct_args())
 
 
 def test_public_spatial_accelerator_wrappers_forward_to_direct_modules() -> None:
@@ -646,22 +569,6 @@ def test_rust_loader_contract() -> None:
     if "rust" not in sm_mod.AVAILABLE_BACKENDS:
         pytest.skip("rust unavailable")
     _assert_kernel_follows_law("rust", sm_mod._load_rust_fn())
-
-
-def test_rust_loader_rejects_boolean_output_alias(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake_spo = types.ModuleType("spo_kernel")
-
-    def spatial_modulate_rust(*_args: object) -> object:
-        return np.array([0.0, True, 0.5, 0.0], dtype=object)
-
-    fake_spo.__dict__["spatial_modulate_rust"] = spatial_modulate_rust
-    monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-    fn = sm_mod._load_rust_fn()
-
-    with pytest.raises(ValueError, match="finite real-valued"):
-        fn(*_direct_args())
 
 
 def test_backend_annotations_use_float64_ndarray() -> None:

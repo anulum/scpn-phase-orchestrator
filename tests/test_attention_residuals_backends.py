@@ -18,7 +18,6 @@ allclose tolerances and does not assert bitwise equality.
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Unpack, get_type_hints
@@ -27,7 +26,6 @@ import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from numpy.typing import NDArray
 
 from benchmarks.attnres_reference import (
     AttnResOptions,
@@ -44,7 +42,6 @@ from scpn_phase_orchestrator.coupling.attention_residuals import (
 )
 from scpn_phase_orchestrator.experimental.accelerators.coupling import (
     _attnres_julia,
-    _attnres_mojo,
 )
 from scpn_phase_orchestrator.experimental.accelerators.coupling._attnres_go import (
     attnres_modulate_go,
@@ -135,11 +132,6 @@ def _direct_payload(
     theta = np.linspace(0.0, TWO_PI, n, endpoint=False)
     w = np.zeros((1, 8, 8), dtype=np.float64).ravel()
     return knm, theta, w, w.copy(), w.copy(), w.copy(), n, 1, -1, 1.0, 0.25
-
-
-def _mojo_proc(stdout: str) -> object:
-    """Represent intentionally malformed subprocess output for refusal controls."""
-    return type("Proc", (), {"returncode": 0, "stdout": stdout, "stderr": ""})()
 
 
 class TestDirectBackendBoundaryContracts:
@@ -238,116 +230,6 @@ class TestDirectBackendBoundaryContracts:
         )
         assert out.dtype == np.float64
         assert out.shape == (0,)
-
-
-class TestDirectJuliaBoundaryContracts:
-    """Direct Julia AttnRes adapter rejects numeric-string raw returns."""
-
-    def test_julia_raw_return_rejects_numeric_string_aliases(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject injected numeric text from the Julia return boundary."""
-
-        class _JuliaAttnRes:
-            """Supply numeric text for the Julia output refusal boundary."""
-
-            @staticmethod
-            def attnres_modulate(*_args: object) -> NDArray[np.str_]:
-                """Return deliberately invalid numeric text for output validation."""
-                return np.array(
-                    ["0.0", "0.25", "0.25", "0.0"],
-                    dtype=str,
-                )
-
-        monkeypatch.setattr(
-            _attnres_julia,
-            "_ensure_julia_loaded",
-            lambda: _JuliaAttnRes(),
-        )
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            _attnres_julia.attnres_modulate_julia(*_direct_payload(n=2))
-
-
-class TestDirectMojoBoundaryContracts:
-    """Direct Mojo AttnRes adapter rejects malformed backend stdout."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo returned 0 values, expected 9"),
-            ("0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n", "expected 9"),
-            ("0\n1\n2\n\n4\n5\n6\n7\n8\n", "finite modulated"),
-            ("0\nbad\n2\n3\n4\n5\n6\n7\n8\n", "finite modulated"),
-            ("0\nnan\n2\n3\n4\n5\n6\n7\n8\n", "finite modulated"),
-            ("0\n1\n2\n3\ninf\n5\n6\n7\n8\n", "finite modulated"),
-            ("0\n1\n2\n3\n4\n5\n6\n7\n-inf\n", "finite modulated"),
-            ("1\n0\n0\n0\n0\n0\n0\n0\n0\n", "diagonal"),
-            ("0\n1\n0\n0\n0\n0\n0\n0\n0\n", "symmetric"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        """Reject injected stdout with wrong cardinality or non-finite topology."""
-        monkeypatch.setattr(_attnres_mojo, "_ensure_exe", lambda: "attnres")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _attnres_mojo.attnres_modulate_mojo(*_direct_payload())
-
-    def test_mojo_runner_rejects_output_that_creates_zero_edges(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject injected stdout that creates absent graph edges."""
-        monkeypatch.setattr(_attnres_mojo, "_ensure_exe", lambda: "attnres")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(
-                "0\n0.25\n0.5\n0.25\n0\n0\n0.5\n0\n0\n"
-            ),
-        )
-        knm_flat = np.array(
-            [
-                0.0,
-                0.25,
-                0.0,
-                0.25,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ],
-            dtype=np.float64,
-        )
-        theta = np.linspace(0.0, TWO_PI, 3, endpoint=False)
-        w = np.zeros((1, 8, 8), dtype=np.float64).ravel()
-
-        with pytest.raises(ValueError, match="preserve zero"):
-            _attnres_mojo.attnres_modulate_mojo(
-                knm_flat,
-                theta,
-                w,
-                w.copy(),
-                w.copy(),
-                w.copy(),
-                3,
-                1,
-                -1,
-                1.0,
-                0.25,
-            )
 
 
 class TestBackendTypingContracts:

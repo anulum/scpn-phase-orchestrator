@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TypeAlias
 
 import numpy as np
@@ -21,50 +20,6 @@ from scpn_phase_orchestrator.upde import pac as pac_mod
 from scpn_phase_orchestrator.upde.pac import modulation_index, pac_matrix
 
 FloatArray: TypeAlias = NDArray[np.float64]
-MIBackendFn: TypeAlias = Callable[[FloatArray, FloatArray, int], object]
-MatrixBackendFn: TypeAlias = Callable[
-    [FloatArray, FloatArray, int, int, int],
-    object,
-]
-
-
-def _install_optional_backend(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    modulation_output: object,
-    matrix_output: object,
-) -> None:
-    """Install deterministic optional PAC backend callables for public tests."""
-
-    def modulation_backend(
-        _theta_low: FloatArray,
-        _amp_high: FloatArray,
-        _n_bins: int,
-    ) -> object:
-        """Return the configured modulation-index payload."""
-        return modulation_output
-
-    def matrix_backend(
-        _phases_flat: FloatArray,
-        _amplitudes_flat: FloatArray,
-        _t: int,
-        _n: int,
-        _n_bins: int,
-    ) -> object:
-        """Return the configured flattened PAC-matrix payload."""
-        return matrix_output
-
-    def load_backend() -> dict[str, object]:
-        """Return the configured optional backend table."""
-        return {
-            "modulation_index": modulation_backend,
-            "pac_matrix": matrix_backend,
-        }
-
-    monkeypatch.setattr(pac_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(pac_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setattr(pac_mod, "_LOADERS", {"rust": load_backend})
-    monkeypatch.setattr(pac_mod, "_BACKEND_CACHE", {})
 
 
 def _signals() -> tuple[FloatArray, FloatArray]:
@@ -80,89 +35,6 @@ def _histories() -> tuple[FloatArray, FloatArray]:
     phases = np.column_stack((theta, theta + 0.2)).astype(np.float64, copy=False)
     amplitudes = (1.0 + 0.25 * np.cos(phases)).astype(np.float64, copy=False)
     return phases, amplitudes
-
-
-def test_public_modulation_index_rejects_out_of_range_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject optional backend modulation-index values outside [0, 1]."""
-    _install_optional_backend(
-        monkeypatch,
-        modulation_output=1.25,
-        matrix_output=np.zeros(4, dtype=np.float64),
-    )
-    theta, amplitude = _signals()
-
-    with pytest.raises(ValueError, match="modulation index must lie in \\[0, 1\\]"):
-        modulation_index(theta, amplitude, n_bins=4)
-
-
-def test_public_pac_matrix_rejects_out_of_range_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject optional backend PAC matrix entries outside [0, 1]."""
-    _install_optional_backend(
-        monkeypatch,
-        modulation_output=0.5,
-        matrix_output=np.array([0.0, 0.25, 1.2, 1.0], dtype=np.float64),
-    )
-    phases, amplitudes = _histories()
-
-    with pytest.raises(ValueError, match="PAC matrix values must lie in \\[0, 1\\]"):
-        pac_matrix(phases, amplitudes, n_bins=4)
-
-
-def test_public_pac_matrix_rejects_boolean_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject boolean optional backend PAC matrices before numeric coercion."""
-    _install_optional_backend(
-        monkeypatch,
-        modulation_output=0.5,
-        matrix_output=np.array([True, False, False, True]),
-    )
-    phases, amplitudes = _histories()
-
-    with pytest.raises(TypeError, match="PAC matrix must be real-valued"):
-        pac_matrix(phases, amplitudes, n_bins=4)
-
-
-def test_public_pac_rejects_numeric_string_optional_outputs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject numeric-string optional outputs before public publication."""
-    _install_optional_backend(
-        monkeypatch,
-        modulation_output="0.5",
-        matrix_output=np.array(["0.0", "0.2", "0.3", "1.0"]),
-    )
-    theta, amplitude = _signals()
-    phases, amplitudes = _histories()
-
-    with pytest.raises(TypeError, match="modulation index must be a real scalar"):
-        modulation_index(theta, amplitude, n_bins=4)
-    with pytest.raises(TypeError, match="PAC matrix must be numeric"):
-        pac_matrix(phases, amplitudes, n_bins=4)
-
-
-def test_public_pac_accepts_valid_optional_outputs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Return validated optional PAC outputs when payloads are physical."""
-    expected_matrix = np.array([0.0, 0.2, 0.3, 1.0], dtype=np.float64)
-    _install_optional_backend(
-        monkeypatch,
-        modulation_output=0.125,
-        matrix_output=expected_matrix,
-    )
-    theta, amplitude = _signals()
-    phases, amplitudes = _histories()
-
-    assert modulation_index(theta, amplitude, n_bins=4) == pytest.approx(0.125)
-    np.testing.assert_allclose(
-        pac_matrix(phases, amplitudes, n_bins=4),
-        expected_matrix.reshape((2, 2), order="C"),
-    )
 
 
 def test_public_pac_uses_python_floor_after_stale_loader_failure(

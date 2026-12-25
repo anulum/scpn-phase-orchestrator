@@ -29,6 +29,7 @@ _ACCELERATORS = "scpn_phase_orchestrator.experimental.accelerators"
 # and native coverage profiles never reached (CI coverage of 347b37e7).
 _JULIA_BRIDGES = (
     ("coupling._hodge_julia", "_ensure"),
+    ("coupling._spatial_modulator_julia", "_ensure"),
     ("coupling._spectral_julia", "_ensure"),
     ("monitor._embedding_julia", "_ensure"),
     ("monitor._entropy_prod_julia", "_ensure"),
@@ -51,6 +52,8 @@ _JULIA_BRIDGES = (
     ("upde._inertial_julia", "_ensure"),
     ("upde._market_julia", "_ensure"),
     ("upde._order_params_julia", "_ensure_julia_loaded"),
+    ("upde._pac_julia", "_ensure_julia_loaded"),
+    ("upde._reduction_julia", "_ensure"),
     ("upde._simplicial_julia", "_ensure"),
     ("upde._splitting_julia", "_ensure"),
     ("upde._swarmalator_julia", "_ensure"),

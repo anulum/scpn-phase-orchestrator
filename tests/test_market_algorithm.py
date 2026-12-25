@@ -21,8 +21,6 @@ import cmath
 import cProfile
 import functools
 import importlib.util
-import sys
-import types
 from collections.abc import Callable
 from typing import Any, ParamSpec, TypeVar
 
@@ -414,23 +412,6 @@ class TestBackendLoaderContracts:
     def test_rust_loader_wraps_order_parameter_and_plv_kernels(self) -> None:
         """The compiled Rust loader returns kernels that follow both laws."""
         _assert_loader_follows_the_laws("rust", m_mod._load_rust_fn)
-
-    def test_rust_loader_rejects_numeric_string_raw_returns(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        fake_spo = types.ModuleType("spo_kernel")
-        # The module namespace is filled through its __dict__, which is typed.
-        vars(fake_spo).update(
-            market_order_parameter_rust=lambda *_args: np.array(["0.2", "0.8"]),
-            market_plv_rust=lambda *_args: np.array(["1.0", "0.5", "0.5", "1.0"]),
-        )
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        op_fn, plv_fn = m_mod._load_rust_fn()
-        with pytest.raises(TypeError, match="order parameter must be numeric"):
-            op_fn(np.zeros(4, dtype=np.float64), 2, 2)
-        with pytest.raises(TypeError, match="phase-locking value must be numeric"):
-            plv_fn(np.zeros(4, dtype=np.float64), 2, 2, 2)
 
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("owner", ["mojo", "julia", "go"])

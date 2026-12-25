@@ -32,10 +32,15 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "scpn_phase_orchestrator"
 
 _PROGRAM = """
 import importlib, json, os, sys
+from dataclasses import fields, is_dataclass
 import numpy as np
 
 
 def plain(value):
+    if is_dataclass(value):
+        value = tuple(getattr(value, field.name) for field in fields(value))
+    if isinstance(value, complex):
+        value = value.real, value.imag
     if isinstance(value, tuple):
         return [plain(item) for item in value]
     return np.asarray(value).tolist()
@@ -59,7 +64,9 @@ print(json.dumps(seen))
 
 _ANSWERING_PROGRAM = """
 import os, sys
-input()
+if input() == "PROTOCOL":  # asked by the attention adapter before it computes
+    print(2)
+    raise SystemExit
 if os.environ["ANSWER"] == "refusal":
     raise SystemExit("no memory")
 sys.stdout.write(os.environ["ANSWER"])
@@ -185,7 +192,7 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=300,
         env={**os.environ, "PYTHONPATH": str(root / "src")},
     )
     assert result.returncode == 0, result.stderr

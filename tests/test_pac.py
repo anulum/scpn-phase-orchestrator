@@ -9,11 +9,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TypeAlias, TypeVar
+from typing import TypeVar
 
 import numpy as np
 import pytest
-from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.upde import pac as pac_mod
 from scpn_phase_orchestrator.upde.pac import modulation_index, pac_gate, pac_matrix
@@ -24,9 +23,6 @@ _R_CALL = TypeVar("_R_CALL")
 def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CALL:
     """Call ``fn`` with arguments mypy cannot check: invalid or dynamic kwargs."""
     return fn(*args, **kwargs)
-
-
-FloatArray: TypeAlias = NDArray[np.float64]
 
 
 def test_modulation_index_is_bounded_for_locked_amplitude_envelope() -> None:
@@ -148,36 +144,6 @@ def test_pac_gate_uses_closed_threshold(
     expected: bool,
 ) -> None:
     assert pac_gate(value, threshold) is expected
-
-
-def test_modulation_index_rejects_invalid_backend_scalar(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    theta = np.linspace(0.0, 2.0 * np.pi, 32, endpoint=False)
-    amplitude = np.ones_like(theta)
-
-    def invalid_backend(*_args: object) -> bool:
-        return True
-
-    monkeypatch.setattr(pac_mod, "_dispatch", lambda _name: invalid_backend)
-
-    with pytest.raises(TypeError, match="modulation index must be a real scalar"):
-        modulation_index(theta, amplitude, n_bins=18)
-
-
-def test_pac_matrix_rejects_non_finite_backend_payload(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases = np.zeros((3, 2), dtype=np.float64)
-    amplitudes = np.ones((3, 2), dtype=np.float64)
-
-    def non_finite_backend(*_args: object) -> FloatArray:
-        return np.array([0.1, np.nan, 0.2, 0.3], dtype=np.float64)
-
-    monkeypatch.setattr(pac_mod, "_dispatch", lambda _name: non_finite_backend)
-
-    with pytest.raises(ValueError, match="PAC matrix must contain only finite values"):
-        pac_matrix(phases, amplitudes, n_bins=18)
 
 
 def test_public_dispatch_falls_back_across_missing_duplicate_and_empty_backends(

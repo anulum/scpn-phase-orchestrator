@@ -20,10 +20,8 @@ Tolerance budgets match the AttnRes reference:
 from __future__ import annotations
 
 import cmath
-import ctypes
-import subprocess
 from collections.abc import Callable
-from types import FunctionType, ModuleType, SimpleNamespace
+from types import FunctionType
 
 import numpy as np
 import pytest
@@ -66,8 +64,6 @@ from scpn_phase_orchestrator.upde.order_params import (
 )
 
 TWO_PI = 2.0 * np.pi
-# Runtime type of ``ctypes.byref(...)``; the Go adapters pass outputs by reference.
-_BYREF_TYPE = type(ctypes.byref(ctypes.c_double(0.0)))
 
 
 def test__order_params_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -94,63 +90,6 @@ def test__order_params_validation_helper_is_directly_linked_to_backend_tests() -
     assert unit_value == 0.5
     np.testing.assert_array_equal(layer_phases, phases)
     np.testing.assert_array_equal(layer_indices, indices)
-
-
-class _FakeGoOrderParamsLib:
-    def __init__(
-        self,
-        *,
-        order: tuple[float, float] = (0.5, 1.0),
-        plv: float = 0.25,
-        layer: float = 0.75,
-        rc: int = 0,
-    ) -> None:
-        self.order = order
-        self.plv = plv
-        self.layer = layer
-        self.rc = rc
-
-    def OrderParameter(self, *_args: object) -> int:
-        out_r, out_psi = _args[-2], _args[-1]
-        assert isinstance(out_r, _BYREF_TYPE)
-        assert isinstance(out_psi, _BYREF_TYPE)
-        ctypes.cast(out_r, ctypes.POINTER(ctypes.c_double))[0] = self.order[0]
-        ctypes.cast(out_psi, ctypes.POINTER(ctypes.c_double))[0] = self.order[1]
-        return self.rc
-
-    def PLV(self, *_args: object) -> int:
-        out = _args[-1]
-        assert isinstance(out, _BYREF_TYPE)
-        ctypes.cast(out, ctypes.POINTER(ctypes.c_double))[0] = self.plv
-        return self.rc
-
-    def LayerCoherence(self, *_args: object) -> int:
-        out = _args[-1]
-        assert isinstance(out, _BYREF_TYPE)
-        ctypes.cast(out, ctypes.POINTER(ctypes.c_double))[0] = self.layer
-        return self.rc
-
-
-class _FakeJuliaOrderParams:
-    def __init__(
-        self,
-        *,
-        order: tuple[float, float] = (0.5, 1.0),
-        plv: float = 0.25,
-        layer: float = 0.75,
-    ) -> None:
-        self.order = order
-        self._plv = plv
-        self.layer = layer
-
-    def order_parameter(self, _phases: np.ndarray) -> tuple[float, float]:
-        return self.order
-
-    def plv(self, _phases_a: np.ndarray, _phases_b: np.ndarray) -> float:
-        return self._plv
-
-    def layer_coherence(self, _phases: np.ndarray, _indices: np.ndarray) -> float:
-        return self.layer
 
 
 def _force(backend: str) -> str:
@@ -423,130 +362,6 @@ class TestDirectBackendBoundaryContracts:
         assert plv_fn(phases, other) == pytest.approx(abs(mean(diffs)), abs=atol)
         layer = abs(mean([phases[k] for k in indices.tolist()]))
         assert layer_fn(phases, indices) == pytest.approx(layer, abs=atol)
-
-    @pytest.mark.parametrize(
-        ("module", "order_fn", "plv_fn", "layer_fn", "patcher"),
-        [
-            (
-                order_params_go_mod,
-                order_parameter_go,
-                plv_go,
-                layer_coherence_go,
-                lambda monkeypatch, **kw: monkeypatch.setattr(
-                    order_params_go_mod,
-                    "_load_lib",
-                    lambda: _FakeGoOrderParamsLib(**kw),
-                ),
-            ),
-            (
-                order_params_julia_mod,
-                order_parameter_julia,
-                plv_julia,
-                layer_coherence_julia,
-                lambda monkeypatch, **kw: monkeypatch.setattr(
-                    order_params_julia_mod,
-                    "_ensure_julia_loaded",
-                    lambda: _FakeJuliaOrderParams(**kw),
-                ),
-            ),
-            (
-                order_params_mojo_mod,
-                order_parameter_mojo,
-                plv_mojo,
-                layer_coherence_mojo,
-                None,
-            ),
-        ],
-    )
-    def test_direct_backend_outputs_reject_non_physical_scalars(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: ModuleType,
-        order_fn: Callable[[np.ndarray], tuple[float, float]],
-        plv_fn: Callable[[np.ndarray, np.ndarray], float],
-        layer_fn: Callable[[np.ndarray, np.ndarray], float],
-        patcher: Callable[..., None] | None,
-    ) -> None:
-        phases = np.array([0.0, 1.0], dtype=np.float64)
-        indices = np.array([0], dtype=np.int64)
-
-        if module is order_params_mojo_mod:
-            monkeypatch.setattr(module, "_run", lambda *_args, **_kwargs: [1.25, 0.0])
-        else:
-            assert patcher is not None
-            patcher(monkeypatch, order=(1.25, 0.0), plv=0.25, layer=0.75)
-        with pytest.raises(ValueError, match="R"):
-            order_fn(phases)
-
-        if module is order_params_mojo_mod:
-            monkeypatch.setattr(module, "_run", lambda *_args, **_kwargs: [0.5, np.nan])
-        else:
-            assert patcher is not None
-            patcher(monkeypatch, order=(0.5, np.nan), plv=0.25, layer=0.75)
-        with pytest.raises(ValueError, match="mean phase"):
-            order_fn(phases)
-
-        if module is order_params_mojo_mod:
-            monkeypatch.setattr(module, "_run", lambda *_args, **_kwargs: [-0.1])
-        else:
-            assert patcher is not None
-            patcher(monkeypatch, order=(0.5, 0.0), plv=-0.1, layer=0.75)
-        with pytest.raises(ValueError, match="PLV"):
-            plv_fn(phases, phases)
-
-        if module is order_params_mojo_mod:
-            monkeypatch.setattr(module, "_run", lambda *_args, **_kwargs: [1.1])
-        else:
-            assert patcher is not None
-            patcher(monkeypatch, order=(0.5, 0.0), plv=0.25, layer=1.1)
-        with pytest.raises(ValueError, match="layer coherence"):
-            layer_fn(phases, indices)
-
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 2, "R", "Mojo order_params R returned 0 lines, expected 2"),
-            (
-                "0.5\n1.0\n7.0\n",
-                2,
-                "R",
-                "Mojo order_params R returned 3 lines, expected 2",
-            ),
-            (
-                "0.5\n\n",
-                1,
-                "PLV",
-                "Mojo order_params PLV returned 2 lines, expected 1",
-            ),
-            ("not-a-number\n", 1, "LC", "finite real values"),
-            ("nan\n", 1, "LC", "finite real values"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(order_params_mojo_mod, "_ensure_exe", lambda: "order")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            order_params_mojo_mod._run(
-                "R 1 0.0\n",
-                expected_count=expected_count,
-                label=label,
-            )
 
 
 # ---------------------------------------------------------------------

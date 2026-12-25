@@ -232,56 +232,6 @@ def test_local_order_parameter_uses_backend_when_available() -> None:
     assert calls == 1
 
 
-def test_local_order_parameter_falls_back_when_backend_raises(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Computation faults propagate in the retained original fallback test slot."""
-
-    def failing(_p: FloatArray, _k: FloatArray, _n: int) -> FloatArray:
-        """Raise solely as an explicit negative execution-fault control."""
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr(chimera_module, "_dispatch", lambda backend=None: failing)
-    with pytest.raises(RuntimeError, match="boom"):
-        local_order_parameter(np.array([0.0, 0.2, 0.4]), _uniform_knm(3))
-
-
-@pytest.mark.parametrize(
-    "backend_output",
-    [
-        np.array([0.5], dtype=np.float64),
-        np.array([0.5, np.nan], dtype=np.float64),
-        np.array([0.5, 1.1], dtype=np.float64),
-        np.array([-0.1, 0.5], dtype=np.float64),
-        np.array([0.5 + 0.0j, 0.5 + 0.25j]),
-        np.array([0.5 + 0.25j, 0.5], dtype=object),
-        np.array([True, False], dtype=np.bool_),
-        np.array([0.5, np.bool_(True)], dtype=object),
-        np.array(["0.5", "0.25"], dtype=object),
-    ],
-)
-def test_local_order_parameter_invalid_backend_payload_fails_closed(
-    monkeypatch: pytest.MonkeyPatch,
-    backend_output: FloatArray,
-) -> None:
-    """Reject deliberately invalid execution returns as a negative boundary control."""
-
-    def _fake_backend(
-        _phases: FloatArray,
-        _knm_flat: FloatArray,
-        _n: int,
-    ) -> FloatArray:
-        """Return the original invalid payload solely for negative validation."""
-        return backend_output
-
-    monkeypatch.setattr(chimera_module, "_dispatch", lambda backend=None: _fake_backend)
-    phases = np.array([0.0, 0.0], dtype=np.float64)
-    knm = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-
-    with pytest.raises(ValueError):
-        local_order_parameter(phases, knm)
-
-
 @pytest.mark.native_runtime
 def test_dispatch_falls_back_to_python_when_loader_fails() -> None:
     """A current installed profile genuinely lacks Go and preserves Python output."""

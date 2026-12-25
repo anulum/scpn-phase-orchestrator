@@ -17,14 +17,10 @@ from __future__ import annotations
 
 import cmath
 import contextlib
-import ctypes
 import importlib
 import math
-import sys
-import types
 from collections.abc import Callable, Iterator
-from pathlib import Path
-from typing import Any, TypeVar, cast
+from typing import TypeVar, cast
 
 import numpy as np
 import pytest
@@ -124,63 +120,6 @@ def _run(
         return red.run(complex(z_re, z_im), n_steps=n_steps)
 
 
-def _mojo_proc(stdout: str) -> object:
-    return type("Proc", (), {"returncode": 0, "stdout": stdout, "stderr": ""})()
-
-
-class _FakeGoReductionLib:
-    def __init__(self, output: tuple[float, float, float, float], rc: int = 0) -> None:
-        self.output = output
-        self.rc = rc
-
-    def OARun(self, *_args: object) -> int:
-        output_refs = (
-            _call(ctypes.cast, arg, ctypes.POINTER(ctypes.c_double))
-            for arg in _args[-4:]
-        )
-        for output_ref, value in zip(output_refs, self.output, strict=True):
-            output_ref.contents.value = value
-        return self.rc
-
-
-class _FakeJuliaReductionModule:
-    def __init__(self, output: tuple[float, float, float, float]) -> None:
-        self.output = output
-
-    def oa_run(self, *_args: object) -> tuple[float, float, float, float]:
-        return self.output
-
-
-def _install_reduction_output(
-    monkeypatch: pytest.MonkeyPatch,
-    module: object,
-    output: tuple[float, float, float, float],
-) -> None:
-    if module is _reduction_go:
-        monkeypatch.setattr(
-            _reduction_go,
-            "_load_lib",
-            lambda: _FakeGoReductionLib(output),
-        )
-        return
-    if module is _reduction_julia:
-        monkeypatch.setattr(
-            _reduction_julia,
-            "_ensure",
-            lambda: _FakeJuliaReductionModule(output),
-        )
-        return
-    mojo_subprocess = cast(Any, _reduction_mojo).subprocess
-    monkeypatch.setattr(_reduction_mojo, "_ensure_exe", lambda: "reduction")
-    monkeypatch.setattr(
-        mojo_subprocess,
-        "run",
-        lambda *_args, **_kwargs: _mojo_proc(
-            "\n".join(str(value) for value in output) + "\n"
-        ),
-    )
-
-
 class TestDirectReductionBoundaryContracts:
     @pytest.mark.parametrize(
         "module",
@@ -231,151 +170,8 @@ class TestDirectReductionBoundaryContracts:
         with pytest.raises((TypeError, ValueError), match=match):
             runner(*args)
 
-    @pytest.mark.parametrize(
-        "module",
-        [_reduction_go, _reduction_julia, _reduction_mojo],
-        ids=["go", "julia", "mojo"],
-    )
-    def test_direct_backend_accepts_valid_unit_disk_result(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: object,
-    ) -> None:
-        _install_reduction_output(monkeypatch, module, (0.2, 0.0, 0.2, 0.0))
-
-        if module is _reduction_go:
-            got = _reduction_go.oa_run_go(0.2, 0.0, 0.5, 0.1, 1.0, 0.01, 8)
-        elif module is _reduction_julia:
-            got = _reduction_julia.oa_run_julia(0.2, 0.0, 0.5, 0.1, 1.0, 0.01, 8)
-        else:
-            got = _reduction_mojo.oa_run_mojo(0.2, 0.0, 0.5, 0.1, 1.0, 0.01, 8)
-
-        assert got == (0.2, 0.0, 0.2, 0.0)
-
-    @pytest.mark.parametrize(
-        "module",
-        [_reduction_go, _reduction_julia, _reduction_mojo],
-        ids=["go", "julia", "mojo"],
-    )
-    @pytest.mark.parametrize(
-        ("output", "match"),
-        [
-            ((0.8, 0.8, 1.1313708498984762, 0.7853981633974483), "unit disk"),
-            ((0.2, 0.0, 0.5, 0.0), "R must match"),
-            ((0.0, 0.2, 0.2, 0.0), "psi must match"),
-        ],
-    )
-    def test_direct_backend_rejects_non_physical_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: object,
-        output: tuple[float, float, float, float],
-        match: str,
-    ) -> None:
-        _install_reduction_output(monkeypatch, module, output)
-
-        if module is _reduction_go:
-            runner = _reduction_go.oa_run_go
-        elif module is _reduction_julia:
-            runner = _reduction_julia.oa_run_julia
-        else:
-            runner = _reduction_mojo.oa_run_mojo
-
-        with pytest.raises(ValueError, match=match):
-            runner(0.2, 0.0, 0.5, 0.1, 1.0, 0.01, 8)
-
-    def test_direct_julia_backend_rejects_boolean_alias_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        _install_reduction_output(monkeypatch, _reduction_julia, (True, 0.0, 1.0, 0.0))
-
-        with pytest.raises(TypeError, match="backend z_re output"):
-            _reduction_julia.oa_run_julia(0.2, 0.0, 0.5, 0.1, 1.0, 0.01, 8)
-
-
-class TestDirectJuliaLoaderBoundaryContracts:
-    def test_ensure_returns_cached_julia_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        cached = object()
-        monkeypatch.setattr(_reduction_julia, "_JULIA_MODULE", cached)
-        monkeypatch.setattr(
-            _reduction_julia,
-            "require_julia_main",
-            lambda: pytest.fail("cached module must avoid Julia runtime probing"),
-        )
-
-        assert _reduction_julia._ensure() is cached
-
-    def test_ensure_rejects_missing_julia_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        monkeypatch.setattr(_reduction_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_reduction_julia, "_JULIA_FILE", tmp_path / "missing.jl")
-        monkeypatch.setattr(_reduction_julia, "require_julia_main", lambda: object())
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            _reduction_julia._ensure()
-
-    def test_ensure_loads_existing_julia_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        side_file = tmp_path / "reduction.jl"
-        side_file.write_text("module ReductionJL\nend\n", encoding="utf-8")
-        reduction_module = object()
-        includes: list[str] = []
-
-        class FakeJuliaMain:
-            ReductionJL = reduction_module
-
-            @staticmethod
-            def include(path: str) -> None:
-                includes.append(path)
-
-        monkeypatch.setattr(_reduction_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_reduction_julia, "_JULIA_FILE", side_file)
-        monkeypatch.setattr(
-            _reduction_julia,
-            "require_julia_main",
-            lambda: FakeJuliaMain,
-        )
-
-        assert _reduction_julia._ensure() is reduction_module
-        assert includes == [str(side_file)]
-
 
 class TestPublicReductionOutputContracts:
-    @pytest.mark.parametrize(
-        ("output", "match"),
-        [
-            ((0.2, 0.0, 0.5, 0.0), "R must match"),
-            ((0.0, 0.2, 0.2, 0.0), "psi must match"),
-            ((True, 0.0, 1.0, 0.0), "backend z_re output"),
-        ],
-    )
-    def test_public_run_rejects_invalid_optional_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        output: tuple[object, object, object, object],
-        match: str,
-    ) -> None:
-        def fake_backend(*_args: object) -> tuple[object, object, object, object]:
-            return output
-
-        reducer = OttAntonsenReduction(omega_0=0.0, delta=0.1, K=1.0, dt=0.01)
-        monkeypatch.setattr(
-            r_mod, "_dispatch", lambda _backend="auto": ("go", fake_backend)
-        )
-
-        with pytest.raises((TypeError, ValueError), match=match):
-            reducer.run(complex(0.2, 0.0), n_steps=8)
-
     def test_public_run_rejects_invalid_step_count_before_dispatch(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -429,65 +225,6 @@ class TestPublicReductionOutputContracts:
         monkeypatch.setattr(r_mod, "_HAS_RUST_SCALAR", False)
 
         assert reducer.steady_state_R() == 0.0
-
-    @pytest.mark.parametrize(
-        ("output", "match"),
-        [
-            ("0.5", "real scalar"),
-            (True, "real scalar"),
-            (float("nan"), "finite"),
-            (-0.1, r"\[0, 1\]"),
-            (1.1, r"\[0, 1\]"),
-        ],
-    )
-    def test_steady_state_rejects_invalid_rust_scalar_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        output: object,
-        match: str,
-    ) -> None:
-        reducer = OttAntonsenReduction(omega_0=0.0, delta=0.1, K=1.0, dt=0.01)
-        monkeypatch.setattr(r_mod, "_HAS_RUST_SCALAR", True)
-        monkeypatch.setattr(
-            r_mod,
-            "_rust_steady_state_r",
-            lambda *_args: output,
-            raising=False,
-        )
-
-        with pytest.raises((TypeError, ValueError), match=match):
-            reducer.steady_state_R()
-
-
-class TestDirectMojoBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo OARUN returned 0 lines, expected 4"),
-            ("0.1\n0.2\n0.3\n0.4\n0.5\n", "expected 4"),
-            ("0.1\n\n0.3\n0.4\n", "finite z_real"),
-            ("0.1\nbad\n0.3\n0.4\n", "finite z_real"),
-            ("0.1\nnan\n0.3\n0.4\n", "finite z_real"),
-            ("0.1\n0.2\ninf\n0.4\n", "finite z_real"),
-            ("0.1\n0.2\n0.3\n-inf\n", "finite z_real"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        mojo_subprocess = cast(Any, _reduction_mojo).subprocess
-        monkeypatch.setattr(_reduction_mojo, "_ensure_exe", lambda: "reduction")
-        monkeypatch.setattr(
-            mojo_subprocess,
-            "run",
-            lambda *_args, **_kwargs: _mojo_proc(stdout),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _reduction_mojo.oa_run_mojo(0.2, 0.1, 0.5, 0.1, 1.0, 0.01, 8)
 
 
 class TestBackendParity:
@@ -618,44 +355,6 @@ class TestOptionalLoaderSuccessPaths:
     def test_rust_loader_wraps_spo_kernel_function(self) -> None:
         """The compiled Rust loader integrates the analytic OA solution."""
         _assert_loader_follows_oa("rust", r_mod._load_rust_fn)
-
-    def test_rust_loader_rejects_inconsistent_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def oa_run_rust(*_args: object) -> OAOutput:
-            return 0.2, 0.0, 0.5, 0.0
-
-        fake_spo = types.ModuleType("spo_kernel")
-        fake_spo_dynamic = cast(Any, fake_spo)
-        fake_spo_dynamic.oa_run_rust = oa_run_rust
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        run = r_mod._load_rust_fn()
-        with pytest.raises(ValueError, match="R must match"):
-            run(0.01, 0.02, 0.5, 0.1, 1.0, 0.01, 3)
-
-    @pytest.mark.parametrize("value", ["0.01", True])
-    def test_rust_loader_rejects_coercible_input_aliases_before_kernel_call(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        value: object,
-    ) -> None:
-        calls: list[tuple[object, ...]] = []
-
-        def oa_run_rust(*args: object) -> OAOutput:
-            calls.append(args)
-            return 0.1, 0.0, 0.1, 0.0
-
-        fake_spo = types.ModuleType("spo_kernel")
-        fake_spo_dynamic = cast(Any, fake_spo)
-        fake_spo_dynamic.oa_run_rust = oa_run_rust
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        run = r_mod._load_rust_fn()
-        with pytest.raises(TypeError, match="dt must be a real scalar"):
-            run(0.01, 0.02, 0.5, 0.1, 1.0, value, 3)
-        assert calls == []
 
     @pytest.mark.native_runtime
     def test_mojo_loader_runs_availability_probe(self) -> None:

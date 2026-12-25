@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 135,
-    "test_files": 1209
+    "test_files": 1211
   },
   "documentation": {
     "public_pages": [
@@ -2021,6 +2021,7 @@
       "tests/bench_readers/test_early_warning_leadtime_eeg.py",
       "tests/conftest.py",
       "tests/declared_state.py",
+      "tests/defective_functions.py",
       "tests/defective_native.py",
       "tests/fixtures/coverage_process_driver.py",
       "tests/kernel_absent.py",
@@ -2283,6 +2284,7 @@
       "tests/test_cybernetic_closure_validation.py",
       "tests/test_dakos_climate_evidence.py",
       "tests/test_declared_module_state.py",
+      "tests/test_defective_coupling_and_measure_backends.py",
       "tests/test_defective_julia_backends.py",
       "tests/test_defective_phase_engines.py",
       "tests/test_degenerate_edges.py",

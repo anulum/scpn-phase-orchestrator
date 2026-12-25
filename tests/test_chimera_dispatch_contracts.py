@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TypeAlias, cast
 
 import numpy as np
@@ -28,7 +27,6 @@ def _call(fn: object, *args: object, **kwargs: object) -> object:
 
 
 FloatArray: TypeAlias = NDArray[np.float64]
-ChimeraBackend: TypeAlias = Callable[[FloatArray, FloatArray, int], FloatArray]
 
 
 def _matrix() -> FloatArray:
@@ -132,26 +130,4 @@ def test_local_order_parameter_rejects_nonnumeric_coupling_payload() -> None:
         chimera_mod.local_order_parameter(
             np.array([0.0, 0.1], dtype=np.float64),
             np.array([["bad", "payload"], ["data", "0.0"]], dtype=object),
-        )
-
-
-def test_local_order_parameter_rejects_nonnumeric_backend_payload(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Backend local-order output must be numeric before range checks."""
-
-    def _bad_backend(
-        _phases: FloatArray,
-        _knm_flat: FloatArray,
-        _n_oscillators: int,
-    ) -> object:
-        """Return deliberately invalid backend output for refusal qualification."""
-        return ["bad", "payload"]
-
-    monkeypatch.setattr(chimera_mod, "_dispatch", lambda backend=None: _bad_backend)
-
-    with pytest.raises(ValueError, match="output must be numeric"):
-        chimera_mod.local_order_parameter(
-            np.array([0.0, 0.1], dtype=np.float64),
-            _matrix(),
         )

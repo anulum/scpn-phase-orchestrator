@@ -15,10 +15,7 @@ follow the AttnRes reference.
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -118,46 +115,6 @@ def _forbid_runtime_load(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestDirectBackendBoundaryContracts:
-    def test_julia_loader_cached_missing_and_load_paths(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        cached = SimpleNamespace(label="cached")
-        monkeypatch.setattr(pac_julia_mod, "_JULIA_MODULE", cached)
-        assert pac_julia_mod._ensure_julia_loaded() is cached
-
-        monkeypatch.setattr(pac_julia_mod, "_JULIA_MODULE", None)
-        monkeypatch.setattr(
-            pac_julia_mod, "require_julia_main", lambda: SimpleNamespace()
-        )
-        monkeypatch.setattr(pac_julia_mod, "_JULIA_FILE", Path("missing-pac.jl"))
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            pac_julia_mod._ensure_julia_loaded()
-
-        loaded = SimpleNamespace(label="loaded")
-        included: list[str] = []
-        julia_main = SimpleNamespace(
-            PAC=loaded,
-            include=lambda path: included.append(path),
-        )
-        fake_file = SimpleNamespace(exists=lambda: True)
-        monkeypatch.setattr(pac_julia_mod, "require_julia_main", lambda: julia_main)
-        monkeypatch.setattr(pac_julia_mod, "_JULIA_FILE", fake_file)
-        assert pac_julia_mod._ensure_julia_loaded() is loaded
-        assert included == [str(fake_file)]
-
-    def test_julia_modulation_index_validates_runtime_result(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            pac_julia_mod,
-            "_ensure_julia_loaded",
-            lambda: SimpleNamespace(modulation_index=lambda *_args: 0.25),
-        )
-
-        assert pac_julia_mod.modulation_index_julia(
-            np.zeros(4), np.ones(4), 4
-        ) == pytest.approx(0.25)
-
     @pytest.mark.parametrize("backend", DIRECT_MI_BACKENDS)
     @pytest.mark.parametrize(
         ("theta", "amp", "n_bins"),
@@ -318,21 +275,6 @@ class TestDirectBackendBoundaryContracts:
     ) -> None:
         with pytest.raises((TypeError, ValueError)):
             pac_validation.validate_pac_matrix_output(output, n=2)
-
-    def test_julia_pac_matrix_rejects_numeric_string_raw_return(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            pac_julia_mod,
-            "_ensure_julia_loaded",
-            lambda: SimpleNamespace(
-                pac_matrix=lambda *_args: np.array(["0.1", "0.2", "0.3", "0.4"])
-            ),
-        )
-        phases, amps, t, n, n_bins = _matrix_payload(t=2, n=2)
-
-        with pytest.raises(TypeError, match="PAC matrix must be numeric"):
-            pac_julia_mod.pac_matrix_julia(phases, amps, t, n, n_bins)
 
 
 # ---------------------------------------------------------------------
@@ -501,45 +443,6 @@ class TestMojoParity:
         finally:
             _reset(prev)
         np.testing.assert_allclose(result, ref, atol=1e-10)
-
-
-class TestDirectMojoBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 1, "MI", "Mojo PAC MI returned 0 lines, expected 1"),
-            ("0.1\n0.2\n", 1, "MI", "Mojo PAC MI returned 2 lines, expected 1"),
-            (
-                "0.1\n\n0.2\n",
-                2,
-                "matrix",
-                "Mojo PAC matrix returned 3 lines, expected 2",
-            ),
-            ("0.1\nnot-a-number\n", 2, "matrix", "finite real values"),
-            ("0.1\nnan\n", 2, "matrix", "finite real values"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(pac_mojo_mod, "_ensure_exe", lambda: "pac_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            pac_mojo_mod._run("MI\n", expected_count=expected_count, label=label)
 
 
 # ---------------------------------------------------------------------

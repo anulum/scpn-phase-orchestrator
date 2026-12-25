@@ -19,10 +19,7 @@ through these public backends.
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from pathlib import Path
-from types import SimpleNamespace
 from typing import cast, get_type_hints
 
 import numpy as np
@@ -32,12 +29,6 @@ from hypothesis import strategies as st
 from numpy.typing import NDArray
 
 from benchmarks.chimera_local_order_reference import scalar_local_order
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _chimera_julia as chimera_julia,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _chimera_mojo as chimera_mojo,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor._chimera_go import (
     local_order_parameter_go,
 )
@@ -47,7 +38,6 @@ from scpn_phase_orchestrator.experimental.accelerators.monitor._chimera_julia im
 from scpn_phase_orchestrator.experimental.accelerators.monitor._chimera_mojo import (
     local_order_parameter_mojo,
 )
-from scpn_phase_orchestrator.monitor import chimera as ch_mod
 from scpn_phase_orchestrator.monitor.chimera import (
     AVAILABLE_BACKENDS,
     detect_chimera,
@@ -186,101 +176,6 @@ class TestDirectBackendBoundaryContracts:
         with pytest.raises(ValueError, match=match):
             _call(backend, phases, knm_flat, n)
 
-    @pytest.mark.parametrize(
-        ("local_order", "match"),
-        [
-            (np.array([0.1, np.nan]), "finite"),
-            (np.array([0.1, np.bool_(True)], dtype=object), "boolean"),
-            (np.array([0.1, 0.2 + 0.1j], dtype=np.complex128), "real-valued"),
-            (np.array([0.1, 0.2 + 0.1j], dtype=object), "real-valued"),
-            (np.array(["0.1", "0.2"], dtype=object), "numeric-string"),
-            (np.array([0.1, 1.2]), "\\[0, 1\\]"),
-            (np.array([0.1]), "shape"),
-        ],
-    )
-    def test_output_validation_rejects_nonphysical_local_order(
-        self, monkeypatch: pytest.MonkeyPatch, local_order: FloatArray, match: str
-    ) -> None:
-        """Refuse deliberately invalid outputs solely as negative controls."""
-
-        def invalid_output(_p: FloatArray, _k: FloatArray, _n: int) -> FloatArray:
-            """Supply a deliberately invalid return solely as a negative control."""
-            return local_order
-
-        monkeypatch.setattr(ch_mod, "_dispatch", lambda backend=None: invalid_output)
-        with pytest.raises(ValueError, match=match):
-            local_order_parameter(np.zeros(2), np.array([[0.0, 1.0], [1.0, 0.0]]))
-
-    @pytest.mark.parametrize("bad", [np.array([0.25, 1.25]), np.array([0.25])])
-    def test_julia_backend_rejects_nonphysical_output_before_return(
-        self, monkeypatch: pytest.MonkeyPatch, bad: FloatArray
-    ) -> None:
-        """Refuse corrupted Julia output solely as a negative boundary control."""
-
-        class _FakeJulia:
-            """Supply invalid output solely to exercise the refusal contract."""
-
-            @staticmethod
-            def local_order_parameter(
-                phases: FloatArray, knm: FloatArray, n: int
-            ) -> FloatArray:
-                """Return the deliberately invalid Julia boundary-control vector."""
-                return bad
-
-        monkeypatch.setattr(chimera_julia, "_ensure", lambda: _FakeJulia())
-        phases, knm = _problem(11, n=2)
-
-        with pytest.raises(ValueError, match="\\[0, 1\\]|length"):
-            local_order_parameter_julia(phases, knm.ravel(), 2)
-
-    def test_mojo_backend_rejects_nonfinite_output_before_return(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Refuse corrupted Mojo output solely as a negative boundary control."""
-
-        def _fake_run(payload: str, *, expected_count: int, label: str) -> list[float]:
-            """Supply nonfinite transport output solely as a negative control."""
-            assert expected_count == 2
-            assert label == "CHI"
-            return [0.25, np.inf]
-
-        monkeypatch.setattr(chimera_mojo, "_run", _fake_run)
-        phases, knm = _problem(12, n=2)
-
-        with pytest.raises(ValueError, match="finite"):
-            local_order_parameter_mojo(phases, knm.ravel(), 2)
-
-    @pytest.mark.parametrize(
-        ("stdout", "status", "match"),
-        [
-            ("", 0, "expected 2"),
-            ("0.25\n", 0, "expected 2"),
-            ("0.25\n\n0.75\n", 0, "expected 2"),
-            ("0.25\nnot-a-scalar\n", 0, "non-scalar chimera value"),
-            ("", 1, "returned exit 1"),
-        ],
-    )
-    def test_mojo_subprocess_stdout_contract_rejects_malformed_local_order(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        status: int,
-        match: str,
-    ) -> None:
-        """Refuse deliberately corrupted transport only as a negative control."""
-        monkeypatch.setattr(chimera_mojo, "_ensure_exe", lambda: Path("chimera_mojo"))
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=status,
-                stdout=stdout,
-                stderr="negative transport fault control",
-            ),
-        )
-        with pytest.raises(ValueError, match=match):
-            local_order_parameter_mojo(np.zeros(2), np.array([0.0, 1.0, 1.0, 0.0]), 2)
-
 
 @pytest.mark.native_runtime
 class TestRustParity:
@@ -404,21 +299,3 @@ class TestCrossBackendConsistency:
             + int(round(state.chimera_index * 12))
         )
         assert total == 12
-
-
-def test_go_error_code_propagates_as_negative_control(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An injected execution failure cannot become a successful local-order vector."""
-    from scpn_phase_orchestrator.experimental.accelerators.monitor import _chimera_go
-
-    class FailedRuntime:
-        """Represent a failed native call solely for a negative boundary control."""
-
-        def LocalOrderParameterV2(self, *args: object) -> int:
-            """Return a nonzero error code without claiming numerical execution."""
-            return 2
-
-    monkeypatch.setattr(_chimera_go, "_load_lib", lambda: FailedRuntime())
-    with pytest.raises(ValueError, match="LocalOrderParameterV2 rc=2"):
-        local_order_parameter_go(np.zeros(2), np.array([0.0, 1.0, 1.0, 0.0]), 2)

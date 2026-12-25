@@ -4,7 +4,7 @@
   "files": {},
   "ignore_total": 0,
   "ignores": {},
-  "cast_total": 250,
+  "cast_total": 246,
   "casts": {
     "tests/measurement_samples.py": 3,
     "tests/test_attention_residuals.py": 7,
@@ -79,7 +79,7 @@
     "tests/test_poincare_defensive_contracts.py": 2,
     "tests/test_psychedelic.py": 1,
     "tests/test_quantum_bridge.py": 1,
-    "tests/test_reduction_backends.py": 6,
+    "tests/test_reduction_backends.py": 2,
     "tests/test_runtime_observability_contracts.py": 1,
     "tests/test_session_start.py": 3,
     "tests/test_simplicial_backends.py": 1,

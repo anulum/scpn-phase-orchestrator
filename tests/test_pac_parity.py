@@ -228,21 +228,6 @@ def test_modulation_index_backend_rejects_out_of_bounds_scalar() -> None:
             pac.modulation_index(theta, amp, 18)
 
 
-def test_pac_matrix_rejects_backend_layout_mismatch(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases = np.zeros((6, 2), dtype=np.float64)
-    amps = np.ones((6, 2), dtype=np.float64)
-
-    def malformed_backend(*_args: object) -> list[float]:
-        return [0.1, 0.2, 0.3]
-
-    monkeypatch.setattr(pac, "_dispatch", lambda _: malformed_backend)
-
-    with pytest.raises(ValueError):
-        pac.pac_matrix(phases, amps, 18)
-
-
 def test_pac_gate_threshold_contract() -> None:
     assert pac.pac_gate(0.2, 0.3) is False
     assert pac.pac_gate(0.3, 0.3) is True
