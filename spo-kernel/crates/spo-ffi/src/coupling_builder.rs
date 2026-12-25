@@ -13,6 +13,7 @@ use pyo3::types::PyDict;
 use spo_engine::coupling::{project_knm, CouplingBuilder};
 use spo_types::CouplingConfig;
 
+use crate::array_lengths::require_memory;
 use crate::measurement_types::{real_values, PlainReal, PlainUsize};
 use crate::spo_err;
 
@@ -36,9 +37,13 @@ impl PyCouplingBuilder {
         base_strength: PlainReal,
         decay_alpha: PlainReal,
     ) -> PyResult<Bound<'py, PyDict>> {
-        n.0.checked_mul(n.0).ok_or_else(|| {
+        let length = n.0.checked_mul(n.0).ok_or_else(|| {
             pyo3::exceptions::PyValueError::new_err("n*n overflows usize for coupling")
         })?;
+        // The builder itself names a matrix beyond the platform's capacity.
+        if length <= isize::MAX as usize / size_of::<f64>() {
+            require_memory::<[f64; 2]>("the coupling", &[("n*n", length)])?;
+        }
         let config = CouplingConfig {
             base_strength: base_strength.0,
             decay_alpha: decay_alpha.0,

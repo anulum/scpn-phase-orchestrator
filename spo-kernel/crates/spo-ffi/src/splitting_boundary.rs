@@ -8,6 +8,7 @@
 
 //! Stateful and trajectory Python calls for Strang splitting of phase dynamics.
 
+use crate::array_lengths::{require_length, require_memory};
 use crate::call_arguments::CallArguments;
 use crate::spo_err;
 use numpy::{PyArray1, PyArrayMethods, PyReadonlyArray1};
@@ -34,6 +35,7 @@ impl PySplittingStepper {
             dt,
             ..Default::default()
         };
+        require_memory::<[f64; 7]>("the stepper", &[("n", n)])?;
         let inner = splitting::SplittingStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -134,7 +136,7 @@ pub(crate) fn splitting_run_rust<'py>(
     let omegas: PyReadonlyArray1<'py, f64> = call.extract(1)?;
     let knm: PyReadonlyArray1<'py, f64> = call.extract(2)?;
     let alpha: PyReadonlyArray1<'py, f64> = call.extract(3)?;
-    let _n: usize = call.extract(4)?;
+    let n: usize = call.extract(4)?;
     let zeta: f64 = call.extract(5)?;
     let psi: f64 = call.extract(6)?;
     let dt: f64 = call.extract(7)?;
@@ -151,6 +153,10 @@ pub(crate) fn splitting_run_rust<'py>(
     let a = alpha
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let result = splitting::splitting_run(p, o, k, a, zeta, psi, dt, n_steps);
+    require_length("phases", p, &[("n", n)])?;
+    require_length("omegas", o, &[("n", n)])?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
+    require_length("alpha", a, &[("n", n), ("n", n)])?;
+    let result = splitting::splitting_run(p, o, k, a, zeta, psi, dt, n_steps).map_err(spo_err)?;
     Ok(PyArray1::from_vec(py, result).into())
 }

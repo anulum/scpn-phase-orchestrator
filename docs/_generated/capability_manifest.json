@@ -11,7 +11,7 @@
     "python_package_modules": 779,
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
-    "rust_kernel_files": 134,
+    "rust_kernel_files": 135,
     "test_files": 1204
   },
   "documentation": {
@@ -3284,6 +3284,7 @@
     "spo-kernel/crates/spo-engine/tests/rk45_tests.rs",
     "spo-kernel/crates/spo-ffi/Cargo.toml",
     "spo-kernel/crates/spo-ffi/src/adaptive_coupling.rs",
+    "spo-kernel/crates/spo-ffi/src/array_lengths.rs",
     "spo-kernel/crates/spo-ffi/src/call_arguments.rs",
     "spo-kernel/crates/spo-ffi/src/chimera_boundary.rs",
     "spo-kernel/crates/spo-ffi/src/connectome_boundary.rs",

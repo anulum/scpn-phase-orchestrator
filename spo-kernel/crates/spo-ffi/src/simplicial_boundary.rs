@@ -8,6 +8,7 @@
 
 //! Stateful and trajectory Python calls for triangle-dependent phase coupling.
 
+use crate::array_lengths::require_memory;
 use crate::call_arguments::CallArguments;
 use crate::spo_err;
 use numpy::{PyArray1, PyArrayMethods, PyReadonlyArray1};
@@ -34,6 +35,7 @@ impl PySimplicialStepper {
             dt,
             ..Default::default()
         };
+        require_memory::<[f64; 3]>("the stepper", &[("n", n)])?;
         let inner = simplicial::SimplicialStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -174,6 +176,7 @@ pub(crate) fn simplicial_run_rust<'py>(
     if k.len() != n * n || a.len() != n * n {
         return Err(PyValueError::new_err("knm/alpha length must equal n*n"));
     }
-    let result = simplicial::simplicial_run(p, o, k, a, zeta, psi, sigma2, dt, n_steps);
+    let result =
+        simplicial::simplicial_run(p, o, k, a, zeta, psi, sigma2, dt, n_steps).map_err(spo_err)?;
     Ok(PyArray1::from_vec(py, result).into())
 }

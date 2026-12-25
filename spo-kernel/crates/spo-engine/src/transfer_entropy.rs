@@ -92,6 +92,9 @@ pub fn transfer_entropy_matrix(
             n_osc * n_time
         ));
     }
+    if n_osc == 0 {
+        return Ok(Vec::new());
+    }
     let mut te = vec![0.0; n_osc * n_osc];
 
     te.par_chunks_mut(n_osc).enumerate().for_each(|(i, row)| {

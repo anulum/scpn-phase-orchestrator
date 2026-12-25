@@ -16,6 +16,7 @@
 #![forbid(clippy::undocumented_unsafe_blocks)]
 
 mod adaptive_coupling;
+mod array_lengths;
 mod call_arguments;
 mod chimera_boundary;
 mod connectome_boundary;
@@ -45,6 +46,7 @@ mod torus_boundary;
 mod upde_stepper;
 
 use adaptive_coupling::te_adapt_coupling_rust;
+use array_lengths::{require_length, require_memory};
 use connectome_boundary::load_hcp_connectome_rust;
 use coupling_builder::PyCouplingBuilder;
 use delayed_boundary::delayed_kuramoto_run_rust;
@@ -124,6 +126,7 @@ impl PyActiveInferenceAgent {
     #[new]
     #[pyo3(signature = (n_hidden = 4, target_r = 0.5, lr = 1.0))]
     fn new(n_hidden: usize, target_r: f64, lr: f64) -> PyResult<Self> {
+        require_memory::<[f64; 3]>("the agent", &[("n_hidden", n_hidden)])?;
         let inner = ActiveInferenceAgent::new(n_hidden, target_r, lr).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -353,6 +356,7 @@ struct PyImprintModel {
 impl PyImprintModel {
     #[new]
     fn new(n: usize, decay_rate: f64, saturation: f64) -> PyResult<Self> {
+        require_memory::<f64>("the model", &[("n", n)])?;
         let inner = ImprintModel::new(n, decay_rate, saturation).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -502,6 +506,7 @@ impl PyInertialStepper {
             dt,
             ..Default::default()
         };
+        require_memory::<[f64; 12]>("the stepper", &[("n", n)])?;
         let inner = inertial::InertialStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -575,6 +580,7 @@ impl PyStuartLandauStepper {
             atol,
             rtol,
         };
+        require_memory::<[f64; 22]>("the stepper", &[("n", n)])?;
         let inner = StuartLandauStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -1194,6 +1200,13 @@ impl PyLIFEnsemble {
             noise_std,
             ..LIFParams::default()
         };
+        require_memory::<[f64; 4]>(
+            "the ensemble",
+            &[
+                ("n_layers", n_layers),
+                ("neurons_per_layer", neurons_per_layer),
+            ],
+        )?;
         let inner = LIFEnsemble::new(n_layers, neurons_per_layer, params).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -1262,6 +1275,21 @@ impl PyLIFEnsemble {
 
 // ─── PID (time-series redundancy / synergy) ─────────────────────────
 
+/// Return the oscillator indices of one group, all of them below `n`.
+fn group_members(name: &str, members: &[i64], n: usize) -> PyResult<Vec<usize>> {
+    members
+        .iter()
+        .map(|&member| {
+            usize::try_from(member)
+                .ok()
+                .filter(|&index| index < n)
+                .ok_or_else(|| {
+                    PyValueError::new_err(format!("{name} index {member} names none of n={n}"))
+                })
+        })
+        .collect()
+}
+
 #[pyfunction]
 #[pyo3(signature = (phase_history, t, n, group_a, group_b, n_bins = 32))]
 fn pid_decomposition_rust(
@@ -1281,16 +1309,13 @@ fn pid_decomposition_rust(
     let b_raw = group_b
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let group_a_idx: Vec<usize> = a_raw
-        .iter()
-        .filter(|&&v| v >= 0)
-        .map(|&v| v as usize)
-        .collect();
-    let group_b_idx: Vec<usize> = b_raw
-        .iter()
-        .filter(|&&v| v >= 0)
-        .map(|&v| v as usize)
-        .collect();
+    require_length("phase_history", history, &[("t", t), ("n", n)])?;
+    let group_a_idx = group_members("group_a", a_raw, n)?;
+    let group_b_idx = group_members("group_b", b_raw, n)?;
+    require_memory::<f64>(
+        "the joint histogram",
+        &[("n_bins", n_bins), ("n_bins", n_bins), ("n_bins", n_bins)],
+    )?;
     Ok(spo_engine::pid::pid_decomposition(
         history,
         t,
@@ -1309,6 +1334,8 @@ fn compute_npe(phases: PyReadonlyArray1<'_, f64>, max_radius: f64) -> PyResult<f
     let p = phases
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let pairs = p.len().saturating_mul(p.len().saturating_sub(1)) / 2;
+    require_memory::<(f64, usize, usize)>("the distances", &[("pairs", pairs)])?;
     Ok(spo_engine::npe::compute_npe(p, max_radius))
 }
 
@@ -1320,6 +1347,7 @@ fn phase_distance_matrix<'py>(
     let p = phases
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_memory::<f64>("the distances", &[("n", p.len()), ("n", p.len())])?;
     let dist = spo_engine::npe::phase_distance_matrix(p);
     Ok(PyArray1::from_slice(py, &dist))
 }
@@ -1341,6 +1369,11 @@ fn winding_numbers<'py>(
         return Ok(PyArray1::from_slice(py, &[]));
     }
     let t = flat.len() / n_oscillators;
+    require_length(
+        "phases_history",
+        flat,
+        &[("t", t), ("n_oscillators", n_oscillators)],
+    )?;
     let result = winding::winding_numbers(flat, t, n_oscillators);
     Ok(PyArray1::from_slice(py, &result))
 }
@@ -1426,6 +1459,7 @@ fn fiedler_value_rust(knm: PyReadonlyArray1<'_, f64>, n: usize) -> PyResult<f64>
     let k = knm
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
     Ok(spectral::fiedler_value(k, n))
 }
 
@@ -1438,6 +1472,7 @@ fn fiedler_vector_rust<'py>(
     let k = knm
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
     let v = spectral::fiedler_vector(k, n);
     Ok(PyArray1::from_vec(py, v))
 }
@@ -1447,6 +1482,7 @@ fn spectral_gap_rust(knm: PyReadonlyArray1<'_, f64>, n: usize) -> PyResult<f64> 
     let k = knm
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
     Ok(spectral::spectral_gap(k, n))
 }
 
@@ -1462,6 +1498,8 @@ fn critical_coupling_rust(
     let k = knm
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
+    require_length("omegas", o, &[("n", n)])?;
     Ok(spectral::critical_coupling(o, k, n))
 }
 
@@ -1478,6 +1516,8 @@ fn sync_convergence_rate_rust(
     let o = omegas
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
+    require_length("omegas", o, &[("n", n)])?;
     Ok(spectral::sync_convergence_rate(k, o, n, gamma_max))
 }
 
@@ -1495,6 +1535,10 @@ fn phase_transfer_entropy_rust(
     let t = target
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_memory::<usize>(
+        "the joint histogram",
+        &[("n_bins", n_bins), ("n_bins", n_bins), ("n_bins", n_bins)],
+    )?;
     Ok(transfer_entropy::phase_transfer_entropy(s, t, n_bins))
 }
 
@@ -1509,6 +1553,12 @@ fn transfer_entropy_matrix_rust<'py>(
     let ps = phase_series
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phase_series", ps, &[("n_osc", n_osc), ("n_time", n_time)])?;
+    require_memory::<f64>("the matrix", &[("n_osc", n_osc), ("n_osc", n_osc)])?;
+    require_memory::<usize>(
+        "the joint histogram",
+        &[("n_bins", n_bins), ("n_bins", n_bins), ("n_bins", n_bins)],
+    )?;
     let result = transfer_entropy::transfer_entropy_matrix(ps, n_osc, n_time, n_bins)
         .map_err(PyValueError::new_err)?;
     Ok(PyArray1::from_vec(py, result))
@@ -1574,6 +1624,8 @@ fn recurrence_matrix_rust<'py>(
     let traj = trajectory
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("trajectory", traj, &[("t", t), ("d", d)])?;
+    require_memory::<u8>("the matrix", &[("t", t), ("t", t)])?;
     let result = recurrence::recurrence_matrix(traj, t, d, epsilon, angular)
         .map_err(PyValueError::new_err)?;
     Ok(PyArray1::from_vec(py, result))
@@ -1596,6 +1648,9 @@ fn cross_recurrence_matrix_rust<'py>(
     let b = traj_b
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("traj_a", a, &[("t", t), ("d", d)])?;
+    require_length("traj_b", b, &[("t", t), ("d", d)])?;
+    require_memory::<u8>("the matrix", &[("t", t), ("t", t)])?;
     let result = recurrence::cross_recurrence_matrix(a, b, t, d, epsilon, angular)
         .map_err(PyValueError::new_err)?;
     Ok(PyArray1::from_vec(py, result))
@@ -1614,6 +1669,7 @@ fn rqa_rust(
     let r = recurrence_flat
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("recurrence_flat", r, &[("t", t), ("t", t)])?;
     let result = recurrence::rqa(r, t, l_min, v_min, exclude_main_diagonal)
         .map_err(PyValueError::new_err)?;
     Ok((
@@ -1747,6 +1803,7 @@ fn market_order_parameter_rust<'py>(
     let p = phases_flat
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phases_flat", p, &[("t", t), ("n", n)])?;
     Ok(PyArray1::from_vec(
         py,
         market::market_order_parameter(p, t, n),
@@ -1765,6 +1822,13 @@ fn market_plv_rust<'py>(
     let p = phases_flat
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phases_flat", p, &[("t", t), ("n", n)])?;
+    if (1..=t).contains(&window) {
+        require_memory::<f64>(
+            "the matrices",
+            &[("windows", t - window + 1), ("n", n), ("n", n)],
+        )?;
+    }
     Ok(PyArray1::from_vec(py, market::market_plv(p, t, n, window)))
 }
 
@@ -1797,6 +1861,7 @@ fn entropy_from_phases_rust(phases: PyReadonlyArray1<'_, f64>, n_bins: usize) ->
     let p = phases
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_memory::<u64>("the histogram", &[("n_bins", n_bins)])?;
     Ok(psychedelic::entropy_from_phases(p, n_bins))
 }
 
@@ -1867,6 +1932,7 @@ fn phase_poincare_rust<'py>(
     let p = phases_flat
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phases_flat", p, &[("t", t), ("n", n)])?;
     let result = poincare::phase_poincare(p, t, n, oscillator_idx, section_phase)
         .map_err(PyValueError::new_err)?;
     Ok((
@@ -1888,6 +1954,11 @@ fn compute_itpc_rust<'py>(
     let p = phases_flat
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length(
+        "phases_flat",
+        p,
+        &[("n_trials", n_trials), ("n_timepoints", n_timepoints)],
+    )?;
     let result = itpc::compute_itpc(p, n_trials, n_timepoints);
     Ok(PyArray1::from_vec(py, result))
 }
@@ -1905,6 +1976,11 @@ fn itpc_persistence_rust(
     let idx_raw = pause_indices
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length(
+        "phases_flat",
+        p,
+        &[("n_trials", n_trials), ("n_timepoints", n_timepoints)],
+    )?;
     // Convert i64 indices to usize, filtering negatives
     let idx: Vec<usize> = idx_raw
         .iter()
@@ -1931,6 +2007,8 @@ fn carrier_decode_rust(
     let av = a
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("a", av, &[("n", n), ("n", n), ("len(z)", zv.len())])?;
+    require_memory::<f64>("the coupling", &[("n", n), ("n", n)])?;
     let result = carrier::decode(zv, av, n);
     Ok(PyArray1::from_vec(py, result).into())
 }
@@ -1948,6 +2026,7 @@ fn identify_frequencies_rust(
     let d = data
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("data", d, &[("n_ch", n_ch), ("n_samples", n_samples)])?;
     let result = freq_id::identify_frequencies(d, n_ch, n_samples, fs);
     Ok(PyArray1::from_vec(py, result).into())
 }
@@ -1969,6 +2048,9 @@ fn estimate_coupling_rust(
     let o = omegas
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phases", p, &[("n", n), ("t", t)])?;
+    require_length("omegas", o, &[("n", n)])?;
+    require_memory::<f64>("the coupling", &[("n", n), ("n", n)])?;
     let result = coupling_est::estimate_coupling(p, o, n, t, dt);
     Ok(PyArray1::from_vec(py, result).into())
 }
@@ -2079,6 +2161,11 @@ fn frequency_specificity_rust(
     let p = phases
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length(
+        "phases",
+        p,
+        &[("n_trials", n_trials), ("n_timepoints", n_timepoints)],
+    )?;
     Ok(evs::frequency_specificity(
         p,
         n_trials,

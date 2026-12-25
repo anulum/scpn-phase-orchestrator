@@ -423,7 +423,7 @@ pub fn splitting_run(
     psi: f64,           // external drive phase
     dt: f64,            // time step
     n_steps: usize,     // number of Strang steps
-) -> Vec<f64>           // N phases in [0, 2π)
+) -> SpoResult<Vec<f64>> // N phases in [0, 2π)
 ```
 
 The Rust implementation uses `rem_euclid(TAU)` for wrapping (always

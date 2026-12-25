@@ -50,11 +50,31 @@ impl SimplicialStepper {
     /// Advance one pairwise-plus-simplicial Kuramoto timestep in place.
     ///
     /// # Errors
-    /// Currently returns `Ok(())` after construction-time validation; the result
-    /// type is retained for API parity with other Rust steppers.
+    /// Returns `InvalidDimension` for an input of another length and
+    /// `IntegrationDiverged` for a non-finite one.
     pub fn step(
         &mut self,
         phases: &mut [f64],
+        omegas: &[f64],
+        knm: &[f64],
+        alpha: &[f64],
+        zeta: f64,
+        psi: f64,
+        sigma2: f64,
+    ) -> SpoResult<()> {
+        self.check_inputs(phases, omegas, knm, alpha, zeta, psi, sigma2)?;
+        let alpha_zero = alpha.iter().all(|&a| a == 0.0);
+        self.compute_derivative(phases, omegas, knm, alpha, zeta, psi, sigma2, alpha_zero);
+        for i in 0..self.n {
+            phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
+        }
+        Ok(())
+    }
+
+    /// Refuse inputs of another length than `n` asks for, and non-finite ones.
+    fn check_inputs(
+        &self,
+        phases: &[f64],
         omegas: &[f64],
         knm: &[f64],
         alpha: &[f64],
@@ -90,19 +110,14 @@ impl SimplicialStepper {
                 "simplicial step inputs contain NaN/Inf".into(),
             ));
         }
-        let alpha_zero = alpha.iter().all(|&a| a == 0.0);
-        self.compute_derivative(phases, omegas, knm, alpha, zeta, psi, sigma2, alpha_zero);
-        for i in 0..self.n {
-            phases[i] = wrap_phase(phases[i] + self.dt * self.deriv_buf[i]);
-        }
         Ok(())
     }
 
     /// Advance the simplicial Kuramoto system for `n_steps` in-place timesteps.
     ///
     /// # Errors
-    /// Currently returns `Ok(())` after construction-time validation; the result
-    /// type is retained for API parity with other Rust steppers.
+    /// Returns `InvalidDimension` for an input of another length and
+    /// `IntegrationDiverged` for a non-finite one, before the first timestep.
     pub fn run(
         &mut self,
         phases: &mut [f64],
@@ -114,6 +129,7 @@ impl SimplicialStepper {
         sigma2: f64,
         n_steps: usize,
     ) -> SpoResult<()> {
+        self.check_inputs(phases, omegas, knm, alpha, zeta, psi, sigma2)?;
         let alpha_zero = alpha.iter().all(|&a| a == 0.0);
         for _ in 0..n_steps {
             self.compute_derivative(phases, omegas, knm, alpha, zeta, psi, sigma2, alpha_zero);
@@ -211,6 +227,10 @@ impl SimplicialStepper {
 }
 
 /// Run pairwise-plus-simplicial Kuramoto dynamics from initial phases.
+///
+/// # Errors
+/// Returns the refusal of the stepper for an empty snapshot, the timestep, a length or a
+/// non-finite input.
 pub fn simplicial_run(
     phases: &[f64],
     omegas: &[f64],
@@ -221,7 +241,7 @@ pub fn simplicial_run(
     sigma2: f64,
     dt: f64,
     n_steps: usize,
-) -> Vec<f64> {
+) -> SpoResult<Vec<f64>> {
     let n = phases.len();
     let mut s = SimplicialStepper::new(
         n,
@@ -229,12 +249,10 @@ pub fn simplicial_run(
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut p = phases.to_vec();
-    s.run(&mut p, omegas, knm, alpha, zeta, psi, sigma2, n_steps)
-        .expect("stepper init failed");
-    p
+    s.run(&mut p, omegas, knm, alpha, zeta, psi, sigma2, n_steps)?;
+    Ok(p)
 }
 
 #[cfg(test)]
@@ -249,7 +267,8 @@ mod simplicial_run_tests {
         let knm = vec![0.0; 9];
         let alpha = vec![0.0; 9];
 
-        let result = simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.0, 0.01, 0);
+        let result =
+            simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.0, 0.01, 0).unwrap();
 
         assert_eq!(result, phases);
     }
@@ -261,7 +280,7 @@ mod simplicial_run_tests {
         let knm = vec![0.0; 4];
         let alpha = vec![0.0; 4];
 
-        let result = simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.0, 0.1, 1);
+        let result = simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.0, 0.1, 1).unwrap();
 
         assert!((result[0] - 0.3).abs() < 1e-12);
         assert!((result[1] - 0.05).abs() < 1e-12);
@@ -274,11 +293,29 @@ mod simplicial_run_tests {
         let knm = vec![0.0; 9];
         let alpha = vec![0.0; 9];
 
-        let result = simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.5, 0.1, 1);
+        let result = simplicial_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.5, 0.1, 1).unwrap();
 
         assert!(result
             .iter()
             .zip(phases)
             .any(|(new, old)| (new - old).abs() > 1e-12));
+    }
+
+    #[test]
+    fn simplicial_run_refuses_wrong_inputs_even_without_a_timestep() {
+        let (two, four) = (vec![0.5; 2], vec![0.5; 4]);
+        for n_steps in [0, 1] {
+            for (phases, omegas, knm, alpha, sigma2) in [
+                (&vec![], &vec![], &vec![], &vec![], 0.0),
+                (&two, &four, &four, &four, 0.0),
+                (&two, &two, &two, &four, 0.0),
+                (&two, &two, &four, &two, 0.0),
+                (&two, &two, &four, &four, f64::NAN),
+            ] {
+                let result =
+                    simplicial_run(phases, omegas, knm, alpha, 0.0, 0.0, sigma2, 0.1, n_steps);
+                assert!(result.is_err());
+            }
+        }
     }
 }

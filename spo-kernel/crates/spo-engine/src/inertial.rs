@@ -10,6 +10,11 @@ use crate::phase_wrap::wrap_phase;
 use rayon::prelude::*;
 use spo_types::{IntegrationConfig, SpoError, SpoResult};
 
+/// Final phases, final frequencies, phase trace and frequency trace of a run.
+///
+/// A trace holds `n` values for each timestep, one timestep after the other.
+pub type InertialRun = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+
 /// RK4 stepper for second-order inertial Kuramoto swing dynamics.
 pub struct InertialStepper {
     n: usize,
@@ -247,6 +252,9 @@ fn compute_derivative(
 }
 
 /// Advance one inertial Kuramoto RK4 step and return phase/frequency state.
+///
+/// # Errors
+/// Returns the refusal of the stepper for `n`, the timestep, a length or a non-finite input.
 pub fn inertial_step(
     theta: &[f64],
     omega_dot: &[f64],
@@ -256,23 +264,24 @@ pub fn inertial_step(
     damping: &[f64],
     n: usize,
     dt: f64,
-) -> (Vec<f64>, Vec<f64>) {
+) -> SpoResult<(Vec<f64>, Vec<f64>)> {
     let mut s = InertialStepper::new(
         n,
         IntegrationConfig {
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut th = theta.to_vec();
     let mut od = omega_dot.to_vec();
-    s.step(&mut th, &mut od, power, knm, inertia, damping)
-        .expect("stepper init failed");
-    (th, od)
+    s.step(&mut th, &mut od, power, knm, inertia, damping)?;
+    Ok((th, od))
 }
 
 /// Run inertial Kuramoto dynamics and return final state plus flattened traces.
+///
+/// # Errors
+/// Returns the refusal of the stepper for `n`, the timestep, a length or a non-finite input.
 pub fn inertial_run(
     theta_init: &[f64],
     omega_init: &[f64],
@@ -283,26 +292,24 @@ pub fn inertial_run(
     n: usize,
     dt: f64,
     n_steps: usize,
-) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+) -> SpoResult<InertialRun> {
     let mut s = InertialStepper::new(
         n,
         IntegrationConfig {
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut th = theta_init.to_vec();
     let mut od = omega_init.to_vec();
     let mut th_traj = Vec::with_capacity(n_steps * n);
     let mut od_traj = Vec::with_capacity(n_steps * n);
     for _ in 0..n_steps {
-        s.step(&mut th, &mut od, power, knm, inertia, damping)
-            .expect("stepper init failed");
+        s.step(&mut th, &mut od, power, knm, inertia, damping)?;
         th_traj.extend_from_slice(&th);
         od_traj.extend_from_slice(&od);
     }
-    (th, od, th_traj, od_traj)
+    Ok((th, od, th_traj, od_traj))
 }
 
 #[cfg(test)]
@@ -319,7 +326,7 @@ mod inertial_run_tests {
         let damping = vec![0.1, 0.1];
 
         let (new_theta, new_omega) =
-            inertial_step(&theta, &omega_dot, &power, &knm, &inertia, &damping, 2, 0.1);
+            inertial_step(&theta, &omega_dot, &power, &knm, &inertia, &damping, 2, 0.1).unwrap();
 
         assert_eq!(new_theta, theta);
         assert_eq!(new_omega, omega_dot);
@@ -335,7 +342,7 @@ mod inertial_run_tests {
         let damping = vec![0.0];
 
         let (new_theta, new_omega) =
-            inertial_step(&theta, &omega_dot, &power, &knm, &inertia, &damping, 1, 0.1);
+            inertial_step(&theta, &omega_dot, &power, &knm, &inertia, &damping, 1, 0.1).unwrap();
 
         assert!((new_theta[0] - 0.0025).abs() < 1e-12);
         assert!((new_omega[0] - 0.05).abs() < 1e-12);
@@ -352,11 +359,26 @@ mod inertial_run_tests {
 
         let (new_theta, new_omega, theta_trace, omega_trace) = inertial_run(
             &theta, &omega_dot, &power, &knm, &inertia, &damping, 2, 0.1, 0,
-        );
+        )
+        .unwrap();
 
         assert_eq!(new_theta, theta);
         assert_eq!(new_omega, omega_dot);
         assert!(theta_trace.is_empty());
         assert!(omega_trace.is_empty());
+    }
+
+    #[test]
+    fn inertial_calls_return_the_refusal_of_the_stepper() {
+        let (one, two) = (vec![1.0], vec![1.0; 2]);
+        for (power, knm, n, dt) in [
+            (&one, &two, 1, 0.1),
+            (&two, &one, 1, 0.1),
+            (&one, &one, 0, 0.1),
+            (&one, &one, 1, f64::NAN),
+        ] {
+            assert!(inertial_step(&one, &one, power, knm, &one, &one, n, dt).is_err());
+            assert!(inertial_run(&one, &one, power, knm, &one, &one, n, dt, 1).is_err());
+        }
     }
 }

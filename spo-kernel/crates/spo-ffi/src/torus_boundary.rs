@@ -8,6 +8,7 @@
 
 //! Flat phase trajectories for the torus Kuramoto Python interface.
 
+use crate::array_lengths::require_length;
 use crate::call_arguments::CallArguments;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
@@ -37,7 +38,7 @@ pub(crate) fn torus_run_rust<'py>(
     let omegas: PyReadonlyArray1<'py, f64> = call.extract(1)?;
     let knm: PyReadonlyArray1<'py, f64> = call.extract(2)?;
     let alpha: PyReadonlyArray1<'py, f64> = call.extract(3)?;
-    let _n: usize = call.extract(4)?;
+    let n: usize = call.extract(4)?;
     let zeta: f64 = call.extract(5)?;
     let psi: f64 = call.extract(6)?;
     let dt: f64 = call.extract(7)?;
@@ -54,6 +55,10 @@ pub(crate) fn torus_run_rust<'py>(
     let a = alpha
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("phases", p, &[("n", n)])?;
+    require_length("omegas", o, &[("n", n)])?;
+    require_length("knm", k, &[("n", n), ("n", n)])?;
+    require_length("alpha", a, &[("n", n), ("n", n)])?;
     let result = geometric::torus_run(p, o, k, a, zeta, psi, dt, n_steps);
     Ok(PyArray1::from_vec(py, result).into())
 }

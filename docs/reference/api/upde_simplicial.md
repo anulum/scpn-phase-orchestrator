@@ -332,7 +332,7 @@ pub fn simplicial_run(
     sigma2: f64,
     dt: f64,
     n_steps: usize,
-) -> Vec<f64>           // length N, final phases
+) -> SpoResult<Vec<f64>> // length N, final phases
 ```
 
 ### FFI Binding

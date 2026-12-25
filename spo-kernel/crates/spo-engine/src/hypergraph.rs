@@ -236,6 +236,10 @@ impl HypergraphStepper {
 }
 
 /// Run hypergraph Kuramoto dynamics from an initial phase snapshot.
+///
+/// # Errors
+/// Returns the refusal of the stepper for `n`, the timestep, a length, a node index or a
+/// non-finite input.
 pub fn hypergraph_run(
     phases: &[f64],
     omegas: &[f64],
@@ -247,19 +251,17 @@ pub fn hypergraph_run(
     psi: f64,
     dt: f64,
     n_steps: usize,
-) -> Vec<f64> {
+) -> SpoResult<Vec<f64>> {
     let mut s = HypergraphStepper::new(
         n,
         IntegrationConfig {
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut p = phases.to_vec();
-    s.run(&mut p, omegas, edges, knm, alpha, zeta, psi, n_steps)
-        .expect("stepper init failed");
-    p
+    s.run(&mut p, omegas, edges, knm, alpha, zeta, psi, n_steps)?;
+    Ok(p)
 }
 
 /// Compute the scalar Kuramoto order parameter `R` for a phase vector.
@@ -279,7 +281,8 @@ mod hypergraph_run_tests {
         let knm = vec![0.0; 9];
         let alpha = vec![0.0; 9];
 
-        let result = hypergraph_run(&phases, &omegas, 3, &[], &knm, &alpha, 0.0, 0.0, 0.01, 0);
+        let result =
+            hypergraph_run(&phases, &omegas, 3, &[], &knm, &alpha, 0.0, 0.0, 0.01, 0).unwrap();
 
         assert_eq!(result, phases);
     }
@@ -291,7 +294,8 @@ mod hypergraph_run_tests {
         let knm = vec![0.0; 4];
         let alpha = vec![0.0; 4];
 
-        let result = hypergraph_run(&phases, &omegas, 2, &[], &knm, &alpha, 0.0, 0.0, 0.1, 1);
+        let result =
+            hypergraph_run(&phases, &omegas, 2, &[], &knm, &alpha, 0.0, 0.0, 0.1, 1).unwrap();
 
         assert!((result[0] - 0.3).abs() < 1e-12);
         assert!((result[1] - 0.05).abs() < 1e-12);
@@ -308,11 +312,30 @@ mod hypergraph_run_tests {
             strength: 0.5,
         }];
 
-        let result = hypergraph_run(&phases, &omegas, 3, &edges, &knm, &alpha, 0.0, 0.0, 0.1, 1);
+        let result =
+            hypergraph_run(&phases, &omegas, 3, &edges, &knm, &alpha, 0.0, 0.0, 0.1, 1).unwrap();
 
         assert!(result
             .iter()
             .zip(phases)
             .any(|(new, old)| (new - old).abs() > 1e-12));
+    }
+
+    #[test]
+    fn hypergraph_run_returns_the_refusal_of_the_stepper() {
+        let (two, four) = (vec![0.5; 2], vec![0.5; 4]);
+        let outside = vec![Hyperedge {
+            nodes: vec![0, 2],
+            strength: 0.5,
+        }];
+        for (omegas, n, edges, dt) in [
+            (&two, 0, vec![], 0.1),
+            (&four, 2, vec![], 0.1),
+            (&two, 2, outside, 0.1),
+            (&two, 2, vec![], f64::NAN),
+        ] {
+            let result = hypergraph_run(&two, omegas, n, &edges, &four, &four, 0.0, 0.0, dt, 1);
+            assert!(result.is_err());
+        }
     }
 }

@@ -116,7 +116,8 @@ fn bench_splitting_run(c: &mut Criterion) {
         let phases: Vec<f64> = (0..n).map(|i| i as f64 * 0.1).collect();
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
-                let r = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.01, 100);
+                let r = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.01, 100)
+                    .expect("valid splitting arguments");
                 std::hint::black_box(r);
             });
         });

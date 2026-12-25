@@ -57,8 +57,8 @@ impl SplittingStepper {
     /// Advance one Strang-split Kuramoto timestep in place.
     ///
     /// # Errors
-    /// Currently returns `Ok(())` after construction-time validation; the result
-    /// type is retained for API parity with other Rust steppers.
+    /// Returns `InvalidDimension` for an input of another length and
+    /// `IntegrationDiverged` for a non-finite one.
     pub fn step(
         &mut self,
         phases: &mut [f64],
@@ -70,6 +70,31 @@ impl SplittingStepper {
     ) -> SpoResult<()> {
         let n = self.n;
         let dt = self.dt;
+        self.check_inputs(phases, omegas, knm, alpha, zeta, psi)?;
+        let half_dt = 0.5 * dt;
+        let alpha_zero = alpha.iter().all(|&a| a == 0.0);
+
+        for i in 0..n {
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
+        }
+        self.rk4_coupling(phases, knm, alpha, zeta, psi, dt, alpha_zero);
+        for i in 0..n {
+            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
+        }
+        Ok(())
+    }
+
+    /// Refuse inputs of another length than `n` asks for, and non-finite ones.
+    fn check_inputs(
+        &self,
+        phases: &[f64],
+        omegas: &[f64],
+        knm: &[f64],
+        alpha: &[f64],
+        zeta: f64,
+        psi: f64,
+    ) -> SpoResult<()> {
+        let n = self.n;
         if phases.len() != n || omegas.len() != n {
             return Err(SpoError::InvalidDimension(format!(
                 "expected phases and omegas length {n}, got {}/{}",
@@ -96,24 +121,14 @@ impl SplittingStepper {
                 "splitting step inputs contain NaN/Inf".into(),
             ));
         }
-        let half_dt = 0.5 * dt;
-        let alpha_zero = alpha.iter().all(|&a| a == 0.0);
-
-        for i in 0..n {
-            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
-        }
-        self.rk4_coupling(phases, knm, alpha, zeta, psi, dt, alpha_zero);
-        for i in 0..n {
-            phases[i] = wrap_phase(phases[i] + half_dt * omegas[i]);
-        }
         Ok(())
     }
 
     /// Advance the Strang-split Kuramoto system for `n_steps` timesteps.
     ///
     /// # Errors
-    /// Currently returns `Ok(())` after construction-time validation; the result
-    /// type is retained for API parity with other Rust steppers.
+    /// Returns `InvalidDimension` for an input of another length and
+    /// `IntegrationDiverged` for a non-finite one, before the first timestep.
     pub fn run(
         &mut self,
         phases: &mut [f64],
@@ -124,6 +139,7 @@ impl SplittingStepper {
         psi: f64,
         n_steps: usize,
     ) -> SpoResult<()> {
+        self.check_inputs(phases, omegas, knm, alpha, zeta, psi)?;
         let alpha_zero = alpha.iter().all(|&a| a == 0.0);
         for _ in 0..n_steps {
             self.step_with_alpha(phases, omegas, knm, alpha, zeta, psi, alpha_zero)?;
@@ -281,6 +297,10 @@ fn compute_coupling_deriv(
 }
 
 /// Run Strang-split Kuramoto dynamics from an initial phase snapshot.
+///
+/// # Errors
+/// Returns the refusal of the stepper for an empty snapshot, the timestep, a length or a
+/// non-finite input.
 pub fn splitting_run(
     phases: &[f64],
     omegas: &[f64],
@@ -290,7 +310,7 @@ pub fn splitting_run(
     psi: f64,
     dt: f64,
     n_steps: usize,
-) -> Vec<f64> {
+) -> SpoResult<Vec<f64>> {
     let n = phases.len();
     let mut s = SplittingStepper::new(
         n,
@@ -298,12 +318,10 @@ pub fn splitting_run(
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut p = phases.to_vec();
-    s.run(&mut p, omegas, knm, alpha, zeta, psi, n_steps)
-        .expect("stepper init failed");
-    p
+    s.run(&mut p, omegas, knm, alpha, zeta, psi, n_steps)?;
+    Ok(p)
 }
 
 #[cfg(test)]
@@ -318,7 +336,7 @@ mod splitting_run_tests {
         let knm = vec![0.0; 4];
         let alpha = vec![0.0; 4];
 
-        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.01, 0);
+        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.01, 0).unwrap();
 
         assert_eq!(result, phases);
     }
@@ -330,7 +348,7 @@ mod splitting_run_tests {
         let knm = vec![0.0; 4];
         let alpha = vec![0.0; 4];
 
-        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.1, 1);
+        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.1, 1).unwrap();
 
         assert!((result[0] - 0.3).abs() < 1e-12);
         assert!((result[1] - 0.05).abs() < 1e-12);
@@ -343,11 +361,28 @@ mod splitting_run_tests {
         let knm = vec![0.0, 0.5, 0.5, 0.0];
         let alpha = vec![0.0; 4];
 
-        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.1, 1);
+        let result = splitting_run(&phases, &omegas, &knm, &alpha, 0.0, 0.0, 0.1, 1).unwrap();
 
         assert!(result
             .iter()
             .zip(phases)
             .any(|(new, old)| (new - old).abs() > 1e-12));
+    }
+
+    #[test]
+    fn splitting_run_refuses_wrong_inputs_even_without_a_timestep() {
+        let (two, four) = (vec![0.5; 2], vec![0.5; 4]);
+        for n_steps in [0, 1] {
+            for (phases, omegas, knm, alpha, zeta) in [
+                (&vec![], &vec![], &vec![], &vec![], 0.0),
+                (&two, &four, &four, &four, 0.0),
+                (&two, &two, &two, &four, 0.0),
+                (&two, &two, &four, &two, 0.0),
+                (&two, &two, &four, &four, f64::NAN),
+            ] {
+                let result = splitting_run(phases, omegas, knm, alpha, zeta, 0.0, 0.1, n_steps);
+                assert!(result.is_err());
+            }
+        }
     }
 }

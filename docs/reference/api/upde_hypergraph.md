@@ -362,7 +362,7 @@ pub fn hypergraph_run(
     psi: f64,
     dt: f64,
     n_steps: usize,
-) -> Vec<f64>                // length N
+) -> SpoResult<Vec<f64>>     // length N
 ```
 
 ### FFI Flat Encoding

@@ -14,6 +14,7 @@
 //! Constructs the regression matrix from pairwise sin(Δθ) and solves
 //! for K_ij via normal equations (Aᵀ A)⁻¹ Aᵀ b.
 
+use crate::phase_wrap::shortest_step;
 use rayon::prelude::*;
 
 /// Estimate coupling matrix from phase trajectories.
@@ -61,13 +62,7 @@ fn unwrapped_deriv(phases: &[f64], n: usize, t: usize, dt: f64) -> Vec<f64> {
         let mut prev = phases[i * t];
         for tt in 0..t_eff {
             let curr = phases[i * t + tt + 1];
-            let mut d = curr - prev;
-            while d > std::f64::consts::PI {
-                d -= std::f64::consts::TAU;
-            }
-            while d < -std::f64::consts::PI {
-                d += std::f64::consts::TAU;
-            }
+            let d = shortest_step(curr - prev);
             dp[i * t_eff + tt] = d / dt;
             prev = curr;
         }

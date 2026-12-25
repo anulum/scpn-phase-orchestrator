@@ -13,7 +13,7 @@
 | Integration modules | 38 |
 | Research/Experimental modules | 204 |
 | Domainpack files | 36 |
-| Rust kernel files | 134 |
+| Rust kernel files | 135 |
 | Optional extras | 27 |
 | Python test files | 1204 |
 | Public documentation pages | 248 |

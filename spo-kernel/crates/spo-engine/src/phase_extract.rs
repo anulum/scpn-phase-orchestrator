@@ -10,7 +10,8 @@
 //! time series using the analytic signal (Hilbert transform via FFT).
 #![allow(clippy::needless_range_loop)] // indices used as mathematical variables in DFT
 
-use std::f64::consts::{PI, TAU};
+use crate::phase_wrap::shortest_step;
+use std::f64::consts::TAU;
 
 /// Extract phases, amplitudes, instantaneous frequencies, and dominant frequency
 /// from a 1-D signal via Hilbert transform.
@@ -68,13 +69,7 @@ fn extract_phase_amplitude(analytic: &[(f64, f64)], n: usize) -> (Vec<f64>, Vec<
     }
     // Phase unwrapping
     for i in 1..n {
-        let mut d = unwrapped[i] - unwrapped[i - 1];
-        while d > PI {
-            d -= TAU;
-        }
-        while d < -PI {
-            d += TAU;
-        }
+        let d = shortest_step(unwrapped[i] - unwrapped[i - 1]);
         unwrapped[i] = unwrapped[i - 1] + d;
     }
     (phases, amps, unwrapped)

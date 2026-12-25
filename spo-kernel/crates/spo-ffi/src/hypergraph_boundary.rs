@@ -8,6 +8,7 @@
 
 //! Stateful and trajectory Python calls for weighted hypergraph coupling.
 
+use crate::array_lengths::require_memory;
 use crate::call_arguments::CallArguments;
 use crate::measurement_types::{PlainReal, PlainUsize};
 use crate::spo_err;
@@ -35,6 +36,7 @@ impl PyHypergraphStepper {
             dt,
             ..Default::default()
         };
+        require_memory::<[f64; 3]>("the stepper", &[("n", n)])?;
         let inner = hypergraph::HypergraphStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }

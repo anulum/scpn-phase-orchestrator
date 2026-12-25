@@ -8,6 +8,7 @@
 
 //! Joint position and phase evolution through the Python swarmalator contract.
 
+use crate::array_lengths::{require_length, require_memory};
 use crate::call_arguments::CallArguments;
 use crate::return_types::{ArrayPair, ArrayQuartet};
 use crate::spo_err;
@@ -35,6 +36,7 @@ impl PySwarmalatorStepper {
             dt,
             ..Default::default()
         };
+        require_memory::<[f64; 4]>("the stepper", &[("n", n), ("dim", dim)])?;
         let inner = swarmalator::SwarmalatorStepper::new(n, dim, config).map_err(spo_err)?;
         Ok(Self { inner })
     }
@@ -133,8 +135,12 @@ pub(crate) fn swarmalator_run_rust<'py>(
     let o = omegas
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    require_length("pos_init", p, &[("n", n), ("dim", dim)])?;
+    require_length("phases_init", ph, &[("n", n)])?;
+    require_length("omegas", o, &[("n", n)])?;
+    require_memory::<f64>("the trace", &[("n_steps", n_steps), ("n", n), ("dim", dim)])?;
     let (fp, fph, pt, pht) =
-        swarmalator::swarmalator_run(p, ph, o, n, dim, dt, a, b, j, k, n_steps);
+        swarmalator::swarmalator_run(p, ph, o, n, dim, dt, a, b, j, k, n_steps).map_err(spo_err)?;
     Ok((
         PyArray1::from_vec(py, fp),
         PyArray1::from_vec(py, fph),

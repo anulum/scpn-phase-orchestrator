@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Rust kernel, called directly: an array whose length does not match its counts raises `ValueError` and names both. It
+  aborted the call with a `PanicException` before, or the values beyond the array were never read. A group index that
+  names no oscillator is refused; negative ones were dropped without a word.
+- Rust kernel: a result, or the state of a stepper, too large for the memory raises `MemoryError`. It ended the Python
+  process before.
+- Rust kernel: the swing-equation, splitting, swarmalator, hypergraph and simplicial runs return the refusal of their
+  stepper as `ValueError` instead of a panic; the Rust functions return `SpoResult`. `SimplicialStepper::run` and
+  `SplittingStepper::run` check their inputs as `step` does.
+- Rust kernel: a phase step of many whole turns is reduced at once. The loop took one turn at a time and did not end
+  for steps above 2^56, about 7.2e16.
 - A branch profile states the year in which it was made in its ownership lines. The tests of the licence files accept
   the year of the last change, from 2026 to the current one, the same in both lines.
 - `TopologicalIntegrationObserver` returns a plain `bool` and `float`. The NumPy values it returned before could not be

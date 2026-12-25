@@ -34,11 +34,14 @@ impl SwarmalatorStepper {
     /// Create a swarmalator stepper for `n` agents in `dim` spatial dimensions.
     ///
     /// # Errors
-    /// Returns `InvalidDimension` when `n` is zero and propagates integration
-    /// configuration validation failures.
+    /// Returns `InvalidDimension` when `n` or `dim` is zero and propagates
+    /// integration configuration validation failures.
     pub fn new(n: usize, dim: usize, config: IntegrationConfig) -> SpoResult<Self> {
         if n == 0 {
             return Err(SpoError::InvalidDimension("n must be > 0".into()));
+        }
+        if dim == 0 {
+            return Err(SpoError::InvalidDimension("dim must be > 0".into()));
         }
         config.validate()?;
         Ok(Self {
@@ -153,6 +156,9 @@ impl SwarmalatorStepper {
     }
 
     /// Run swarmalator dynamics and return flattened position/phase traces.
+    ///
+    /// # Errors
+    /// Returns the refusal of the step for a length or a non-finite input.
     pub fn run(
         &mut self,
         pos: &mut [f64],
@@ -163,18 +169,17 @@ impl SwarmalatorStepper {
         j: f64,
         k: f64,
         n_steps: usize,
-    ) -> (Vec<f64>, Vec<f64>) {
+    ) -> SpoResult<(Vec<f64>, Vec<f64>)> {
         let n = self.n;
         let dim = self.dim;
         let mut pt = Vec::with_capacity(n_steps * n * dim);
         let mut pht = Vec::with_capacity(n_steps * n);
         for _ in 0..n_steps {
-            self.step(pos, phases, omegas, a, b, j, k)
-                .expect("stepper init failed");
+            self.step(pos, phases, omegas, a, b, j, k)?;
             pt.extend_from_slice(pos);
             pht.extend_from_slice(phases);
         }
-        (pt, pht)
+        Ok((pt, pht))
     }
 
     /// Return the current Kuramoto order parameter `(R, psi)` from cached phases.
@@ -183,8 +188,17 @@ impl SwarmalatorStepper {
     }
 }
 
+/// Final positions, final phases, position trace and phase trace of a run.
+///
+/// Positions hold `dim` values for each agent; a trace holds one timestep after the other.
+pub type SwarmalatorRun = (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>);
+
 #[allow(clippy::too_many_arguments)]
 /// Run swarmalator dynamics from initial positions and phases.
+///
+/// # Errors
+/// Returns the refusal of the stepper for `n`, `dim`, the timestep, a length or a
+/// non-finite input.
 pub fn swarmalator_run(
     pos_init: &[f64],
     phases_init: &[f64],
@@ -197,7 +211,7 @@ pub fn swarmalator_run(
     j: f64,
     k: f64,
     n_steps: usize,
-) -> (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) {
+) -> SpoResult<SwarmalatorRun> {
     let mut s = SwarmalatorStepper::new(
         n,
         dim,
@@ -205,12 +219,11 @@ pub fn swarmalator_run(
             dt,
             ..Default::default()
         },
-    )
-    .expect("stepper init failed");
+    )?;
     let mut p = pos_init.to_vec();
     let mut ph = phases_init.to_vec();
-    let (pt, pht) = s.run(&mut p, &mut ph, omegas, a, b, j, k, n_steps);
-    (p, ph, pt, pht)
+    let (pt, pht) = s.run(&mut p, &mut ph, omegas, a, b, j, k, n_steps)?;
+    Ok((p, ph, pt, pht))
 }
 
 #[cfg(test)]
@@ -224,7 +237,7 @@ mod swarmalator_run_tests {
         let omegas = vec![0.0, 0.0];
 
         let (new_pos, new_phases, pos_trace, phase_trace) =
-            swarmalator_run(&pos, &phases, &omegas, 2, 1, 0.1, 1.0, 1.0, 1.0, 1.0, 0);
+            swarmalator_run(&pos, &phases, &omegas, 2, 1, 0.1, 1.0, 1.0, 1.0, 1.0, 0).unwrap();
 
         assert_eq!(new_pos, pos);
         assert_eq!(new_phases, phases);
@@ -239,11 +252,25 @@ mod swarmalator_run_tests {
         let omegas = vec![1.0, 1.0];
 
         let (_new_pos, new_phases, pos_trace, phase_trace) =
-            swarmalator_run(&pos, &phases, &omegas, 2, 1, 0.1, 0.0, 0.0, 0.0, 0.0, 1);
+            swarmalator_run(&pos, &phases, &omegas, 2, 1, 0.1, 0.0, 0.0, 0.0, 0.0, 1).unwrap();
 
         assert!((new_phases[0] - 0.3).abs() < 1e-12);
         assert!((new_phases[1] - 0.05).abs() < 1e-12);
         assert_eq!(pos_trace.len(), 2);
         assert_eq!(phase_trace.len(), 2);
+    }
+
+    #[test]
+    fn swarmalator_run_returns_the_refusal_of_the_stepper() {
+        let (one, two) = (vec![0.5], vec![0.5; 2]);
+        for (pos, omegas, n, dim) in [
+            (&two, &two, 0, 1),
+            (&two, &two, 2, 0),
+            (&one, &two, 2, 1),
+            (&two, &one, 2, 1),
+        ] {
+            let result = swarmalator_run(pos, &two, omegas, n, dim, 0.1, 1.0, 1.0, 1.0, 1.0, 1);
+            assert!(result.is_err());
+        }
     }
 }

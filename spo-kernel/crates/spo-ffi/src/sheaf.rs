@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use spo_engine::sheaf_upde::SheafUPDEStepper;
 use spo_types::{IntegrationConfig, Method};
 
+use crate::array_lengths::require_memory;
 use crate::measurement_types::{PlainReal, PlainU64, PlainUsize};
 use crate::spo_err;
 
@@ -80,6 +81,11 @@ impl PySheafUPDEStepper {
             atol: atol.0,
             rtol: rtol.0,
         };
+        // The stepper itself names a geometry whose restriction maps overflow.
+        let size = n.0.checked_mul(d.0);
+        if let Some(size) = size.filter(|size| size.checked_mul(*size).is_some()) {
+            require_memory::<[f64; 13]>("the stepper", &[("n*d", size)])?;
+        }
         let inner = SheafUPDEStepper::new(n.0, d.0, config).map_err(spo_err)?;
         Ok(Self { inner })
     }

@@ -57,6 +57,9 @@ pub fn recurrence_matrix(
             t * d
         ));
     }
+    if t == 0 {
+        return Ok(Vec::new());
+    }
     let eps_sq = epsilon * epsilon;
     let mut result = vec![0u8; t * t];
 
@@ -113,6 +116,9 @@ pub fn cross_recurrence_matrix(
 ) -> Result<Vec<u8>, String> {
     if traj_a.len() != t * d || traj_b.len() != t * d {
         return Err(format!("trajectory lengths mismatch T*d={}", t * d));
+    }
+    if t == 0 {
+        return Ok(Vec::new());
     }
     let eps_sq = epsilon * epsilon;
     let mut result = vec![0u8; t * t];

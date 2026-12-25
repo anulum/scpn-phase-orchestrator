@@ -14,6 +14,7 @@ use pyo3::prelude::*;
 use spo_engine::{plasticity::PlasticityModel, upde::UPDEStepper};
 use spo_types::{IntegrationConfig, Method};
 
+use crate::array_lengths::require_memory;
 use crate::spo_err;
 
 /// Copy a contiguous readonly input and release its NumPy borrow guard.
@@ -78,6 +79,7 @@ impl PyUPDEStepper {
             atol,
             rtol,
         };
+        require_memory::<[f64; 12]>("the stepper", &[("n", n)])?;
         let inner = UPDEStepper::new(n, config).map_err(spo_err)?;
         Ok(Self { inner })
     }

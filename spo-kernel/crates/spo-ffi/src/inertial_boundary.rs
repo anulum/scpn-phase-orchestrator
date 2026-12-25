@@ -8,8 +8,10 @@
 
 //! Swing-equation state and trajectory calls with legacy Python argument names.
 
+use crate::array_lengths::{require_length, require_memory};
 use crate::call_arguments::CallArguments;
 use crate::return_types::{ArrayPair, ArrayQuartet};
+use crate::spo_err;
 use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -67,7 +69,18 @@ pub(crate) fn inertial_step_rust<'py>(
     let dm = damping
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let (new_th, new_od) = inertial::inertial_step(th, od, pw, km, in_, dm, n, dt);
+    for (name, values) in [
+        ("theta", th),
+        ("omega_dot", od),
+        ("power", pw),
+        ("inertia", in_),
+        ("damping", dm),
+    ] {
+        require_length(name, values, &[("n", n)])?;
+    }
+    require_length("knm_flat", km, &[("n", n), ("n", n)])?;
+    let (new_th, new_od) =
+        inertial::inertial_step(th, od, pw, km, in_, dm, n, dt).map_err(spo_err)?;
     Ok((
         PyArray1::from_vec(py, new_th),
         PyArray1::from_vec(py, new_od),
@@ -127,7 +140,19 @@ pub(crate) fn inertial_run_rust<'py>(
     let dm = damping
         .as_slice()
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let (f_th, f_od, t_th, t_od) = inertial::inertial_run(th, od, pw, km, in_, dm, n, dt, n_steps);
+    for (name, values) in [
+        ("theta", th),
+        ("omega_dot", od),
+        ("power", pw),
+        ("inertia", in_),
+        ("damping", dm),
+    ] {
+        require_length(name, values, &[("n", n)])?;
+    }
+    require_length("knm_flat", km, &[("n", n), ("n", n)])?;
+    require_memory::<f64>("the trace", &[("n_steps", n_steps), ("n", n)])?;
+    let (f_th, f_od, t_th, t_od) =
+        inertial::inertial_run(th, od, pw, km, in_, dm, n, dt, n_steps).map_err(spo_err)?;
     Ok((
         PyArray1::from_vec(py, f_th),
         PyArray1::from_vec(py, f_od),
