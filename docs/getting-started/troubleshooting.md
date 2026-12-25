@@ -85,7 +85,7 @@ Install the Rust toolchain and maturin, then build from the repository root:
 rustc --version
 cargo --version
 python -m pip install maturin
-maturin develop --manifest-path spo-kernel/Cargo.toml
+python tools/install_spo_kernel.py --release
 ```
 
 ### Windows MSVC errors

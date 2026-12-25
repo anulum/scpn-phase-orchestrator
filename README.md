@@ -530,7 +530,7 @@ black-box classifier on identical footing. See the
 
 | Target | Status |
 |--------|--------|
-| Rust FFI | 12 PyO3 bindings for native-speed core modules |
+| Rust FFI | Native implementations of core modules, compiled for PyPI as `spo-kernel` |
 | FPGA | 16-oscillator Verilog research artefact; no field latency guarantee |
 | WebAssembly | Browser-based Kuramoto visualization, no server needed |
 | JAX | JIT on the configured CPU/GPU/TPU device; installation does not certify a GPU |
@@ -836,14 +836,14 @@ evidence is attached.
 
 ## Platform Support
 
-| Platform | Python engine | Rust FFI (optional) |
-|----------|--------------|---------------------|
-| Linux | Full | Full |
-| macOS | Full | Full |
-| Windows | Full | Experimental (requires MSVC toolchain) |
+| Platform | Python engine | Compiled Rust kernel on PyPI (optional) |
+|----------|--------------|-----------------------------------------|
+| Linux | Full | x86-64, AArch64 |
+| macOS | Full | x86-64, Apple silicon |
+| Windows | Full | x86-64 |
 
-The PyPI package is pure Python. Rust FFI provides optional acceleration and
-is built from source into the selected Python environment with
+The package itself is pure Python. The extra `rust` adds the compiled kernel
+`spo-kernel`. In a checkout, build it into the selected Python environment with
 `python tools/install_spo_kernel.py --release` or
 `make bridge PYTHON=.venv/bin/python`.
 

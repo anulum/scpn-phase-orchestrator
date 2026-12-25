@@ -28,9 +28,13 @@ from scpn_phase_orchestrator.runtime.doctor import (
     render_report,
     run_environment_diagnostics,
 )
-from scpn_phase_orchestrator.supervisor.rust_backend import (
-    RustSupervisorBackendStatus,
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    write_kernel,
 )
+from tests.kernel_absent import run_without_rust_kernel
 
 
 class TestDependencyCheck:
@@ -138,74 +142,52 @@ class TestDistributionVersion:
         assert doctor._distribution_version("scpn-no-such-dist-xyz") is None
 
 
-class TestRustProbe:
-    def test_available(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(doctor, "_module_present", lambda name: True)
-        monkeypatch.setattr(doctor, "_distribution_version", lambda name: "0.5.10")
-        check = doctor._check_rust()
-        assert check.available is True
-        assert "0.5.10" in check.detail
+class TestRustProbes:
+    """The report of a checkout with a kernel of its own, and of one without any."""
 
-    def test_unavailable(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(doctor, "_module_present", lambda name: False)
-        check = doctor._check_rust()
-        assert check.available is False
-        assert "not importable" in check.detail
-
-    def test_unavailable_hint_is_honest_about_the_pypi_boundary(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # spo-kernel is not published on public PyPI, so the hint must not tell an
-        # outsider to install a 'rust' extra that cannot resolve (E0.1 / Option C).
-        monkeypatch.setattr(doctor, "_module_present", lambda name: False)
-        detail = doctor._check_rust().detail
-        assert "install the 'rust' extra" not in detail
-        assert "not on public PyPI" in detail
-        assert "pure-Python" in detail
-
-
-class TestRustSupervisorProbe:
-    def test_rust_supervisor_contract_reported(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        status = RustSupervisorBackendStatus(
-            available=True,
-            symbols=("PyRegimeManager", "PyBoundaryObserver", "PyCoherenceMonitor"),
-            missing_symbols=(),
-            detail="spo-supervisor FFI smoke passed",
-            smoke={
-                "nominal_regime": "nominal",
-                "critical_regime": "critical",
-                "hard_boundary_count": 1,
-            },
+    def test_an_unusable_kernel_is_a_warning(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, "class PyRegimeManager: pass\n")
+        metadata = root / "src" / "spo_kernel-9.8.7.dist-info" / "METADATA"
+        metadata.parent.mkdir()
+        metadata.write_text(
+            "Metadata-Version: 2.1\nName: spo-kernel\nVersion: 9.8.7\n", "utf-8"
         )
-        monkeypatch.setattr(doctor, "audit_rust_supervisor_backend", lambda: status)
-
-        report = run_environment_diagnostics()
-        check = next(c for c in report.checks if c.name == "rust-supervisor")
-
-        assert check.category == "backend"
-        assert check.required is False
-        assert check.available is True
-        assert "spo-supervisor FFI smoke passed" in check.detail
-
-    def test_rust_supervisor_contract_missing_is_warning(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        status = RustSupervisorBackendStatus(
-            available=False,
-            symbols=("PyRegimeManager", "PyBoundaryObserver", "PyCoherenceMonitor"),
-            missing_symbols=("PyCoherenceMonitor",),
-            detail="missing supervisor FFI symbols: PyCoherenceMonitor",
+        (report,) = outcomes(
+            root, [Call("", "runtime.doctor:run_environment_diagnostics", [])]
         )
-        monkeypatch.setattr(doctor, "audit_rust_supervisor_backend", lambda: status)
+        assert isinstance(report, list)
+        kernel, supervisor = (c for c in report[0] if c[0].startswith("rust"))
+        ready = "spo_kernel 9.8.7 importable (PyO3 FFI ready)"
+        assert kernel == ["rust", "backend", False, True, ready, "9.8.7"]
+        assert supervisor[:4] == ["rust-supervisor", "backend", False, False]
+        assert supervisor[4].startswith("missing supervisor FFI symbols: PyActive")
 
-        check = doctor._check_rust_supervisor()
-
-        assert check.available is False
-        assert check.required is False
-        assert check.status == "warn"
-        assert "PyCoherenceMonitor" in check.detail
+    def test_the_way_to_the_kernel_is_named(self, tmp_path: Path) -> None:
+        observed = run_without_rust_kernel(
+            tmp_path,
+            """
+import json
+from scpn_phase_orchestrator.runtime.doctor import run_environment_diagnostics
+checks = (check.to_record() for check in run_environment_diagnostics().checks)
+print(json.dumps({c["name"]: c for c in checks if c["name"].startswith("rust")}))
+""",
+        )
+        assert observed["rust"] == {
+            "name": "rust",
+            "category": "backend",
+            "required": False,
+            "available": False,
+            "status": "warn",
+            "version": None,
+            "detail": "spo_kernel not importable — install the 'rust' extra "
+            "(spo-kernel) or, in a checkout, run tools/install_spo_kernel.py. "
+            "The pure-Python path is used automatically.",
+        }
+        supervisor = observed["rust-supervisor"]
+        assert isinstance(supervisor, dict)
+        assert supervisor["status"] == "warn"
+        assert supervisor["detail"].startswith("spo_kernel not importable")
 
 
 class TestFindRepoRoot:

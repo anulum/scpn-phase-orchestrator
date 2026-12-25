@@ -68,7 +68,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 
 | Extra | Installs | Purpose |
 |-------|----------|---------|
-| `rust` | `spo-kernel` | Optional Rust FFI acceleration; build from this repository |
+| `rust` | `spo-kernel` | Optional Rust FFI acceleration, compiled for Linux, macOS and Windows |
 | `quantum` | `scpn-quantum-control` | Quantum simulation adapter |
 | `plasma` | `scpn-control` | Plasma/tokamak control adapter |
 | `fusion` | `scpn-fusion` | Fusion equilibrium adapter |
@@ -104,7 +104,7 @@ pip install "scpn-phase-orchestrator[queuewaves,plot,otel]"
 The Rust kernel `spo-kernel` accelerates selected hot paths. Speedup depends
 on the operation, problem size, build, and host; dated local measurements live
 in the [Rust FFI guide](../guide/rust_ffi.md) and are not real-time guarantees.
-Building from source requires:
+The extra `rust` installs it from PyPI. Building it in a checkout requires:
 
 - Rust 1.89+ (the workspace MSRV)
 - maturin (`pip install maturin`)

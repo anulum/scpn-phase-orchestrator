@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every owner first and now pass over one that refuses.
 - `spo doctor` reports a Rust kernel whose supervisor probe fails, whatever the error. Only four kinds were expected; any
   other, such as a `RuntimeError`, ended the command with a traceback.
+- `spo doctor`, the README and the guides name the extra `rust`, which installs the compiled kernel `spo-kernel` from
+  PyPI. They said that the kernel is not there or has to be built from the source. The help for a failed build named a
+  command that itself ends with an error.
 
 ## [1.7.0] - 2026-12-25
 

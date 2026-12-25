@@ -394,9 +394,9 @@ def _check_rust() -> DependencyCheck:
         )
     else:
         detail = (
-            "spo_kernel not importable — the Rust acceleration is not on public "
-            "PyPI; build it from the in-repo spo-kernel/ workspace (maturin) or "
-            "obtain the commercial wheel. The pure-Python path is used automatically."
+            "spo_kernel not importable — install the 'rust' extra (spo-kernel) or, "
+            "in a checkout, run tools/install_spo_kernel.py. The pure-Python path is "
+            "used automatically."
         )
     return DependencyCheck(
         name="rust",

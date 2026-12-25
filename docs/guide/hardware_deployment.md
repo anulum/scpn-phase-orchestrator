@@ -33,7 +33,8 @@ implementation path was selected.
 
 ## Rust FFI Ecosystem
 
-12 PyO3 bindings providing native-speed implementations of core modules:
+The kernel's compiled module holds native implementations of core modules. Its main
+classes:
 
 | Binding | Purpose |
 |---------|---------|
@@ -49,10 +50,11 @@ implementation path was selected.
 | PyStuartLandauStepper | Amplitude dynamics |
 | PyPetriNet | Formal state machine |
 
-Install: build from the in-repo `spo-kernel/` workspace with maturin —
+Install: `pip install "scpn-phase-orchestrator[rust]"` takes the compiled module
+`spo-kernel` from PyPI. In a checkout, build it from the `spo-kernel/` workspace with
 `python tools/install_spo_kernel.py --release` (or `make bridge
-PYTHON=.venv/bin/python`). The Rust accel is not on public PyPI; when `spo_kernel`
-is absent the pure-Python path runs automatically.
+PYTHON=.venv/bin/python`). When `spo_kernel` is absent the pure-Python path runs
+automatically.
 
 The dense stepper supports shared coupling/lag storage by snapshotting readonly
 inputs before requesting writable coupling. Native plasticity still writes to
@@ -109,12 +111,7 @@ native GPU speed. All `nn/` functions are JIT-compiled.
 
 ```dockerfile
 FROM python:3.12-slim
-RUN pip install scpn-phase-orchestrator[full]
-# For the Rust acceleration: spo-kernel is not on public PyPI. Add the
-# spo-kernel/ workspace to the build context, then build and install its wheel:
-#   RUN pip install maturin \
-#    && maturin build --release -m spo-kernel/crates/spo-ffi/Cargo.toml --out /dist \
-#    && pip install /dist/*.whl
+RUN pip install "scpn-phase-orchestrator[full,rust]"
 ```
 
 ## Production Monitoring

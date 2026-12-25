@@ -40,7 +40,7 @@ and `upde/` are thin forwarders to the real implementations under
 | Backend | Where | Status (2026-06-26) |
 |---------|-------|---------------------|
 | **Python** | every kernel | Reference floor. Always available; correctness baseline. |
-| **Rust** | `spo-kernel/` (6 crates) | Built from source into the selected Python environment with `python tools/install_spo_kernel.py --release` or `make bridge PYTHON=.venv/bin/python`. When `spo_kernel` is absent, `HAS_RUST=False` and Python (or another backend) runs. PyO3/maturin via the `rust` optional extra. |
+| **Rust** | `spo-kernel/` (6 crates) | The optional extra `rust` installs the compiled kernel `spo-kernel` from PyPI. A checkout builds it into the selected Python environment with `python tools/install_spo_kernel.py --release` or `make bridge PYTHON=.venv/bin/python` (PyO3, maturin). When `spo_kernel` is absent, `HAS_RUST=False` and Python (or another backend) runs. |
 | **JAX** | `nn/` | Differentiable track; optional `[nn]` extra. Hardware-agnostic JIT (GPU if present). Not part of the default step loop. |
 | **Mojo** | `mojo/` (35 files) + `experimental/accelerators/**/_*_mojo.py` | Source + bridges present; opt-in, environment-gated. |
 | **Julia** | `julia/` (35 files) + `_*_julia.py` bridges (`juliacall`) | Source + bridges present; opt-in, environment-gated. |
