@@ -22,7 +22,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -45,11 +45,11 @@ seen = []
 for answer, function, arguments, options in json.loads(sys.argv[1]):
     os.environ["ANSWER"] = answer
     module, _, name = f"scpn_phase_orchestrator.{function}".partition(":")
-    values = [np.array(a, dtype=float) if isinstance(a, list) else a for a in arguments]
+    values = [np.array(a) if isinstance(a, list) else a for a in arguments]
     try:
         call = getattr(importlib.import_module(module), name)
         seen.append(plain(call(*values, **options)))
-    except ValueError as refusal:
+    except (ImportError, ValueError) as refusal:
         seen.append(str(refusal))
 print(json.dumps(seen))
 """
@@ -74,7 +74,7 @@ class Call(NamedTuple):
     answer: str
     function: str  # ``package.module:name`` below ``scpn_phase_orchestrator``
     arguments: list[object]
-    options: dict[str, str] = {}
+    options: Mapping[str, object] = {}
 
 
 def _link_except(source: Path, target: Path, name: str) -> Path:
@@ -167,13 +167,13 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
     root : Path
         Result of :func:`checkout_with_own_native_files`.
     calls : Sequence[Call]
-        The calls. A list among the arguments becomes an array of ``float``.
+        The calls. A list among the arguments becomes an array.
 
     Returns
     -------
     list[object]
         For every call the result as plain values, or the text of the
-        ``ValueError`` that it raised.
+        ``ImportError`` or ``ValueError`` that it raised.
     """
     result = subprocess.run(
         [sys.executable, "-c", _PROGRAM, json.dumps(calls)],

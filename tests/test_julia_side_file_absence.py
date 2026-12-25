@@ -36,6 +36,7 @@ _JULIA_BRIDGES = (
     ("monitor._koopman_edmd_julia", "_ensure"),
     ("monitor._lyapunov_julia", "_ensure"),
     ("monitor._npe_julia", "_ensure"),
+    ("monitor._opt_entropy_julia", "_ensure"),
     ("monitor._pid_julia", "_ensure"),
     ("monitor._poincare_julia", "_ensure"),
     ("monitor._psychedelic_julia", "_ensure"),

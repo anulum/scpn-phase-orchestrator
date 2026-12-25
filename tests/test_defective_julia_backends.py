@@ -43,6 +43,23 @@ recurrence_matrix(a, t, d, epsilon, angular) = answer()
 cross_recurrence_matrix(a, b, t, d, epsilon, angular) = answer()
 end
 """,
+    "dimension": """module DimensionJL
+numbers() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+correlation_integral(path, t, d, i, j, radii) = numbers()
+kaplan_yorke_dimension(spectrum) = only(numbers())
+end
+""",
+    "lyapunov": """module LyapunovSpectrum
+lyapunov_spectrum(problem...) =
+    [parse(Float64, number) for number in split(ENV["ANSWER"])]
+end
+""",
+    "opt_entropy": """module OptEntropy
+ordinal_pattern_sequence(series, dimension, delay) =
+    [parse(Int64, number) for number in split(ENV["ANSWER"])]
+transition_entropy(series, dimension, delay) = parse(Float64, ENV["ANSWER"])
+end
+""",
     "psychedelic": """module PsychedelicJL
 function entropy_from_phases(phases, n_bins)
     ENV["ANSWER"] == "complex" ? 1.0 + 0.0im : parse(Float64, ENV["ANSWER"])
@@ -58,6 +75,8 @@ TURNS: list[object] = [
 PATH: list[object] = [0.0, 2.0]
 OTHER_PATH: list[object] = [0.0, 3.0]
 PHASES: list[object] = [0.0, 0.25, 0.5, 0.75]
+RISING: list[object] = [0.0, 1.0, 2.0, 3.0]
+NO_COUPLING: list[object] = [[0.0, 0.0], [0.0, 0.0]]
 
 # Family, function, arguments, a right answer, and refusals by answer.
 CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
@@ -89,6 +108,41 @@ CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
         [PATH, OTHER_PATH, 2, 1, 0.5, False],
         "1000",
         {"1200": "0/1", "1101": "exact recurrence threshold"},
+    ),
+    (
+        "dimension",
+        "correlation_integral",
+        [[0.0, 0.05], 2, 1, [0], [1], [0.1, 0.2]],
+        "1 1",
+        {"0.4 0.3": "non-decreasing", "0 1": "exact reference", "1": "length 1"},
+    ),
+    (
+        "dimension",
+        "kaplan_yorke_dimension",
+        [[0.5, 0.1, -0.2, -0.5]],
+        "3.8",
+        {"1": "exact reference", "5": "[0, spectrum length]"},
+    ),
+    (
+        "lyapunov",
+        "lyapunov_spectrum",
+        [[0.0, 0.1], [1.0, 1.0], NO_COUPLING, NO_COUPLING, 0.01, 10, 2, 0.0, 0.0],
+        "0.1 -0.2",
+        {"0.1 0.2": "sorted descending", "0.1": "does not match (2,)"},
+    ),
+    (
+        "opt_entropy",
+        "ordinal_pattern_sequence",
+        [RISING, 3, 1],
+        "0 0",
+        {"0 1": "exact reference", "0 6": "[0, 5]", "0": "does not match 2"},
+    ),
+    (
+        "opt_entropy",
+        "transition_entropy",
+        [RISING, 3, 1],
+        "0",
+        {"0.5": "exact reference", "1.5": "[0, 1]"},
     ),
     (
         "psychedelic",

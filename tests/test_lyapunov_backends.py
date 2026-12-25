@@ -16,25 +16,14 @@ reason so CI on minimal environments stays green.
 
 from __future__ import annotations
 
-import ctypes
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import TypedDict, Unpack, get_type_hints
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _lyapunov_go as lyapunov_go_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _lyapunov_julia as lyapunov_julia_mod,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _lyapunov_mojo as lyapunov_mojo_mod,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _lyapunov_validation as lyapunov_validation,
 )
@@ -52,11 +41,35 @@ from scpn_phase_orchestrator.monitor.lyapunov import (
     AVAILABLE_BACKENDS,
     lyapunov_spectrum,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 TWO_PI = 2.0 * np.pi
 
 FloatArray = NDArray[np.float64]
+
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int LyapunovSpectrum(const double *phases, const double *omegas, const double *knm,
+                     const double *alpha, int n, double dt, int n_steps,
+                     int qr_interval, double zeta, double psi, double *out) {
+  return fill(n, out);
+}
+"""
 
 
 class _SpectrumKwargs(TypedDict):
@@ -127,47 +140,53 @@ def _problem(
     return phases, omegas, knm, alpha, kwargs
 
 
-class _FakeGoLyapunov:
-    def __init__(self, spectrum: np.ndarray) -> None:
-        self.spectrum = spectrum
-
-    def LyapunovSpectrum(
-        self,
-        _phases_ptr: object,
-        _omegas_ptr: object,
-        _knm_ptr: object,
-        _alpha_ptr: object,
-        n: ctypes.c_int,
-        _dt: object,
-        _n_steps: object,
-        _qr_interval: object,
-        _zeta: object,
-        _psi: object,
-        out_ptr: object,
-    ) -> int:
-        out = np.ctypeslib.as_array(out_ptr, shape=(int(n.value),))
-        out[:] = self.spectrum
-        return 0
+def test_output_check_refuses_a_spectrum_of_another_length() -> None:
+    with pytest.raises(ValueError, match=r"does not match \(2,\)"):
+        lyapunov_validation.validate_lyapunov_backend_output(np.array([0.1]), 2)
 
 
-class _FakeJuliaLyapunov:
-    def __init__(self, spectrum: object) -> None:
-        self.spectrum = spectrum
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
 
-    def lyapunov_spectrum(
-        self,
-        _phases: np.ndarray,
-        _omegas: np.ndarray,
-        _knm: np.ndarray,
-        _alpha: np.ndarray,
-        _n: int,
-        _dt: float,
-        _n_steps: int,
-        _qr_interval: int,
-        _zeta: float,
-        _psi: float,
-    ) -> object:
-        return self.spectrum
+    @staticmethod
+    def _seen(root: Path, owner: str, answers: list[str]) -> list[object]:
+        module = f"experimental.accelerators.monitor._lyapunov_{owner}"
+        function = f"{module}:lyapunov_spectrum_{owner}"
+        coupling: list[object] = [[0.0, 0.1], [0.1, 0.0]]
+        lags: list[object] = [[0.0, 0.0], [0.0, 0.0]]
+        problem = [[0.0, 0.1], [1.0, 1.0], coupling, lags, 0.01, 10, 2, 0.0, 0.0]
+        return outcomes(root, [Call(a, function, problem) for a in answers])
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "liblyapunov.so", DEFECTIVE_GO)
+
+        assert self._seen(
+            root, "go", ["0.1 -0.2", "refusal", "inf 0.1", "0.1 0.2"]
+        ) == [
+            [0.1, -0.2],
+            "Go LyapunovSpectrum rc=7",
+            "Lyapunov backend output must contain only finite values",
+            "Lyapunov backend output must be sorted descending",
+        ]
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "lyapunov_mojo")
+        refusals = {
+            "refusal": "Mojo lyapunov returned exit 1: no memory",
+            "": "Mojo SPEC must emit exactly 2 scalar line(s), got 0",
+            "0.1\n": "Mojo SPEC must emit exactly 2 scalar line(s), got 1",
+            "0.1\n\n-0.2\n": "Mojo SPEC must emit exactly 2 scalar line(s), got 3",
+            "0.1\nnone\n": "Mojo SPEC emitted a non-scalar Lyapunov exponent: 'none'",
+            "0.1\n0.2\n": "Lyapunov backend output must be sorted descending",
+        }
+
+        spectrum, *seen = self._seen(root, "mojo", ["0.1\n-0.2\n", *refusals])
+
+        assert spectrum == [0.1, -0.2]
+        assert seen == list(refusals.values())
 
 
 class TestRustParity:
@@ -323,40 +342,6 @@ class TestBackendTypingContracts:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "match"),
-        [
-            ("", 2, "exactly 2 scalar"),
-            ("0.1\n-0.2\n-0.3\n", 2, "exactly 2 scalar"),
-            ("0.1\n\n-0.2\n", 2, "exactly 2 scalar"),
-            ("0.1\nnot-a-scalar\n", 2, "non-scalar"),
-        ],
-    )
-    def test_mojo_lyapunov_stdout_contract_rejects_malformed_payloads(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(lyapunov_mojo_mod, "_ensure_exe", lambda: "lyapunov_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0, stdout=stdout, stderr=""
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            lyapunov_mojo_mod._run(
-                "SPEC 2 0.01 10 2 0.0 0.0 "
-                "0.0 0.1 1.0 1.0 0.0 0.1 "
-                "0.1 0.0 0.0 0.0 0.0 0.0\n",
-                expected_count=expected_count,
-                label="SPEC",
-            )
-
     def test_go_bridge_rejects_self_coupling_before_library_load(self) -> None:
         with pytest.raises(ValueError, match="knm diagonal"):
             lyapunov_spectrum_go(
@@ -452,54 +437,3 @@ class TestDirectBackendBoundaryContracts:
 
         with pytest.raises(ValueError, match=match):
             fn(**kwargs)
-
-    @pytest.mark.parametrize(
-        ("backend_name", "payload", "match"),
-        [
-            ("go", np.array([0.1, np.inf], dtype=np.float64), "finite"),
-            ("julia", np.array([0.1, 0.2], dtype=np.float64), "sorted descending"),
-            ("mojo", [0.1], "shape"),
-        ],
-    )
-    def test_direct_backend_rejects_invalid_spectrum_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-        payload: object,
-        match: str,
-    ) -> None:
-        kwargs: _BackendKwargs = {
-            "phases_init": np.array([0.0, 0.1], dtype=np.float64),
-            "omegas": np.array([1.0, 1.0], dtype=np.float64),
-            "knm": np.array([[0.0, 0.1], [0.1, 0.0]], dtype=np.float64),
-            "alpha": np.zeros((2, 2), dtype=np.float64),
-            "dt": 0.01,
-            "n_steps": 10,
-            "qr_interval": 2,
-            "zeta": 0.0,
-            "psi": 0.0,
-        }
-        if backend_name == "go":
-            monkeypatch.setattr(
-                lyapunov_go_mod,
-                "_load_lib",
-                lambda: _FakeGoLyapunov(np.asarray(payload, dtype=np.float64)),
-            )
-            backend = lyapunov_spectrum_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                lyapunov_julia_mod,
-                "_ensure",
-                lambda: _FakeJuliaLyapunov(payload),
-            )
-            backend = lyapunov_spectrum_julia
-        else:
-            monkeypatch.setattr(
-                lyapunov_mojo_mod,
-                "_run",
-                lambda _payload, *, expected_count, label: payload,
-            )
-            backend = lyapunov_spectrum_mojo
-
-        with pytest.raises(ValueError, match=match):
-            backend(**kwargs)

@@ -10,9 +10,8 @@
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -34,6 +33,15 @@ from scpn_phase_orchestrator.monitor.opt_entropy import (
     ordinal_pattern_sequence,
     transition_entropy,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 ordinal_pattern_sequence_go = _opt_entropy_go.ordinal_pattern_sequence_go
@@ -42,10 +50,42 @@ ordinal_pattern_sequence_julia = _opt_entropy_julia.ordinal_pattern_sequence_jul
 transition_entropy_julia = _opt_entropy_julia.transition_entropy_julia
 ordinal_pattern_sequence_mojo = _opt_entropy_mojo.ordinal_pattern_sequence_mojo
 transition_entropy_mojo = _opt_entropy_mojo.transition_entropy_mojo
-run_opt_entropy_mojo = _opt_entropy_mojo._run
 
 OpsBackend = Callable[[np.ndarray, int, int], np.ndarray]
 TeBackend = Callable[[np.ndarray, int, int], float]
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def ordinal_pattern_sequence(series, dimension, delay):
+    return [int(number) for number in os.environ["ANSWER"].split()]
+
+def transition_entropy(series, dimension, delay):
+    return float(os.environ["ANSWER"])
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int TransitionEntropy(const double *series, int n, int dimension, int delay,
+                      double *out) {
+  return fill(1, out);
+}
+int OrdinalPatternSequence(const double *series, int n, int dimension, int delay,
+                           long long *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 9;
+  int count = n - (dimension - 1) * delay;
+  for (int i = 0; i < count; i++) out[i] = strtoll(rest, &rest, 10);
+  return 0;
+}
+"""
 
 
 def test__opt_entropy_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -96,44 +136,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 1, "OTE", "exactly 1 scalar"),
-            ("0.1\n0.2\n", 1, "OTE", "exactly 1 scalar"),
-            ("0\n\n1\n", 4, "OPS", "exactly 4 scalar"),
-            ("not-a-number\n", 1, "OTE", "non-scalar"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_stdout(
-        self,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_opt_entropy_mojo._ensure_exe",
-            lambda: "opt_entropy_mojo",
-        )
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_opt_entropy_mojo.subprocess.run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-        with pytest.raises(ValueError, match=match):
-            run_opt_entropy_mojo(
-                "OTE 6 3 1 0 1 0.5 2 1.5 3\n",
-                expected_count=expected_count,
-                label=label,
-            )
-
     def test_ordinal_backend_output_accepts_valid_codes(self) -> None:
         codes = oe_validation.validate_ordinal_pattern_backend_output(
             np.array([0, 5, 3], dtype=np.int64),
@@ -245,81 +247,6 @@ class TestDirectBackendBoundaryContracts:
         with pytest.raises(ValueError, match="dimension"):
             unchecked_fn(np.arange(20, dtype=np.float64), dimension, 1)
 
-    def test_julia_backend_rejects_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def transition_entropy(series: object, dimension: int, delay: int) -> float:
-                del series, dimension, delay
-                return 0.0
-
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_opt_entropy_julia._ensure",
-            lambda: _FakeJulia(),
-        )
-        with pytest.raises(ValueError, match="exact reference"):
-            transition_entropy_julia(np.sin(np.linspace(0.0, 30.0, 200)), 3, 1)
-
-    def test_mojo_backend_rejects_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_opt_entropy_mojo._run",
-            lambda payload, *, expected_count, label: [0.0],
-        )
-        with pytest.raises(ValueError, match="exact reference"):
-            transition_entropy_mojo(np.sin(np.linspace(0.0, 30.0, 200)), 3, 1)
-
-    def test_public_transition_entropy_rejects_wrong_backend(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        series = np.sin(np.linspace(0.0, 30.0, 200))
-        _, ref = _reference(series, 3, 1)
-
-        def _wrong(_s: np.ndarray, _d: int, _t: int) -> float:
-            return 0.0 if ref > 0.1 else 0.9
-
-        monkeypatch.setattr(
-            oe_mod, "_dispatch", lambda _name, _backend="auto": ("go", _wrong)
-        )
-        with pytest.raises(ValueError, match="exact reference"):
-            transition_entropy(series, 3, 1)
-
-
-class TestGoBridgeErrorPaths:
-    def test_missing_library_raises_import_error(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import pathlib
-
-        monkeypatch.setattr(_opt_entropy_go, "_LIB", None)
-        monkeypatch.setattr(
-            _opt_entropy_go, "_LIB_PATH", pathlib.Path("/nonexistent/libopt.so")
-        )
-        with pytest.raises(ImportError, match="libopt_entropy.so not found"):
-            _opt_entropy_go._load_lib()
-
-    def test_nonzero_return_code_fails_closed(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeLib:
-            @staticmethod
-            def TransitionEntropy(*_args: object) -> int:
-                return 7
-
-            @staticmethod
-            def OrdinalPatternSequence(*_args: object) -> int:
-                return 9
-
-        monkeypatch.setattr(_opt_entropy_go, "_load_lib", lambda: _FakeLib())
-        with pytest.raises(ValueError, match="rc=7"):
-            transition_entropy_go(np.arange(20, dtype=np.float64), 3, 1)
-        with pytest.raises(ValueError, match="rc=9"):
-            ordinal_pattern_sequence_go(np.arange(20, dtype=np.float64), 3, 1)
-
 
 class TestMojoBridgeEdgeCases:
     @pytest.fixture(autouse=True)
@@ -333,57 +260,127 @@ class TestMojoBridgeEdgeCases:
         assert codes.dtype == np.int64
 
 
-class TestMojoBridgeColdPaths:
-    def test_missing_executable_raises_import_error(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import pathlib
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
 
-        monkeypatch.setattr(
-            _opt_entropy_mojo,
-            "_EXE_PATH",
-            pathlib.Path("/nonexistent/opt_entropy_mojo"),
+    ADAPTERS = "experimental.accelerators.monitor._opt_entropy_"
+    SERIES: list[object] = [0.0, 2.0, 1.0, 3.0, 5.0, 4.0]
+    WRONG_CODES = "ordinal pattern backend output must match exact reference"
+    WRONG_ENTROPY = "transition entropy backend output must match exact reference"
+
+    def _codes(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:ordinal_pattern_sequence_{owner}"
+        return Call(answer, function, [self.SERIES, 3, 1])
+
+    def _entropy(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:transition_entropy_{owner}"
+        return Call(answer, function, [self.SERIES, 3, 1])
+
+    def _check_values(self, root: Path, owner: str, separator: str) -> None:
+        codes, entropy = _reference(np.array(self.SERIES), 3, 1)
+        numbers = [str(code) for code in codes.tolist()]
+        shifted = [str((code + 1) % 6) for code in codes.tolist()]
+        seen_codes, *wrong_codes, seen_entropy, wrong, too_large = outcomes(
+            root,
+            [
+                *(
+                    self._codes(separator.join(answer), owner)
+                    for answer in (numbers, shifted, [*numbers[:-1], "6"])
+                ),
+                *(self._entropy(a, owner) for a in (repr(entropy), "0.0", "1.5")),
+            ],
         )
-        with pytest.raises(ImportError, match="not built"):
-            _opt_entropy_mojo._ensure_exe()
 
-    def test_nonzero_exit_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(
-            _opt_entropy_mojo, "_ensure_exe", lambda: "opt_entropy_mojo"
+        assert seen_codes == codes.tolist()
+        assert wrong_codes == [
+            self.WRONG_CODES,
+            "ordinal pattern codes must lie in [0, 5] for dimension 3",
+        ]
+        assert seen_entropy == pytest.approx(entropy, abs=1e-12)
+        assert entropy > 0.1
+        assert wrong == self.WRONG_ENTROPY
+        assert "must lie in [0, 1]" in str(too_large)
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libopt_entropy.so", DEFECTIVE_GO)
+
+        self._check_values(root, "go", " ")
+        assert outcomes(
+            root,
+            [
+                self._entropy("refusal", "go"),
+                self._codes("refusal", "go"),
+                Call(
+                    "0.0",
+                    "monitor.opt_entropy:transition_entropy",
+                    [self.SERIES, 3, 1],
+                    {"backend": "go"},
+                ),
+            ],
+        ) == [
+            "Go TransitionEntropy rc=7",
+            "Go OrdinalPatternSequence rc=9",
+            self.WRONG_ENTROPY,
+        ]
+
+    def test_kernel_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        codes, entropy = _reference(np.array(self.SERIES), 3, 1)
+        problem, owner = [self.SERIES, 3, 1], {"backend": "rust"}
+        sequence = "monitor.opt_entropy:ordinal_pattern_sequence"
+        numbers = " ".join(str(code) for code in codes.tolist())
+
+        seen_codes, wrong_codes, seen_entropy, wrong_entropy = outcomes(
+            root,
+            [
+                Call(numbers, sequence, problem, owner),
+                Call("5 5 5 5", sequence, problem, owner),
+                *(
+                    Call(a, "monitor.opt_entropy:transition_entropy", problem, owner)
+                    for a in (repr(entropy), "0.0")
+                ),
+            ],
         )
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *a, **k: SimpleNamespace(returncode=2, stdout="", stderr="boom"),
+
+        assert seen_codes == codes.tolist()
+        assert "exact reference" in str(wrong_codes)
+        assert seen_entropy == pytest.approx(entropy, abs=1e-12)
+        assert wrong_entropy == self.WRONG_ENTROPY
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "opt_entropy_mojo")
+
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._entropy("refusal", "mojo"),
+                self._entropy("", "mojo"),
+                self._entropy("0.1\n0.2\n", "mojo"),
+                self._codes("0\n\n1\n0\n0\n", "mojo"),
+                self._entropy("none", "mojo"),
+            ],
+        ) == [
+            "Mojo opt_entropy returned exit 1: no memory",
+            "Mojo OTE must emit exactly 1 scalar line(s), got 0",
+            "Mojo OTE must emit exactly 1 scalar line(s), got 2",
+            "Mojo OPS must emit exactly 4 scalar line(s), got 5",
+            "Mojo OTE emitted a non-scalar value: 'none'",
+        ]
+
+    def test_adapters_name_the_missing_file(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+
+        library, program = outcomes(
+            root, [self._entropy("0.0", "go"), self._entropy("0.0", "mojo")]
         )
-        with pytest.raises(ValueError, match="exit 2"):
-            run_opt_entropy_mojo(
-                "OTE 6 3 1 0 1 2 3 4 5\n", expected_count=1, label="OTE"
-            )
 
-
-class TestJuliaBridgeColdPaths:
-    def test_missing_side_file_raises_import_error(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        # Inject a stub ``juliacall`` so the file-existence branch is exercised
-        # without booting a real Julia runtime (which cannot initialise under
-        # the coverage tracer).
-        import pathlib
-        import sys
-        import types
-
-        fake_juliacall = types.ModuleType("juliacall")
-        monkeypatch.setattr(fake_juliacall, "Main", object(), raising=False)
-        monkeypatch.setitem(sys.modules, "juliacall", fake_juliacall)
-        monkeypatch.setattr(_opt_entropy_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(
-            _opt_entropy_julia,
-            "_JULIA_FILE",
-            pathlib.Path("/nonexistent/opt_entropy.jl"),
-        )
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            _opt_entropy_julia._ensure()
+        assert "libopt_entropy.so not found" in str(library)
+        assert "opt_entropy_mojo not built" in str(program)
 
 
 class TestRustParity:

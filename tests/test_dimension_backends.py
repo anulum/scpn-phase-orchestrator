@@ -21,9 +21,8 @@ triu-indices pair list. Tolerances:
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import TypeAlias, get_type_hints
 
 import numpy as np
@@ -32,12 +31,6 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _dimension_julia as dimension_julia,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _dimension_mojo as dimension_mojo,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _dimension_validation as dimension_validation,
 )
@@ -62,6 +55,15 @@ from scpn_phase_orchestrator.monitor.dimension import (
     correlation_integral,
     kaplan_yorke_dimension,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -71,6 +73,35 @@ CiBackend = Callable[
     FloatArray,
 ]
 KyBackend = Callable[[FloatArray], float]
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def correlation_integral_rust(*arguments):
+    return [float(number) for number in os.environ["ANSWER"].split()]
+
+def kaplan_yorke_dimension_rust(spectrum):
+    return float(os.environ["ANSWER"])
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int count, double *out) {
+  char *rest = getenv("ANSWER");
+  if (rest[0] == 'r') return 7;
+  for (int i = 0; i < count; i++) out[i] = strtod(rest, &rest);
+  return 0;
+}
+int CorrelationIntegral(const double *path, int t, int d, const long long *i,
+                        const long long *j, int pairs, const double *radii,
+                        int count, double *out) {
+  return fill(count, out);
+}
+int KaplanYorkeDimension(const double *spectrum, int n, double *out) {
+  return fill(1, out);
+}
+"""
 
 
 def test__dimension_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -144,39 +175,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 1, "KY", "exactly 1 scalar"),
-            ("2.0\n3.0\n", 1, "KY", "exactly 1 scalar"),
-            ("0.0\n\n0.5\n1.0\n", 3, "CI", "exactly 3 scalar"),
-            ("not-a-number\n", 1, "KY", "non-scalar"),
-        ],
-    )
-    def test_mojo_dimension_stdout_contract_rejects_malformed_payloads(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(dimension_mojo, "_ensure_exe", lambda: "dimension_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0, stdout=stdout, stderr=""
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            run_dimension_mojo(
-                "KY 3 0.2 0.0 -0.5\n",
-                expected_count=expected_count,
-                label=label,
-            )
-
     @pytest.mark.parametrize(
         "fn",
         [
@@ -600,138 +598,131 @@ class TestDirectBackendBoundaryContracts:
             np.array([0.3, 0.1], dtype=np.float64)
         ) == pytest.approx(2.0)
 
-    def test_julia_backend_rejects_nonmonotone_correlation_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def correlation_integral(*args: object) -> FloatArray:
-                return np.array([0.4, 0.3])
 
-        monkeypatch.setattr(dimension_julia, "_ensure", lambda: _FakeJulia())
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers.
 
-        with pytest.raises(ValueError, match="non-decreasing"):
-            correlation_integral_julia(
-                np.array([0.0, 1.0]),
-                2,
-                1,
-                np.array([0]),
-                np.array([1]),
-                np.array([0.1, 0.2]),
-            )
+    The only pair of the path lies 0.05 apart, so that one of three radii is too
+    small. The spectrum sums to 0.4 before its last exponent, -0.5.
+    """
 
-    def test_julia_backend_rejects_exact_correlation_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def correlation_integral(*args: object) -> FloatArray:
-                return np.array([0.0])
+    ADAPTERS = "experimental.accelerators.monitor._dimension_"
+    WRONG_COUNT = "correlation_integral backend output must match exact reference"
+    WRONG_DIMENSION = "kaplan_yorke_dimension backend output must match exact reference"
+    SPECTRUM: list[object] = [0.5, 0.1, -0.2, -0.5]
 
-        monkeypatch.setattr(dimension_julia, "_ensure", lambda: _FakeJulia())
+    def _count(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:correlation_integral_{owner}"
+        radii: list[object] = [0.01, 0.1, 0.2]
+        return Call(answer, function, [[0.0, 0.05], 2, 1, [0], [1], radii])
 
-        with pytest.raises(ValueError, match="exact reference"):
-            correlation_integral_julia(
-                np.array([0.0, 0.05]),
-                2,
-                1,
-                np.array([0]),
-                np.array([1]),
-                np.array([0.1]),
-            )
+    def _dimension(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:kaplan_yorke_dimension_{owner}"
+        return Call(answer, function, [self.SPECTRUM])
 
-    def test_mojo_backend_rejects_exact_correlation_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            dimension_mojo,
-            "_run",
-            lambda payload, *, expected_count, label: [0.0],
+    def _check_values(self, root: Path, owner: str, separator: str) -> None:
+        count, *wrong_counts, dimension, wrong, too_large, endless = outcomes(
+            root,
+            [
+                *(
+                    self._count(answer.replace(" ", separator), owner)
+                    for answer in ("0 1 1", "0 0 1", "0 1 0.5", "0 1 2")
+                ),
+                *(self._dimension(a, owner) for a in ("3.8", "1.0", "5.0", "inf")),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact reference"):
-            correlation_integral_mojo(
-                np.array([0.0, 0.05]),
-                2,
-                1,
-                np.array([0]),
-                np.array([1]),
-                np.array([0.1]),
-            )
+        assert count == [0.0, 1.0, 1.0]
+        assert wrong_counts == [
+            self.WRONG_COUNT,
+            "correlation_integral must be non-decreasing in epsilon",
+            "correlation_integral values must lie in [0, 1]",
+        ]
+        assert dimension == pytest.approx(3.8, abs=1e-12)
+        assert [wrong, too_large, endless] == [
+            self.WRONG_DIMENSION,
+            "kaplan_yorke_dimension must lie in [0, spectrum length]",
+            "kaplan_yorke_dimension must be finite",
+        ]
 
-    def test_mojo_backend_rejects_out_of_bounds_kaplan_yorke_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            dimension_mojo,
-            "_run",
-            lambda payload, *, expected_count, label: [4.0],
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libdimension.so", DEFECTIVE_GO)
+
+        self._check_values(root, "go", " ")
+        assert outcomes(
+            root, [self._count("refusal", "go"), self._dimension("refusal", "go")]
+        ) == ["Go CorrelationIntegral rc=7", "Go KaplanYorkeDimension rc=7"]
+
+    def test_go_library_without_the_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libdimension.so", "int unrelated;")
+
+        assert outcomes(root, [self._dimension("3.8", "go")]) == [
+            "Go dimension library lacks required CI/KY exports"
+        ]
+
+    def _public(self, answer: str, owner: str) -> Call:
+        path: list[object] = [[0.0], [0.05]]
+        options: dict[str, object] = {"max_pairs": 10, "backend": owner}
+        function = "monitor.dimension:correlation_integral"
+        return Call(answer, function, [path, [0.1]], options)
+
+    def _public_dimension(self, answer: str, owner: str) -> Call:
+        function = "monitor.dimension:kaplan_yorke_dimension"
+        return Call(answer, function, [self.SPECTRUM], {"backend": owner})
+
+    def test_go_library_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libdimension.so", DEFECTIVE_GO)
+
+        assert outcomes(
+            root, [self._public("0", "go"), self._public_dimension("1", "go")]
+        ) == [self.WRONG_COUNT, self.WRONG_DIMENSION]
+
+    def test_kernel_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+
+        count, wrong_count, dimension, wrong_dimension = outcomes(
+            root,
+            [
+                *(self._public(answer, "rust") for answer in ("1", "0")),
+                *(self._public_dimension(answer, "rust") for answer in ("3.8", "1")),
+            ],
         )
 
-        with pytest.raises(ValueError, match="\\[0, spectrum length\\]"):
-            kaplan_yorke_dimension_mojo(np.array([0.2, 0.0, -0.5]))
-
-    def test_mojo_backend_rejects_exact_kaplan_yorke_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            dimension_mojo,
-            "_run",
-            lambda payload, *, expected_count, label: [1.0],
+        assert count == [1.0]
+        assert wrong_count == (
+            "correlation integral backend output diverged from exact reference"
+        )
+        assert dimension == pytest.approx(3.8, abs=1e-12)
+        assert wrong_dimension == (
+            "kaplan_yorke_dimension backend output diverged from exact reference"
         )
 
-        with pytest.raises(ValueError, match="exact reference"):
-            kaplan_yorke_dimension_mojo(np.array([0.5, 0.1, -0.2, -0.5]))
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "dimension_mojo")
 
-    def test_public_correlation_integral_rejects_exact_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def _bad_backend(
-            traj_flat: FloatArray,
-            t: int,
-            d: int,
-            idx_i: FloatArray,
-            idx_j: FloatArray,
-            epsilons: FloatArray,
-        ) -> FloatArray:
-            return np.zeros(epsilons.size, dtype=np.float64)
-
-        def corrupted_dispatch(
-            _name: str, _backend: str = "auto"
-        ) -> tuple[str, object]:
-            """Inject a corrupt native result solely to exercise fail-closed policy."""
-            return "go", _bad_backend
-
-        monkeypatch.setattr(dim_mod, "_dispatch", corrupted_dispatch)
-        with pytest.raises(ValueError, match="exact reference"):
-            correlation_integral(
-                np.array([[0.0], [0.05]]),
-                np.array([0.1]),
-                max_pairs=10,
-                backend="go",
-            )
-
-    def test_public_kaplan_yorke_rejects_exact_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def corrupt_dimension(_values: object) -> float:
-            """Supply a physically bounded but mathematically incorrect result."""
-            return 1.0
-
-        def corrupted_dispatch(
-            _name: str, _backend: str = "auto"
-        ) -> tuple[str, object]:
-            """Keep the injected corruption labelled as a Go negative contract."""
-            return "go", corrupt_dimension
-
-        monkeypatch.setattr(dim_mod, "_dispatch", corrupted_dispatch)
-        with pytest.raises(ValueError, match="exact reference"):
-            kaplan_yorke_dimension(np.array([0.4, -0.2, -0.8]), backend="go")
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._dimension("refusal", "mojo"),
+                self._dimension("", "mojo"),
+                self._dimension("3.8\n3.8\n", "mojo"),
+                self._count("0\n\n1\n1\n", "mojo"),
+                self._dimension("none", "mojo"),
+            ],
+        ) == [
+            "Mojo dimension returned exit 1: no memory",
+            "Mojo KY must emit exactly 1 scalar line(s), got 0",
+            "Mojo KY must emit exactly 1 scalar line(s), got 2",
+            "Mojo CI must emit exactly 3 scalar line(s), got 4",
+            "Mojo KY emitted a non-scalar dimension value: 'none'",
+        ]
 
 
 class TestRustParity:
@@ -952,34 +943,6 @@ def test_standalone_output_contracts_accept_physical_values_without_reference() 
         )
         == 1.5
     )
-
-
-@pytest.mark.parametrize("kernel", ["CorrelationIntegral", "KaplanYorkeDimension"])
-def test_go_adapter_propagates_native_refusal(
-    monkeypatch: pytest.MonkeyPatch,
-    kernel: str,
-) -> None:
-    """A failure-only native return-code injection must never become a result."""
-    from scpn_phase_orchestrator.experimental.accelerators.monitor import _dimension_go
-
-    def refuse(*_args: object) -> int:
-        return 1
-
-    monkeypatch.setattr(
-        _dimension_go, "_load_lib", lambda: SimpleNamespace(**{kernel: refuse})
-    )
-    with pytest.raises(ValueError, match="rc=1"):
-        if kernel == "CorrelationIntegral":
-            correlation_integral_go(
-                np.array([0.0, 1.0]),
-                2,
-                1,
-                np.array([0]),
-                np.array([1]),
-                np.array([2.0]),
-            )
-        else:
-            kaplan_yorke_dimension_go(np.array([1.0, -2.0]))
 
 
 @pytest.mark.native_runtime
