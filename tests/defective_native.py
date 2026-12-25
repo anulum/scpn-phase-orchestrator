@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — Native accelerator files that answer wrongly
+
+"""Run the accelerator adapters against real native files that answer wrongly.
+
+An adapter finds its file in ``go/``, ``julia/`` or ``mojo/`` beside the ``src``
+folder it was loaded from. A copy of the adapters in a scratch folder therefore
+loads what lies there: a compiled library, a Julia module or a program that breaks
+the contract of the backend on purpose. A module ``spo_kernel`` beside the package
+takes the place of the installed Rust kernel.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import NamedTuple
+
+import pytest
+
+SOURCE = Path(__file__).resolve().parents[1] / "src" / "scpn_phase_orchestrator"
+
+_PROGRAM = """
+import importlib, json, os, sys
+import numpy as np
+
+
+def plain(value):
+    if isinstance(value, tuple):
+        return [plain(item) for item in value]
+    return np.asarray(value).tolist()
+
+
+seen = []
+for answer, function, arguments, options in json.loads(sys.argv[1]):
+    os.environ["ANSWER"] = answer
+    module, _, name = f"scpn_phase_orchestrator.{function}".partition(":")
+    values = [np.array(a, dtype=float) if isinstance(a, list) else a for a in arguments]
+    try:
+        call = getattr(importlib.import_module(module), name)
+        seen.append(plain(call(*values, **options)))
+    except ValueError as refusal:
+        seen.append(str(refusal))
+print(json.dumps(seen))
+"""
+
+_ANSWERING_PROGRAM = """
+import os, sys
+input()
+if os.environ["ANSWER"] == "refusal":
+    raise SystemExit("no memory")
+sys.stdout.write(os.environ["ANSWER"])
+"""
+
+unix_files = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the files are a Unix shared library and a script run as a program",
+)
+
+
+class Call(NamedTuple):
+    """One call; the native file reads ``answer`` from the variable ``ANSWER``."""
+
+    answer: str
+    function: str  # ``package.module:name`` below ``scpn_phase_orchestrator``
+    arguments: list[object]
+    options: dict[str, str] = {}
+
+
+def _link_except(source: Path, target: Path, name: str) -> Path:
+    """Link all of ``source`` but ``name`` into ``target``; return its place there."""
+    target.mkdir(parents=True)
+    for entry in source.iterdir():
+        if entry.name not in {name, "__pycache__"}:
+            (target / entry.name).symlink_to(entry)
+    return target / name
+
+
+def checkout_with_own_native_files(folder: Path) -> Path:
+    """Make a checkout whose adapters are copies and whose native folders are empty.
+
+    Parameters
+    ----------
+    folder : Path
+        Existing scratch folder, usually from ``tmp_path_factory``.
+
+    Returns
+    -------
+    Path
+        Root with ``src``, ``go``, ``julia`` and ``mojo``. Its name is the one that
+        ``[tool.coverage.paths]`` maps back to the real source.
+    """
+    root = folder / "defective-native"
+    place = _link_except(SOURCE, root / "src" / SOURCE.name, "experimental")
+    place = _link_except(SOURCE / "experimental", place, "accelerators")
+    shutil.copytree(
+        SOURCE / "experimental" / "accelerators",
+        place,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    for name in ("go", "julia", "mojo"):
+        (root / name).mkdir()
+    return root
+
+
+def write_library(target: Path, source: str) -> None:
+    """Compile C source to the shared library ``target`` with the system compiler.
+
+    Parameters
+    ----------
+    target : Path
+        File to create, such as ``go/libwinding.so`` below the checkout.
+    source : str
+        C source that exports the symbols of the Go library.
+    """
+    compiler = shutil.which("cc")
+    assert compiler is not None, "the tests need a C compiler"
+    subprocess.run(
+        [compiler, "-shared", "-fPIC", "-o", str(target), "-x", "c", "-"],
+        input=source,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+
+
+def write_program(target: Path) -> None:
+    """Write the program ``target`` that prints ``ANSWER`` or ends with ``refusal``.
+
+    Parameters
+    ----------
+    target : Path
+        File to create, such as ``mojo/winding_mojo`` below the checkout.
+    """
+    target.write_text(f"#!{sys.executable}\n{_ANSWERING_PROGRAM}", encoding="utf-8")
+    target.chmod(0o755)
+
+
+def write_kernel(root: Path, source: str) -> None:
+    """Write the module ``spo_kernel`` that the checkout ``root`` loads first.
+
+    Parameters
+    ----------
+    root : Path
+        Result of :func:`checkout_with_own_native_files`.
+    source : str
+        Module text with the functions of the Rust kernel that the test calls.
+    """
+    (root / "src" / "spo_kernel.py").write_text(source, encoding="utf-8")
+
+
+def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
+    """Make the calls with the package of the checkout ``root``, in one interpreter.
+
+    Parameters
+    ----------
+    root : Path
+        Result of :func:`checkout_with_own_native_files`.
+    calls : Sequence[Call]
+        The calls. A list among the arguments becomes an array of ``float``.
+
+    Returns
+    -------
+    list[object]
+        For every call the result as plain values, or the text of the
+        ``ValueError`` that it raised.
+    """
+    result = subprocess.run(
+        [sys.executable, "-c", _PROGRAM, json.dumps(calls)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+        env={**os.environ, "PYTHONPATH": str(root / "src")},
+    )
+    assert result.returncode == 0, result.stderr
+    observed: list[object] = json.loads(result.stdout.strip().splitlines()[-1])
+    return observed

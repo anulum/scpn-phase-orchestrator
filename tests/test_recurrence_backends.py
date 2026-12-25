@@ -15,9 +15,8 @@ Outputs are booleans — tolerance is exact array equality. Both
 
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -39,6 +38,15 @@ from scpn_phase_orchestrator.monitor.recurrence import (
     cross_recurrence_matrix,
     recurrence_matrix,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 RmBackend = Callable[[np.ndarray, object, object, object, object], np.ndarray]
@@ -53,6 +61,34 @@ cross_recurrence_matrix_mojo = _recurrence_mojo.cross_recurrence_matrix_mojo
 recurrence_matrix_go = _recurrence_go.recurrence_matrix_go
 recurrence_matrix_julia = _recurrence_julia.recurrence_matrix_julia
 recurrence_matrix_mojo = _recurrence_mojo.recurrence_matrix_mojo
+
+
+DEFECTIVE_KERNEL = """
+import os
+
+def recurrence_matrix_rust(*arguments):
+    return [int(digit) for digit in os.environ["ANSWER"]]
+
+cross_recurrence_matrix_rust = recurrence_matrix_rust
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+static int fill(int t, unsigned char *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  for (int i = 0; i < t * t; i++) out[i] = answer[i] - '0';
+  return 0;
+}
+int RecurrenceMatrix(const double *a, int t, int d, double epsilon, int angular,
+                     unsigned char *out) {
+  return fill(t, out);
+}
+int CrossRecurrenceMatrix(const double *a, const double *b, int t, int d,
+                          double epsilon, int angular, unsigned char *out) {
+  return fill(t, out);
+}
+"""
 
 
 def test__recurrence_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -127,39 +163,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 4, "REC", "exactly 4 integer"),
-            ("1\n0\n0\n1\n1\n", 4, "REC", "exactly 4 integer"),
-            ("1\n\n0\n0\n1\n", 4, "CROSS", "exactly 4 integer"),
-            ("1\nnot-an-int\n0\n1\n", 4, "REC", "non-integer"),
-        ],
-    )
-    def test_mojo_recurrence_stdout_contract_rejects_malformed_payloads(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_recurrence_mojo, "_ensure_exe", lambda: "recurrence_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0, stdout=stdout, stderr=""
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _recurrence_mojo._run(
-                "REC 2 1 0 0.5 0.0 1.0\n",
-                expected_count=expected_count,
-                label=label,
-            )
-
     @pytest.mark.parametrize(
         "fn",
         [
@@ -353,96 +356,126 @@ class TestDirectBackendBoundaryContracts:
                 expected=expected,
             )
 
-    def test_julia_backend_rejects_asymmetric_recurrence_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def recurrence_matrix(*args: object) -> np.ndarray:
-                return np.array([1, 1, 0, 1], dtype=np.uint8)
 
-        monkeypatch.setattr(_recurrence_julia, "_ensure", lambda: _FakeJulia())
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers.
 
-        with pytest.raises(ValueError, match="symmetric"):
-            recurrence_matrix_julia(np.array([0.0, 1.0]), 2, 1, 0.5, False)
+    The states 0 and 2 recur only with themselves; of the states 0 and 3 only the
+    first lies near a state of the first path.
+    """
 
-    def test_julia_backend_rejects_exact_threshold_divergence(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def recurrence_matrix(*args: object) -> np.ndarray:
-                return np.ones((3, 3), dtype=np.uint8)
+    ADAPTERS = "experimental.accelerators.monitor._recurrence_"
+    WRONG = "exact recurrence threshold"
 
-        monkeypatch.setattr(_recurrence_julia, "_ensure", lambda: _FakeJulia())
+    def _matrix(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:recurrence_matrix_{owner}"
+        return Call(answer, function, [[0.0, 2.0], 2, 1, 0.5, False])
 
-        with pytest.raises(ValueError, match="exact recurrence threshold"):
-            recurrence_matrix_julia(np.array([0.0, 2.0, 5.0]), 3, 1, 0.5, False)
+    def _cross(self, answer: str, owner: str) -> Call:
+        function = f"{self.ADAPTERS}{owner}:cross_recurrence_matrix_{owner}"
+        return Call(answer, function, [[0.0, 2.0], [0.0, 3.0], 2, 1, 0.5, False])
 
-    def test_mojo_backend_rejects_nonbinary_cross_recurrence_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            _recurrence_mojo,
-            "_run",
-            lambda payload, *, expected_count, label: [0, 1, 2, 1],
+    def _check_values(self, root: Path, owner: str, separator: str = "") -> None:
+        right, one_sided, all_near, right_cross, two, wrong_cross = outcomes(
+            root,
+            [
+                *(self._matrix(separator.join(a), owner) for a in ("1001", "1101")),
+                self._matrix(separator.join("1111"), owner),
+                *(self._cross(separator.join(a), owner) for a in ("1000", "1200")),
+                self._cross(separator.join("1101"), owner),
+            ],
         )
 
-        with pytest.raises(ValueError, match="0/1"):
-            cross_recurrence_matrix_mojo(
-                np.array([0.0, 1.0]),
-                np.array([1.0, 2.0]),
-                2,
-                1,
-                0.5,
-                False,
-            )
+        assert np.array_equal(np.ravel(np.asarray(right)), [1, 0, 0, 1])
+        assert np.array_equal(np.ravel(np.asarray(right_cross)), [1, 0, 0, 0])
+        assert "symmetric" in str(one_sided)
+        assert "0/1" in str(two)
+        assert self.WRONG in str(all_near)
+        assert self.WRONG in str(wrong_cross)
 
-    def test_public_recurrence_rejects_shape_correct_wrong_backend(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        traj = np.array([0.0, 2.0, 5.0], dtype=np.float64)
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "librecurrence.so", DEFECTIVE_GO)
 
-        def _wrong_backend(
-            traj_flat: np.ndarray,
-            t: int,
-            d: int,
-            epsilon: float,
-            angular: bool,
-        ) -> np.ndarray:
-            del traj_flat, d, epsilon, angular
-            return np.ones((t, t), dtype=np.uint8)
+        self._check_values(root, "go")
+        assert outcomes(
+            root, [self._matrix("refusal", "go"), self._cross("refusal", "go")]
+        ) == ["Go RecurrenceMatrix rc=7", "Go CrossRecurrenceMatrix rc=7"]
 
-        monkeypatch.setattr(
-            r_mod, "_dispatch", lambda _name, _backend="auto": ("go", _wrong_backend)
+    def test_go_library_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "librecurrence.so", DEFECTIVE_GO)
+        owner = {"backend": "go"}
+
+        wrong, wrong_cross = outcomes(
+            root,
+            [
+                Call(
+                    "1111",
+                    "monitor.recurrence:recurrence_matrix",
+                    [[0.0, 2.0], 0.5],
+                    owner,
+                ),
+                Call(
+                    "1101",
+                    "monitor.recurrence:cross_recurrence_matrix",
+                    [[0.0, 2.0], [0.0, 3.0], 0.5],
+                    owner,
+                ),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact recurrence threshold"):
-            recurrence_matrix(traj, 0.5)
+        assert self.WRONG in str(wrong)
+        assert self.WRONG in str(wrong_cross)
 
-    def test_public_cross_recurrence_rejects_wrong_binary_backend(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize(
+        ("name", "paths", "answer", "wrong"),
+        [
+            ("recurrence_matrix", [[0.0, 2.0]], "1001", "1111"),
+            ("cross_recurrence_matrix", [[0.0, 2.0], [0.0, 3.0]], "1000", "1101"),
+        ],
+    )
+    def test_kernel_behind_the_public_functions(
+        self, tmp_path: Path, name: str, paths: list[object], answer: str, wrong: str
     ) -> None:
-        traj_a = np.array([0.0, 2.0], dtype=np.float64)
-        traj_b = np.array([0.0, 3.0], dtype=np.float64)
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
 
-        def _wrong_backend(
-            traj_a_flat: np.ndarray,
-            traj_b_flat: np.ndarray,
-            t: int,
-            d: int,
-            epsilon: float,
-            angular: bool,
-        ) -> np.ndarray:
-            del traj_a_flat, traj_b_flat, t, d, epsilon, angular
-            return np.array([1, 1, 0, 1], dtype=np.uint8)
-
-        monkeypatch.setattr(
-            r_mod, "_dispatch", lambda _name, _backend="auto": ("go", _wrong_backend)
+        right, refused = outcomes(
+            root,
+            [
+                Call(
+                    a, f"monitor.recurrence:{name}", [*paths, 0.5], {"backend": "rust"}
+                )
+                for a in (answer, wrong)
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact recurrence threshold"):
-            cross_recurrence_matrix(traj_a, traj_b, 0.5)
+        assert np.array_equal(np.ravel(np.asarray(right)), [int(a) for a in answer])
+        assert refused == f"{name} backend output must match {self.WRONG}"
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "recurrence_mojo")
+
+        self._check_values(root, "mojo", "\n")
+        assert outcomes(
+            root,
+            [
+                self._matrix("refusal", "mojo"),
+                self._matrix("", "mojo"),
+                self._matrix("1\n0\n0\n1\n1\n", "mojo"),
+                self._cross("1\n\n0\n0\n1\n", "mojo"),
+                self._matrix("1\nnone\n0\n1\n", "mojo"),
+            ],
+        ) == [
+            "Mojo recurrence returned exit 1: no memory",
+            "Mojo REC must emit exactly 4 integer line(s), got 0",
+            "Mojo REC must emit exactly 4 integer line(s), got 5",
+            "Mojo CROSS must emit exactly 4 integer line(s), got 5",
+            "Mojo REC emitted a non-integer recurrence value: 'none'",
+        ]
 
 
 class TestRustParity:

@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -31,9 +31,6 @@ from scpn_phase_orchestrator.experimental.accelerators.monitor._npe_julia import
     phase_distance_matrix_julia,
 )
 from scpn_phase_orchestrator.experimental.accelerators.monitor._npe_mojo import (
-    _run as run_npe_mojo,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor._npe_mojo import (
     compute_npe_mojo,
     phase_distance_matrix_mojo,
 )
@@ -43,11 +40,47 @@ from scpn_phase_orchestrator.monitor.npe import (
     compute_npe,
     phase_distance_matrix,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 TWO_PI = 2.0 * np.pi
 PdmBackend = Callable[[np.ndarray], np.ndarray]
 NpeBackend = Callable[[np.ndarray, object], float]
+
+DEFECTIVE_KERNEL = """
+import os
+
+def phase_distance_matrix(phases):
+    distance = float(os.environ["ANSWER"])
+    return [0.0, distance, distance, 0.0]
+
+def compute_npe(phases, max_radius):
+    return float(os.environ["ANSWER"])
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+int PhaseDistanceMatrix(const double *phases, int n, double *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  for (int i = 0; i < n * n; i++) out[i] = i % (n + 1) ? atof(answer) : 0.0;
+  return 0;
+}
+int ComputeNPE(const double *phases, int n, double max_radius, double *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  *out = atof(answer);
+  return 0;
+}
+"""
 
 
 def test__npe_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -98,45 +131,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
 
 
 class TestDirectBackendBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "label", "match"),
-        [
-            ("", 1, "NPE", "exactly 1 scalar"),
-            ("0.1\n0.2\n", 1, "NPE", "exactly 1 scalar"),
-            ("0.0\n\n0.5\n0.5\n0.0\n", 4, "PDM", "exactly 4 scalar"),
-            ("not-a-number\n", 1, "NPE", "non-scalar"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_npe_stdout(
-        self,
-        stdout: str,
-        expected_count: int,
-        label: str,
-        match: str,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_npe_mojo._ensure_exe",
-            lambda: "npe_mojo",
-        )
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_npe_mojo.subprocess.run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            run_npe_mojo(
-                "NPE 2 3.141592653589793 0 1\n",
-                expected_count=expected_count,
-                label=label,
-            )
-
     def test_phase_distance_backend_output_accepts_flat_or_matrix_contract(
         self,
     ) -> None:
@@ -404,75 +398,128 @@ class TestDirectBackendBoundaryContracts:
         with pytest.raises(ValueError, match="max_radius"):
             fn(phases, max_radius)
 
-    def test_julia_backend_rejects_exact_phase_distance_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def phase_distance_matrix(phases: np.ndarray) -> np.ndarray:
-                n = phases.size
-                wrong = np.full((n, n), 0.25, dtype=np.float64)
-                np.fill_diagonal(wrong, 0.0)
-                return wrong
 
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_npe_julia._ensure",
-            lambda: _FakeJulia(),
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers.
+
+    The two phases lie 1 rad apart and merge at once: their entropy is 0.
+    """
+
+    ADAPTERS = "experimental.accelerators.monitor._npe_"
+    WRONG_DISTANCE = "exact circular phase distances"
+    WRONG_ENTROPY = "exact NPE"
+
+    @staticmethod
+    def _distance(answer: str, function: str, **options: str) -> Call:
+        return Call(answer, function, [[0.0, 1.0]], options)
+
+    @staticmethod
+    def _entropy(answer: str, function: str, **options: str) -> Call:
+        return Call(answer, function, [[0.0, 1.0], np.pi], options)
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libnpe.so", DEFECTIVE_GO)
+        distance = f"{self.ADAPTERS}go:phase_distance_matrix_go"
+        entropy = f"{self.ADAPTERS}go:compute_npe_go"
+
+        seen = outcomes(
+            root,
+            [
+                *(self._distance(answer, distance) for answer in ("1", "r", "0.25")),
+                *(self._entropy(answer, entropy) for answer in ("0", "r", "0.75")),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact circular phase distances"):
-            phase_distance_matrix_julia(np.array([0.0, np.pi / 2.0, np.pi]))
+        assert seen[:2] == [[[0.0, 1.0], [1.0, 0.0]], "Go PhaseDistanceMatrix rc=7"]
+        assert self.WRONG_DISTANCE in str(seen[2])
+        assert seen[3:5] == [0.0, "Go ComputeNPE rc=7"]
+        assert self.WRONG_ENTROPY in str(seen[5])
 
-    def test_mojo_backend_rejects_exact_npe_divergence(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor._npe_mojo._run",
-            lambda payload, *, expected_count, label: [0.0],
+    def test_go_library_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libnpe.so", DEFECTIVE_GO)
+
+        right, wrong, no_entropy, wrong_entropy = outcomes(
+            root,
+            [
+                self._distance("1", "monitor.npe:phase_distance_matrix", backend="go"),
+                self._distance("2", "monitor.npe:phase_distance_matrix", backend="go"),
+                self._entropy("0", "monitor.npe:compute_npe", backend="go"),
+                self._entropy("0.75", "monitor.npe:compute_npe", backend="go"),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact NPE"):
-            compute_npe_mojo(np.array([0.0, 0.1, 2.8, 3.0]), np.pi)
+        assert (right, no_entropy) == ([[0.0, 1.0], [1.0, 0.0]], 0.0)
+        assert self.WRONG_DISTANCE in str(wrong)
+        assert self.WRONG_ENTROPY in str(wrong_entropy)
 
-    def test_public_phase_distance_rejects_wrong_backend(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        phases = np.array([0.0, np.pi / 2.0, np.pi], dtype=np.float64)
+    def test_kernel_behind_the_public_functions(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
 
-        def _wrong_backend(phases_in: np.ndarray) -> np.ndarray:
-            n = phases_in.size
-            wrong = np.full((n, n), 0.25, dtype=np.float64)
-            np.fill_diagonal(wrong, 0.0)
-            return wrong
-
-        monkeypatch.setattr(
-            npe_mod, "_dispatch", lambda _name, _backend="auto": ("go", _wrong_backend)
+        right, wrong, no_entropy, wrong_entropy = outcomes(
+            root,
+            [
+                self._distance(
+                    "1", "monitor.npe:phase_distance_matrix", backend="rust"
+                ),
+                self._distance(
+                    "2", "monitor.npe:phase_distance_matrix", backend="rust"
+                ),
+                self._entropy("0", "monitor.npe:compute_npe", backend="rust"),
+                self._entropy("0.75", "monitor.npe:compute_npe", backend="rust"),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact circular phase distances"):
-            phase_distance_matrix(phases)
+        assert (right, no_entropy) == ([[0.0, 1.0], [1.0, 0.0]], 0.0)
+        assert (
+            wrong == "phase distance matrix must match exact circular phase distances"
+        )
+        assert wrong_entropy == "NPE must match exact persistent-entropy reference"
 
-    def test_public_compute_npe_rejects_wrong_backend(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        phases = np.array([0.0, 0.1, 2.8, 3.0], dtype=np.float64)
-        _, ref_npe = _reference(phases)
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "npe_mojo")
+        distance = f"{self.ADAPTERS}mojo:phase_distance_matrix_mojo"
+        entropy = f"{self.ADAPTERS}mojo:compute_npe_mojo"
+        distances = ("0\n1\n1\n0", "0\n\n1\n1\n0")
+        entropies = ("0", "refusal", "0.1\n0.2", "one", "0.75")
 
-        def _wrong_backend(phases_in: np.ndarray, radius: float) -> float:
-            del phases_in, radius
-            return 0.0 if ref_npe > 0.1 else 0.75
-
-        monkeypatch.setattr(
-            npe_mod, "_dispatch", lambda _name, _backend="auto": ("go", _wrong_backend)
+        seen = outcomes(
+            root,
+            [
+                *(self._distance(answer, distance) for answer in distances),
+                *(self._entropy(answer, entropy) for answer in entropies),
+            ],
         )
 
-        with pytest.raises(ValueError, match="exact persistent-entropy reference"):
-            compute_npe(phases)
+        assert seen[:6] == [
+            [[0.0, 1.0], [1.0, 0.0]],
+            "Mojo PDM must emit exactly 4 scalar line(s), got 5",
+            0.0,
+            "Mojo npe returned exit 1: no memory",
+            "Mojo NPE must emit exactly 1 scalar line(s), got 2",
+            "Mojo NPE emitted a non-scalar NPE value: 'one'",
+        ]
+        assert self.WRONG_ENTROPY in str(seen[6])
+
+    def test_mojo_program_is_not_asked_for_fewer_than_two_phases(
+        self, tmp_path: Path
+    ) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "npe_mojo")
+        distance = f"{self.ADAPTERS}mojo:phase_distance_matrix_mojo"
+        entropy = f"{self.ADAPTERS}mojo:compute_npe_mojo"
+
+        assert outcomes(
+            root,
+            [
+                Call("refusal", distance, [[]]),
+                Call("refusal", entropy, [[0.5], np.pi]),
+            ],
+        ) == [[], 0.0]
 
 
 class TestRustParity:

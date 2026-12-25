@@ -14,10 +14,8 @@ the subprocess text round-trip on the bin-edge float comparisons.
 
 from __future__ import annotations
 
-import ctypes
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import get_type_hints
 
 import numpy as np
@@ -38,6 +36,14 @@ from scpn_phase_orchestrator.monitor.psychedelic import (
     AVAILABLE_BACKENDS,
     entropy_from_phases,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_library,
+    write_program,
+)
 from tests.typing_contracts import assert_precise_ndarray_hint
 
 entropy_from_phases_go = _psychedelic_go.entropy_from_phases_go
@@ -46,6 +52,16 @@ entropy_from_phases_mojo = _psychedelic_mojo.entropy_from_phases_mojo
 
 TWO_PI = 2.0 * np.pi
 EntropyBackend = Callable[[np.ndarray, object], float]
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+int EntropyFromPhases(const double *phases, int n, int n_bins, double *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  *out = atof(answer);
+  return 0;
+}
+"""
 
 
 def _force(backend: str) -> str:
@@ -85,33 +101,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
 def test__psychedelic_validation_helper_is_directly_linked_to_backend_tests() -> None:
     assert callable(psychedelic_validation.validate_psychedelic_backend_inputs)
     assert callable(psychedelic_validation.validate_psychedelic_entropy_backend_output)
-
-
-class _FakeGoPsychedelic:
-    def __init__(self, entropy: float) -> None:
-        self.entropy = entropy
-
-    def EntropyFromPhases(
-        self,
-        _phases_ptr: object,
-        _n: object,
-        _n_bins: object,
-        out_ptr: ctypes._CArgObject,
-    ) -> int:
-        ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_double))[0] = self.entropy
-        return 0
-
-
-class _FakeJuliaPsychedelic:
-    def __init__(self, entropy: object) -> None:
-        self.entropy = entropy
-
-    def entropy_from_phases(
-        self,
-        _phase_values: np.ndarray,
-        _bin_count: int,
-    ) -> object:
-        return self.entropy
 
 
 class TestDirectBackendBoundaryContracts:
@@ -173,78 +162,50 @@ class TestDirectBackendBoundaryContracts:
     ) -> None:
         assert backend(np.array([], dtype=np.float64), 36) == 0.0
 
-    @pytest.mark.parametrize(
-        ("backend_name", "payload", "match"),
-        [
-            ("go", np.inf, "finite"),
-            ("julia", 2.0, r"\[0, log\(n_bins\)\]"),
-            ("mojo", -0.1, r"\[0, log\(n_bins\)\]"),
-            ("julia", complex(1.0, 0.0), "real-valued"),
-        ],
-    )
-    def test_invalid_entropy_backend_outputs_are_rejected(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_name: str,
-        payload: float,
-        match: str,
-    ) -> None:
-        phases = np.linspace(0.0, 1.0, 8, dtype=np.float64)
-        if backend_name == "go":
-            monkeypatch.setattr(
-                _psychedelic_go,
-                "_load_lib",
-                lambda: _FakeGoPsychedelic(float(payload)),
-            )
-            backend = entropy_from_phases_go
-        elif backend_name == "julia":
-            monkeypatch.setattr(
-                _psychedelic_julia,
-                "_ensure",
-                lambda: _FakeJuliaPsychedelic(payload),
-            )
-            backend = entropy_from_phases_julia
-        else:
-            monkeypatch.setattr(_psychedelic_mojo, "_ensure_exe", lambda: "fake")
 
-            def fake_run(*_args: object, **_kwargs: object) -> object:
-                class Result:
-                    returncode = 0
-                    stderr = ""
-                    stdout = f"{payload}\n"
+def test_output_check_refuses_a_complex_entropy() -> None:
+    with pytest.raises(ValueError, match="real-valued"):
+        psychedelic_validation.validate_psychedelic_entropy_backend_output(1 + 0j, 4)
 
-                return Result()
 
-            monkeypatch.setattr(subprocess, "run", fake_run)
-            backend = entropy_from_phases_mojo
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
 
-        with pytest.raises(ValueError, match=match):
-            backend(phases, 4)
+    RANGE = "[0, log(n_bins)]"
 
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("\n0.1\n", "Mojo entropy returned 2"),
-            ("0.1\n\n", "Mojo entropy returned 2"),
-            ("0.1\n0.2\n", "Mojo entropy returned 2"),
-            ("not-a-scalar\n", "non-scalar psychedelic value"),
-        ],
-    )
-    def test_mojo_rejects_malformed_entropy_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_psychedelic_mojo, "_ensure_exe", lambda: "fake")
+    @staticmethod
+    def _seen(root: Path, owner: str, answers: list[str]) -> list[object]:
+        module = f"experimental.accelerators.monitor._psychedelic_{owner}"
+        function = f"{module}:entropy_from_phases_{owner}"
+        phases: list[object] = [0.0, 0.25, 0.5, 0.75]
+        return outcomes(root, [Call(a, function, [phases, 4]) for a in answers])
 
-        def fake_run(*_args: object, **_kwargs: object) -> object:
-            return SimpleNamespace(returncode=0, stderr="", stdout=stdout)
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libpsychedelic.so", DEFECTIVE_GO)
 
-        monkeypatch.setattr(subprocess, "run", fake_run)
+        right, refusal, endless = self._seen(root, "go", ["0.5", "refusal", "inf"])
 
-        with pytest.raises(ValueError, match=match):
-            entropy_from_phases_mojo(np.linspace(0.0, 1.0, 8), 4)
+        assert (right, refusal) == (0.5, "Go EntropyFromPhases rc=7")
+        assert "finite" in str(endless)
+
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "psychedelic_mojo")
+        answers = ["0.5", "refusal", "\n0.1\n", "0.1\n\n", "0.1\n0.2\n", "none", "-0.1"]
+
+        *seen, negative = self._seen(root, "mojo", answers)
+
+        assert seen == [
+            0.5,
+            "Mojo psychedelic exit 1: no memory",
+            "Mojo entropy returned 2 values",
+            "Mojo entropy returned 2 values",
+            "Mojo entropy returned 2 values",
+            "Mojo entropy emitted a non-scalar psychedelic value: 'none'",
+        ]
+        assert self.RANGE in str(negative)
 
 
 class TestRustParity:

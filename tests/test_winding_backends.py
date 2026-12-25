@@ -16,21 +16,14 @@ disagreement is exactly ``0`` across seeds and sizes.
 
 from __future__ import annotations
 
-import ctypes
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 
 import numpy as np
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _winding_julia as winding_julia,
-)
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _winding_mojo as winding_mojo,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _winding_validation as winding_validation,
 )
@@ -48,8 +41,34 @@ from scpn_phase_orchestrator.monitor.winding import (
     AVAILABLE_BACKENDS,
     winding_numbers,
 )
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_kernel,
+    write_library,
+    write_program,
+)
 
 TWO_PI = 2.0 * np.pi
+
+DEFECTIVE_KERNEL = """
+import os
+
+def winding_numbers(phases, n):
+    return [float(value) for value in os.environ["ANSWER"].split()]
+"""
+
+DEFECTIVE_GO = """
+#include <stdlib.h>
+int WindingNumbers(const double *phases, int t, int n, long long *out) {
+  const char *answer = getenv("ANSWER");
+  if (answer[0] == 'r') return 7;
+  for (int i = 0; i < n; i++) out[i] = atoll(answer);
+  return 0;
+}
+"""
 
 
 def test__winding_validation_helper_is_directly_linked_to_backend_tests() -> None:
@@ -89,38 +108,6 @@ def _problem(seed: int, t: int = 300, n: int = 6) -> np.ndarray:
 
 class TestDirectBackendBoundaryContracts:
     """Direct optional winding backends validate before runtime loading."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "expected_count", "match"),
-        [
-            ("", 2, "exactly 2 integer"),
-            ("0\n1\n-1\n", 2, "exactly 2 integer"),
-            ("0\n\n1\n", 2, "exactly 2 integer"),
-            ("0\nnot-an-int\n", 2, "non-integer"),
-        ],
-    )
-    def test_mojo_winding_stdout_contract_rejects_malformed_payloads(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        expected_count: int,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(winding_mojo, "_ensure_exe", lambda: "winding_mojo")
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_winding_mojo.subprocess.run",
-            lambda *args, **kwargs: SimpleNamespace(
-                returncode=0, stdout=stdout, stderr=""
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            winding_mojo._run(
-                "WIND 2 2 0.0 1.0 0.5 1.5\n",
-                expected_count=expected_count,
-                label="WIND",
-            )
 
     @pytest.mark.parametrize(
         "backend",
@@ -199,116 +186,88 @@ class TestDirectBackendBoundaryContracts:
                 expected=expected,
             )
 
-    @pytest.mark.parametrize("backend", ["go", "julia", "mojo"])
-    def test_direct_backends_reject_in_range_wrong_winding_number(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend: str,
-    ) -> None:
-        traj = np.array(
+
+@unix_files
+class TestDefectiveNativeFiles:
+    """Every adapter refuses what a broken native file answers."""
+
+    ADAPTERS = "experimental.accelerators.monitor._winding_"
+    PHASES: list[object] = [  # two oscillators that turn once
+        turns * TWO_PI for turns in (0.0, 0.375, 0.75, 1.125) for _ in range(2)
+    ]
+
+    def _seen(self, root: Path, owner: str, answers: list[str]) -> list[object]:
+        function = f"{self.ADAPTERS}{owner}:winding_numbers_{owner}"
+        return outcomes(
+            root, [Call(answer, function, [self.PHASES, 4, 2]) for answer in answers]
+        )
+
+    def test_go_library(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libwinding.so", DEFECTIVE_GO)
+
+        assert self._seen(root, "go", ["1", "0", "refusal"]) == [
+            [1, 1],
+            "winding output diverged from exact winding reference",
+            "Go WindingNumbers rc=7",
+        ]
+
+    def test_go_library_behind_the_public_function(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_library(root / "go" / "libwinding.so", DEFECTIVE_GO)
+        function, options = "monitor.winding:winding_numbers", {"backend": "go"}
+        history: list[object] = [[phase, phase] for phase in self.PHASES[::2]]
+
+        assert outcomes(
+            root,
+            [Call(answer, function, [history], options) for answer in ("1", "0")],
+        ) == [[1, 1], "winding output diverged from exact winding reference"]
+
+    def test_kernel_behind_the_public_function(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_kernel(root, DEFECTIVE_KERNEL)
+        function, options = "monitor.winding:winding_numbers", {"backend": "rust"}
+        history: list[object] = [[phase, phase] for phase in self.PHASES[::2]]
+
+        assert outcomes(
+            root,
             [
-                [0.0],
-                [0.375 * TWO_PI],
-                [0.750 * TWO_PI],
-                [1.125 * TWO_PI],
+                Call(answer, function, [history], options)
+                for answer in ("1 1", "0 0", "1", "0.5 1", "3 3", "1 nan")
             ],
-            dtype=np.float64,
-        )
-        wrong = np.array([0], dtype=np.int64)
+        ) == [
+            [1, 1],
+            "backend winding output diverged from exact winding reference",
+            "backend winding output shape (1,) must be (2,)",
+            "backend winding output must contain integer values",
+            "backend winding output exceeds wrapped-increment bound",
+            "backend winding output must contain only finite values",
+        ]
 
-        if backend == "go":
-            from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-                _winding_go as winding_go,
-            )
+    def test_mojo_program(self, tmp_path: Path) -> None:
+        root = checkout_with_own_native_files(tmp_path)
+        write_program(root / "mojo" / "winding_mojo")
+        answers = [
+            "1\n1",
+            "0\n0",
+            "3\n3",
+            "refusal",
+            "\n",
+            "1\n1\n1",
+            "1\n\n1",
+            "1\none",
+        ]
 
-            class _FakeGo:
-                @staticmethod
-                def WindingNumbers(
-                    _phases_ptr: object,
-                    _t: object,
-                    _n: object,
-                    out_ptr: ctypes._Pointer[ctypes.c_longlong],
-                ) -> int:
-                    out_ptr[0] = int(wrong[0])
-                    return 0
-
-            monkeypatch.setattr(winding_go, "_load_lib", lambda: _FakeGo())
-            target = winding_numbers_go
-        elif backend == "julia":
-
-            class _FakeJulia:
-                @staticmethod
-                def winding_numbers(
-                    _phases: np.ndarray,
-                    _t: int,
-                    _n: int,
-                ) -> np.ndarray:
-                    return wrong
-
-            monkeypatch.setattr(winding_julia, "_ensure", lambda: _FakeJulia())
-            target = winding_numbers_julia
-        else:
-            monkeypatch.setattr(
-                winding_mojo,
-                "_run",
-                lambda payload, *, expected_count, label: wrong.tolist(),
-            )
-            target = winding_numbers_mojo
-
-        with pytest.raises(ValueError, match="exact winding reference"):
-            target(traj.ravel(), 4, 1)
-
-    def test_julia_backend_rejects_fractional_winding_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class _FakeJulia:
-            @staticmethod
-            def winding_numbers(phases: np.ndarray, t: int, n: int) -> np.ndarray:
-                return np.array([0.5])
-
-        monkeypatch.setattr(winding_julia, "_ensure", lambda: _FakeJulia())
-        traj = _problem(44, t=4, n=1)
-
-        with pytest.raises(ValueError, match="integer"):
-            winding_numbers_julia(traj.ravel(), 4, 1)
-
-    def test_mojo_backend_rejects_unbounded_winding_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            winding_mojo,
-            "_run",
-            lambda payload, *, expected_count, label: [3],
-        )
-        traj = _problem(45, t=4, n=1)
-
-        with pytest.raises(ValueError, match="wrapped-increment"):
-            winding_numbers_mojo(traj.ravel(), 4, 1)
-
-
-def test_public_winding_rejects_backend_that_breaks_exact_contract(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    traj = np.array(
-        [
-            [0.0],
-            [0.375 * TWO_PI],
-            [0.750 * TWO_PI],
-            [1.125 * TWO_PI],
-        ],
-        dtype=np.float64,
-    )
-
-    def fake_backend(_phases_flat: np.ndarray, _t: int, _n: int) -> np.ndarray:
-        return np.array([0], dtype=np.int64)
-
-    monkeypatch.setattr(w_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(w_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    monkeypatch.setitem(w_mod._BACKEND_CACHE, "go", fake_backend)
-    monkeypatch.setitem(w_mod._LOADERS, "go", lambda: fake_backend)
-
-    with pytest.raises(ValueError, match="exact winding reference"):
-        winding_numbers(traj)
+        assert self._seen(root, "mojo", answers) == [
+            [1, 1],
+            "winding output diverged from exact winding reference",
+            "winding output exceeds wrapped-increment bound",
+            "Mojo winding returned exit 1: no memory",
+            "Mojo WIND must emit exactly 2 integer line(s), got 1",
+            "Mojo WIND must emit exactly 2 integer line(s), got 3",
+            "Mojo WIND must emit exactly 2 integer line(s), got 3",
+            "Mojo WIND emitted a non-integer winding value: 'one'",
+        ]
 
 
 class TestRustParity:

@@ -455,6 +455,11 @@ omit = [
     # floor in tools/coverage_guard_thresholds.json.
 ]
 
+# The tests with defective native files run the adapters from a copied checkout
+# (tests/defective_native.py). Combining counts its lines for the real source.
+[tool.coverage.paths]
+source = ["src/", "*/defective-native/src/"]
+
 [tool.coverage.report]
 # This is a LOCAL soft floor for a quick `pytest --cov` run, not the project
 # gate. A single CI lane cannot reach the real coverage because the optional

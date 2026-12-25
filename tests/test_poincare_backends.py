@@ -13,17 +13,13 @@ count, crossing coordinates (to 1e-9), and times."""
 from __future__ import annotations
 
 import math
-import subprocess
 from collections.abc import Callable
-from types import SimpleNamespace
+from pathlib import Path
 from typing import NoReturn, get_type_hints
 
 import numpy as np
 import pytest
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _poincare_mojo as poincare_mojo_mod,
-)
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _poincare_validation as poincare_validation,
 )
@@ -45,6 +41,13 @@ from scpn_phase_orchestrator.monitor.poincare import (
     PoincareResult,
     phase_poincare,
     poincare_section,
+)
+from tests.defective_native import (
+    Call,
+    checkout_with_own_native_files,
+    outcomes,
+    unix_files,
+    write_program,
 )
 from tests.typing_contracts import assert_precise_ndarray_hint
 
@@ -225,39 +228,6 @@ class TestDirectBackendBoundaryContracts:
             )
 
     @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "missing crossing count header"),
-            ("\n0\n", "crossing count must be an integer"),
-            ("0\n\n", "returned 2 lines, expected 1"),
-            ("1\n0.0\n1.0\n0.5\n\n", "returned 5 lines, expected 4"),
-            (
-                "3\n0.0\n0.0\n0.0\n0.0\n0.0\n0.0\n0.5\n1.5\n2.5\n",
-                "must not exceed the 2 available intervals",
-            ),
-        ],
-    )
-    def test_mojo_runner_preserves_raw_stdout_cardinality(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(poincare_mojo_mod, "_ensure_exe", lambda: "poincare_mojo")
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            poincare_mojo_mod._parse(poincare_mojo_mod._run("PHASE\n"), dim=2, t=3)
-
-    @pytest.mark.parametrize(
         "backend",
         [poincare_section_go, poincare_section_julia, poincare_section_mojo],
     )
@@ -368,6 +338,37 @@ class TestDirectBackendBoundaryContracts:
     ) -> None:
         with pytest.raises(ValueError, match=match):
             backend(phases_flat, t, n, oscillator_idx, section_phase)
+
+
+@unix_files
+def test_adapter_refuses_what_a_broken_mojo_program_prints(tmp_path: Path) -> None:
+    root = checkout_with_own_native_files(tmp_path)
+    write_program(root / "mojo" / "poincare_mojo")
+    adapter = "experimental.accelerators.monitor._poincare_mojo:phase_poincare_mojo"
+    refusals = {
+        "refusal": "Mojo poincare returned exit 1: no memory",
+        "": "Mojo Poincare output missing crossing count header",
+        "\n0\n": "Mojo Poincare crossing count must be an integer",
+        "-1\n": "Mojo Poincare crossing count must be non-negative",
+        "3\n" + "0.0\n" * 9: "Mojo Poincare crossing count must not exceed the "
+        "2 available intervals",
+        "0\n\n": "Mojo Poincare returned 2 lines, expected 1",
+        "1\n0.0\n1.0\n0.5\n\n": "Mojo Poincare returned 5 lines, expected 4",
+        "1\n0.0\nnone\n0.5\n": "Mojo Poincare crossings must be finite real values",
+        "1\n0.0\n1.0\nnone\n": "Mojo Poincare times must be finite real values",
+    }
+
+    crossing, *seen = outcomes(
+        root,
+        [
+            Call(answer, adapter, [[0.0] * 6, 3, 2, 0, 0.0])
+            for answer in ("1\n0.0\n1.0\n0.5\n", *refusals)
+        ],
+    )
+
+    assert isinstance(crossing, list)
+    assert crossing[2] == 1
+    assert seen == list(refusals.values())
 
 
 class TestPoincareSectionParity:

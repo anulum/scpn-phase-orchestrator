@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — Julia modules that answer wrongly
+
+"""Every Julia adapter refuses what a broken Julia module answers.
+
+The modules stand together in one checkout and run in one interpreter, because
+Julia takes much longer to start than a call takes.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from scpn_phase_orchestrator.monitor.winding import AVAILABLE_BACKENDS
+from tests.defective_native import Call, checkout_with_own_native_files, outcomes
+
+pytestmark = pytest.mark.skipif(
+    "julia" not in AVAILABLE_BACKENDS, reason="Julia backend not available"
+)
+
+MODULES = {
+    "winding": """module WindingJL
+winding_numbers(phases, t, n) = fill(parse(Float64, ENV["ANSWER"]), n)
+end
+""",
+    "npe": """module NPE
+answer() = parse(Float64, ENV["ANSWER"])
+distance(i, j) = i == j ? 0.0 : answer()
+phase_distance_matrix(p) = distance.(eachindex(p), eachindex(p)')
+compute_npe(p, max_radius) = answer()
+end
+""",
+    "recurrence": """module RecurrenceJL
+answer() = [UInt8(digit - '0') for digit in ENV["ANSWER"]]
+recurrence_matrix(a, t, d, epsilon, angular) = answer()
+cross_recurrence_matrix(a, b, t, d, epsilon, angular) = answer()
+end
+""",
+    "psychedelic": """module PsychedelicJL
+function entropy_from_phases(phases, n_bins)
+    ENV["ANSWER"] == "complex" ? 1.0 + 0.0im : parse(Float64, ENV["ANSWER"])
+end
+end
+""",
+}
+
+# Two oscillators that turn once.
+TURNS: list[object] = [
+    turns * 2.0 * math.pi for turns in (0.0, 0.375, 0.75, 1.125) for _ in range(2)
+]
+PATH: list[object] = [0.0, 2.0]
+OTHER_PATH: list[object] = [0.0, 3.0]
+PHASES: list[object] = [0.0, 0.25, 0.5, 0.75]
+
+# Family, function, arguments, a right answer, and refusals by answer.
+CASES: list[tuple[str, str, list[object], str, dict[str, str]]] = [
+    (
+        "winding",
+        "winding_numbers",
+        [TURNS, 4, 2],
+        "1",
+        {"0": "exact winding reference", "0.5": "integer values"},
+    ),
+    (
+        "npe",
+        "phase_distance_matrix",
+        [[0.0, 1.0]],
+        "1",
+        {"0.25": "exact circular phase distances"},
+    ),
+    ("npe", "compute_npe", [[0.0, 1.0], math.pi], "0", {"0.75": "exact NPE"}),
+    (
+        "recurrence",
+        "recurrence_matrix",
+        [PATH, 2, 1, 0.5, False],
+        "1001",
+        {"1101": "symmetric", "1111": "exact recurrence threshold"},
+    ),
+    (
+        "recurrence",
+        "cross_recurrence_matrix",
+        [PATH, OTHER_PATH, 2, 1, 0.5, False],
+        "1000",
+        {"1200": "0/1", "1101": "exact recurrence threshold"},
+    ),
+    (
+        "psychedelic",
+        "entropy_from_phases",
+        [PHASES, 4],
+        "0.5",
+        {"2.0": "[0, log(n_bins)]", "complex": "real-valued"},
+    ),
+]
+
+
+@pytest.fixture(scope="module")
+def observed(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], object]:
+    """Run all calls once; return what each function made of each answer."""
+    root = checkout_with_own_native_files(tmp_path_factory.mktemp("julia"))
+    for family, source in MODULES.items():
+        (root / "julia" / f"{family}.jl").write_text(source, encoding="utf-8")
+    calls = {
+        (name, answer): Call(
+            answer,
+            f"experimental.accelerators.monitor._{family}_julia:{name}_julia",
+            arguments,
+        )
+        for family, name, arguments, right, refusals in CASES
+        for answer in (right, *refusals)
+    }
+    return dict(zip(calls, outcomes(root, list(calls.values())), strict=True))
+
+
+@pytest.mark.parametrize(
+    ("name", "right", "refusals"),
+    [
+        pytest.param(name, right, refusals, id=name)
+        for _, name, _, right, refusals in CASES
+    ],
+)
+def test_adapter_refuses_what_a_broken_module_answers(
+    observed: dict[tuple[str, str], object],
+    name: str,
+    right: str,
+    refusals: dict[str, str],
+) -> None:
+    assert not isinstance(observed[name, right], str)
+    for answer, refusal in refusals.items():
+        assert refusal in str(observed[name, answer])
