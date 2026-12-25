@@ -12,7 +12,7 @@
     "research_experimental_modules": 204,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 135,
-    "test_files": 1207
+    "test_files": 1208
   },
   "documentation": {
     "public_pages": [
@@ -2284,6 +2284,7 @@
       "tests/test_dakos_climate_evidence.py",
       "tests/test_declared_module_state.py",
       "tests/test_defective_julia_backends.py",
+      "tests/test_defective_phase_engines.py",
       "tests/test_degenerate_edges.py",
       "tests/test_delay.py",
       "tests/test_delay_backends.py",

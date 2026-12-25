@@ -42,12 +42,15 @@ def plain(value):
 
 
 seen = []
-for answer, function, arguments, options in json.loads(sys.argv[1]):
+for answer, function, arguments, options, geometry in json.loads(sys.argv[1]):
     os.environ["ANSWER"] = answer
     module, _, name = f"scpn_phase_orchestrator.{function}".partition(":")
     values = [np.array(a) if isinstance(a, list) else a for a in arguments]
     try:
-        call = getattr(importlib.import_module(module), name)
+        call = importlib.import_module(module)
+        for part in name.split("."):
+            call = getattr(call, part)
+            call = call(*geometry) if isinstance(call, type) else call
         seen.append(plain(call(*values, **options)))
     except (ImportError, RuntimeError, ValueError) as refusal:
         seen.append(str(refusal))
@@ -75,6 +78,7 @@ class Call(NamedTuple):
     function: str  # ``package.module:name`` below ``scpn_phase_orchestrator``
     arguments: list[object]
     options: Mapping[str, object] = {}
+    geometry: Sequence[object] = ()  # what the class of a method is made with
 
 
 def _link_except(source: Path, target: Path, name: str) -> Path:
