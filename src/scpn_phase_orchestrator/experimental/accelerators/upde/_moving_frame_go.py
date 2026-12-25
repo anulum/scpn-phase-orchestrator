@@ -26,6 +26,8 @@ from scpn_phase_orchestrator.upde.moving_frame import (
     validate_moving_frame_backend_output,
 )
 
+from .._go_runtime import require_go_success
+
 __all__ = ["moving_frame_run_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -158,8 +160,7 @@ def moving_frame_run_go(
         ctypes.c_double(atol_f),
         ctypes.c_double(rtol_f),
     )
-    if rc != 0:
-        raise ValueError(f"Go UPDERunMovingFrameSchedule rc={rc}")
+    require_go_success(rc, "UPDERunMovingFrameSchedule")
     return validate_moving_frame_backend_output(
         np.concatenate([p_work, z_work]),
         n=n,

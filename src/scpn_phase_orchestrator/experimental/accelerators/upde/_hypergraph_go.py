@@ -23,7 +23,7 @@ from scpn_phase_orchestrator.upde._hypergraph_validation import (
     validate_hypergraph_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["hypergraph_run_go"]
 
@@ -148,6 +148,5 @@ def hypergraph_run_go(
         ctypes.c_int(steps_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go HypergraphRun rc={rc}")
+    require_go_success(rc, "HypergraphRun")
     return validate_hypergraph_output(out, n=n_i)

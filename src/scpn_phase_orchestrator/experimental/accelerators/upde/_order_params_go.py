@@ -29,7 +29,7 @@ from scpn_phase_orchestrator.upde._order_params_validation import (
     validate_unit_interval_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 FloatArray: TypeAlias = NDArray[np.float64]
 IntArray: TypeAlias = NDArray[np.int64]
@@ -101,8 +101,7 @@ def order_parameter_go(phases: FloatArray) -> tuple[float, float]:
         ctypes.byref(out_r),
         ctypes.byref(out_psi),
     )
-    if rc != 0:
-        raise ValueError(f"Go OrderParameter rc={rc}")
+    require_go_success(rc, "OrderParameter")
     return validate_order_parameter_output(out_r.value, out_psi.value)
 
 
@@ -122,8 +121,7 @@ def plv_go(phases_a: FloatArray, phases_b: FloatArray) -> float:
         ctypes.c_int(a64.size),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go PLV rc={rc}")
+    require_go_success(rc, "PLV")
     return validate_unit_interval_output(out.value, name="PLV")
 
 
@@ -144,6 +142,5 @@ def layer_coherence_go(phases: FloatArray, indices: IntArray) -> float:
         ctypes.c_int(i64.size),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go LayerCoherence rc={rc}")
+    require_go_success(rc, "LayerCoherence")
     return validate_unit_interval_output(out.value, name="layer coherence")

@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._delay_validation import (
@@ -133,12 +134,17 @@ def delayed_kuramoto_run_julia(
     if n_steps == 0:
         return ph
     jl = _ensure()
-    try:
-        result = jl.delayed_kuramoto_run(
-            ph, om, knm, alpha, n, zeta, psi, dt, min(delay_steps, n_steps), n_steps
-        )
-    except Exception as exc:
-        raise ValueError(
-            "Julia delayed integration refused the numerical step"
-        ) from exc
+    result = run_julia(
+        jl.delayed_kuramoto_run,
+        ph,
+        om,
+        knm,
+        alpha,
+        n,
+        zeta,
+        psi,
+        dt,
+        min(delay_steps, n_steps),
+        n_steps,
+    )
     return validate_delay_backend_output(result, n=n)

@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._winding_validation import (
     expected_winding_backend_output,
     validate_winding_backend_inputs,
@@ -70,7 +70,6 @@ def winding_numbers_go(
         ctypes.c_int(int(n)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_longlong)),
     )
-    if rc != 0:
-        raise ValueError(f"Go WindingNumbers rc={rc}")
+    require_go_success(rc, "WindingNumbers")
     expected = expected_winding_backend_output(p, t, n)
     return validate_winding_backend_output(out, t=t, n=n, expected=expected)

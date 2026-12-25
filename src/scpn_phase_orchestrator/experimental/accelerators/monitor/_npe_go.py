@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._npe_validation import (
     expected_npe_backend_output,
     expected_phase_distance_backend_output,
@@ -75,8 +75,7 @@ def phase_distance_matrix_go(phases: FloatArray) -> FloatArray:
         ctypes.c_int(n),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go PhaseDistanceMatrix rc={rc}")
+    require_go_success(rc, "PhaseDistanceMatrix")
     return validate_phase_distance_backend_output(
         out,
         n_phases=n,
@@ -95,8 +94,7 @@ def compute_npe_go(phases: FloatArray, max_radius: float) -> float:
         ctypes.c_double(radius),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go ComputeNPE rc={rc}")
+    require_go_success(rc, "ComputeNPE")
     return validate_npe_backend_output(
         out.value,
         expected=expected_npe_backend_output(p, radius),

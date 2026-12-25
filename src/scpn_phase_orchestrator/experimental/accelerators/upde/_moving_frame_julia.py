@@ -104,7 +104,7 @@ def moving_frame_run_julia(
     Notes
     -----
     Native Julia DomainError from numerical divergence is translated to
-    ValueError. Other Julia exceptions retain their native identity.
+    ValueError. Any other Julia error is a NativeRunError.
     """
     (
         p,

@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.upde._inertial_validation import (
     validate_inertial_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "inertial_step_mojo"]
 
@@ -74,8 +78,7 @@ def inertial_step_mojo(
     for arr in (ine, dmp):
         tokens.extend(repr(float(x)) for x in arr.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo inertial exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "inertial")
     lines = proc.stdout.splitlines()
     if len(lines) != 2 * n_i:
         raise ValueError(f"Mojo INERT returned {len(lines)} lines, expected {2 * n_i}")

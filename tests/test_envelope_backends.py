@@ -386,7 +386,7 @@ class TestDefectiveNativeFiles:
         root = checkout_with_own_native_files(tmp_path)
         write_program(root / "mojo" / "envelope_mojo")
         extracts = {
-            "refusal": "Mojo envelope exit 1: no memory",
+            "refusal": "Mojo envelope returned exit 1: no memory",
             "": "Mojo envelope RMS returned 0 lines, expected 3",
             "0.5\n0.6\n": "Mojo envelope RMS returned 2 lines, expected 3",
             "0.5\n\n0.6\n1\n": "Mojo envelope RMS returned 4 lines, expected 3",

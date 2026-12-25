@@ -28,7 +28,11 @@ from scpn_phase_orchestrator.coupling._attnres_validation import (
     validate_attnres_backend_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["attnres_modulate_mojo"]
 
@@ -149,10 +153,7 @@ def attnres_modulate_mojo(
     payload = " ".join(tokens) + "\n"
 
     proc = run_mojo_executable(exe, payload, runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo attnres returned exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "attnres")
     lines = proc.stdout.splitlines()
     if len(lines) != n * n:
         raise ValueError(f"Mojo returned {len(lines)} values, expected {n * n}")

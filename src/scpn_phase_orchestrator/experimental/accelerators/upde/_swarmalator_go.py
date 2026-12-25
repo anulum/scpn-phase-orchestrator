@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.upde._swarmalator_validation import (
     validate_swarmalator_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["swarmalator_step_go"]
 
@@ -110,6 +110,5 @@ def swarmalator_step_go(
         new_pos.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         new_phases.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go SwarmalatorStep rc={rc}")
+    require_go_success(rc, "SwarmalatorStep")
     return validate_swarmalator_output(new_pos, new_phases, n=n_i, dim=dim_i)

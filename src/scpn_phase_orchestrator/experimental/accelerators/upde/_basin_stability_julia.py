@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._basin_stability_validation import (
     validate_basin_stability_inputs,
@@ -139,21 +140,16 @@ def steady_state_r_julia(
         n_measure,
     )
     jl = _ensure()
-    try:
-        r = jl.steady_state_r(
-            p,
-            o,
-            k,
-            a,
-            n_i,
-            k_scale_f,
-            dt_f,
-            n_transient_i,
-            n_measure_i,
-        )
-    except Exception as exc:
-        error_class = getattr(importlib.import_module("juliacall"), "JuliaError", None)
-        if isinstance(error_class, type) and isinstance(exc, error_class):
-            raise ValueError(f"Julia basin trial failed: {exc}") from exc
-        raise
+    r = run_julia(
+        jl.steady_state_r,
+        p,
+        o,
+        k,
+        a,
+        n_i,
+        k_scale_f,
+        dt_f,
+        n_transient_i,
+        n_measure_i,
+    )
     return validate_basin_stability_output(r)

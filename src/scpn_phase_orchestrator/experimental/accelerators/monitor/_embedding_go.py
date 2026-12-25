@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._embedding_validation import (
     validate_delay_embed_backend_inputs,
     validate_delay_embed_backend_output,
@@ -101,8 +101,7 @@ def delay_embed_go(
         ctypes.c_int(dimension_int),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go DelayEmbed rc={rc}")
+    require_go_success(rc, "DelayEmbed")
     return validate_delay_embed_backend_output(
         out,
         signal=s,
@@ -134,8 +133,7 @@ def mutual_information_go(
         ctypes.c_int(bins_int),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go MutualInformation rc={rc}")
+    require_go_success(rc, "MutualInformation")
     return validate_mutual_information_backend_output(out.value)
 
 
@@ -161,6 +159,5 @@ def nearest_neighbor_distances_go(
         dist.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         idx.ctypes.data_as(ctypes.POINTER(ctypes.c_longlong)),
     )
-    if rc != 0:
-        raise ValueError(f"Go NearestNeighborDistances rc={rc}")
+    require_go_success(rc, "NearestNeighborDistances")
     return validate_nearest_neighbor_backend_outputs(dist, idx, t=t_int)

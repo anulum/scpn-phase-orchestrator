@@ -89,6 +89,7 @@ class Public(NamedTuple):
     geometry: Sequence[object] = ()
     as_given: bool = True  # the numbers are checked before they become floats
     share: bool = False  # the first number is a share of one
+    falls_back: bool = False  # on the reference when the program fails
 
 
 _KINDS = {
@@ -348,7 +349,10 @@ def check_public(root: Path, functions: Sequence[Public]) -> None:
     ]
     seen = _answers(root, functions, calls, more)
     for public, (name, (refusal, above, *aliases)) in zip(functions, seen, strict=True):
-        assert str(refusal).endswith("no memory"), name
+        if public.falls_back:
+            assert not isinstance(refusal, str), name
+        else:
+            assert str(refusal).endswith("no memory"), name
         if public.share:  # a rounding error above one is one
             assert _numbers(above)[0] == 1.0, name
         _check_aliases(public, name, aliases)

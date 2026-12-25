@@ -55,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A JAX that is installed but does not start, as on a processor without AVX2, counts as not available. `upde.jax_engine`
   can be imported and its `HAS_JAX` is `False`; the exports of `nn` and `spo supervisor-baseline-experiment` are refused
   with the reason. Each of them ended in the `RuntimeError` of jaxlib.
+- A Go, Mojo or Julia accelerator that fails while it computes is reported as the measures document it: `backend="auto"`
+  takes the NumPy reference, and a named backend raises `RuntimeError`. Until now the `ValueError` of the Go or Mojo
+  adapter or the exception of `juliacall` came through. A function without such a rule raises an error that is both, a
+  `RuntimeError` and a `ValueError`.
 
 ## [1.7.0] - 2026-12-25
 

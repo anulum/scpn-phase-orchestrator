@@ -15,6 +15,7 @@ Julia takes much longer to start than a call takes.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -319,3 +320,46 @@ def test_adapter_refuses_what_a_broken_module_answers(
     assert not isinstance(observed[name, right], str)
     for answer, refusal in refusals.items():
         assert refusal in str(observed[name, answer])
+
+
+def test_only_a_singular_system_is_the_refusal_of_the_koopman_solve(
+    tmp_path: Path,
+) -> None:
+    """Another error of Julia is a failed run, and an error of Python stays itself."""
+    root = checkout_with_own_native_files(tmp_path)
+    (root / "julia" / "koopman_edmd.jl").write_text(
+        """module KoopmanEdmd
+using LinearAlgebra: SingularException
+using Main.PythonCall
+function koopman_edmd_solve(state...)
+    ENV["ANSWER"] == "singular" && throw(SingularException(3))
+    ENV["ANSWER"] == "shapes" && throw(DimensionMismatch("A has 3 columns"))
+    ENV["ANSWER"] == "python" &&
+        throw(PyException(pybuiltins.RuntimeError("SingularException(3)")))
+    return fill(0.5, 1, 1), fill(0.25, 1, 1), fill(2.0, 1, 1)
+end
+end
+""",
+        encoding="utf-8",
+    )
+    function = "experimental.accelerators.monitor._koopman_edmd_julia"
+    snapshots: list[object] = [[[1.0], [2.0]], [[0.0], [1.0]], [[0.5], [1.25]]]
+
+    answers = outcomes(
+        root,
+        [
+            Call(
+                answer,
+                f"{function}:koopman_edmd_solve_julia",
+                [*snapshots, [[2.0], [4.0]], 0.0],
+            )
+            for answer in ("solved", "singular", "shapes", "python")
+        ],
+    )
+
+    assert answers == [
+        [[[0.5]], [[0.25]], [[2.0]]],
+        "singular system in Koopman EDMD solve",
+        "Julia koopman_edmd_solve failed: DimensionMismatch: A has 3 columns",
+        "SingularException(3)",
+    ]

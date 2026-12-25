@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.coupling._hodge_validation import (
     validate_hodge_backend_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["hodge_decomposition_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -98,8 +98,7 @@ def hodge_decomposition_go(
         curl.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         harmonic.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go HodgeDecomposition rc={rc}")
+    require_go_success(rc, "HodgeDecomposition")
     return validate_hodge_backend_output(
         (gradient.reshape(n, n), curl.reshape(n, n), harmonic.reshape(n, n)),
         n=n,

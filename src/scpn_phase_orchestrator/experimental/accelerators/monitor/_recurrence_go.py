@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._recurrence_validation import (
     expected_recurrence_backend_output,
     validate_cross_recurrence_backend_inputs,
@@ -95,8 +95,7 @@ def recurrence_matrix_go(
         ctypes.c_int(int(angular_flag)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
     )
-    if rc != 0:
-        raise ValueError(f"Go RecurrenceMatrix rc={rc}")
+    require_go_success(rc, "RecurrenceMatrix")
     return validate_recurrence_backend_output(
         out,
         t=t_int,
@@ -147,8 +146,7 @@ def cross_recurrence_matrix_go(
         ctypes.c_int(int(angular_flag)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_ubyte)),
     )
-    if rc != 0:
-        raise ValueError(f"Go CrossRecurrenceMatrix rc={rc}")
+    require_go_success(rc, "CrossRecurrenceMatrix")
     return validate_recurrence_backend_output(
         out,
         t=t_int,

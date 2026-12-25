@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.coupling._spatial_modulator_validation import (
     validate_spatial_modulator_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["_load_lib", "spatial_modulate_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -100,6 +100,5 @@ def spatial_modulate_go(
         ctypes.c_double(eps),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go SpatialModulate rc={rc}")
+    require_go_success(rc, "SpatialModulate")
     return validate_spatial_modulator_output(out, n=n)

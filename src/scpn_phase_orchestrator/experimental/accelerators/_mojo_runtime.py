@@ -16,7 +16,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
-__all__ = ["require_mojo_executable", "run_mojo_executable"]
+from ._native_run import NativeRunError
+
+__all__ = [
+    "require_mojo_executable",
+    "require_mojo_success",
+    "run_mojo_executable",
+]
 
 
 class MojoProcess(Protocol):
@@ -177,8 +183,8 @@ def run_mojo_executable(
         the dynamic loader exits with status 127 and a glibc ``ld.so``
         diagnostic because the executable cannot be linked against the
         installed runtime. Callers treat the backend as unavailable. A non-zero
-        exit without a loader diagnostic is returned unchanged so the bridge
-        still reports it as a backend failure.
+        exit without a loader diagnostic is returned unchanged for
+        :func:`require_mojo_success`.
     """
     try:
         process = runner(
@@ -196,3 +202,24 @@ def run_mojo_executable(
     if _is_loader_failure(process):
         raise ImportError(_loader_failure_message(executable_path, process))
     return process
+
+
+def require_mojo_success(process: MojoProcess, label: str) -> None:
+    """Refuse the output of a Mojo program that ended with an error.
+
+    Parameters
+    ----------
+    process : MojoProcess
+        The completed process of :func:`run_mojo_executable`.
+    label : str
+        Name of the computation, for the message.
+
+    Raises
+    ------
+    NativeRunError
+        If the exit status is not zero; the message holds the program's own.
+    """
+    if process.returncode != 0:
+        raise NativeRunError(
+            f"Mojo {label} returned exit {process.returncode}: {process.stderr.strip()}"
+        )

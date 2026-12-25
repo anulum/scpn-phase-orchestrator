@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.coupling._spectral_validation import (
     validate_spectral_backend_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "spectral_eig_mojo"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -53,8 +57,7 @@ def spectral_eig_mojo(
     tokens: list[str] = ["EIG", str(int(n))]
     tokens.extend(repr(float(x)) for x in k.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo spectral exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "spectral")
     lines = proc.stdout.splitlines()
     if lines and lines[0].startswith("ERR:"):
         raise ValueError(f"Mojo spectral LAPACK error: {lines[0]}")

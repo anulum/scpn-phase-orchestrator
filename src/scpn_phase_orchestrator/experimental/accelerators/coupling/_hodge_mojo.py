@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.coupling._hodge_validation import (
     validate_hodge_backend_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "hodge_decomposition_mojo"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -69,8 +73,7 @@ def hodge_decomposition_mojo(
     tokens.extend(str(int(x)) for x in edges.tolist())
     tokens.extend(str(int(x)) for x in tris.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo hodge exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "hodge")
     lines = proc.stdout.splitlines()
     expected = 3 * n * n
     if len(lines) != expected:

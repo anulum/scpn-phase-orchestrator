@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._dimension_validation import (
@@ -138,7 +139,8 @@ def correlation_integral_julia(
         eps,
     )
     return validate_correlation_integral_backend_output(
-        jl.correlation_integral(
+        run_julia(
+            jl.correlation_integral,
             traj,
             t_int,
             d_int,
@@ -175,7 +177,8 @@ def kaplan_yorke_dimension_julia(lyapunov_exponents: FloatArray) -> float:
     jl = _ensure()
     expected = expected_kaplan_yorke_backend_output(le)
     return validate_kaplan_yorke_backend_output(
-        jl.kaplan_yorke_dimension(
+        run_julia(
+            jl.kaplan_yorke_dimension,
             le,
         ),
         le,

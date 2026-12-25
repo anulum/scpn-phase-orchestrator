@@ -28,7 +28,7 @@ from scpn_phase_orchestrator.coupling._attnres_validation import (
     validate_attnres_backend_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["attnres_modulate_go"]
 
@@ -168,6 +168,5 @@ def attnres_modulate_go(
         ctypes.c_double(lambda_),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go AttnResModulateV2 returned error code {rc}")
+    require_go_success(rc, "AttnResModulateV2")
     return validate_attnres_backend_output(out, n=n, knm_flat=knm64)

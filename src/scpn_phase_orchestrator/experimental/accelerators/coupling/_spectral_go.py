@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.coupling._spectral_validation import (
     validate_spectral_backend_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["spectral_eig_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -73,6 +73,5 @@ def spectral_eig_go(
         eigvals.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         fiedler.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go SpectralEig rc={rc}")
+    require_go_success(rc, "SpectralEig")
     return validate_spectral_backend_output((eigvals, fiedler), n=n)

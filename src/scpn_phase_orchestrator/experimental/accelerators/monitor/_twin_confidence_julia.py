@@ -22,6 +22,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._twin_confidence_validation import (
@@ -100,7 +101,8 @@ def twin_divergence_julia(
     )
     jl = _ensure()
     return validate_twin_divergence_backend_output(
-        jl.twin_divergence(
+        run_julia(
+            jl.twin_divergence,
             np.ascontiguousarray(model_phases64, dtype=np.float64),
             np.ascontiguousarray(observed_phases64, dtype=np.float64),
             np.ascontiguousarray(model_order64, dtype=np.float64),

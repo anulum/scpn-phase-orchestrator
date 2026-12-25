@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeAlias, cast
@@ -20,6 +19,10 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
+)
+from scpn_phase_orchestrator.experimental.accelerators._native_run import (
+    NativeRunError,
 )
 from scpn_phase_orchestrator.upde._engine_validation import (
     validate_upde_backend_inputs,
@@ -49,32 +52,6 @@ def _ensure() -> Any:
     return _JULIA_MODULE
 
 
-def _is_julia_domain_error(exc: BaseException) -> bool:
-    """Report whether ``exc`` is a Julia ``DomainError`` raised through juliacall.
-
-    juliacall is looked up among the loaded modules and is never imported
-    here. A process that has not loaded a complete juliacall cannot have raised
-    a Julia error, so every exception of such a process is reported as foreign
-    and the adapter stays usable without the runtime.
-
-    Parameters
-    ----------
-    exc : BaseException
-        Exception raised by a Julia entry point.
-
-    Returns
-    -------
-    bool
-        ``True`` only for a ``juliacall.JuliaError`` that wraps a native
-        ``DomainError``.
-    """
-    julia_error = getattr(sys.modules.get("juliacall"), "JuliaError", None)
-    if julia_error is None or not isinstance(exc, julia_error):
-        return False
-    main = require_julia_main()
-    return bool(main.isa(cast("Any", exc).exception, main.DomainError))
-
-
 def _invoke(func: Callable[..., object], *args: object) -> object:
     """Invoke the real Julia solver with numeric-domain error translation.
 
@@ -94,13 +71,14 @@ def _invoke(func: Callable[..., object], *args: object) -> object:
     ------
     ValueError
         Native Julia ``DomainError`` indicates divergent numerical computation.
-    Exception
-        Every other failure, Julia or not, is re-raised unchanged.
+    NativeRunError
+        Any other error of the Julia function.
     """
     try:
-        return func(*args)
-    except Exception as exc:
-        if _is_julia_domain_error(exc):
+        return run_julia(func, *args)
+    except NativeRunError as exc:
+        main = require_julia_main()
+        if main.isa(cast("Any", exc.__cause__).exception, main.DomainError):
             raise ValueError(
                 "Julia UPDE computation diverged with a domain error"
             ) from exc
@@ -158,7 +136,7 @@ def upde_run_julia(
     Notes
     -----
     Native Julia DomainError from numerical divergence is translated to
-    ValueError. Other Julia exceptions retain their native identity.
+    ValueError. Any other Julia error is a NativeRunError.
     """
     (
         p,
@@ -260,7 +238,7 @@ def upde_run_omega_schedule_julia(
     Notes
     -----
     Native Julia DomainError from numerical divergence is translated to
-    ValueError. Other Julia exceptions retain their native identity.
+    ValueError. Any other Julia error is a NativeRunError.
     """
     (
         p,

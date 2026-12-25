@@ -25,6 +25,8 @@ from scpn_phase_orchestrator.upde.doppler import (
     validate_doppler_backend_output,
 )
 
+from .._go_runtime import require_go_success
+
 __all__ = ["doppler_run_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -125,6 +127,5 @@ def doppler_run_go(
         ctypes.c_double(atol_f),
         ctypes.c_double(rtol_f),
     )
-    if rc != 0:
-        raise ValueError(f"Go UPDERunDopplerSchedule rc={rc}")
+    require_go_success(rc, "UPDERunDopplerSchedule")
     return validate_doppler_backend_output(p_work, n=n)

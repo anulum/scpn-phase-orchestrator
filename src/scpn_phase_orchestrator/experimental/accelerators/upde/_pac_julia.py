@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._pac_validation import (
     validate_modulation_index_inputs,
@@ -61,7 +62,8 @@ def modulation_index_julia(
         return 0.0
     jl = _ensure_julia_loaded()
     return validate_modulation_index_output(
-        jl.modulation_index(
+        run_julia(
+            jl.modulation_index,
             theta,
             amp,
             bins,
@@ -88,7 +90,8 @@ def pac_matrix_julia(
         n_bins,
     )
     jl = _ensure_julia_loaded()
-    result = jl.pac_matrix(
+    result = run_julia(
+        jl.pac_matrix,
         phases,
         amplitudes,
         t_i,

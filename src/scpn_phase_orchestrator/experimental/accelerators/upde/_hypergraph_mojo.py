@@ -24,7 +24,11 @@ from scpn_phase_orchestrator.upde._hypergraph_validation import (
 )
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "hypergraph_run_mojo"]
 
@@ -111,10 +115,7 @@ def hypergraph_run_mojo(
     tokens.extend(repr(float(x)) for x in kn.tolist())
     tokens.extend(repr(float(x)) for x in al.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo hypergraph exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "hypergraph")
     lines = proc.stdout.splitlines()
     if len(lines) != n_i:
         raise ValueError(f"Mojo HGRUN returned {len(lines)} lines, expected {n_i}")

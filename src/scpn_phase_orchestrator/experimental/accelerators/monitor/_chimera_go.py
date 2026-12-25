@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.monitor._chimera_validation import (
     validate_chimera_backend_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -108,6 +108,5 @@ def local_order_parameter_go(
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         ctypes.c_size_t(out.size),
     )
-    if rc != 0:
-        raise ValueError(f"Go LocalOrderParameterV2 rc={rc}")
+    require_go_success(rc, "LocalOrderParameterV2")
     return validate_chimera_backend_output(out, n)

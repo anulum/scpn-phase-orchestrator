@@ -24,7 +24,11 @@ from scpn_phase_orchestrator.upde._market_validation import (
     validate_market_plv_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = [
     "_ensure_exe",
@@ -56,8 +60,7 @@ def _run_mojo(
     """Run the Mojo backend kernel and return its result."""
     exe = _ensure_exe()
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo market exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "market")
     lines = proc.stdout.splitlines()
     if len(lines) != expected_lines:
         message = (

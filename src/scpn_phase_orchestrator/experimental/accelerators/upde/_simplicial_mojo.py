@@ -23,7 +23,11 @@ from scpn_phase_orchestrator.upde._simplicial_validation import (
     validate_simplicial_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "simplicial_run_mojo"]
 
@@ -89,10 +93,7 @@ def simplicial_run_mojo(
     tokens.extend(repr(float(x)) for x in knm_flat.tolist())
     tokens.extend(repr(float(x)) for x in alpha_flat.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo simplicial exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "simplicial")
     lines = proc.stdout.splitlines()
     if len(lines) != n:
         raise ValueError(f"Mojo SIMP returned {len(lines)} lines, expected {n}")

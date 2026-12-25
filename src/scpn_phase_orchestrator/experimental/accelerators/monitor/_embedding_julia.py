@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._embedding_validation import (
@@ -70,7 +71,8 @@ def delay_embed_julia(
     )
     jl = _ensure()
     return validate_delay_embed_backend_output(
-        jl.delay_embed(
+        run_julia(
+            jl.delay_embed,
             s,
             delay_int,
             dimension_int,
@@ -100,7 +102,8 @@ def mutual_information_julia(
         return 0.0
     jl = _ensure()
     return validate_mutual_information_backend_output(
-        jl.mutual_information(
+        run_julia(
+            jl.mutual_information,
             s,
             lag_int,
             bins_int,
@@ -121,7 +124,8 @@ def nearest_neighbor_distances_julia(
     if t_int == 0:
         return np.zeros(0, dtype=np.float64), np.zeros(0, dtype=np.int64)
     jl = _ensure()
-    dist, idx = jl.nearest_neighbor_distances(
+    dist, idx = run_julia(
+        jl.nearest_neighbor_distances,
         e,
         t_int,
         m_int,

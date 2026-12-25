@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._npe_validation import (
@@ -57,7 +58,7 @@ def phase_distance_matrix_julia(phases: FloatArray) -> FloatArray:
     p = validate_phase_distance_backend_input(phases)
     jl = _ensure()
     return validate_phase_distance_backend_output(
-        jl.phase_distance_matrix(p),
+        run_julia(jl.phase_distance_matrix, p),
         n_phases=p.size,
         expected=expected_phase_distance_backend_output(p),
     )
@@ -68,7 +69,8 @@ def compute_npe_julia(phases: FloatArray, max_radius: float) -> float:
     p, radius = validate_npe_backend_inputs(phases, max_radius)
     jl = _ensure()
     return validate_npe_backend_output(
-        jl.compute_npe(
+        run_julia(
+            jl.compute_npe,
             p,
             radius,
         ),

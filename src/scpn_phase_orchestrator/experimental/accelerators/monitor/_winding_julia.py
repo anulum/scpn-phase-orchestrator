@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._winding_validation import (
@@ -60,7 +61,8 @@ def winding_numbers_julia(
     expected = expected_winding_backend_output(phases, t, n)
     return validate_winding_backend_output(
         np.asarray(
-            jl.winding_numbers(
+            run_julia(
+                jl.winding_numbers,
                 phases,
                 t,
                 n,

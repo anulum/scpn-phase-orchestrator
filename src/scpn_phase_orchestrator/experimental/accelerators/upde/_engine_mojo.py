@@ -23,7 +23,11 @@ from scpn_phase_orchestrator.upde._engine_validation import (
     validate_upde_schedule_backend_inputs,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "upde_run_mojo", "upde_run_omega_schedule_mojo"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -47,10 +51,7 @@ def _run(payload: str, *, expected_count: int) -> list[float]:
     """Call the backend kernel with the prepared inputs and return its result."""
     exe = _ensure_exe()
     proc = run_mojo_executable(exe, payload, runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo upde_engine returned exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "upde_engine")
     lines = proc.stdout.splitlines()
     if len(lines) != expected_count:
         raise ValueError(

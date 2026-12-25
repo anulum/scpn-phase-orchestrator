@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._hypergraph_validation import (
     TWO_PI,
@@ -96,7 +97,8 @@ def hypergraph_run_julia(
     if steps_i == 0:
         return np.mod(p, TWO_PI)
     jl = _ensure()
-    result = jl.hypergraph_run(
+    result = run_julia(
+        jl.hypergraph_run,
         p,
         o,
         n_i,

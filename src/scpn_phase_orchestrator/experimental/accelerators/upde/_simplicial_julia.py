@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._simplicial_validation import (
     validate_simplicial_inputs,
@@ -80,7 +81,8 @@ def simplicial_run_julia(
     if n_steps == 0:
         return phases.copy()
     jl = _ensure()
-    result = jl.simplicial_run(
+    result = run_julia(
+        jl.simplicial_run,
         phases,
         omegas,
         knm_flat,

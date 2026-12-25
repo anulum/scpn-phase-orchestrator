@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.upde._simplicial_validation import (
     validate_simplicial_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["simplicial_run_go"]
 
@@ -110,6 +110,5 @@ def simplicial_run_go(
         ctypes.c_int(int(n_steps)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go SimplicialRun rc={rc}")
+    require_go_success(rc, "SimplicialRun")
     return validate_simplicial_output(out, n=n)

@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.coupling._hodge_validation import (
 )
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 __all__ = ["hodge_decomposition_julia"]
@@ -69,7 +70,8 @@ def hodge_decomposition_julia(
         empty = np.zeros((0, 0), dtype=np.float64)
         return empty, empty.copy(), empty.copy()
     jl = _ensure()
-    g, c, h = jl.hodge_decomposition(
+    g, c, h = run_julia(
+        jl.hodge_decomposition,
         k,
         p,
         n,

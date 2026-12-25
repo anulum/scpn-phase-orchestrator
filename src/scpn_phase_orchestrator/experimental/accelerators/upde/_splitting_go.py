@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._splitting_validation import (
     validate_splitting_inputs,
     validate_splitting_output,
@@ -101,6 +101,5 @@ def splitting_run_go(
         ctypes.c_int(n_steps_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go SplittingRun rc={rc}")
+    require_go_success(rc, "SplittingRun")
     return validate_splitting_output(out, n=n_i)

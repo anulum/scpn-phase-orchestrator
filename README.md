@@ -365,15 +365,15 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 |---|---:|
 | Package version | 1.7.0 |
 | Public API exports | 29 |
-| Python package modules | 779 |
+| Python package modules | 780 |
 | Core Engine modules | 370 |
 | Runtime/Serving modules | 160 |
 | Integration modules | 38 |
-| Research/Experimental modules | 204 |
+| Research/Experimental modules | 205 |
 | Domainpack files | 36 |
 | Rust kernel files | 135 |
 | Optional extras | 27 |
-| Python test files | 1211 |
+| Python test files | 1212 |
 | Public documentation pages | 248 |
 | GitHub Actions workflows | 26 |
 

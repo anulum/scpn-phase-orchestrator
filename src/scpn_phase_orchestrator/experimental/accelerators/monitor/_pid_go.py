@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._pid_validation import (
     validate_pid_backend_inputs,
     validate_pid_scalar_output,
@@ -87,8 +87,7 @@ def pid_decomposition_go(
         ctypes.byref(red),
         ctypes.byref(syn),
     )
-    if rc != 0:
-        raise ValueError(f"Go PidDecomposition rc={rc}")
+    require_go_success(rc, "PidDecomposition")
     return (
         validate_pid_scalar_output(red.value, name="redundancy"),
         validate_pid_scalar_output(syn.value, name="synergy"),

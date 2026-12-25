@@ -24,7 +24,7 @@ from scpn_phase_orchestrator.upde._envelope_validation import (
     validate_extract_envelope_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["envelope_modulation_depth_go", "extract_envelope_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -82,8 +82,7 @@ def extract_envelope_go(amps: FloatArray, window: int) -> FloatArray:
         ctypes.c_int(window_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go ExtractEnvelope rc={rc}")
+    require_go_success(rc, "ExtractEnvelope")
     return validate_extract_envelope_output(out, n=int(a.size))
 
 
@@ -106,6 +105,5 @@ def envelope_modulation_depth_go(env: FloatArray) -> float:
         ctypes.c_int(int(e.size)),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go EnvelopeModulationDepth rc={rc}")
+    require_go_success(rc, "EnvelopeModulationDepth")
     return validate_envelope_modulation_output(out.value)

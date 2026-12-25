@@ -380,5 +380,5 @@ end
     diverged, failed, *others = outcomes(made, calls)
 
     assert diverged == "Julia UPDE computation diverged with a domain error"
-    assert str(failed).startswith("Julia basin trial failed: DomainError with -1.0")
+    assert str(failed).startswith("Julia steady_state_r failed: DomainError with -1.0")
     assert others == ["no memory"] * 4

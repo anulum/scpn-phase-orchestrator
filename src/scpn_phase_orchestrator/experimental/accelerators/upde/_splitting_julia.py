@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._splitting_validation import (
@@ -75,7 +76,8 @@ def splitting_run_julia(
         n_steps,
     )
     jl = _ensure()
-    result = jl.splitting_run(
+    result = run_julia(
+        jl.splitting_run,
         p,
         o,
         k,

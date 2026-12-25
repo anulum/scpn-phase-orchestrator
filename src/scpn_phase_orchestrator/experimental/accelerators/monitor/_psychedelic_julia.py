@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._psychedelic_validation import (
@@ -55,7 +56,8 @@ def entropy_from_phases_julia(phases: FloatArray, n_bins: int) -> float:
         return 0.0
     jl = _ensure()
     return validate_psychedelic_entropy_backend_output(
-        jl.entropy_from_phases(
+        run_julia(
+            jl.entropy_from_phases,
             phase_values,
             bin_count,
         ),

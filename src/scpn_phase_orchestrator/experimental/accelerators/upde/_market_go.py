@@ -24,7 +24,7 @@ from scpn_phase_orchestrator.upde._market_validation import (
     validate_market_plv_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["market_order_parameter_go", "market_plv_go"]
 
@@ -84,8 +84,7 @@ def market_order_parameter_go(
         ctypes.c_int(n_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go MarketOrderParameter rc={rc}")
+    require_go_success(rc, "MarketOrderParameter")
     return validate_market_order_output(out, t=t_i)
 
 
@@ -115,6 +114,5 @@ def market_plv_go(
         ctypes.c_int(window_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go MarketPLV rc={rc}")
+    require_go_success(rc, "MarketPLV")
     return validate_market_plv_output(out, t=t_i, n=n_i, window=window_i)

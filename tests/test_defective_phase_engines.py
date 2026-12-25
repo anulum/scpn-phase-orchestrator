@@ -291,7 +291,7 @@ def test_mojo_adapters(root: Path) -> None:
         returned = f"Mojo {FAMILIES[name].label} returned"
         expected = len(FAMILIES[name].right)
         assert _flat(seen["right"]) == FAMILIES[name].right
-        assert seen["refusal"] == f"Mojo {name} exit 1: no memory"
+        assert seen["refusal"] == f"Mojo {name} returned exit 1: no memory"
         assert seen["short"] == f"{returned} {expected - 1} lines, expected {expected}"
         assert seen["silence"] == f"{returned} 0 lines, expected {expected}"
         assert seen["blank"] == f"{returned} 3 lines, expected {expected}"

@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._recurrence_validation import (
@@ -68,7 +69,8 @@ def recurrence_matrix_julia(
     )
     jl = _ensure()
     return validate_recurrence_backend_output(
-        jl.recurrence_matrix(
+        run_julia(
+            jl.recurrence_matrix,
             p,
             t_int,
             d_int,
@@ -114,7 +116,8 @@ def cross_recurrence_matrix_julia(
     )
     jl = _ensure()
     return validate_recurrence_backend_output(
-        jl.cross_recurrence_matrix(
+        run_julia(
+            jl.cross_recurrence_matrix,
             a,
             b,
             t_int,

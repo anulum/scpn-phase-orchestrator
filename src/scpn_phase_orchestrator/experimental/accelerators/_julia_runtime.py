@@ -11,9 +11,12 @@
 from __future__ import annotations
 
 import importlib
+import sys
 from typing import Any
 
-__all__ = ["require_julia_main"]
+from ._native_run import NativeRunError
+
+__all__ = ["require_julia_main", "run_julia"]
 
 
 def require_julia_main() -> Any:
@@ -46,3 +49,30 @@ def require_julia_main() -> Any:
     if main is None:
         raise ImportError("juliacall.Main unavailable; Julia runtime not initialised")
     return main
+
+
+def run_julia(function: Any, *arguments: object) -> Any:
+    """Call a function of a loaded Julia module.
+
+    Parameters
+    ----------
+    function : Any
+        The Julia function.
+    *arguments : object
+        Its validated arguments.
+
+    Returns
+    -------
+    Any
+        The unchecked answer for the output validator of the adapter.
+
+    Raises
+    ------
+    NativeRunError
+        If the function throws. The Julia exception is the cause.
+    """
+    try:
+        return function(*arguments)
+    except getattr(sys.modules.get("juliacall"), "JuliaError", ()) as exc:
+        reason = str(exc).partition("\n")[0]
+        raise NativeRunError(f"Julia {function} failed: {reason}") from exc

@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._envelope_validation import (
     validate_envelope_modulation_input,
@@ -61,7 +62,8 @@ def extract_envelope_julia(amps: FloatArray, window: int) -> FloatArray:
         return np.full(a.size, rms, dtype=np.float64)
     jl = _ensure()
     return validate_extract_envelope_output(
-        jl.extract_envelope(
+        run_julia(
+            jl.extract_envelope,
             a,
             window_i,
         ),
@@ -83,7 +85,8 @@ def envelope_modulation_depth_julia(env: FloatArray) -> float:
         return 0.0
     jl = _ensure()
     return validate_envelope_modulation_output(
-        jl.envelope_modulation_depth(
+        run_julia(
+            jl.envelope_modulation_depth,
             e,
         )
     )

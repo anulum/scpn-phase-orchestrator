@@ -22,7 +22,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._lyapunov_validation import (
     validate_lyapunov_backend_inputs,
     validate_lyapunov_backend_output,
@@ -119,6 +119,5 @@ def lyapunov_spectrum_go(
         ctypes.c_double(float(psi)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go LyapunovSpectrum rc={rc}")
+    require_go_success(rc, "LyapunovSpectrum")
     return validate_lyapunov_backend_output(out, n)

@@ -139,6 +139,7 @@ jobs:
           tests/test_defective_coupling_and_measure_backends.py
           tests/test_defective_integrator_backends.py
           tests/test_defective_julia_backends.py
+          tests/test_defective_native_runs.py
           tests/test_defective_phase_engines.py
           -k julia --strict-markers --tb=short
           --cov=scpn_phase_orchestrator --cov-append --cov-report= --cov-fail-under=0

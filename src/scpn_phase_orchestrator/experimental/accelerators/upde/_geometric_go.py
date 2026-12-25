@@ -23,7 +23,7 @@ from scpn_phase_orchestrator.upde._geometric_validation import (
     validate_torus_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["torus_run_go"]
 
@@ -114,6 +114,5 @@ def torus_run_go(
         ctypes.c_int(n_steps_i),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go TorusRun rc={rc}")
+    require_go_success(rc, "TorusRun")
     return validate_torus_output(out, n=n_i)

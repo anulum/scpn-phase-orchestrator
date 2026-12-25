@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._te_validation import (
     expected_phase_te_backend_output,
     expected_te_matrix_backend_output,
@@ -89,8 +89,7 @@ def phase_te_go(source: FloatArray, target: FloatArray, n_bins: int) -> float:
         ctypes.c_int(n_bins),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go PhaseTransferEntropy rc={rc}")
+    require_go_success(rc, "PhaseTransferEntropy")
     expected = expected_phase_te_backend_output(s[:n], t[:n], n_bins)
     return validate_te_backend_output(out.value, n_bins=n_bins, expected=expected)
 
@@ -118,8 +117,7 @@ def te_matrix_go(
         ctypes.c_int(n_bins),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go TransferEntropyMatrix rc={rc}")
+    require_go_success(rc, "TransferEntropyMatrix")
     expected = expected_te_matrix_backend_output(series, n_osc, n_time, n_bins)
     return validate_te_matrix_backend_output(
         out,

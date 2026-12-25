@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.coupling._spectral_validation import (
 )
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 __all__ = ["spectral_eig_julia"]
@@ -56,7 +57,8 @@ def spectral_eig_julia(
         empty = np.zeros(0, dtype=np.float64)
         return empty, empty.copy()
     jl = _ensure()
-    eigvals, fiedler = jl.spectral_eig(
+    eigvals, fiedler = run_julia(
+        jl.spectral_eig,
         k,
         n,
     )

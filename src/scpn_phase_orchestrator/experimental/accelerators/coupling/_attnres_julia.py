@@ -30,6 +30,7 @@ from scpn_phase_orchestrator.coupling._attnres_validation import (
 )
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 __all__ = ["attnres_modulate_julia"]
@@ -161,23 +162,18 @@ def attnres_modulate_julia(
     if n == 0:
         return np.zeros(0, dtype=np.float64)
     jl_mod = _ensure_julia_loaded()
-    try:
-        result = jl_mod.attnres_modulate(
-            knm_flat,
-            theta,
-            w_q,
-            w_k,
-            w_v,
-            w_o,
-            n,
-            n_heads,
-            block_size,
-            temperature,
-            lambda_,
-        )
-    except Exception as exc:
-        error_class = getattr(importlib.import_module("juliacall"), "JuliaError", None)
-        if isinstance(error_class, type) and isinstance(exc, error_class):
-            raise ValueError(f"Julia attention calculation failed: {exc}") from exc
-        raise
+    result = run_julia(
+        jl_mod.attnres_modulate,
+        knm_flat,
+        theta,
+        w_q,
+        w_k,
+        w_v,
+        w_o,
+        n,
+        n_heads,
+        block_size,
+        temperature,
+        lambda_,
+    )
     return validate_attnres_backend_output(result, n=n, knm_flat=knm_flat)

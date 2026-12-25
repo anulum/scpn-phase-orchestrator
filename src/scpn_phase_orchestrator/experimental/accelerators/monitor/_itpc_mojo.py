@@ -17,7 +17,11 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 from ._itpc_validation import (
     expected_compute_itpc_backend_output,
     expected_itpc_persistence_backend_output,
@@ -49,10 +53,7 @@ def _run(payload: str, *, expected_count: int, label: str) -> list[float]:
     """Call the backend kernel with the prepared inputs and return its result."""
     exe = _ensure_exe()
     proc = run_mojo_executable(exe, payload, runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo itpc returned exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "itpc")
     lines = proc.stdout.splitlines()
     if len(lines) != expected_count:
         raise ValueError(

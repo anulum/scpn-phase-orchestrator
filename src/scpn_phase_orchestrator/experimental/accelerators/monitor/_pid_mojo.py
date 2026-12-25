@@ -17,7 +17,11 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 from ._pid_validation import (
     validate_pid_backend_inputs,
     validate_pid_scalar_output,
@@ -65,8 +69,7 @@ def pid_decomposition_mojo(
     tokens.extend(str(int(x)) for x in group_a_idx.tolist())
     tokens.extend(str(int(x)) for x in group_b_idx.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo pid exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "pid")
     lines = proc.stdout.splitlines()
     if len(lines) != 2:
         raise ValueError(f"Mojo PID returned {len(lines)} lines, expected 2")

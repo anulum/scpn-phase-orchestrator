@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._te_validation import (
@@ -64,7 +65,8 @@ def phase_te_julia(source: FloatArray, target: FloatArray, n_bins: int) -> float
     target_values = np.ascontiguousarray(target.ravel(), dtype=np.float64)
     expected = expected_phase_te_backend_output(source_values, target_values, n_bins)
     return validate_te_backend_output(
-        jl.phase_transfer_entropy(
+        run_julia(
+            jl.phase_transfer_entropy,
             source_values,
             target_values,
             n_bins,
@@ -91,7 +93,8 @@ def te_matrix_julia(
     series = np.ascontiguousarray(phase_series, dtype=np.float64)
     expected = expected_te_matrix_backend_output(series, n_osc, n_time, n_bins)
     return validate_te_matrix_backend_output(
-        jl.transfer_entropy_matrix(
+        run_julia(
+            jl.transfer_entropy_matrix,
             series,
             n_osc,
             n_time,

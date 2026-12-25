@@ -24,7 +24,11 @@ from scpn_phase_orchestrator.upde._geometric_validation import (
 )
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "torus_run_mojo"]
 
@@ -95,10 +99,7 @@ def torus_run_mojo(
     tokens.extend(repr(float(x)) for x in k.tolist())
     tokens.extend(repr(float(x)) for x in a.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo geometric exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "geometric")
     lines = proc.stdout.splitlines()
     if len(lines) != n_i:
         raise ValueError(f"Mojo TORUS returned {len(lines)} lines, expected {n_i}")

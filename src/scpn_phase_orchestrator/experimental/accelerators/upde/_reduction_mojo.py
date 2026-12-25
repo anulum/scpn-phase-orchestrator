@@ -19,7 +19,11 @@ from scpn_phase_orchestrator.upde._reduction_validation import (
     validate_oa_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "oa_run_mojo"]
 
@@ -70,8 +74,7 @@ def oa_run_mojo(
         str(int(n_steps)),
     ]
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(f"Mojo OARUN exit {proc.returncode}: {proc.stderr.strip()}")
+    require_mojo_success(proc, "OARUN")
     lines = proc.stdout.splitlines()
     if len(lines) != 4:
         raise ValueError(f"Mojo OARUN returned {len(lines)} lines, expected 4")

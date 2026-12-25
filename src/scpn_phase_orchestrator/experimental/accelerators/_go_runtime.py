@@ -13,7 +13,9 @@ from __future__ import annotations
 import ctypes
 from pathlib import Path
 
-__all__ = ["load_go_library"]
+from ._native_run import NativeRunError
+
+__all__ = ["load_go_library", "require_go_success"]
 
 
 def load_go_library(library_path: Path) -> ctypes.CDLL:
@@ -43,3 +45,22 @@ def load_go_library(library_path: Path) -> ctypes.CDLL:
         raise ImportError(
             f"{library_path.name} could not be loaded from {library_path}: {exc}"
         ) from exc
+
+
+def require_go_success(code: int, function: str) -> None:
+    """Refuse the output of a Go function that returned an error code.
+
+    Parameters
+    ----------
+    code : int
+        Return value of the exported function; zero means success.
+    function : str
+        Name of the exported function, for the message.
+
+    Raises
+    ------
+    NativeRunError
+        If ``code`` is not zero.
+    """
+    if code != 0:
+        raise NativeRunError(f"Go {function} rc={code}")

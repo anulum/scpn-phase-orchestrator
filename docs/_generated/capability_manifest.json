@@ -8,11 +8,11 @@
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 779,
-    "research_experimental_modules": 204,
+    "python_package_modules": 780,
+    "research_experimental_modules": 205,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 135,
-    "test_files": 1211
+    "test_files": 1212
   },
   "documentation": {
     "public_pages": [
@@ -833,6 +833,7 @@
       "src/scpn_phase_orchestrator/experimental/accelerators/_go_runtime.py",
       "src/scpn_phase_orchestrator/experimental/accelerators/_julia_runtime.py",
       "src/scpn_phase_orchestrator/experimental/accelerators/_mojo_runtime.py",
+      "src/scpn_phase_orchestrator/experimental/accelerators/_native_run.py",
       "src/scpn_phase_orchestrator/experimental/accelerators/coupling/__init__.py",
       "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_go.py",
       "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_julia.py",
@@ -1360,6 +1361,7 @@
     "src/scpn_phase_orchestrator/experimental/accelerators/_go_runtime.py",
     "src/scpn_phase_orchestrator/experimental/accelerators/_julia_runtime.py",
     "src/scpn_phase_orchestrator/experimental/accelerators/_mojo_runtime.py",
+    "src/scpn_phase_orchestrator/experimental/accelerators/_native_run.py",
     "src/scpn_phase_orchestrator/experimental/accelerators/coupling/__init__.py",
     "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_go.py",
     "src/scpn_phase_orchestrator/experimental/accelerators/coupling/_attnres_julia.py",
@@ -2287,6 +2289,7 @@
       "tests/test_defective_coupling_and_measure_backends.py",
       "tests/test_defective_integrator_backends.py",
       "tests/test_defective_julia_backends.py",
+      "tests/test_defective_native_runs.py",
       "tests/test_defective_phase_engines.py",
       "tests/test_degenerate_edges.py",
       "tests/test_delay.py",

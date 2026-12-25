@@ -18,7 +18,7 @@ from scpn_phase_orchestrator.upde._reduction_validation import (
     validate_oa_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["oa_run_go"]
 
@@ -97,6 +97,5 @@ def oa_run_go(
         ctypes.byref(r),
         ctypes.byref(psi),
     )
-    if rc != 0:
-        raise ValueError(f"Go OARun rc={rc}")
+    require_go_success(rc, "OARun")
     return validate_oa_output(re.value, im.value, r.value, psi.value)

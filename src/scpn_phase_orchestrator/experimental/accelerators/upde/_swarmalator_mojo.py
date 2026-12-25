@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.upde._swarmalator_validation import (
     validate_swarmalator_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "swarmalator_step_mojo"]
 
@@ -85,10 +89,7 @@ def swarmalator_step_mojo(
     tokens.extend(repr(float(x)) for x in ph.tolist())
     tokens.extend(repr(float(x)) for x in om.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo swarmalator exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "swarmalator")
     lines = proc.stdout.splitlines()
     expected = n_i * dim_i + n_i
     if len(lines) != expected:

@@ -23,6 +23,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._order_params_validation import (
     validate_layer_coherence_inputs,
@@ -69,7 +70,7 @@ def order_parameter_julia(phases: FloatArray) -> tuple[float, float]:
     if phases64.size == 0:
         return (0.0, 0.0)
     jl = _ensure_julia_loaded()
-    r, psi = jl.order_parameter(phases64)
+    r, psi = run_julia(jl.order_parameter, phases64)
     return validate_order_parameter_output(r, psi)
 
 
@@ -82,7 +83,7 @@ def plv_julia(phases_a: FloatArray, phases_b: FloatArray) -> float:
     if a64.size == 0:
         return 0.0
     jl = _ensure_julia_loaded()
-    return validate_unit_interval_output(jl.plv(a64, b64), name="PLV")
+    return validate_unit_interval_output(run_julia(jl.plv, a64, b64), name="PLV")
 
 
 def layer_coherence_julia(phases: FloatArray, indices: IntArray) -> float:
@@ -95,6 +96,6 @@ def layer_coherence_julia(phases: FloatArray, indices: IntArray) -> float:
         return 0.0
     jl = _ensure_julia_loaded()
     return validate_unit_interval_output(
-        jl.layer_coherence(phases64, indices64),
+        run_julia(jl.layer_coherence, phases64, indices64),
         name="layer coherence",
     )

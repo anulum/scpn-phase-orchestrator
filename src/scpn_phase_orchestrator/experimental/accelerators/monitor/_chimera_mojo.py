@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.monitor._chimera_validation import (
     validate_chimera_backend_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -45,10 +49,7 @@ def _run(payload: str, *, expected_count: int, label: str) -> list[float]:
     """Call the backend kernel with the prepared inputs and return its result."""
     exe = _ensure_exe()
     proc = run_mojo_executable(exe, payload, runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo chimera returned exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "chimera")
     lines = proc.stdout.splitlines()
     if len(lines) != expected_count:
         raise ValueError(

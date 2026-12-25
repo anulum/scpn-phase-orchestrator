@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._poincare_validation import (
@@ -67,7 +68,8 @@ def poincare_section_julia(
         direction_id,
     )
     jl = _ensure()
-    cr, times, n_cr = jl.poincare_section(
+    cr, times, n_cr = run_julia(
+        jl.poincare_section,
         traj,
         t,
         d,
@@ -102,7 +104,8 @@ def phase_poincare_julia(
         )
     )
     jl = _ensure()
-    cr, times, n_cr = jl.phase_poincare(
+    cr, times, n_cr = run_julia(
+        jl.phase_poincare,
         phases,
         t,
         n,

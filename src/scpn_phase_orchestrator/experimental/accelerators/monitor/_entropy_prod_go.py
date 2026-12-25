@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._entropy_prod_validation import (
     validate_entropy_prod_backend_inputs,
     validate_entropy_prod_backend_output,
@@ -88,6 +88,5 @@ def entropy_production_rate_go(
         ctypes.c_double(float(dt)),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go EntropyProductionRate rc={rc}")
+    require_go_success(rc, "EntropyProductionRate")
     return validate_entropy_prod_backend_output(out.value)

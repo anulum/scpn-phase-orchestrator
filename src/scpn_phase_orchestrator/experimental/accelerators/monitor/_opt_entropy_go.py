@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._opt_entropy_validation import (
     expected_ordinal_pattern_backend_output,
     expected_transition_entropy_backend_output,
@@ -110,8 +110,7 @@ def ordinal_pattern_sequence_go(
         ctypes.c_int(tau),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_longlong)),
     )
-    if rc != 0:
-        raise ValueError(f"Go OrdinalPatternSequence rc={rc}")
+    require_go_success(rc, "OrdinalPatternSequence")
     return validate_ordinal_pattern_backend_output(
         out[:count],
         n_windows=count,
@@ -161,8 +160,7 @@ def transition_entropy_go(
         ctypes.c_int(tau),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go TransitionEntropy rc={rc}")
+    require_go_success(rc, "TransitionEntropy")
     return validate_transition_entropy_backend_output(
         out.value,
         expected=expected_transition_entropy_backend_output(s, d, tau),

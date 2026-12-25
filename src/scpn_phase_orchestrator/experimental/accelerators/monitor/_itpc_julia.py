@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._itpc_validation import (
@@ -65,7 +66,8 @@ def compute_itpc_julia(phases_flat: FloatArray, n_trials: int, n_tp: int) -> Flo
     jl = _ensure()
     expected = expected_compute_itpc_backend_output(phases, n_trials, n_tp)
     return validate_compute_itpc_backend_output(
-        jl.compute_itpc(
+        run_julia(
+            jl.compute_itpc,
             phases,
             n_trials,
             n_tp,
@@ -98,7 +100,8 @@ def itpc_persistence_julia(
         indices,
     )
     return validate_itpc_persistence_backend_output(
-        jl.itpc_persistence(
+        run_julia(
+            jl.itpc_persistence,
             phases,
             n_trials,
             n_tp,

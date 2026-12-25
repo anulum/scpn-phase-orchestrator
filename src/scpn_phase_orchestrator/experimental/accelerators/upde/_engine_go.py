@@ -23,7 +23,7 @@ from scpn_phase_orchestrator.upde._engine_validation import (
     validate_upde_schedule_backend_inputs,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["upde_run_go", "upde_run_omega_schedule_go"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -148,8 +148,7 @@ def upde_run_go(
         ctypes.c_double(atol_f),
         ctypes.c_double(rtol_f),
     )
-    if rc != 0:
-        raise ValueError(f"Go UPDERun rc={rc}")
+    require_go_success(rc, "UPDERun")
     return validate_upde_backend_output(p, n=n)
 
 
@@ -212,6 +211,5 @@ def upde_run_omega_schedule_go(
         ctypes.c_double(atol_f),
         ctypes.c_double(rtol_f),
     )
-    if rc != 0:
-        raise ValueError(f"Go UPDERunOmegaSchedule rc={rc}")
+    require_go_success(rc, "UPDERunOmegaSchedule")
     return validate_upde_backend_output(p, n=n)

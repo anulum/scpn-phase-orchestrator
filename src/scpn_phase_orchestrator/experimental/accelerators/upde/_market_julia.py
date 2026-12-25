@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._market_validation import (
     validate_market_order_inputs,
@@ -60,7 +61,8 @@ def market_order_parameter_julia(
     """
     p, t_i, n_i = validate_market_order_inputs(phases_flat, t, n)
     jl = _ensure()
-    result = jl.market_order_parameter(
+    result = run_julia(
+        jl.market_order_parameter,
         p,
         t_i,
         n_i,
@@ -85,7 +87,8 @@ def market_plv_julia(
         window,
     )
     jl = _ensure()
-    result = jl.market_plv(
+    result = run_julia(
+        jl.market_plv,
         p,
         t_i,
         n_i,

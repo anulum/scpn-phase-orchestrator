@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._itpc_validation import (
     expected_compute_itpc_backend_output,
     expected_itpc_persistence_backend_output,
@@ -85,8 +85,7 @@ def compute_itpc_go(phases_flat: FloatArray, n_trials: int, n_tp: int) -> FloatA
         ctypes.c_int(int(n_tp)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go ComputeITPC rc={rc}")
+    require_go_success(rc, "ComputeITPC")
     expected = expected_compute_itpc_backend_output(p, n_trials, n_tp)
     return validate_compute_itpc_backend_output(out, n_tp, expected=expected)
 
@@ -116,7 +115,6 @@ def itpc_persistence_go(
         ctypes.c_int(int(idx.size)),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go ITPCPersistence rc={rc}")
+    require_go_success(rc, "ITPCPersistence")
     expected = expected_itpc_persistence_backend_output(p, n_trials, n_tp, idx)
     return validate_itpc_persistence_backend_output(out.value, expected=expected)

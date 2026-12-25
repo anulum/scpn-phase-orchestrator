@@ -21,7 +21,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._twin_confidence_validation import (
     validate_twin_divergence_backend_inputs,
     validate_twin_divergence_backend_output,
@@ -125,6 +125,5 @@ def twin_divergence_go(
         ctypes.c_int(n_bins_int),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go TwinDivergence rc={rc}")
+    require_go_success(rc, "TwinDivergence")
     return validate_twin_divergence_backend_output(out)

@@ -21,7 +21,11 @@ from scpn_phase_orchestrator.upde._basin_stability_validation import (
     validate_basin_stability_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "steady_state_r_mojo"]
 
@@ -120,10 +124,7 @@ def steady_state_r_mojo(
     tokens.extend(repr(float(x)) for x in k.tolist())
     tokens.extend(repr(float(x)) for x in a.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo basin_stability exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "basin_stability")
     lines = proc.stdout.splitlines()
     if len(lines) != 1:
         raise ValueError(f"Mojo STEADY returned {len(lines)} lines, expected 1")

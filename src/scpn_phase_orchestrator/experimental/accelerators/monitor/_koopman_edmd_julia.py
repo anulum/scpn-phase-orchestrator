@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import importlib
 from pathlib import Path
 from typing import Any, TypeAlias
 
@@ -19,6 +18,10 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
+)
+from scpn_phase_orchestrator.experimental.accelerators._native_run import (
+    NativeRunError,
 )
 
 from ._koopman_edmd_validation import (
@@ -60,27 +63,17 @@ def koopman_edmd_solve_julia(
     dims = validate_edmd_backend_inputs(x_lift, inputs, y_lift, states)
     jl = _ensure()
     try:
-        a, b, c = jl.koopman_edmd_solve(
+        a, b, c = run_julia(
+            jl.koopman_edmd_solve,
             np.ascontiguousarray(x_lift, dtype=np.float64),
             np.ascontiguousarray(inputs, dtype=np.float64),
             np.ascontiguousarray(y_lift, dtype=np.float64),
             np.ascontiguousarray(states, dtype=np.float64),
             float(regularisation),
         )
-    except Exception as exc:
-        if _is_julia_singular_exception(exc):
-            # Match the other backends: a singular normal-equation system is a
-            # ValueError, not a backend-specific JuliaError.
+    except NativeRunError as exc:
+        if "SingularException" in str(exc):
+            # Match the other backends: the numbers, not the owner, are at fault.
             raise ValueError("singular system in Koopman EDMD solve") from exc
         raise
     return validate_edmd_backend_output(a, b, c, dims)
-
-
-def _is_julia_singular_exception(exc: Exception) -> bool:
-    """Return whether ``exc`` is a ``JuliaError`` wrapping ``SingularException``."""
-    error_class = getattr(importlib.import_module("juliacall"), "JuliaError", None)
-    return (
-        isinstance(error_class, type)
-        and isinstance(exc, error_class)
-        and "SingularException" in str(exc)
-    )

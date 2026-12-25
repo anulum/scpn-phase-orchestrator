@@ -199,7 +199,7 @@ class TestDefectiveNativeFiles:
 
         assert seen == [
             0.5,
-            "Mojo psychedelic exit 1: no memory",
+            "Mojo psychedelic returned exit 1: no memory",
             "Mojo entropy returned 2 values",
             "Mojo entropy returned 2 values",
             "Mojo entropy returned 2 values",

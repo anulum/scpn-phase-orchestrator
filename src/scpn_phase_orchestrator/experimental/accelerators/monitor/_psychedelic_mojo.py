@@ -17,7 +17,11 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 from ._psychedelic_validation import (
     validate_psychedelic_backend_inputs,
     validate_psychedelic_entropy_backend_output,
@@ -49,10 +53,7 @@ def entropy_from_phases_mojo(phases: FloatArray, n_bins: int) -> float:
     tokens: list[str] = ["ENT", str(int(p.size)), str(bin_count)]
     tokens.extend(repr(float(x)) for x in p.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo psychedelic exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "psychedelic")
     lines = proc.stdout.splitlines()
     if len(lines) != 1:
         raise ValueError(f"Mojo entropy returned {len(lines)} values")

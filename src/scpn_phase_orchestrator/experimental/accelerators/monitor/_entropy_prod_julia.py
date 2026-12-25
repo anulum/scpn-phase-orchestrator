@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._entropy_prod_validation import (
@@ -65,7 +66,8 @@ def entropy_production_rate_julia(
     )
     jl = _ensure()
     return validate_entropy_prod_backend_output(
-        jl.entropy_production_rate(
+        run_julia(
+            jl.entropy_production_rate,
             np.ascontiguousarray(phases.ravel(), dtype=np.float64),
             np.ascontiguousarray(omegas.ravel(), dtype=np.float64),
             np.ascontiguousarray(knm.ravel(), dtype=np.float64),

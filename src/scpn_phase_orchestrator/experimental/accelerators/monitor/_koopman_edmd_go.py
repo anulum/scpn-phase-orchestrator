@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._koopman_edmd_validation import (
     validate_edmd_backend_inputs,
     validate_edmd_backend_output,
@@ -100,8 +100,7 @@ def koopman_edmd_solve_go(
         _as_double_ptr(b),
         _as_double_ptr(c),
     )
-    if rc != 0:
-        raise ValueError(f"Go KoopmanEdmdSolve rc={rc}")
+    require_go_success(rc, "KoopmanEdmdSolve")
     return validate_edmd_backend_output(
         a.reshape(dims.lift_dim, dims.lift_dim),
         b.reshape(dims.lift_dim, dims.input_dim),

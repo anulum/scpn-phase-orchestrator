@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._geometric_validation import (
     TWO_PI,
@@ -86,7 +87,8 @@ def torus_run_julia(
     if n_steps_i == 0:
         return p % TWO_PI
     jl = _ensure()
-    result = jl.torus_run(
+    result = run_julia(
+        jl.torus_run,
         p,
         o,
         k,

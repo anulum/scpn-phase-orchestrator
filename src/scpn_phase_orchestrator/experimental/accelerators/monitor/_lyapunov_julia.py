@@ -23,6 +23,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._lyapunov_validation import (
@@ -88,7 +89,8 @@ def lyapunov_spectrum_julia(
     n = int(phases_init.size)
     jl = _ensure()
     return validate_lyapunov_backend_output(
-        jl.lyapunov_spectrum(
+        run_julia(
+            jl.lyapunov_spectrum,
             np.ascontiguousarray(phases_init.ravel(), dtype=np.float64),
             np.ascontiguousarray(omegas.ravel(), dtype=np.float64),
             np.ascontiguousarray(knm.ravel(), dtype=np.float64),

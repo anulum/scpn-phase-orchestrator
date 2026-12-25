@@ -101,6 +101,14 @@ non-finite results, boolean or complex aliases, invalid self-coupling, ABI
 cardinality mismatches, and other validation errors must propagate so an
 invalid compiled backend cannot be hidden by a Python result.
 
+A Go function that returns an error code, a Mojo program that ends with an error
+and a Julia function that throws have given no result. A measure that names a
+`RuntimeError` for a failed owner raises it if the owner was asked for by name,
+and takes the NumPy reference under `backend="auto"`. Other functions pass on
+the error of the adapter, `NativeRunError`, which is both a `RuntimeError` and a
+`ValueError`: the error code does not say whether the owner failed or refused
+the numbers.
+
 The implementation files with names such as `_hodge_go.py`,
 `_spectral_julia.py`, `_psychedelic_mojo.py`, and `_swarmalator_go.py` are
 private auxiliary backend shims. They are intentionally not documented as

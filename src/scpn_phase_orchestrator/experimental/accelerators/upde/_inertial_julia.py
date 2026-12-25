@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._inertial_validation import (
     validate_inertial_inputs,
@@ -72,7 +73,8 @@ def inertial_step_julia(
         dt,
     )
     jl = _ensure()
-    new_theta, new_omega_dot = jl.inertial_step(
+    new_theta, new_omega_dot = run_julia(
+        jl.inertial_step,
         th,
         od,
         pw,

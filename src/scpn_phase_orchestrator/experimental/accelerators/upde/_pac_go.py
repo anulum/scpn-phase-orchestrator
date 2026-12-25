@@ -24,7 +24,7 @@ from scpn_phase_orchestrator.upde._pac_validation import (
     validate_pac_matrix_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["modulation_index_go", "pac_matrix_go"]
 
@@ -87,8 +87,7 @@ def modulation_index_go(
         ctypes.c_int(bins),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go ModulationIndex rc={rc}")
+    require_go_success(rc, "ModulationIndex")
     return validate_modulation_index_output(out.value)
 
 
@@ -120,6 +119,5 @@ def pac_matrix_go(
         ctypes.c_int(bins),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go PACMatrix rc={rc}")
+    require_go_success(rc, "PACMatrix")
     return validate_pac_matrix_output(out, n=n_i)

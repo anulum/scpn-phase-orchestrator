@@ -22,7 +22,11 @@ from scpn_phase_orchestrator.coupling._spatial_modulator_validation import (
     validate_spatial_modulator_output,
 )
 
-from .._mojo_runtime import require_mojo_executable, run_mojo_executable
+from .._mojo_runtime import (
+    require_mojo_executable,
+    require_mojo_success,
+    run_mojo_executable,
+)
 
 __all__ = ["_ensure_exe", "spatial_modulate_mojo"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -79,10 +83,7 @@ def spatial_modulate_mojo(
     tokens.extend(repr(float(x)) for x in k.tolist())
     tokens.extend(repr(float(x)) for x in p.tolist())
     proc = run_mojo_executable(exe, " ".join(tokens) + "\n", runner=subprocess.run)
-    if proc.returncode != 0:
-        raise ValueError(
-            f"Mojo spatial modulator exit {proc.returncode}: {proc.stderr.strip()}"
-        )
+    require_mojo_success(proc, "spatial modulator")
     try:
         values = [float(line) for line in proc.stdout.splitlines()]
     except ValueError as exc:

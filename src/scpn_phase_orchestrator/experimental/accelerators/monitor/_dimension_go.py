@@ -17,7 +17,7 @@ from typing import TypeAlias
 import numpy as np
 from numpy.typing import NDArray
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 from ._dimension_validation import (
     expected_correlation_integral_backend_output,
     expected_kaplan_yorke_backend_output,
@@ -144,8 +144,7 @@ def correlation_integral_go(
         ctypes.c_int(int(eps.size)),
         out.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go CorrelationIntegral rc={rc}")
+    require_go_success(rc, "CorrelationIntegral")
     expected = expected_correlation_integral_backend_output(
         traj,
         t_int,
@@ -187,7 +186,6 @@ def kaplan_yorke_dimension_go(lyapunov_exponents: FloatArray) -> float:
         ctypes.c_int(int(le.size)),
         ctypes.byref(out),
     )
-    if rc != 0:
-        raise ValueError(f"Go KaplanYorkeDimension rc={rc}")
+    require_go_success(rc, "KaplanYorkeDimension")
     expected = expected_kaplan_yorke_backend_output(le)
     return validate_kaplan_yorke_backend_output(out.value, le, expected=expected)

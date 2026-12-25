@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._opt_entropy_validation import (
@@ -88,7 +89,7 @@ def ordinal_pattern_sequence_julia(
         return np.zeros(0, dtype=np.int64)
     jl = _ensure()
     return validate_ordinal_pattern_backend_output(
-        np.asarray(jl.ordinal_pattern_sequence(s, d, tau)),
+        np.asarray(run_julia(jl.ordinal_pattern_sequence, s, d, tau)),
         n_windows=count,
         dimension=d,
         expected=expected_ordinal_pattern_backend_output(s, d, tau),
@@ -129,6 +130,6 @@ def transition_entropy_julia(
         return 0.0
     jl = _ensure()
     return validate_transition_entropy_backend_output(
-        jl.transition_entropy(s, d, tau),
+        run_julia(jl.transition_entropy, s, d, tau),
         expected=expected_transition_entropy_backend_output(s, d, tau),
     )

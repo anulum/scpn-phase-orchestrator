@@ -15,6 +15,7 @@ from typing import Any
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._reduction_validation import (
     validate_oa_inputs,
@@ -65,7 +66,8 @@ def oa_run_julia(
         n_steps,
     )
     jl = _ensure()
-    result = jl.oa_run(
+    result = run_julia(
+        jl.oa_run,
         float(z_re),
         float(z_im),
         float(omega_0),

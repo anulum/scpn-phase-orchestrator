@@ -22,7 +22,7 @@ from scpn_phase_orchestrator.upde._inertial_validation import (
     validate_inertial_output,
 )
 
-from .._go_runtime import load_go_library
+from .._go_runtime import load_go_library, require_go_success
 
 __all__ = ["inertial_step_go"]
 
@@ -100,6 +100,5 @@ def inertial_step_go(
         new_theta.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
         new_omega_dot.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
     )
-    if rc != 0:
-        raise ValueError(f"Go InertialStep rc={rc}")
+    require_go_success(rc, "InertialStep")
     return validate_inertial_output(new_theta, new_omega_dot, n=n_i)

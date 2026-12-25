@@ -22,6 +22,7 @@ from scpn_phase_orchestrator.coupling._spatial_modulator_validation import (
 )
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 __all__ = ["spatial_modulate_julia"]
@@ -72,5 +73,7 @@ def spatial_modulate_julia(
         )
     )
     jl = _ensure()
-    out = jl.spatial_modulate(k, p, n, dim, k_base, form, exponent, length, eps)
+    out = run_julia(
+        jl.spatial_modulate, k, p, n, dim, k_base, form, exponent, length, eps
+    )
     return validate_spatial_modulator_output(out, n=n)

@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.monitor._chimera_validation import (
     validate_chimera_backend_inputs,
@@ -99,7 +100,8 @@ def local_order_parameter_julia(
         return np.zeros(0, dtype=np.float64)
     jl = _ensure()
     return validate_chimera_backend_output(
-        jl.local_order_parameter(
+        run_julia(
+            jl.local_order_parameter,
             phases_vec,
             knm_vec,
             n,

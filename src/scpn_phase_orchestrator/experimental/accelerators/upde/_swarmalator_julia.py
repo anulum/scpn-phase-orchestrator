@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 from scpn_phase_orchestrator.upde._swarmalator_validation import (
     validate_swarmalator_inputs,
@@ -76,7 +77,8 @@ def swarmalator_step_julia(
         dt,
     )
     jl = _ensure()
-    new_pos_flat, new_phases = jl.swarmalator_step(
+    new_pos_flat, new_phases = run_julia(
+        jl.swarmalator_step,
         np.ascontiguousarray(p.ravel(), dtype=np.float64),
         ph,
         om,

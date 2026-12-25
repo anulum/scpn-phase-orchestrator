@@ -269,6 +269,7 @@ PUBLIC = [
         "0 1 1 -1",
         WRONG_SPECTRUM | {"ERR:failed": "Mojo spectral LAPACK error: ERR:failed"},
         as_given=False,
+        falls_back=True,
     ),
     Public(
         "coupling.spectral:fiedler_value",

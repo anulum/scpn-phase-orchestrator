@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators._julia_runtime import (
     require_julia_main,
+    run_julia,
 )
 
 from ._pid_validation import (
@@ -61,7 +62,8 @@ def pid_decomposition_julia(
         phase_history_flat, t, n, group_a, group_b, n_bins
     )
     jl = _ensure()
-    red, syn = jl.pid_decomposition(
+    red, syn = run_julia(
+        jl.pid_decomposition,
         history,
         t,
         n,
