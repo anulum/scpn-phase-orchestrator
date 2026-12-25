@@ -44,11 +44,15 @@ _JULIA_BRIDGES = (
     ("monitor._te_julia", "_ensure"),
     ("monitor._twin_confidence_julia", "_ensure"),
     ("monitor._winding_julia", "_ensure"),
+    ("upde._delay_julia", "_ensure"),
     ("upde._engine_julia", "_ensure"),
+    ("upde._geometric_julia", "_ensure"),
     ("upde._hypergraph_julia", "_ensure"),
     ("upde._inertial_julia", "_ensure"),
     ("upde._market_julia", "_ensure"),
     ("upde._order_params_julia", "_ensure_julia_loaded"),
+    ("upde._simplicial_julia", "_ensure"),
+    ("upde._splitting_julia", "_ensure"),
     ("upde._swarmalator_julia", "_ensure"),
 )
 

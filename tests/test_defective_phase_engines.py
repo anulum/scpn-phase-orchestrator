@@ -144,14 +144,25 @@ FAMILIES = {
     ),
 }
 WRONG = {"outside": "7", "infinite": "inf"}
+ALIASES = {
+    "boolean": "True",
+    "text": "'0.5",
+}  # no numbers, though NumPy would take them
+FLOATS_FIRST = {"geometric", "splitting"}  # engines that convert before they check
 KERNEL = """
 import os
+
+
+def value(word):
+    if word == "True":
+        return True
+    return word[1:] if word[0] == "'" else float(word)
 
 
 def answer(split):
     if os.environ["ANSWER"] == "refusal":
         raise RuntimeError("no memory")
-    numbers = [float(number) for number in os.environ["ANSWER"].split()]
+    numbers = [value(word) for word in os.environ["ANSWER"].split()]
     return (numbers[:split], numbers[split:]) if split else numbers
 
 
@@ -193,19 +204,21 @@ def _julia(name: str, family: Family) -> str:
     """Return the Julia module of ``family``."""
     result = "answer()"
     if family.split:
-        result = f"(answer()[1:{family.split}], answer()[{family.split + 1}:end])"
+        parts = f"answer()[1:{family.split}]", f"answer()[{family.split + 1}:end]"
+        result = f"(identity.({parts[0]}), identity.({parts[1]}))"  # types of their own
     return f"""module {name.capitalize()}JL
-answer() = [parse(Float64, number) for number in split(ENV["ANSWER"])]
+value(word) = word == "True" ? true : parse(Float64, word)
+answer() = [w[1] == '\'' ? String(w[2:end]) : value(w) for w in split(ENV["ANSWER"])]
 {family.adapter}(state...) = {result}
 end
 """
 
 
-def _answers(family: Family) -> dict[str, list[str]]:
-    """Return the numbers of the right answer and of each wrong one."""
+def _answers(family: Family, wrong: dict[str, str]) -> dict[str, list[str]]:
+    """Return the right answer, one that is short, and one per wrong phase."""
     right = [str(number) for number in family.right]
     answers = {"right": right, "short": right[:-1]}
-    for kind, number in WRONG.items():
+    for kind, number in wrong.items():
         answers[kind] = [*right[: family.phase], number, *right[family.phase + 1 :]]
     return answers
 
@@ -225,25 +238,32 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def _seen(
-    root: Path, owner: str, answers: dict[str, str]
+    root: Path, owner: str, wrong: dict[str, str], whole: dict[str, str]
 ) -> dict[str, dict[str, object]]:
-    """Return what every adapter of ``owner`` makes of the answers named for it."""
+    """Return what the adapters of ``owner`` make of each answer.
+
+    ``wrong`` holds the words that take the place of one phase, ``whole`` the answers
+    that are given as they are.
+    """
+    between = "\n" if owner == "mojo" else " "
     calls = {}
     for name, family in FAMILIES.items():
-        module = f"experimental.accelerators.upde._{name}_{owner}"
-        given = {
-            k: (" " if owner != "mojo" else "\n").join(v)
-            for k, v in _answers(family).items()
-        }
-        for kind, answer in (given | answers).items():
-            calls[name, kind] = Call(
-                answer, f"{module}:{family.adapter}_{owner}", family.arguments
-            )
-    results = dict(zip(calls, outcomes(root, list(calls.values())), strict=True))
-    return {
-        name: {kind: value for (which, kind), value in results.items() if which == name}
-        for name in FAMILIES
-    }
+        adapter = f"experimental.accelerators.upde._{name}_{owner}:{family.adapter}"
+        given = {k: between.join(v) for k, v in _answers(family, wrong).items()}
+        for kind, answer in (given | whole).items():
+            calls[name, kind] = Call(answer, f"{adapter}_{owner}", family.arguments)
+    return _by_family(root, calls)
+
+
+def _by_family(
+    root: Path, calls: dict[tuple[str, str], Call]
+) -> dict[str, dict[str, object]]:
+    """Return the outcomes of ``calls`` in one table per engine."""
+    seen: dict[str, dict[str, object]] = {name: {} for name, _ in calls}
+    results = outcomes(root, list(calls.values()))
+    for (name, kind), outcome in zip(calls, results, strict=True):
+        seen[name][kind] = outcome
+    return seen
 
 
 def _flat(value: object) -> list[float]:
@@ -256,43 +276,44 @@ def _flat(value: object) -> list[float]:
 
 @unix_files
 def test_go_adapters(root: Path) -> None:
-    for name, seen in _seen(root, "go", {"refusal": "refusal"}).items():
-        family = FAMILIES[name]
-        assert _flat(seen["right"]) == family.right
-        assert seen["refusal"] == f"Go {family.symbol} rc=7"
+    for name, seen in _seen(root, "go", WRONG, {"refusal": "refusal"}).items():
+        assert _flat(seen["right"]) == FAMILIES[name].right
+        assert seen["refusal"] == f"Go {FAMILIES[name].symbol} rc=7"
         assert "2*pi" in str(seen["outside"]), name
         assert "finite" in str(seen["infinite"]), name
 
 
 @unix_files
 def test_mojo_adapters(root: Path) -> None:
-    more = {"refusal": "refusal", "blank": "0.5\n\n0.25\n", "word": "none"}
-    for name, seen in _seen(root, "mojo", more).items():
-        family = FAMILIES[name]
-        returned = f"Mojo {family.label} returned"
-        expected = len(family.right)
-        assert _flat(seen["right"]) == family.right
+    wrong = WRONG | {"word": "bad"}
+    whole = {"refusal": "refusal", "silence": "", "blank": "0.5\n\n0.25"}
+    for name, seen in _seen(root, "mojo", wrong, whole).items():
+        returned = f"Mojo {FAMILIES[name].label} returned"
+        expected = len(FAMILIES[name].right)
+        assert _flat(seen["right"]) == FAMILIES[name].right
         assert seen["refusal"] == f"Mojo {name} exit 1: no memory"
         assert seen["short"] == f"{returned} {expected - 1} lines, expected {expected}"
-        assert seen["word"] == f"{returned} 1 lines, expected {expected}"
-        assert str(seen["blank"]).startswith((f"{returned} 3 lines", "Mojo STEP"))
+        assert seen["silence"] == f"{returned} 0 lines, expected {expected}"
+        assert seen["blank"] == f"{returned} 3 lines, expected {expected}"
         assert "2*pi" in str(seen["outside"]), name
         assert "finite" in str(seen["infinite"]), name
+        assert "finite" in str(seen["word"]), name
 
 
 @pytest.mark.skipif("julia" not in AVAILABLE_BACKENDS, reason="Julia is not available")
 def test_julia_adapters(root: Path) -> None:
-    for name, seen in _seen(root, "julia", {}).items():
+    for name, seen in _seen(root, "julia", WRONG | ALIASES, {}).items():
         assert _flat(seen["right"]) == FAMILIES[name].right
         assert "2*pi" in str(seen["outside"]), name
         assert "finite" in str(seen["infinite"]), name
+        assert "boolean" in str(seen["boolean"]), name
+        assert "numeric" in str(seen["text"]), name
         assert isinstance(seen["short"], str), name
 
 
 @unix_files
 def test_engines_over_the_kernel(root: Path) -> None:
     """The engine checks the kernel's numbers; all but one keep the kernel's error."""
-    engines = {name: family for name, family in FAMILIES.items() if family.engine}
     calls = {
         (name, kind): Call(
             " ".join(answer),
@@ -300,18 +321,23 @@ def test_engines_over_the_kernel(root: Path) -> None:
             family.method,
             geometry=family.geometry,
         )
-        for name, family in engines.items()
-        for kind, answer in (_answers(family) | {"refusal": ["refusal"]}).items()
+        for name, family in FAMILIES.items()
+        if family.engine
+        for kind, answer in [
+            *_answers(family, WRONG).items(),
+            *(() if name in FLOATS_FIRST else _answers(family, ALIASES).items()),
+            ("refusal", ["refusal"]),
+        ]
     }
-    seen = dict(zip(calls, outcomes(root, list(calls.values())), strict=True))
-    for name, family in engines.items():
-        assert _flat(seen[name, "right"]) == family.right
+    for name, seen in _by_family(root, calls).items():
+        assert _flat(seen["right"]) == FAMILIES[name].right
         if name == "simplicial":  # this engine computes with NumPy instead
-            assert _flat(seen[name, "refusal"]) == pytest.approx(
-                [0.101, 0.201], abs=1e-3
-            )
+            assert _flat(seen["refusal"]) == pytest.approx([0.101, 0.201], abs=1e-3)
         else:
-            assert seen[name, "refusal"] == "no memory", name
-        assert "2*pi" in str(seen[name, "outside"]), name
-        assert "finite" in str(seen[name, "infinite"]), name
-        assert isinstance(seen[name, "short"], str), name
+            assert seen["refusal"] == "no memory", name
+        assert "2*pi" in str(seen["outside"]), name
+        assert "finite" in str(seen["infinite"]), name
+        if name not in FLOATS_FIRST:
+            assert "boolean" in str(seen["boolean"]), name
+            assert "numeric" in str(seen["text"]), name
+        assert isinstance(seen["short"], str), name

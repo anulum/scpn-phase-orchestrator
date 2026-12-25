@@ -12,13 +12,10 @@ from __future__ import annotations
 
 import contextlib
 import cProfile
-import ctypes
 import math
-import subprocess
 import types
 from collections.abc import Callable, Iterator
-from pathlib import Path
-from typing import Any, NoReturn, get_type_hints
+from typing import NoReturn, get_type_hints
 
 import numpy as np
 import pytest
@@ -87,60 +84,6 @@ def _with_direct_arg(index: int, value: object) -> tuple[object, ...]:
 class _ArrayProtocolFailure:
     def __array__(self, *_args: object, **_kwargs: object) -> NoReturn:
         raise TypeError("array protocol failed")
-
-
-class _FakeGoSplittingLib:
-    def __init__(self, output: tuple[float, ...], rc: int = 0) -> None:
-        self.output = output
-        self.rc = rc
-
-    def SplittingRun(self, *_args: Any) -> int:
-        output_ref = ctypes.cast(_args[-1], ctypes.POINTER(ctypes.c_double))
-        for index, value in enumerate(self.output):
-            output_ref[index] = value
-        return self.rc
-
-
-class _FakeJuliaSplittingModule:
-    def __init__(self, output: tuple[float, ...]) -> None:
-        self.output = output
-
-    def splitting_run(self, *_args: object) -> np.ndarray:
-        return np.array(self.output, dtype=np.float64)
-
-
-def _call_direct_backend(
-    module: types.ModuleType,
-    monkeypatch: pytest.MonkeyPatch,
-    output: tuple[float, ...],
-) -> np.ndarray:
-    if module is _splitting_go:
-        monkeypatch.setattr(
-            _splitting_go,
-            "_load_lib",
-            lambda: _FakeGoSplittingLib(output),
-        )
-        return _splitting_go.splitting_run_go(*_valid_direct_args())
-    if module is _splitting_julia:
-        monkeypatch.setattr(
-            _splitting_julia,
-            "_ensure",
-            lambda: _FakeJuliaSplittingModule(output),
-        )
-        return _splitting_julia.splitting_run_julia(*_valid_direct_args())
-
-    monkeypatch.setattr(_splitting_mojo, "_ensure_exe", lambda: "splitting")
-    assert vars(_splitting_mojo)["subprocess"] is subprocess
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *_args, **_kwargs: types.SimpleNamespace(
-            returncode=0,
-            stdout="".join(f"{value}\n" for value in output),
-            stderr="",
-        ),
-    )
-    return _splitting_mojo.splitting_run_mojo(*_valid_direct_args())
 
 
 @contextlib.contextmanager
@@ -392,144 +335,6 @@ class TestDirectSplittingBoundaryContracts:
         assert not splitting_validation._contains_numeric_string_alias(
             _ArrayProtocolFailure(),
         )
-
-    def test_direct_julia_backend_rejects_numeric_string_output_before_coercion(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        module = types.SimpleNamespace(
-            splitting_run=lambda *_args: np.array(["0.2", "0.4"], dtype=object),
-        )
-        monkeypatch.setattr(_splitting_julia, "_ensure", lambda: module)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            _splitting_julia.splitting_run_julia(*_valid_direct_args())
-
-    def test_direct_julia_loader_returns_cached_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        cached = object()
-        monkeypatch.setattr(_splitting_julia, "_JULIA_MODULE", cached)
-
-        assert _splitting_julia._ensure() is cached
-
-    def test_direct_julia_loader_rejects_missing_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        monkeypatch.setattr(_splitting_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_splitting_julia, "_JULIA_FILE", tmp_path / "missing.jl")
-        monkeypatch.setattr(_splitting_julia, "require_julia_main", lambda: object())
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            _splitting_julia._ensure()
-
-    def test_direct_julia_loader_includes_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        included: list[str] = []
-        module = object()
-        side_file = tmp_path / "splitting.jl"
-        side_file.write_text("module SplittingJL end\n")
-        fake_main = types.SimpleNamespace(
-            include=lambda path: included.append(path),
-            SplittingJL=module,
-        )
-        monkeypatch.setattr(_splitting_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_splitting_julia, "_JULIA_FILE", side_file)
-        monkeypatch.setattr(
-            _splitting_julia,
-            "require_julia_main",
-            lambda: fake_main,
-        )
-
-        assert _splitting_julia._ensure() is module
-        assert included == [str(side_file)]
-
-    @pytest.mark.parametrize(
-        "module",
-        [_splitting_go, _splitting_julia, _splitting_mojo],
-    )
-    def test_direct_backend_accepts_valid_torus_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-    ) -> None:
-        got = _call_direct_backend(module, monkeypatch, (0.2, 0.4))
-
-        np.testing.assert_allclose(got, np.array([0.2, 0.4], dtype=np.float64))
-        assert got.dtype == np.float64
-
-    @pytest.mark.parametrize(
-        "module",
-        [_splitting_go, _splitting_julia, _splitting_mojo],
-    )
-    @pytest.mark.parametrize("output", [(-0.1, 0.2), (0.1, TWO_PI)])
-    def test_direct_backend_rejects_out_of_torus_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-        output: tuple[float, ...],
-    ) -> None:
-        with pytest.raises(ValueError, match="phases"):
-            _call_direct_backend(module, monkeypatch, output)
-
-    @pytest.mark.parametrize("module", [_splitting_julia, _splitting_mojo])
-    def test_direct_backend_rejects_wrong_output_length(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-    ) -> None:
-        with pytest.raises(ValueError, match="length 2|expected 2"):
-            _call_direct_backend(module, monkeypatch, (0.2,))
-
-
-class TestDirectMojoBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo SPLIT returned 0 lines, expected 2"),
-            ("0.1\n0.2\n0.3\n", "Mojo SPLIT returned 3 lines, expected 2"),
-            ("0.1\n\n0.2\n", "Mojo SPLIT returned 3 lines, expected 2"),
-            ("0.1\nnot-a-number\n", "finite phases"),
-            ("0.1\nnan\n", "finite phases"),
-            ("0.1\n7.0\n", "finite phases"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_splitting_mojo, "_ensure_exe", lambda: "splitting")
-        assert vars(_splitting_mojo)["subprocess"] is subprocess
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: types.SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _splitting_mojo.splitting_run_mojo(
-                np.zeros(2, dtype=np.float64),
-                np.ones(2, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                2,
-                0.0,
-                0.0,
-                0.01,
-                1,
-            )
 
 
 def _oracle_strang(

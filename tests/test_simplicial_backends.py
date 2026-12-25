@@ -11,13 +11,9 @@
 from __future__ import annotations
 
 import contextlib
-import ctypes
 import math
-import sys
-import types
 from collections.abc import Callable, Iterator
-from pathlib import Path
-from typing import Any, TypeAlias, TypeVar, cast
+from typing import TypeAlias, TypeVar, cast
 
 import numpy as np
 import pytest
@@ -38,11 +34,6 @@ from scpn_phase_orchestrator.upde.simplicial import SimplicialEngine
 from tests._runtime_owners import NEEDS_KERNEL
 
 _R_CALL = TypeVar("_R_CALL")
-
-
-def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CALL:
-    """Call ``fn`` with arguments mypy cannot check: invalid or dynamic kwargs."""
-    return fn(*args, **kwargs)
 
 
 TWO_PI = 2.0 * math.pi
@@ -133,30 +124,6 @@ def _call_direct_runner(runner: DirectRunner, args: DirectArgs) -> FloatArray:
     return runner(*args)
 
 
-class _FakeGoSimplicialLib:
-    def __init__(self, output: tuple[float, ...], rc: int = 0) -> None:
-        self.output = output
-        self.rc = rc
-
-    def SimplicialRun(self, *_args: object) -> int:
-        output_ref = _call(
-            ctypes.cast,
-            _args[-1],
-            ctypes.POINTER(ctypes.c_double),
-        )
-        for index, value in enumerate(self.output):
-            output_ref[index] = value
-        return self.rc
-
-
-class _FakeJuliaSimplicialModule:
-    def __init__(self, output: tuple[float, ...]) -> None:
-        self.output = output
-
-    def simplicial_run(self, *_args: object) -> np.ndarray:
-        return np.asarray(self.output, dtype=np.float64)
-
-
 class _AstypeFailure:
     """Array-like test double that exercises the state coercion error path."""
 
@@ -167,101 +134,7 @@ class _AstypeFailure:
         raise TypeError("failed coercion")
 
 
-def _mojo_proc_from_output(output: tuple[float, ...]) -> types.SimpleNamespace:
-    return types.SimpleNamespace(
-        returncode=0,
-        stdout="\n".join(str(value) for value in output) + "\n",
-        stderr="",
-    )
-
-
-def _mojo_subprocess_module() -> types.ModuleType:
-    """Return the private subprocess module used by the Mojo shim."""
-    return cast(types.ModuleType, cast(Any, _simplicial_mojo).subprocess)
-
-
-def _install_direct_output(
-    monkeypatch: pytest.MonkeyPatch,
-    module: object,
-    output: tuple[float, ...],
-) -> None:
-    if module is _simplicial_go:
-        monkeypatch.setattr(
-            _simplicial_go,
-            "_load_lib",
-            lambda: _FakeGoSimplicialLib(output),
-        )
-        return
-    if module is _simplicial_julia:
-        monkeypatch.setattr(
-            _simplicial_julia,
-            "_ensure",
-            lambda: _FakeJuliaSimplicialModule(output),
-        )
-        return
-    monkeypatch.setattr(_simplicial_mojo, "_ensure_exe", lambda: "simplicial")
-    monkeypatch.setattr(
-        _mojo_subprocess_module(),
-        "run",
-        lambda *_args, **_kwargs: _mojo_proc_from_output(output),
-    )
-
-
 class TestDirectSimplicialBoundaryContracts:
-    def test_julia_loader_returns_cached_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Return the cached Julia module without probing the runtime."""
-        cached = object()
-        monkeypatch.setattr(_simplicial_julia, "_JULIA_MODULE", cached)
-
-        assert _simplicial_julia._ensure() is cached
-
-    def test_julia_loader_rejects_missing_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Reject a missing Julia side file after runtime acquisition."""
-        missing_file = tmp_path / "missing_simplicial.jl"
-        monkeypatch.setattr(_simplicial_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_simplicial_julia, "_JULIA_FILE", missing_file)
-        monkeypatch.setattr(_simplicial_julia, "require_julia_main", lambda: object())
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            _simplicial_julia._ensure()
-
-    def test_julia_loader_includes_side_file_and_caches_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Include the Julia side file and cache its exported module."""
-
-        class _FakeJuliaMain:
-            SimplicialJL = object()
-
-            def __init__(self) -> None:
-                self.included: str | None = None
-
-            def include(self, path: str) -> None:
-                self.included = path
-
-        side_file = tmp_path / "simplicial.jl"
-        side_file.write_text("module SimplicialJL\nend\n", encoding="utf-8")
-        fake_main = _FakeJuliaMain()
-        monkeypatch.setattr(_simplicial_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_simplicial_julia, "_JULIA_FILE", side_file)
-        monkeypatch.setattr(
-            _simplicial_julia,
-            "require_julia_main",
-            lambda: fake_main,
-        )
-
-        assert _simplicial_julia._ensure() is fake_main.SimplicialJL
-        assert fake_main.included == str(side_file)
-
     @pytest.mark.parametrize(
         "module",
         [_simplicial_go, _simplicial_julia, _simplicial_mojo],
@@ -440,131 +313,9 @@ class TestDirectSimplicialBoundaryContracts:
         np.testing.assert_allclose(got, cast(FloatArray, args[0]), atol=0.0, rtol=0.0)
         assert got is not args[0]
 
-    @pytest.mark.parametrize(
-        "module",
-        [_simplicial_go, _simplicial_julia, _simplicial_mojo],
-        ids=["go", "julia", "mojo"],
-    )
-    def test_direct_backend_accepts_valid_torus_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: object,
-    ) -> None:
-        _install_direct_output(monkeypatch, module, (0.2, 0.4))
-
-        if module is _simplicial_go:
-            runner: DirectRunner = _simplicial_go.simplicial_run_go
-        elif module is _simplicial_julia:
-            runner = _simplicial_julia.simplicial_run_julia
-        else:
-            runner = _simplicial_mojo.simplicial_run_mojo
-        got = _call_direct_runner(runner, _valid_direct_args())
-
-        np.testing.assert_allclose(got, [0.2, 0.4], atol=1e-12)
-
-    @pytest.mark.parametrize(
-        "module",
-        [_simplicial_go, _simplicial_julia, _simplicial_mojo],
-        ids=["go", "julia", "mojo"],
-    )
-    @pytest.mark.parametrize("output", [(-0.1, 0.2), (0.1, TWO_PI)])
-    def test_direct_backend_rejects_out_of_torus_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: object,
-        output: tuple[float, float],
-    ) -> None:
-        _install_direct_output(monkeypatch, module, output)
-
-        if module is _simplicial_go:
-            runner: DirectRunner = _simplicial_go.simplicial_run_go
-        elif module is _simplicial_julia:
-            runner = _simplicial_julia.simplicial_run_julia
-        else:
-            runner = _simplicial_mojo.simplicial_run_mojo
-
-        with pytest.raises(ValueError, match="phases"):
-            _call_direct_runner(runner, _valid_direct_args())
-
-    def test_julia_rejects_numeric_string_raw_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject raw Julia numeric strings before NumPy float coercion."""
-
-        class _NumericStringJuliaModule:
-            def simplicial_run(self, *_args: object) -> list[str]:
-                return ["0.2", "0.4"]
-
-        monkeypatch.setattr(
-            _simplicial_julia,
-            "_ensure",
-            lambda: _NumericStringJuliaModule(),
-        )
-
-        with pytest.raises(ValueError, match="numeric"):
-            _call_direct_runner(
-                _simplicial_julia.simplicial_run_julia,
-                _valid_direct_args(),
-            )
-
-    @pytest.mark.parametrize(
-        "module",
-        [_simplicial_julia, _simplicial_mojo],
-        ids=["julia", "mojo"],
-    )
-    def test_direct_backend_rejects_wrong_output_length(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: object,
-    ) -> None:
-        _install_direct_output(monkeypatch, module, (0.2,))
-
-        runner: DirectRunner = (
-            _simplicial_julia.simplicial_run_julia
-            if module is _simplicial_julia
-            else _simplicial_mojo.simplicial_run_mojo
-        )
-        with pytest.raises(ValueError, match="length 2|expected 2"):
-            _call_direct_runner(runner, _valid_direct_args())
-
 
 class TestPublicSimplicialBoundaryContracts:
     """Public dispatcher contract coverage for optional simplicial backends."""
-
-    def test_public_engine_rejects_numeric_string_backend_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject optional backend numeric strings before public coercion."""
-
-        def fake_backend(*_args: object) -> list[str]:
-            return ["0.2", "0.4"]
-
-        monkeypatch.setattr(s_mod, "_dispatch", lambda: fake_backend)
-        phases, omegas, knm, alpha = _problem(13, n=2)
-        engine = SimplicialEngine(2, 0.01, sigma2=0.4)
-
-        with pytest.raises(ValueError, match="numeric"):
-            engine.run(phases, omegas, knm, 0.0, 0.0, alpha, n_steps=1)
-
-    @pytest.mark.parametrize("output", [(-0.1, 0.2), (0.1, TWO_PI)])
-    def test_public_engine_rejects_out_of_torus_backend_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        output: tuple[float, float],
-    ) -> None:
-        """Reject optional backend phase vectors outside the public torus."""
-
-        def fake_backend(*_args: object) -> np.ndarray:
-            return np.asarray(output, dtype=np.float64)
-
-        monkeypatch.setattr(s_mod, "_dispatch", lambda: fake_backend)
-        phases, omegas, knm, alpha = _problem(17, n=2)
-        engine = SimplicialEngine(2, 0.01, sigma2=0.4)
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            engine.run(phases, omegas, knm, 0.0, 0.0, alpha, n_steps=1)
 
     def test_public_engine_rejects_negative_step_count(self) -> None:
         """Reject negative integration counts before backend dispatch."""
@@ -582,6 +333,28 @@ class TestPublicSimplicialBoundaryContracts:
         with pytest.raises(ValueError, match="zeta"):
             engine.run(phases, omegas, knm, float("inf"), 0.0, alpha, n_steps=1)
 
+    @pytest.mark.parametrize("backend", ["rust", "python"])
+    def test_public_engine_refuses_a_step_that_overflows(self, backend: str) -> None:
+        """Finite inputs whose sum overflows have no phase, whoever computes it."""
+        if backend not in s_mod.AVAILABLE_BACKENDS:
+            pytest.skip(f"{backend} is not available")
+        large = 1.7e308
+        coupling = np.array([[0.0, large], [large, 0.0]])
+        with (
+            _force_backend(backend),
+            np.errstate(over="ignore", invalid="ignore"),
+            pytest.raises(ValueError, match="only finite values"),
+        ):
+            SimplicialEngine(2, 0.5).run(
+                np.array([0.0, 1.5]),
+                np.array([large, large]),
+                coupling,
+                0.0,
+                0.0,
+                np.zeros((2, 2)),
+                n_steps=1,
+            )
+
     def test_state_validator_wraps_failed_array_coercion(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -595,35 +368,6 @@ class TestPublicSimplicialBoundaryContracts:
 
         with pytest.raises(ValueError, match="finite float array"):
             s_mod._validate_state_array(object(), name="phases", shape=(1,))
-
-    def test_rust_loader_rejects_out_of_torus_kernel_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject Rust kernel phase vectors outside the direct backend torus."""
-
-        def simplicial_run_rust(*_args: object) -> list[float]:
-            return [0.1, TWO_PI]
-
-        fake_spo = types.ModuleType("spo_kernel")
-        fake_spo.__dict__["simplicial_run_rust"] = simplicial_run_rust
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        run = s_mod._load_rust_fn()
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            run(
-                np.array([0.0, 0.1], dtype=np.float64),
-                np.ones(2, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                2,
-                0.0,
-                0.0,
-                0.4,
-                0.01,
-                1,
-            )
 
 
 class TestParityAlphaZero:
@@ -713,50 +457,6 @@ class TestHypothesisParity:
         ref = _run_backend("python", seed, n=n, sigma2=sigma2)
         got = _run_backend("go", seed, n=n, sigma2=sigma2)
         assert np.max(np.abs(got - ref)) < TOL
-
-
-class TestDirectMojoBoundaryContracts:
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo SIMP returned 0 lines, expected 2"),
-            ("0.1\n0.2\n0.3\n", "Mojo SIMP returned 3 lines, expected 2"),
-            ("0.1\n\n0.2\n", "Mojo SIMP returned 3 lines, expected 2"),
-            ("0.1\nnot-a-number\n", "finite phases"),
-            ("0.1\nnan\n", "finite phases"),
-            ("0.1\n7.0\n", "finite phases"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_simplicial_mojo, "_ensure_exe", lambda: "simplicial")
-        monkeypatch.setattr(
-            _mojo_subprocess_module(),
-            "run",
-            lambda *_args, **_kwargs: types.SimpleNamespace(
-                returncode=0,
-                stdout=stdout,
-                stderr="",
-            ),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _simplicial_mojo.simplicial_run_mojo(
-                np.zeros(2, dtype=np.float64),
-                np.ones(2, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                np.zeros(4, dtype=np.float64),
-                2,
-                0.0,
-                0.0,
-                0.5,
-                0.01,
-                1,
-            )
 
 
 def _oracle_simplicial(

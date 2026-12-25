@@ -17,9 +17,7 @@ inverse-distance repulsion ``b / (|dx|^2 + eps)`` (scalar
 
 from __future__ import annotations
 
-import ctypes
 import math
-import sys
 import types
 from collections.abc import Callable
 from typing import TypeAlias, cast, get_type_hints
@@ -125,78 +123,6 @@ class _UnarrayableProbe:
         raise TypeError("cannot expose array")
 
 
-class _FakeGoSwarmalatorLib:
-    def __init__(
-        self,
-        positions: tuple[float, ...],
-        phases: tuple[float, ...],
-        rc: int = 0,
-    ) -> None:
-        self.positions = positions
-        self.phases = phases
-        self.rc = rc
-
-    def SwarmalatorStep(self, *_args: object) -> int:
-        pos_ref = cast(ctypes.Array[ctypes.c_double], _args[-2])
-        phase_ref = cast(ctypes.Array[ctypes.c_double], _args[-1])
-        for index, value in enumerate(self.positions):
-            pos_ref[index] = value
-        for index, value in enumerate(self.phases):
-            phase_ref[index] = value
-        return self.rc
-
-
-class _FakeJuliaSwarmalatorModule:
-    def __init__(
-        self,
-        positions: tuple[float, ...],
-        phases: tuple[float, ...],
-    ) -> None:
-        self.positions = positions
-        self.phases = phases
-
-    def swarmalator_step(self, *_args: object) -> tuple[FloatArray, FloatArray]:
-        return (
-            np.array(self.positions, dtype=np.float64),
-            np.array(self.phases, dtype=np.float64),
-        )
-
-
-def _call_direct_backend(
-    module: object,
-    monkeypatch: pytest.MonkeyPatch,
-    positions: tuple[float, ...],
-    phases: tuple[float, ...],
-) -> tuple[FloatArray, FloatArray]:
-    if module is _swarmalator_go:
-        monkeypatch.setattr(
-            _swarmalator_go,
-            "_load_lib",
-            lambda: _FakeGoSwarmalatorLib(positions, phases),
-        )
-        return _swarmalator_go.swarmalator_step_go(*_valid_direct_args())
-    if module is _swarmalator_julia:
-        monkeypatch.setattr(
-            _swarmalator_julia,
-            "_ensure",
-            lambda: _FakeJuliaSwarmalatorModule(positions, phases),
-        )
-        return _swarmalator_julia.swarmalator_step_julia(*_valid_direct_args())
-
-    monkeypatch.setattr(_swarmalator_mojo, "_ensure_exe", lambda: "swarmalator")
-    stdout = "".join(f"{value}\n" for value in (*positions, *phases))
-    monkeypatch.setattr(
-        _swarmalator_mojo.__dict__["subprocess"],
-        "run",
-        lambda *_args, **_kwargs: types.SimpleNamespace(
-            returncode=0,
-            stdout=stdout,
-            stderr="",
-        ),
-    )
-    return _swarmalator_mojo.swarmalator_step_mojo(*_valid_direct_args())
-
-
 def _force(backend: str) -> str:
     prev = sw_mod.ACTIVE_BACKEND
     sw_mod.ACTIVE_BACKEND = backend
@@ -219,11 +145,6 @@ def _problem(
     phases = rng.uniform(0, TWO_PI, n)
     omegas = rng.normal(0.5, 0.2, n)
     return pos, phases, omegas
-
-
-def _direct_payload(n: int = 3, dim: int = 2) -> BackendArgs:
-    pos, phases, omegas = _problem(19, n=n, dim=dim)
-    return pos, phases, omegas, n, dim, 1.0, 1.0, 0.8, 1.2, 0.01
 
 
 def _reference_step(
@@ -559,95 +480,6 @@ class TestDirectSwarmalatorBoundaryContracts:
         with pytest.raises(ValueError, match=match):
             getattr(module, fn_name)(*args)
 
-    @pytest.mark.parametrize(
-        "module",
-        [_swarmalator_go, _swarmalator_julia, _swarmalator_mojo],
-    )
-    def test_direct_backend_accepts_valid_position_phase_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-    ) -> None:
-        got_pos, got_phases = _call_direct_backend(
-            module,
-            monkeypatch,
-            (0.1, 0.2, 0.3, 0.4),
-            (0.5, 0.6),
-        )
-
-        np.testing.assert_allclose(
-            got_pos,
-            np.array([[0.1, 0.2], [0.3, 0.4]], dtype=np.float64),
-        )
-        np.testing.assert_allclose(
-            got_phases,
-            np.array([0.5, 0.6], dtype=np.float64),
-        )
-        assert got_pos.dtype == np.float64
-        assert got_phases.dtype == np.float64
-
-    @pytest.mark.parametrize(
-        "module",
-        [_swarmalator_go, _swarmalator_julia, _swarmalator_mojo],
-    )
-    @pytest.mark.parametrize(
-        ("positions", "phases", "match"),
-        [
-            ((0.1, np.nan, 0.3, 0.4), (0.5, 0.6), "positions"),
-            ((0.1, 0.2, 0.3, 0.4), (-0.1, 0.6), "phases"),
-            ((0.1, 0.2, 0.3, 0.4), (0.5, TWO_PI), "phases"),
-        ],
-    )
-    def test_direct_backend_rejects_non_physical_outputs(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-        positions: tuple[float, ...],
-        phases: tuple[float, ...],
-        match: str,
-    ) -> None:
-        with pytest.raises(ValueError, match=match):
-            _call_direct_backend(module, monkeypatch, positions, phases)
-
-    @pytest.mark.parametrize("module", [_swarmalator_julia, _swarmalator_mojo])
-    @pytest.mark.parametrize(
-        ("positions", "phases", "match"),
-        [
-            ((0.1, 0.2, 0.3), (0.5, 0.6), "positions|expected 6"),
-            ((0.1, 0.2, 0.3, 0.4), (0.5,), "phases|expected 6"),
-        ],
-    )
-    def test_direct_backend_rejects_wrong_output_cardinality(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        module: types.ModuleType,
-        positions: tuple[float, ...],
-        phases: tuple[float, ...],
-        match: str,
-    ) -> None:
-        with pytest.raises(ValueError, match=match):
-            _call_direct_backend(module, monkeypatch, positions, phases)
-
-    def test_direct_julia_backend_rejects_numeric_string_output_before_coercion(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        class RawJuliaSwarmalatorModule:
-            def swarmalator_step(self, *_args: object) -> tuple[object, object]:
-                return (
-                    np.array(["0.1", "0.2", "0.3", "0.4"], dtype=object),
-                    np.array([0.5, "0.6"], dtype=object),
-                )
-
-        monkeypatch.setattr(
-            _swarmalator_julia,
-            "_ensure",
-            lambda: RawJuliaSwarmalatorModule(),
-        )
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            _swarmalator_julia.swarmalator_step_julia(*_valid_direct_args())
-
 
 class TestBackendLoaderContracts:
     @NEEDS_KERNEL
@@ -656,38 +488,6 @@ class TestBackendLoaderContracts:
         if "rust" not in sw_mod.AVAILABLE_BACKENDS:
             pytest.skip("rust unavailable")
         _assert_kernel_follows_law("rust", sw_mod._load_rust_fn())
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo STEP returned 0 lines, expected 9"),
-            ("0\n1\n2\n3\n4\n5\n0.1\n0.2\n0.3\n0.4\n", "expected 9"),
-            ("0\n1\n2\n3\n4\n\n0.1\n0.2\n0.3\n", "finite positions"),
-            ("0\n1\n2\nnan\n4\n5\n0.1\n0.2\n0.3\n", "finite positions"),
-            ("0\n1\n2\n3\n4\n5\nbad\n0.2\n0.3\n", "finite positions"),
-            ("0\n1\n2\n3\n4\n5\n7.0\n0.2\n0.3\n", "finite positions"),
-            ("0\n1\n2\n3\n4\n5\n0.1\ninf\n0.3\n", "finite positions"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_swarmalator_mojo, "_ensure_exe", lambda: "swarmalator")
-        monkeypatch.setattr(
-            _swarmalator_mojo.__dict__["subprocess"],
-            "run",
-            lambda *_args, **_kwargs: type(
-                "Proc",
-                (),
-                {"returncode": 0, "stdout": stdout, "stderr": ""},
-            )(),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _swarmalator_mojo.swarmalator_step_mojo(*_direct_payload())
 
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("owner", ["mojo", "julia", "go"])
@@ -825,37 +625,6 @@ class TestPublicBackendOutputContracts:
         with pytest.raises(ValueError, match="numeric-string"):
             order_parameter_unchecked(string_phase)
 
-    def test_step_rejects_optional_backend_numeric_string_aliases(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def malformed_backend(
-            _pos: FloatArray,
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            _n: int,
-            _dim: int,
-            _a: float,
-            _b: float,
-            _j: float,
-            _k: float,
-            _dt: float,
-        ) -> tuple[object, object]:
-            return (
-                np.array([["0.1", "0.2"], ["0.3", "0.4"]], dtype=object),
-                np.array([0.5, "0.6"], dtype=object),
-            )
-
-        monkeypatch.setattr(sw_mod, "_dispatch", lambda: malformed_backend)
-        engine = SwarmalatorEngine(2, 2, 0.01)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            engine.step(
-                np.array([[0.0, 0.5], [1.0, -0.25]], dtype=np.float64),
-                np.array([0.2, 0.4], dtype=np.float64),
-                np.array([0.1, -0.2], dtype=np.float64),
-            )
-
     def test_step_rejects_boolean_coupling_alias(
         self,
     ) -> None:
@@ -935,98 +704,6 @@ class TestPublicBackendOutputContracts:
                 np.array([0.2, 0.4], dtype=np.float64),
                 np.array([0.1, -0.2], dtype=np.float64),
             )
-
-    def test_step_rejects_optional_backend_boolean_position_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def malformed_backend(
-            _pos: FloatArray,
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            _n: int,
-            _dim: int,
-            _a: float,
-            _b: float,
-            _j: float,
-            _k: float,
-            _dt: float,
-        ) -> tuple[object, FloatArray]:
-            return (
-                np.array([[True, 0.2], [0.3, 0.4]], dtype=object),
-                np.array([0.5, 0.6], dtype=np.float64),
-            )
-
-        monkeypatch.setattr(sw_mod, "_dispatch", lambda: malformed_backend)
-        engine = SwarmalatorEngine(2, 2, 0.01)
-
-        with pytest.raises(ValueError, match="not boolean"):
-            engine.step(
-                np.array([[0.0, 0.5], [1.0, -0.25]], dtype=np.float64),
-                np.array([0.2, 0.4], dtype=np.float64),
-                np.array([0.1, -0.2], dtype=np.float64),
-            )
-
-    def test_step_rejects_optional_backend_boolean_phase_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def malformed_backend(
-            _pos: FloatArray,
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            _n: int,
-            _dim: int,
-            _a: float,
-            _b: float,
-            _j: float,
-            _k: float,
-            _dt: float,
-        ) -> tuple[FloatArray, object]:
-            return (
-                np.array([[0.1, 0.2], [0.3, 0.4]], dtype=np.float64),
-                np.array([True, 0.6], dtype=object),
-            )
-
-        monkeypatch.setattr(sw_mod, "_dispatch", lambda: malformed_backend)
-        engine = SwarmalatorEngine(2, 2, 0.01)
-
-        with pytest.raises(ValueError, match="not boolean"):
-            engine.step(
-                np.array([[0.0, 0.5], [1.0, -0.25]], dtype=np.float64),
-                np.array([0.2, 0.4], dtype=np.float64),
-                np.array([0.1, -0.2], dtype=np.float64),
-            )
-
-    def test_rust_wrapper_rejects_boolean_phase_alias(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        class PySwarmalatorStepper:
-            def __init__(self, _n: int, _dim: int, _dt: float) -> None:
-                pass
-
-            def step(
-                self,
-                _pos: FloatArray,
-                _phases: FloatArray,
-                _omegas: FloatArray,
-                _a: float,
-                _b: float,
-                _j: float,
-                _k: float,
-            ) -> tuple[FloatArray, object]:
-                return (
-                    np.array([0.1, 0.2, 0.3, 0.4], dtype=np.float64),
-                    np.array([True, 0.6], dtype=object),
-                )
-
-        fake_spo = types.ModuleType("spo_kernel")
-        fake_spo.__dict__["PySwarmalatorStepper"] = PySwarmalatorStepper
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        with pytest.raises(ValueError, match="not boolean"):
-            sw_mod._load_rust_fn()(*_direct_payload(n=2, dim=2))
 
 
 class TestDispatchFallbackChain:

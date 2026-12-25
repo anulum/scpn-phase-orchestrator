@@ -19,8 +19,6 @@ from __future__ import annotations
 
 import contextlib
 import math
-import sys
-import types
 from collections.abc import Callable, Iterator
 from typing import NoReturn, TypeAlias, TypeVar, cast
 
@@ -30,10 +28,6 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _hypergraph_julia,
-    _hypergraph_mojo,
-)
 from scpn_phase_orchestrator.experimental.accelerators.upde._hypergraph_go import (
     hypergraph_run_go,
 )
@@ -451,166 +445,6 @@ class TestPublicBackendOutputContracts:
                 np.array([0.3, 0.4], dtype=np.float64),
                 n_steps=1,
             )
-
-    @pytest.mark.parametrize(
-        "backend_output",
-        [
-            np.array([-0.1, 0.2], dtype=np.float64),
-            np.array([0.1, TWO_PI + 1e-6], dtype=np.float64),
-        ],
-    )
-    def test_run_rejects_optional_backend_output_outside_torus(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_output: FloatArray,
-    ) -> None:
-        def malformed_backend(
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            _n: int,
-            _edge_nodes: IntArray,
-            _edge_offsets: IntArray,
-            _edge_strengths: FloatArray,
-            _knm_flat: FloatArray,
-            _alpha_flat: FloatArray,
-            _zeta: float,
-            _psi: float,
-            _dt: float,
-            _n_steps: int,
-        ) -> FloatArray:
-            return backend_output
-
-        monkeypatch.setattr(h_mod, "_dispatch", lambda: malformed_backend)
-        engine = HypergraphEngine(2, 0.01)
-        engine.add_edge((0, 1), strength=0.4)
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            engine.run(
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.3, 0.4], dtype=np.float64),
-                n_steps=1,
-            )
-
-    def test_run_rejects_optional_backend_numeric_string_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def malformed_backend(
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            _n: int,
-            _edge_nodes: IntArray,
-            _edge_offsets: IntArray,
-            _edge_strengths: FloatArray,
-            _knm_flat: FloatArray,
-            _alpha_flat: FloatArray,
-            _zeta: float,
-            _psi: float,
-            _dt: float,
-            _n_steps: int,
-        ) -> FloatArray:
-            return cast(FloatArray, np.array(["0.1", "0.2"]))
-
-        monkeypatch.setattr(h_mod, "_dispatch", lambda: malformed_backend)
-        engine = HypergraphEngine(2, 0.01)
-        engine.add_edge((0, 1), strength=0.4)
-
-        with pytest.raises(ValueError, match="numeric-string aliases"):
-            engine.run(
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.3, 0.4], dtype=np.float64),
-                n_steps=1,
-            )
-
-    def test_rust_wrapper_rejects_optional_backend_output_outside_torus(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        fake_module = types.ModuleType("spo_kernel")
-
-        def hypergraph_run_rust(
-            _phases: FloatArray,
-            _omegas: FloatArray,
-            n: int,
-            _edge_nodes: IntArray,
-            _edge_offsets: IntArray,
-            _edge_strengths: FloatArray,
-            _knm_flat: FloatArray,
-            _alpha_flat: FloatArray,
-            _zeta: float,
-            _psi: float,
-            _dt: float,
-            _n_steps: int,
-        ) -> list[float]:
-            return [0.1] * (int(n) - 1) + [TWO_PI + 1e-6]
-
-        fake_module.__dict__["hypergraph_run_rust"] = hypergraph_run_rust
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_module)
-        rust_backend = h_mod._load_rust_fn()
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            rust_backend(*_direct_payload())
-
-
-class TestDirectMojoBoundaryContracts:
-    """Direct Mojo subprocess parsing validates raw stdout before publication."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo HGRUN returned 0 lines, expected 6"),
-            ("0.1\n0.2\n0.3\n0.4\n0.5\n0.6\n0.7\n", "expected 6"),
-            ("0.1\n0.2\n\n0.4\n0.5\n0.6\n0.7\n", "expected 6"),
-            ("0.1\n0.2\n0.3\nbad\n0.5\n0.6\n", "finite phases"),
-            ("0.1\n0.2\n0.3\nnan\n0.5\n0.6\n", "finite phases"),
-            ("0.1\n0.2\n0.3\n7.0\n0.5\n0.6\n", "finite phases"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        monkeypatch.setattr(_hypergraph_mojo, "_ensure_exe", lambda: "hypergraph")
-
-        class Proc:
-            def __init__(self, stdout_value: str) -> None:
-                self.returncode = 0
-                self.stdout = stdout_value
-                self.stderr = ""
-
-        def fake_run(*_args: object, **_kwargs: object) -> Proc:
-            return Proc(stdout)
-
-        monkeypatch.setattr(
-            _hypergraph_mojo.__dict__["subprocess"],
-            "run",
-            fake_run,
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _hypergraph_mojo.hypergraph_run_mojo(*_direct_payload())
-
-
-class TestDirectJuliaBoundaryContracts:
-    """Direct Julia bridge validates raw returns before publication."""
-
-    def test_julia_bridge_rejects_numeric_string_raw_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        class JuliaModule:
-            def hypergraph_run(
-                self,
-                *_args: object,
-            ) -> list[str]:
-                return ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6"]
-
-        monkeypatch.setattr(_hypergraph_julia, "_ensure", JuliaModule)
-
-        with pytest.raises(ValueError, match="numeric-string aliases"):
-            hypergraph_run_julia(*_direct_payload())
 
 
 class TestDirectBackendBoundaryContracts:

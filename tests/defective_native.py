@@ -52,7 +52,7 @@ for answer, function, arguments, options, geometry in json.loads(sys.argv[1]):
             call = getattr(call, part)
             call = call(*geometry) if isinstance(call, type) else call
         seen.append(plain(call(*values, **options)))
-    except (ImportError, RuntimeError, ValueError) as refusal:
+    except (ImportError, RuntimeError, TypeError, ValueError) as refusal:
         seen.append(str(refusal))
 print(json.dumps(seen))
 """
@@ -177,7 +177,8 @@ def outcomes(root: Path, calls: Sequence[Call]) -> list[object]:
     -------
     list[object]
         For every call the result as plain values, or the text of the
-        ``ImportError``, ``RuntimeError`` or ``ValueError`` that it raised.
+        ``ImportError``, ``RuntimeError``, ``TypeError`` or ``ValueError`` that it
+        raised.
     """
     result = subprocess.run(
         [sys.executable, "-c", _PROGRAM, json.dumps(calls)],

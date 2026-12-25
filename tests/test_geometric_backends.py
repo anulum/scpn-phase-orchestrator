@@ -22,9 +22,7 @@ from __future__ import annotations
 import cmath
 import contextlib
 import math
-import subprocess
 from collections.abc import Callable, Iterator
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -33,7 +31,6 @@ from hypothesis import strategies as st
 from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _geometric_julia,
     _geometric_mojo,
 )
 from scpn_phase_orchestrator.experimental.accelerators.upde._geometric_go import (
@@ -130,45 +127,6 @@ def _run_backend(
     eng = TorusEngine(n, 0.01)
     with _force_backend(backend):
         return eng.run(theta, omegas, knm, zeta, psi, alpha, n_steps=n_steps)
-
-
-class TestDirectMojoBoundaryContracts:
-    """The direct Mojo runner validates its raw output."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo TORUS returned 0 lines, expected 5"),
-            ("0.1\n0.2\n0.3\n0.4\n0.5\n0.6\n", "expected 5"),
-            ("0.1\n0.2\n\n0.4\n0.5\n0.6\n", "expected 5"),
-            ("0.1\n0.2\nbad\n0.4\n0.5\n", "finite phases"),
-            ("0.1\n0.2\nnan\n0.4\n0.5\n", "finite phases"),
-            ("0.1\n0.2\n7.0\n0.4\n0.5\n", "finite phases"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        """Malformed Mojo executable output is refused."""
-        monkeypatch.setattr(_geometric_mojo, "_ensure_exe", lambda: "geometric")
-        # The runner calls run through the shared subprocess module, so
-        # patching that module patches what the runner resolves.
-        assert vars(_geometric_mojo)["subprocess"] is subprocess
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *_args, **_kwargs: type(
-                "Proc",
-                (),
-                {"returncode": 0, "stdout": stdout, "stderr": ""},
-            )(),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _geometric_mojo.torus_run_mojo(*_direct_payload())
 
 
 class TestDirectBackendBoundaryContracts:
@@ -329,128 +287,6 @@ class TestDirectBackendBoundaryContracts:
 
         with pytest.raises(exc_type, match=match):
             validate_unchecked(*payload)
-
-    def test_julia_loader_returns_cached_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Return the cached Julia module without probing the runtime."""
-        cached = object()
-        monkeypatch.setattr(_geometric_julia, "_JULIA_MODULE", cached)
-
-        assert _geometric_julia._ensure() is cached
-
-    def test_julia_loader_rejects_missing_side_file(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Reject missing Julia side files after runtime acquisition."""
-        missing_file = tmp_path / "missing_geometric.jl"
-        monkeypatch.setattr(_geometric_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_geometric_julia, "_JULIA_FILE", missing_file)
-        monkeypatch.setattr(_geometric_julia, "require_julia_main", lambda: object())
-
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            _geometric_julia._ensure()
-
-    def test_julia_loader_includes_side_file_and_caches_module(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Include the Julia side file and cache the exported module handle."""
-
-        class FakeJuliaMain:
-            """Minimal Julia runtime stand-in with an exported module."""
-
-            GeometricJL = object()
-
-            def __init__(self) -> None:
-                self.included: str | None = None
-
-            def include(self, path: str) -> None:
-                """Record the included Julia source path."""
-                self.included = path
-
-        side_file = tmp_path / "geometric.jl"
-        side_file.write_text("module GeometricJL\nend\n", encoding="utf-8")
-        fake_main = FakeJuliaMain()
-        monkeypatch.setattr(_geometric_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(_geometric_julia, "_JULIA_FILE", side_file)
-        monkeypatch.setattr(
-            _geometric_julia,
-            "require_julia_main",
-            lambda: fake_main,
-        )
-
-        assert _geometric_julia._ensure() is fake_main.GeometricJL
-        assert fake_main.included == str(side_file)
-
-    def test_julia_output_validation_rejects_raw_numeric_string_aliases(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Reject Julia return values that arrive as numeric-string aliases."""
-
-        class FakeJuliaModule:
-            """Minimal Julia module stand-in returning malformed torus output."""
-
-            def torus_run(self, *_args: object) -> np.ndarray:
-                """Return a raw numeric-string vector."""
-                return np.array(["0.1", "0.2", "0.3", "0.4", "0.5"], dtype=object)
-
-        monkeypatch.setattr(_geometric_julia, "_ensure", FakeJuliaModule)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            _geometric_julia.torus_run_julia(*_direct_payload())
-
-    @pytest.mark.parametrize(
-        ("raw_result", "match"),
-        [
-            (np.array([False] * 5), "boolean"),
-            (np.array([0.1 + 0.2j] * 5), "complex"),
-        ],
-    )
-    def test_julia_output_validation_rejects_raw_coercive_aliases(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        raw_result: np.ndarray,
-        match: str,
-    ) -> None:
-        """Reject Julia source types before compatibility coercion."""
-
-        class FakeJuliaModule:
-            """Minimal Julia module stand-in returning coercive torus output."""
-
-            def torus_run(self, *_args: object) -> np.ndarray:
-                """Return the configured raw backend payload."""
-                return raw_result
-
-        monkeypatch.setattr(_geometric_julia, "_ensure", FakeJuliaModule)
-
-        with pytest.raises(TypeError, match=match):
-            _geometric_julia.torus_run_julia(*_direct_payload())
-
-    def test_julia_output_validation_accepts_numeric_vectors(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Return validated Julia phase vectors after compatibility coercion."""
-
-        class FakeJuliaModule:
-            """Minimal Julia module stand-in returning valid torus output."""
-
-            def torus_run(self, *_args: object) -> list[float]:
-                """Return a valid finite torus phase vector."""
-                return [0.1, 0.2, 0.3, 0.4, 0.5]
-
-        monkeypatch.setattr(_geometric_julia, "_ensure", FakeJuliaModule)
-
-        np.testing.assert_allclose(
-            _geometric_julia.torus_run_julia(*_direct_payload()),
-            np.array([0.1, 0.2, 0.3, 0.4, 0.5], dtype=np.float64),
-        )
 
     @pytest.mark.parametrize("backend", DIRECT_BACKENDS)
     def test_zero_steps_normalises_phases_without_optional_runtime(

@@ -21,7 +21,7 @@ import math
 import sys
 import types
 from collections.abc import Callable, Iterator
-from typing import TypeAlias, TypeVar, cast
+from typing import TypeAlias, TypeVar
 
 import numpy as np
 import pytest
@@ -29,9 +29,6 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _inertial_mojo,
-)
 from scpn_phase_orchestrator.experimental.accelerators.upde._inertial_go import (
     inertial_step_go,
 )
@@ -413,44 +410,6 @@ def _direct_payload(n: int = 4) -> BackendArgs:
     return theta, omega_dot, power, knm.ravel(), inertia, damping, n, 0.01
 
 
-class TestDirectMojoBoundaryContracts:
-    """The direct Mojo runner validates its raw output."""
-
-    @pytest.mark.parametrize(
-        ("stdout", "match"),
-        [
-            ("", "Mojo INERT returned 0 lines, expected 8"),
-            ("0.1\n0.2\n0.3\n0.4\n0.5\n0.6\n0.7\n0.8\n0.9\n", "expected 8"),
-            ("0.1\n0.2\n\n0.4\n0.5\n0.6\n0.7\n0.8\n", "finite phases"),
-            ("0.1\nbad\n0.3\n0.4\n0.5\n0.6\n0.7\n0.8\n", "finite phases"),
-            ("0.1\nnan\n0.3\n0.4\n0.5\n0.6\n0.7\n0.8\n", "finite phases"),
-            ("0.1\n7.0\n0.3\n0.4\n0.5\n0.6\n0.7\n0.8\n", "finite phases"),
-            ("0.1\n0.2\n0.3\n0.4\nbad\n0.6\n0.7\n0.8\n", "finite phases"),
-            ("0.1\n0.2\n0.3\n0.4\ninf\n0.6\n0.7\n0.8\n", "finite phases"),
-        ],
-    )
-    def test_mojo_runner_rejects_malformed_raw_stdout(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        match: str,
-    ) -> None:
-        """Malformed Mojo executable output is refused."""
-        monkeypatch.setattr(_inertial_mojo, "_ensure_exe", lambda: "inertial")
-        monkeypatch.setattr(
-            _inertial_mojo.__dict__["subprocess"],
-            "run",
-            lambda *_args, **_kwargs: type(
-                "Proc",
-                (),
-                {"returncode": 0, "stdout": stdout, "stderr": ""},
-            )(),
-        )
-
-        with pytest.raises(ValueError, match=match):
-            _inertial_mojo.inertial_step_mojo(*_direct_payload())
-
-
 class TestDirectBackendBoundaryContracts:
     """Direct Go/Julia/Mojo bridges reject invalid inertial states early."""
 
@@ -613,178 +572,6 @@ class TestDirectValidationDefensiveBranches:
 
         with pytest.raises(ValueError, match=match):
             inertial_validation.validate_inertial_inputs(*args)
-
-
-class TestPublicBackendOutputContracts:
-    """Public inertial dispatchers replay direct backend output contracts."""
-
-    @pytest.mark.parametrize(
-        "backend_theta",
-        [
-            np.array([-0.1, 0.2], dtype=np.float64),
-            np.array([0.1, TWO_PI + 1e-6], dtype=np.float64),
-        ],
-    )
-    def test_step_rejects_optional_backend_theta_outside_torus(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_theta: FloatArray,
-    ) -> None:
-        """Public steps refuse backend phases outside the torus."""
-
-        def malformed_backend(
-            _theta: FloatArray,
-            _omega_dot: FloatArray,
-            _power: FloatArray,
-            _knm_flat: FloatArray,
-            _inertia: FloatArray,
-            _damping: FloatArray,
-            _n: int,
-            _dt: float,
-        ) -> tuple[FloatArray, FloatArray]:
-            return backend_theta, np.array([0.0, 0.0], dtype=np.float64)
-
-        monkeypatch.setattr(i_mod, "_dispatch", lambda: malformed_backend)
-        engine = InertialKuramotoEngine(2, 0.01)
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            engine.step(
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.array([1.0, 1.0], dtype=np.float64),
-                np.array([0.1, 0.1], dtype=np.float64),
-            )
-
-    def test_step_rejects_optional_backend_wrong_omega_length(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Public steps refuse a backend velocity of the wrong length."""
-
-        def malformed_backend(
-            _theta: FloatArray,
-            _omega_dot: FloatArray,
-            _power: FloatArray,
-            _knm_flat: FloatArray,
-            _inertia: FloatArray,
-            _damping: FloatArray,
-            _n: int,
-            _dt: float,
-        ) -> tuple[FloatArray, FloatArray]:
-            return (
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.0], dtype=np.float64),
-            )
-
-        monkeypatch.setattr(i_mod, "_dispatch", lambda: malformed_backend)
-        engine = InertialKuramotoEngine(2, 0.01)
-
-        with pytest.raises(ValueError, match="omega_dot must have length n"):
-            engine.step(
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.array([1.0, 1.0], dtype=np.float64),
-                np.array([0.1, 0.1], dtype=np.float64),
-            )
-
-    def test_step_rejects_optional_backend_numeric_string_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Public steps refuse numeric-string backend output."""
-
-        def malformed_backend(
-            _theta: FloatArray,
-            _omega_dot: FloatArray,
-            _power: FloatArray,
-            _knm_flat: FloatArray,
-            _inertia: FloatArray,
-            _damping: FloatArray,
-            _n: int,
-            _dt: float,
-        ) -> tuple[FloatArray, FloatArray]:
-            return (
-                cast(FloatArray, np.array(["0.1", "0.2"])),
-                cast(FloatArray, np.array(["0.0", "0.1"])),
-            )
-
-        monkeypatch.setattr(i_mod, "_dispatch", lambda: malformed_backend)
-        engine = InertialKuramotoEngine(2, 0.01)
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            engine.step(
-                np.array([0.1, 0.2], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-                np.zeros((2, 2), dtype=np.float64),
-                np.array([1.0, 1.0], dtype=np.float64),
-                np.array([0.1, 0.1], dtype=np.float64),
-            )
-
-    def test_julia_bridge_rejects_numeric_string_raw_output(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """The Julia bridge refuses numeric-string raw output."""
-
-        class FakeJuliaModule:
-            def inertial_step(
-                self,
-                _theta: FloatArray,
-                _omega_dot: FloatArray,
-                _power: FloatArray,
-                _knm_flat: FloatArray,
-                _inertia: FloatArray,
-                _damping: FloatArray,
-                _n: int,
-                _dt: float,
-            ) -> tuple[object, object]:
-                return (
-                    np.array(["0.1", "0.2"], dtype=str),
-                    np.array([0.0, 0.1], dtype=np.float64),
-                )
-
-        monkeypatch.setattr(
-            "scpn_phase_orchestrator.experimental.accelerators.upde._inertial_julia._ensure",
-            lambda: FakeJuliaModule(),
-        )
-
-        with pytest.raises(ValueError, match="theta.*numeric-string"):
-            inertial_step_julia(*_direct_payload(n=2))
-
-    def test_rust_wrapper_rejects_optional_backend_theta_outside_torus(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """The Rust wrapper refuses phases outside the torus."""
-
-        def inertial_step_rust(
-            _theta: FloatArray,
-            _omega_dot: FloatArray,
-            _power: FloatArray,
-            _knm_flat: FloatArray,
-            _inertia: FloatArray,
-            _damping: FloatArray,
-            _n: int,
-            _dt: float,
-        ) -> tuple[FloatArray, FloatArray]:
-            return (
-                np.array([0.1, TWO_PI + 1e-6], dtype=np.float64),
-                np.array([0.0, 0.0], dtype=np.float64),
-            )
-
-        fake_spo = types.ModuleType("spo_kernel")
-        fake_spo.__dict__["inertial_step_rust"] = inertial_step_rust
-        monkeypatch.setitem(sys.modules, "spo_kernel", fake_spo)
-
-        rust_backend = i_mod._load_rust_fn()
-
-        with pytest.raises(ValueError, match=r"\[0, 2\*pi\)"):
-            rust_backend(*_direct_payload(n=2))
 
 
 class TestPublicInputContracts:

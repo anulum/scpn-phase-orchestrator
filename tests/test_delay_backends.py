@@ -20,13 +20,11 @@ native execution and actual absence have separate numerical/profile contracts.
 
 from __future__ import annotations
 
-import ctypes
-import subprocess
 import sys
 from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
-from types import FrameType, SimpleNamespace
+from types import FrameType
 from typing import TypeAlias, cast
 
 import numpy as np
@@ -322,31 +320,6 @@ class TestDirectBackendBoundaryContracts:
                 base["n_steps"],
             )
 
-    def test_go_rejects_runtime_output_outside_phase_range(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Refuse an injected invalid Go response before returning to the caller."""
-
-        class FakeGoLib:
-            """C-shared Go shim writing an invalid phase vector."""
-
-            def invalid_response(self, *_args: object) -> int:
-                pointer_type = ctypes.POINTER(ctypes.c_double)
-                out_ptr = _call(ctypes.cast, _args[-1], pointer_type)
-                assert isinstance(out_ptr, pointer_type)
-                out_ptr[0] = 0.0
-                out_ptr[1] = 100.0
-                return 0
-
-        monkeypatch.setattr(
-            delay_go,
-            "_load_lib",
-            lambda: SimpleNamespace(DelayedKuramotoRun=FakeGoLib().invalid_response),
-        )
-
-        with pytest.raises(ValueError, match="phases"):
-            delayed_kuramoto_run_go(*_direct_backend_args())
-
     def test_go_missing_library_raises_import_error(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -356,58 +329,6 @@ class TestDirectBackendBoundaryContracts:
         monkeypatch.setattr(delay_go, "_LIB_PATH", Path("missing-libdelay.so"))
         with pytest.raises(ImportError, match="libdelay.so not found"):
             delayed_kuramoto_run_go(*_direct_backend_args())
-
-    def test_go_rejects_nonzero_runtime_status(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Surface an injected foreign refusal status as a public ValueError."""
-
-        class FakeGoLib:
-            """C-shared Go shim reporting a runtime failure."""
-
-            def invalid_response(self, *_args: object) -> int:
-                return 17
-
-        monkeypatch.setattr(
-            delay_go,
-            "_load_lib",
-            lambda: SimpleNamespace(DelayedKuramotoRun=FakeGoLib().invalid_response),
-        )
-
-        with pytest.raises(ValueError, match="rc=17"):
-            delayed_kuramoto_run_go(*_direct_backend_args())
-
-    def test_julia_rejects_runtime_output_outside_phase_range(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Refuse an injected Julia response outside the supported phase range."""
-
-        class FakeJuliaModule:
-            """Julia shim returning an invalid phase vector."""
-
-            def delayed_kuramoto_run(self, *_args: object) -> FloatArray:
-                return np.array([0.0, 100.0], dtype=np.float64)
-
-        monkeypatch.setattr(delay_julia, "_ensure", lambda: FakeJuliaModule())
-
-        with pytest.raises(ValueError, match="phases"):
-            delayed_kuramoto_run_julia(*_direct_backend_args())
-
-    def test_julia_rejects_raw_numeric_string_output(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Reject textual Julia output before numerical conversion can hide its type."""
-
-        class FakeJuliaModule:
-            """Julia shim returning stringified phase values."""
-
-            def delayed_kuramoto_run(self, *_args: object) -> list[str]:
-                return ["0.0", "1.0"]
-
-        monkeypatch.setattr(delay_julia, "_ensure", lambda: FakeJuliaModule())
-
-        with pytest.raises(ValueError, match="numeric-string"):
-            delayed_kuramoto_run_julia(*_direct_backend_args())
 
     @pytest.mark.native_runtime
     def test_julia_ensure_returns_cached_module(self) -> None:
@@ -437,17 +358,6 @@ class TestDirectBackendBoundaryContracts:
             assert str(evaluate("objectid(DelayJL)")) == identity
 
     @pytest.mark.native_runtime
-    def test_julia_missing_side_file_raises_import_error(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Real Julia refuses a public request for a missing configured file."""
-        monkeypatch.setattr(delay_julia, "_JULIA_MODULE", None)
-        monkeypatch.setattr(delay_julia, "_JULIA_FILE", Path("missing-delay.jl"))
-        with pytest.raises(ImportError, match="julia side-file not found"):
-            delayed_kuramoto_run_julia(*_direct_backend_args())
-
-    @pytest.mark.native_runtime
     def test_julia_ensure_includes_side_file(self) -> None:
         """The real public Julia result comes from the declared numerical side-file."""
         result = DelayedEngine(2, dt=0.01, delay_steps=3).run(
@@ -475,31 +385,6 @@ class TestDirectBackendBoundaryContracts:
         )
         assert Path(actual_file).resolve() == delay_julia._JULIA_FILE.resolve()
 
-    def test_mojo_rejects_runtime_output_outside_phase_range(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Refuse an injected malformed Mojo phase vector at the public boundary."""
-
-        def fake_run_mojo_executable(
-            _exe: Path,
-            _stdin: str,
-            *,
-            runner: object,
-        ) -> subprocess.CompletedProcess[str]:
-            del runner
-            return subprocess.CompletedProcess(
-                args=["delay_mojo"],
-                returncode=0,
-                stdout="0.0\n100.0\n",
-                stderr="",
-            )
-
-        monkeypatch.setattr(delay_mojo, "_ensure_exe", lambda: Path("delay_mojo"))
-        monkeypatch.setattr(delay_mojo, "run_mojo_executable", fake_run_mojo_executable)
-
-        with pytest.raises(ValueError, match="phases"):
-            delayed_kuramoto_run_mojo(*_direct_backend_args())
-
     def test_mojo_missing_executable_raises_import_error(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -507,43 +392,6 @@ class TestDirectBackendBoundaryContracts:
         """The public Mojo bridge refuses a nonexistent configured executable."""
         monkeypatch.setattr(delay_mojo, "_EXE_PATH", Path("missing-delay-mojo"))
         with pytest.raises(ImportError, match="not built"):
-            delayed_kuramoto_run_mojo(*_direct_backend_args())
-
-    @pytest.mark.parametrize(
-        ("stdout", "returncode", "match"),
-        [
-            ("", 7, "Mojo delay exit 7"),
-            ("0.0\n", 0, "returned 1 lines"),
-            ("0.0\nnot-a-float\n", 0, "finite phases"),
-        ],
-    )
-    def test_mojo_rejects_invalid_process_results(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        stdout: str,
-        returncode: int,
-        match: str,
-    ) -> None:
-        """Refuse injected process errors, truncation and nonnumeric Mojo output."""
-
-        def fake_run_mojo_executable(
-            _exe: Path,
-            _stdin: str,
-            *,
-            runner: object,
-        ) -> subprocess.CompletedProcess[str]:
-            del runner
-            return subprocess.CompletedProcess(
-                args=["delay_mojo"],
-                returncode=returncode,
-                stdout=stdout,
-                stderr="process failed",
-            )
-
-        monkeypatch.setattr(delay_mojo, "_ensure_exe", lambda: Path("delay_mojo"))
-        monkeypatch.setattr(delay_mojo, "run_mojo_executable", fake_run_mojo_executable)
-
-        with pytest.raises(ValueError, match=match):
             delayed_kuramoto_run_mojo(*_direct_backend_args())
 
 

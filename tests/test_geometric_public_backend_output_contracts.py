@@ -72,45 +72,6 @@ def _run_public_engine() -> FloatArray:
     )
 
 
-def test_public_torus_rejects_wrong_length_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject cardinality drift from optional torus backends."""
-    _install_optional_backend(
-        monkeypatch,
-        output=np.array([0.1, 0.2], dtype=np.float64),
-    )
-
-    with pytest.raises(ValueError, match="result must contain 3 values"):
-        _run_public_engine()
-
-
-def test_public_torus_rejects_non_finite_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject non-finite optional torus phases at the public API."""
-    _install_optional_backend(
-        monkeypatch,
-        output=np.array([0.1, np.nan, 0.3], dtype=np.float64),
-    )
-
-    with pytest.raises(ValueError, match="result must contain only finite values"):
-        _run_public_engine()
-
-
-def test_public_torus_rejects_out_of_domain_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject optional backend phases outside the torus domain."""
-    _install_optional_backend(
-        monkeypatch,
-        output=np.array([0.1, geometric_mod.TWO_PI + 0.01, 0.3], dtype=np.float64),
-    )
-
-    with pytest.raises(ValueError, match="result phases must lie in"):
-        _run_public_engine()
-
-
 def test_public_torus_rejects_numeric_string_optional_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -122,16 +83,6 @@ def test_public_torus_rejects_numeric_string_optional_output(
 
     with pytest.raises(ValueError, match="result.*numeric-string"):
         _run_public_engine()
-
-
-def test_public_torus_accepts_valid_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Return validated optional torus phases when the payload is physical."""
-    expected = np.array([0.4, 0.5, 0.6], dtype=np.float64)
-    _install_optional_backend(monkeypatch, output=expected)
-
-    np.testing.assert_allclose(_run_public_engine(), expected)
 
 
 def test_public_torus_uses_python_floor_after_stale_backend_loader_failure(
