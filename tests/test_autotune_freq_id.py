@@ -122,26 +122,13 @@ def test_identify_frequencies_uses_rank_threshold_when_mode_count_is_default() -
     assert result.frequencies.size >= 1
 
 
-def test_identify_frequencies_rejects_degenerate_svd_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def empty_svd(
-        _matrix: np.ndarray,
-        *,
-        full_matrices: bool,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        assert full_matrices is False
-        return (
-            np.empty((1, 0), dtype=np.float64),
-            np.asarray([], dtype=np.float64),
-            np.empty((0, 3), dtype=np.float64),
-        )
-
-    # freq_id resolves np.linalg.svd through the shared numpy module object.
-    monkeypatch.setattr(np.linalg, "svd", empty_svd)
+def test_identify_frequencies_rejects_a_change_in_the_last_sample_only() -> None:
+    """The mean rounds to the first samples, so every state before the last is zero."""
+    data = np.full((1, 4), 5.0)
+    data[0, -1] = np.nextafter(5.0, np.inf)
+    centred = data - data.mean()
+    assert centred[0, -1] > 0.0
+    assert not np.any(centred[0, :-1])
 
     with pytest.raises(ValueError, match="non-zero temporal dynamics"):
-        identify_frequencies(
-            np.asarray([[0.0, 1.0, 0.0, -1.0]], dtype=np.float64),
-            64.0,
-        )
+        identify_frequencies(data, 64.0)

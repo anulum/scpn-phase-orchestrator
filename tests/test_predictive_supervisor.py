@@ -14,7 +14,6 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
-import scpn_phase_orchestrator.supervisor.predictive as predictive
 from scpn_phase_orchestrator.monitor.boundaries import BoundaryState
 from scpn_phase_orchestrator.supervisor.predictive import (
     FEPHierarchyAssessment,
@@ -198,33 +197,29 @@ class TestPrediction:
         pred = ps.predict(phases, omegas, knm, alpha)
         assert not pred.will_critical
 
-    def test_divergence_fallback_writes_constant_trajectory(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        class ExplodingReduction:
-            def __init__(
-                self, omega_0: float, delta: float, k_eff: float, dt: float
-            ) -> None:
-                self._counter = 0
+    def test_a_prediction_beyond_the_threshold_is_replaced(self) -> None:
+        """The order parameter of this state grows by 0.143 within the horizon."""
+        phases = np.linspace(-1.0, 1.0, 8)
+        omegas = np.linspace(0.9, 1.1, 8)
+        knm = np.full((8, 8), 1.0)
+        np.fill_diagonal(knm, 0.0)
+        alpha = np.zeros((8, 8))
 
-            def step(self, z: complex) -> complex:
-                self._counter += 1
-                return z + 0.5
+        def prediction(threshold: float) -> Prediction:
+            supervisor = PredictiveSupervisor(
+                8, dt=0.01, horizon=20, divergence_threshold=threshold
+            )
+            return supervisor.predict(phases, omegas, knm, alpha)
 
-        monkeypatch.setattr(predictive, "OttAntonsenReduction", ExplodingReduction)
+        predicted = prediction(0.3).R_predicted
+        grown = predicted[-1] - predicted[0]
+        assert grown == pytest.approx(0.1432, abs=1e-3)
+        assert prediction(1.01 * grown).R_predicted == predicted
 
-        ps = PredictiveSupervisor(4, dt=0.01, horizon=4, divergence_threshold=0.0)
-        phases = np.zeros(4)
-        omegas = np.ones(4)
-        knm = np.zeros((4, 4))
-        alpha = np.zeros((4, 4))
-
-        pred = ps.predict(phases, omegas, knm, alpha)
-
-        assert pred.R_predicted == [1.0] * 5
-        assert pred.will_degrade is False
-        assert pred.will_critical is False
-        assert pred.steps_to_degradation == 4
+        replaced = prediction(0.99 * grown)
+        assert replaced.R_predicted == [predicted[0]] * 21
+        assert (replaced.will_degrade, replaced.will_critical) == (False, False)
+        assert replaced.steps_to_degradation == 20
 
     def test_weak_coupling_predicts_degradation(self) -> None:
         ps = PredictiveSupervisor(8, dt=0.01, horizon=50)

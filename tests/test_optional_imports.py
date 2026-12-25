@@ -14,9 +14,12 @@ import importlib
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
+
+from tests.kernel_absent import run_without_packages
 
 
 class TestJaxEngineImportGuard:
@@ -85,21 +88,30 @@ class TestNNModuleImportGuard:
         assert hasattr(nn_mod, "__all__")
 
     def test_nn_export_names_the_jax_extra_when_jax_is_absent(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
         """Without JAX a lazy nn export is refused with the install hint."""
-        import scpn_phase_orchestrator.nn as nn_mod
+        observed = run_without_packages(
+            tmp_path,
+            frozenset({"jax", "jaxlib"}),
+            """
+import importlib.util
+import json
 
-        # Drop the cached submodule so the lazy import runs again, and make
-        # `import jax` fail exactly as it does without the nn extra installed.
-        monkeypatch.delitem(
-            sys.modules, "scpn_phase_orchestrator.nn.bold", raising=False
+import scpn_phase_orchestrator.nn as nn
+
+assert importlib.util.find_spec("jax") is None
+try:
+    nn.bold_signal
+except AttributeError as exc:
+    print(json.dumps({"refusal": str(exc)}))
+""",
         )
-        monkeypatch.delattr(nn_mod, "bold", raising=False)
-        monkeypatch.setitem(sys.modules, "jax", None)
 
-        with pytest.raises(AttributeError, match=r"nn\.bold_signal requires JAX"):
-            nn_mod.__getattr__("bold_signal")
+        assert observed == {
+            "refusal": "nn.bold_signal requires JAX: "
+            "pip install scpn-phase-orchestrator[nn]"
+        }
 
     def test_nn_all_exports_exist(self) -> None:
         """Resolve declared exports or report an unavailable optional owner."""

@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 from typing import get_type_hints
-from unittest.mock import patch
 
 import numpy as np
 
@@ -21,6 +20,7 @@ from scpn_phase_orchestrator.apps.queuewaves.config import (
 from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     PhaseComputePipeline,
     PipelineSnapshot,
+    ServiceSnapshot,
 )
 from tests.typing_contracts import assert_precise_ndarray_hint
 
@@ -75,21 +75,19 @@ def test_pipeline_empty_buffers_still_ticks(minimal_config: QueueWavesConfig) ->
     assert snap.tick == 1
 
 
-def test_pipeline_skip_short_buffers_without_extractor_calls(
+def test_pipeline_leaves_buffers_below_four_samples_out(
     minimal_config: QueueWavesConfig,
 ) -> None:
-    pipe = PhaseComputePipeline(minimal_config)
-    short_signals = {
-        svc.name: np.array([0.1, 0.2, 0.3], dtype=float)
-        for svc in minimal_config.services
-    }
+    """Three samples change nothing; the fourth one is read."""
 
-    with patch.object(pipe._extractor, "extract") as extract:
-        snap = pipe.tick(short_signals)
-        extract.assert_not_called()
+    def services_after(samples: int) -> list[ServiceSnapshot]:
+        signal = np.array([0.1, 0.9, -0.4, 0.3])[:samples]
+        buffers = {svc.name: signal for svc in minimal_config.services}
+        return PhaseComputePipeline(minimal_config).tick(buffers).services
 
-    assert snap.tick == 1
-    assert snap.r_bad >= 0.0
+    untouched = PhaseComputePipeline(minimal_config).tick({}).services
+    assert services_after(3) == untouched
+    assert services_after(4) != untouched
 
 
 def test_pipeline_sine_convergence(minimal_config: QueueWavesConfig) -> None:

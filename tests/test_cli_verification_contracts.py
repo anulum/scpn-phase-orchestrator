@@ -11,14 +11,13 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from unittest.mock import patch
 
 from click.testing import CliRunner, Result
 
 from scpn_phase_orchestrator.runtime.cli import main
+from tests.kernel_absent import run_without_packages
 
 Payload = dict[str, object]
 
@@ -142,15 +141,29 @@ def _invoke(args: Sequence[str]) -> Result:
     return CliRunner().invoke(main, list(args))
 
 
-def _invoke_without_nn_stack(args: Sequence[str]) -> Result:
-    """Invoke the CLI with the optional NN/JAX stack forced unavailable.
+def _refusals_without_jax(folder: Path, *commands: list[str]) -> list[str]:
+    """Return the error text of refused commands where JAX is not installed."""
+    observed = run_without_packages(
+        folder,
+        frozenset({"jax", "jaxlib"}),
+        f"""
+import importlib.util
+import json
 
-    Setting the ``jax`` entries in :data:`sys.modules` to ``None`` makes the
-    command's in-body ``import jax`` raise :class:`ImportError`, reproducing an
-    installation without the optional NN extra.
-    """
-    with patch.dict(sys.modules, {"jax": None, "jax.numpy": None}):
-        return _invoke(args)
+from click.testing import CliRunner
+
+from scpn_phase_orchestrator.runtime.cli import main
+
+assert importlib.util.find_spec("jax") is None
+results = [CliRunner().invoke(main, args) for args in {commands!r}]
+codes = [result.exit_code for result in results]
+print(json.dumps({{"codes": codes, "errors": [r.stderr for r in results]}}))
+""",
+    )
+    assert observed["codes"] == [1] * len(commands), observed
+    errors = observed["errors"]
+    assert isinstance(errors, list)
+    return [str(error) for error in errors]
 
 
 def _assert_cli_error(result: Result, expected: str) -> None:
@@ -283,30 +296,25 @@ def test_supervisor_baseline_validates_inputs_before_nn_stack_gate(
     invalid_json.write_text("{", encoding="utf-8")
     invalid_scenario = _baseline_args(tmp_path, scenario_json=invalid_json)
 
-    _assert_cli_error(
-        _invoke_without_nn_stack(malformed_lock),
-        "--dependency-lock values must use '<label>:<digest>' format",
+    lock, seed, scenario = _refusals_without_jax(
+        tmp_path, malformed_lock, negative_seed, invalid_scenario
     )
-    _assert_cli_error(
-        _invoke_without_nn_stack(negative_seed),
-        "--seed values must be non-negative",
+
+    assert lock == (
+        "Error: --dependency-lock values must use '<label>:<digest>' format\n"
     )
-    _assert_cli_error(
-        _invoke_without_nn_stack(invalid_scenario),
-        "invalid scenario JSON:",
-    )
+    assert seed == "Error: --seed values must be non-negative\n"
+    assert scenario.startswith("Error: invalid scenario JSON: ")
 
 
 def test_supervisor_baseline_requires_nn_stack_for_valid_inputs(
     tmp_path: Path,
 ) -> None:
     """Valid inputs with the NN/JAX stack absent report the optional-extra error."""
-    result = _invoke_without_nn_stack(_baseline_args(tmp_path))
-
-    _assert_cli_error(
-        result,
-        "supervisor baseline experiments require the optional NN/JAX stack",
-    )
+    assert _refusals_without_jax(tmp_path, _baseline_args(tmp_path)) == [
+        "Error: supervisor baseline experiments require the optional NN/JAX stack\n"
+    ]
+    assert not (tmp_path / "supervisor_config.json").exists()
 
 
 def test_supervisor_baseline_reports_text_outputs_and_manifest(
