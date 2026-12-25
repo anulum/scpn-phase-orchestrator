@@ -242,7 +242,8 @@ def _order_parameter_probe_seconds(name: str) -> float:
                 _load_backend(name)["order_parameter"],
             )
             fn(phases)
-    except (ImportError, RuntimeError, OSError, KeyError):
+    except (ImportError, RuntimeError, OSError, KeyError, ValueError):
+        # The problem is valid, so a ValueError is the owner's own failure.
         return float("inf")
     return perf_counter() - start
 

@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was and could act in a terminal that shows it; line breaks and tabs were left out.
 - The Mojo adapter for ordinal patterns refuses a code that is not a whole number. It rounded the code before the check,
   so 0.4 passed as 0.
+- A checkout with its own Go or Mojo files: a file that fails or prints nonsense no longer stops the import of
+  `upde.envelope` and `upde.splitting` or the first call into `upde.order_params` and `upde.pac`. These modules time
+  every owner first and now pass over one that refuses.
 
 ## [1.7.0] - 2026-12-25
 

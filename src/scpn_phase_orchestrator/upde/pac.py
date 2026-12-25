@@ -252,7 +252,8 @@ def _modulation_index_probe_seconds(name: str) -> float:
                 _load_backend(name)["modulation_index"],
             )
             fn(theta, amp, 18)
-    except (ImportError, RuntimeError, OSError, KeyError):
+    except (ImportError, RuntimeError, OSError, KeyError, ValueError):
+        # The problem is valid, so a ValueError is the owner's own failure.
         return float("inf")
     return perf_counter() - start
 
