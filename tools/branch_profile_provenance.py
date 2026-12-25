@@ -17,8 +17,10 @@ import importlib.metadata
 import importlib.util
 import json
 import platform
+import re
 import subprocess
 import sys
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
@@ -68,11 +70,6 @@ the measurement and their native branches are not measured here. Their
 floors are met by the profiles without those assets. Adding an owner means
 adding its name here and its suites to the native polyglot step.
 """
-_ARTIFACT_LICENSE = (
-    "\n".join(Path(__file__).read_text(encoding="utf-8").splitlines()[:7])
-    + "\n# SPDX-FileCopyrightText: Concepts 1996–2026 Miroslav Šotek\n"
-    + "# SPDX-FileCopyrightText: Code 2020–2026 Miroslav Šotek\n"
-)
 
 
 class ProfileReceipt(TypedDict):
@@ -98,12 +95,26 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def artifact_license(made: date) -> str:
+    """Return the ownership text of an artifact made on that day.
+
+    The header of this file gives the wording. Its end year is the year of the
+    last change of this file, so the year of the artifact takes its place.
+    """
+    header = "\n".join(Path(__file__).read_text(encoding="utf-8").splitlines()[:7])
+    return (
+        re.sub(r"(?<=–)\d{4}(?= Miroslav)", str(made.year), header)
+        + f"\n# SPDX-FileCopyrightText: Concepts 1996–{made.year} Miroslav Šotek\n"
+        + f"# SPDX-FileCopyrightText: Code 2020–{made.year} Miroslav Šotek\n"
+    )
+
+
 def license_artifact(path: Path) -> None:
     """Retain valid machine formats and attach ownership without rewriting bytes."""
     sidecar = path.with_name(path.name + ".license")
     if not sidecar.exists():
         with sidecar.open("x", encoding="utf-8") as stream:
-            stream.write(_ARTIFACT_LICENSE)
+            stream.write(artifact_license(datetime.now(UTC).date()))
 
 
 def dump_json(path: Path, value: object) -> None:

@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -62,6 +63,22 @@ def _read(*parts: str) -> str:
     return ROOT.joinpath(*parts).read_text(encoding="utf-8")
 
 
+def _end_year(text: str, concepts: str, code: str) -> int:
+    """Return the end year that both ownership lines in ``text`` share.
+
+    A file carries the year of its last change. So every year from 2026 to the
+    current one is right, and a year that has not begun is not.
+    """
+    years = [
+        re.findall(re.escape(line).replace("YEAR", r"(\d{4})"), text)
+        for line in (concepts, code)
+    ]
+    assert len(years[0]) == 1 and years[0] == years[1], years
+    year = int(years[0][0])
+    assert 2026 <= year <= datetime.now(UTC).year
+    return year
+
+
 def _split_license_notice() -> tuple[str, list[str]]:
     """Return LICENSE with the FSF placeholder restored, and the notice lines."""
     text = _read("LICENSE")
@@ -77,12 +94,12 @@ def test_root_license_is_the_standard_agpl_text_with_this_project_notice() -> No
 
     assert hashlib.sha256(standard.encode("utf-8")).hexdigest() == FSF_AGPL_SHA256
     assert notice[0].startswith("    SCPN Phase Orchestrator — ")
-    for line in (
-        "© Concepts 1996–2026 Miroslav Šotek. All rights reserved.",
-        "© Code 2020–2026 Miroslav Šotek. All rights reserved.",
-        f"{_SPDX_TAG} {LICENCE}",
-    ):
-        assert f"    {line}" in notice
+    assert _end_year(
+        "\n".join(notice),
+        "    © Concepts 1996–YEAR Miroslav Šotek. All rights reserved.",
+        "    © Code 2020–YEAR Miroslav Šotek. All rights reserved.",
+    )
+    assert f"    {_SPDX_TAG} {LICENCE}" in notice
     for other_project in ("Fusion", "Quantum", "SCPN Control", "Studio"):
         assert all(other_project not in line for line in notice)
 
@@ -109,8 +126,11 @@ def test_licence_is_declared_identically_on_every_metadata_surface() -> None:
     for manifest in crates:
         package = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"]
         assert package["license"] in (LICENCE, {"workspace": True}), manifest
-    assert "© Concepts 1996–2026 Miroslav Šotek." in notice
-    assert "© Code 2020–2026 Miroslav Šotek." in notice
+    assert _end_year(
+        notice,
+        "© Concepts 1996–YEAR Miroslav Šotek.",
+        "© Code 2020–YEAR Miroslav Šotek.",
+    )
 
 
 def test_the_package_names_the_licence_files_it_ships() -> None:
@@ -189,14 +209,23 @@ def test_reuse_blanket_years_match_the_source_header() -> None:
     annotations = tomllib.loads(_read("REUSE.toml"))["annotations"]
     blanket = annotations[0]
     owner = "Miroslav Šotek <protoscience@anulum.li>"
-    expected = [f"1996-2026 {owner} (concepts)", f"2020-2026 {owner} (code)"]
+    declared = blanket["SPDX-FileCopyrightText"]
+    end = _end_year(
+        "\n".join(declared),
+        f"1996-YEAR {owner} (concepts)",
+        f"2020-YEAR {owner} (code)",
+    )
+    expected = [f"1996-{end} {owner} (concepts)", f"2020-{end} {owner} (code)"]
 
     assert blanket["path"] == ["*", "**/*"]
     assert blanket["SPDX-License-Identifier"] == LICENCE
-    assert blanket["SPDX-FileCopyrightText"] == expected
+    assert declared == expected
     header = _read("src", "scpn_phase_orchestrator", "__init__.py").splitlines()[:7]
-    assert "# © Concepts 1996–2026 Miroslav Šotek. All rights reserved." in header
-    assert "# © Code 2020–2026 Miroslav Šotek. All rights reserved." in header
+    assert _end_year(
+        "\n".join(header),
+        "# © Concepts 1996–YEAR Miroslav Šotek. All rights reserved.",
+        "# © Code 2020–YEAR Miroslav Šotek. All rights reserved.",
+    )
     for annotation in annotations:
         if (
             annotation.get("precedence") == "override"
@@ -208,6 +237,8 @@ def test_reuse_blanket_years_match_the_source_header() -> None:
 def test_reuse_code_annotations_preserve_the_code_start_year() -> None:
     """Python and Rust source metadata must not shorten the canonical code years."""
     annotations = tomllib.loads(_read("REUSE.toml"))["annotations"]
+    concepts, code = annotations[0]["SPDX-FileCopyrightText"]
+    assert code.startswith("2020-") and concepts.startswith("1996-")
     patterns = {
         "src/**/*.py",
         "tests/**/*.py",
@@ -219,9 +250,7 @@ def test_reuse_code_annotations_preserve_the_code_start_year() -> None:
     for annotation in annotations:
         owned = patterns.intersection(annotation["path"])
         if owned:
-            assert annotation["SPDX-FileCopyrightText"] == (
-                "2020-2026 Miroslav Šotek <protoscience@anulum.li> (code)"
-            )
+            assert annotation["SPDX-FileCopyrightText"] == code
             assert annotation["SPDX-License-Identifier"] == LICENCE
             matched.update(owned)
     assert matched == patterns
