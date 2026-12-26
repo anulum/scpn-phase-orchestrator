@@ -49,6 +49,7 @@ server = [
     "starlette>=1.11.2,<2.0", # security floor under FastAPI
     "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "uvicorn[standard]>=0.27,<1.0",
+    "python-dotenv>=1.2.5,<2.0", # security floor under uvicorn
 ]
 quantum = ["scpn-quantum-control>=0.9.3"]
 plasma = ["scpn-control>=0.1.0"]
@@ -61,6 +62,7 @@ queuewaves = [
     "starlette>=1.11.2,<2.0", # security floor under FastAPI
     "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
     "uvicorn[standard]>=0.27,<1.0",
+    "python-dotenv>=1.2.5,<2.0", # security floor under uvicorn
     "httpx>=0.27,<1.0",
     "websockets>=17.4,<18.0", # security floor
 ]
@@ -142,6 +144,7 @@ dev = [
     "fastapi>=0.163.2,<1.0", # security floor
     "starlette>=1.11.2,<2.0", # security floor under FastAPI
     "uvicorn[standard]>=0.27,<1.0",
+    "python-dotenv>=1.2.5,<2.0", # security floor under uvicorn
     "httpx>=0.27,<1.0",
     # starlette.testclient backend; silences its httpx-deprecation warning
     "httpx2>=2.18.2,<3.0", # security floor
@@ -156,7 +159,7 @@ dev = [
     "pylsl>=1.18,<2.0", # sends the streams that the tests of the LSL bridge read
     "redis>=5.0,<9.0", # the client that the tests of the state store use
     "types-defusedxml>=0.7.0.20260504,<0.8",
-    "types-jsonschema==4.26.0.20261223",
+    "types-jsonschema==4.26.0.20261224",
     "types-protobuf>=7.35,<8.0",
     "types-PyYAML>=6.0,<7.0",
     "bandit==1.9.4",
@@ -497,6 +500,7 @@ DEP002 = [
     "grpcio-tools",
     "jupyter-server",
     "notebook",
+    "python-dotenv",
     "starlette",
     "tornado",
     "urllib3",

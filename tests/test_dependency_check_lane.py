@@ -40,6 +40,7 @@ FLOORS = {
     "grpcio-tools",
     "jupyter-server",
     "notebook",
+    "python-dotenv",
     "starlette",
     "tornado",
     "urllib3",

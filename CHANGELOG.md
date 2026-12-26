@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-26 — python-dotenv 1.2.5
+
+- `python-dotenv` 1.2.4 → 1.2.5 in every lock, and 1.2.5 is the lowest release for `server`, `queuewaves` and
+  development. Up to 1.2.4 its command `dotenv list --format=shell` writes the names of variables unquoted, so a crafted
+  `.env` file can run a command (GHSA-3f4c-pq79-c39p). It is installed with `uvicorn`; SPO does not call it.
+
+### Changed — 2026-12-26 — toolchains, images and locks at current releases
+
+- fastapi 0.168.4 → 0.168.5, hypothesis 6.177.3 → 6.179.0, juliacall 0.9.37 → 0.9.38, markdown 3.11.4 → 3.11.5,
+  rpds-py 2026.9.1 → 2026.12.2, turbohtml 1.17.5 → 1.18.1 and the stubs `types-jsonschema` of 2026-12-24.
+
 ### Fixed
 
 - `spo-kernel` is released again, as 0.5.12, and the `rust` extra asks for it. Release 1.7.0 changed the kernel but left
