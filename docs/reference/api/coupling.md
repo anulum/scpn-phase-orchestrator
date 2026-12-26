@@ -635,6 +635,8 @@ Spatiotemporal Filter."
 **Detailed documentation:** [TE Adaptive — detailed reference](coupling_te_adaptive.md)
 
 ::: scpn_phase_orchestrator.coupling.te_adaptive
+    options:
+      skip_local_inventory: true
 
 ---
 
@@ -767,6 +769,8 @@ containing real values remain supported.
 **Detailed documentation:** [Universal Prior — detailed reference](coupling_prior.md)
 
 ::: scpn_phase_orchestrator.coupling.prior
+    options:
+      skip_local_inventory: true
 
 ---
 
@@ -794,6 +798,8 @@ Public validation and marshalling costs are included in those public measurement
 uncached Rust-core generation is reported separately without a speed-up claim.
 
 ::: scpn_phase_orchestrator.coupling.connectome
+    options:
+      skip_local_inventory: true
 
 ---
 

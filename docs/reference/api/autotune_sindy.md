@@ -206,8 +206,6 @@ does not automate the complete native/Python report join.
 ## API reference
 
 ::: scpn_phase_orchestrator.autotune.sindy
-    options:
-      docstring_style: numpy
 
 The native Rust entry point is:
 

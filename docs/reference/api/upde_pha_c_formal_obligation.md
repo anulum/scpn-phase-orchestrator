@@ -225,9 +225,17 @@ canonical JSON payload without replaying the fixed-point certificate checks and
 hash validation first.
 
 ::: scpn_phase_orchestrator.upde.pha_c_formal_obligation.PHACKinematicProofObligation
+    options:
+      skip_local_inventory: true
 
 ::: scpn_phase_orchestrator.upde.pha_c_formal_obligation.build_pha_c_kinematic_proof_obligation
+    options:
+      skip_local_inventory: true
 
 ::: scpn_phase_orchestrator.upde.pha_c_formal_obligation.pha_c_kinematic_proof_obligation_to_dict
+    options:
+      skip_local_inventory: true
 
 ::: scpn_phase_orchestrator.upde.pha_c_formal_obligation.verify_pha_c_kinematic_proof_obligation
+    options:
+      skip_local_inventory: true

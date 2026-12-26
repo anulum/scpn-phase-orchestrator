@@ -182,6 +182,8 @@ Carlo execution, and drive controls must be finite real scalars. Reserved
 NumPyro and BlackJAX names remain explicitly fail-closed.
 
 ::: scpn_phase_orchestrator.upde.bayesian
+    options:
+      skip_local_inventory: true
 
 ## JAX-Accelerated Kuramoto Engine
 
@@ -208,6 +210,8 @@ State vector: [θ₁...θₙ | r₁...rₙ]. Amplitude coupling via K_r matrix.
 Amplitudes clamped non-negative after each integration step.
 
 ::: scpn_phase_orchestrator.upde.stuart_landau
+    options:
+      skip_local_inventory: true
 
 ## Simplicial (3-Body) Engine
 
@@ -244,6 +248,8 @@ Gambuzza et al. 2023, Nature Physics; Tang et al. 2025.
 **Detailed documentation:** [Simplicial (3-body) — detailed reference](upde_simplicial.md)
 
 ::: scpn_phase_orchestrator.upde.simplicial
+    options:
+      skip_local_inventory: true
 
 ## Second-Order Inertial Engine (Power Grids)
 
@@ -268,6 +274,8 @@ backend outputs, and direct Julia raw returns reject numeric-string aliases
 before Python, NumPy, or accelerator coercion.
 
 ::: scpn_phase_orchestrator.upde.inertial
+    options:
+      skip_local_inventory: true
 
 ## Financial Market Regime Detection
 
@@ -292,6 +300,8 @@ R(t) → 1 preceding market crashes documented for Black Monday 1987 and
 the 2008 financial crisis (arXiv:1109.1167).
 
 ::: scpn_phase_orchestrator.upde.market
+    options:
+      skip_local_inventory: true
 
 ## Swarmalator Dynamics
 
@@ -322,6 +332,8 @@ raw returns reject numeric-string aliases before Python, NumPy, or accelerator
 coercion. Loader and runtime unavailability still fall back to Python.
 
 ::: scpn_phase_orchestrator.upde.swarmalator
+    options:
+      skip_local_inventory: true
 
 ## Stochastic Engine
 
@@ -339,6 +351,8 @@ non-negative integer seeds before range arithmetic, and publish only physical
 `NoiseProfile` records (`D >= 0`, both order parameters in `[0, 1]`).
 
 ::: scpn_phase_orchestrator.upde.stochastic
+    options:
+      skip_local_inventory: true
 
 ## Geometric (Torus-Preserving) Engine
 
@@ -356,6 +370,8 @@ coercion or optional native runtime loading.
 **Detailed documentation:** [Geometric (SO(2)) — detailed reference](upde_geometric.md)
 
 ::: scpn_phase_orchestrator.upde.geometric
+    options:
+      skip_local_inventory: true
 
 ## Time-Delayed Coupling Engine
 
@@ -376,6 +392,8 @@ See [the delay reference](upde_delay.md) for the exact recurrence, history
 conventions, runtime requirements and current diagnostic comparison command.
 
 ::: scpn_phase_orchestrator.upde.delay
+    options:
+      skip_local_inventory: true
 
 ## Ott-Antonsen Mean-Field Reduction
 
@@ -407,6 +425,8 @@ optional steady-state helper must return a finite real order parameter in
 **Detailed documentation:** [Ott-Antonsen Reduction — detailed reference](upde_reduction.md)
 
 ::: scpn_phase_orchestrator.upde.reduction
+    options:
+      skip_local_inventory: true
 
 ## Variational Free Energy Predictor
 
@@ -486,6 +506,8 @@ instead of widened to synthetic `0.0` or `1.0` evidence and numeric strings
 rejected instead of converted into typed backend evidence.
 
 ::: scpn_phase_orchestrator.upde.order_params
+    options:
+      skip_local_inventory: true
 
 ::: scpn_phase_orchestrator.upde.metrics
 
@@ -511,6 +533,8 @@ clipped into synthetic PAC evidence.
 Central to neuroscience cross-frequency coupling analysis.
 
 ::: scpn_phase_orchestrator.upde.pac
+    options:
+      skip_local_inventory: true
 
 ## Envelope & Numerics
 
@@ -526,15 +550,10 @@ the Python floor.
 **Detailed documentation:** [Envelope (RMS) — detailed reference](upde_envelope.md)
 
 ::: scpn_phase_orchestrator.upde.envelope
+    options:
+      skip_local_inventory: true
 
 ::: scpn_phase_orchestrator.upde.numerics
-
-## Splitting Engine
-
-Operator-splitting UPDE integrator for stiff regimes and deterministic
-phase update decomposition.
-
-::: scpn_phase_orchestrator.upde.splitting
 
 ## Coupling sweeps
 
@@ -567,6 +586,8 @@ Kc = find_critical_coupling(omegas, tol=0.05)
 ```
 
 ::: scpn_phase_orchestrator.upde.bifurcation
+    options:
+      skip_local_inventory: true
 
 ## Basin Stability
 
@@ -607,6 +628,7 @@ results = multi_basin_stability(omegas, knm, R_thresholds=(0.3, 0.6, 0.8))
 
 ::: scpn_phase_orchestrator.upde.basin_stability
     options:
+      skip_local_inventory: true
       members:
         - steady_state_r
         - basin_stability
@@ -657,6 +679,8 @@ Bick et al. 2023, Nat. Rev. Physics 5:307-317.
 **Detailed documentation:** [Hypergraph (k-body) — detailed reference](upde_hypergraph.md)
 
 ::: scpn_phase_orchestrator.upde.hypergraph
+    options:
+      skip_local_inventory: true
 
 ## Strang Splitting Engine
 
@@ -679,6 +703,8 @@ instead of direct optional accelerators.
 **Detailed documentation:** [Strang Splitting — detailed reference](upde_splitting.md)
 
 ::: scpn_phase_orchestrator.upde.splitting
+    options:
+      skip_local_inventory: true
 
 ---
 

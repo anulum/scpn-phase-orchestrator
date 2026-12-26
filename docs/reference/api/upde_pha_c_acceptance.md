@@ -215,14 +215,6 @@ whose raw dataclass fields do not preserve the expected numeric, integer,
 boolean, and string/hash domains, even if their canonical dictionary projection
 would coerce to the reference value.
 
-::: scpn_phase_orchestrator.upde.pha_c_acceptance.PHACAcceptanceRecord
-
-::: scpn_phase_orchestrator.upde.pha_c_acceptance.build_pha_c_acceptance_record
-
-::: scpn_phase_orchestrator.upde.pha_c_acceptance.pha_c_acceptance_record_to_dict
-
-::: scpn_phase_orchestrator.upde.pha_c_acceptance.verify_pha_c_acceptance_record
-
 ## API documentation
 
 ::: scpn_phase_orchestrator.upde.pha_c_acceptance

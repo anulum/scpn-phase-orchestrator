@@ -339,8 +339,6 @@ The [2026-09-30 raw observations](../data/symbolic_extraction_diagnostic_2026-09
 contain separate installed-native and genuinely kernel-absent runs.
 
 ::: scpn_phase_orchestrator.oscillators.symbolic
-    options:
-      docstring_style: numpy
 
 ---
 

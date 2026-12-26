@@ -40,6 +40,8 @@ for action in actions:
 ```
 
 ::: scpn_phase_orchestrator.supervisor.predictive
+    options:
+      skip_local_inventory: true
 
 ## Regime Manager
 
@@ -48,6 +50,8 @@ States: NOMINAL, DEGRADED, CRITICAL. Transitions based on R thresholds
 with configurable hysteresis bands to prevent oscillation between states.
 
 ::: scpn_phase_orchestrator.supervisor.regimes
+    options:
+      skip_local_inventory: true
 
 ## Petri Net State Machine
 
@@ -80,6 +84,8 @@ marking, fired = net.step(Marking(tokens={"nominal": 1}), {"R": 0.2})
 ```
 
 ::: scpn_phase_orchestrator.supervisor.petri_net
+    options:
+      skip_local_inventory: true
 
 ## Policy Engine
 
@@ -88,6 +94,8 @@ conditions (R thresholds, boundary violations) and actions (coupling
 boost, frequency adjustment, external drive).
 
 ::: scpn_phase_orchestrator.supervisor.policy
+    options:
+      skip_local_inventory: true
 
 ## Three-Factor Hebbian Plasticity
 
@@ -100,6 +108,8 @@ Coupling adaptation rule: K_ij += lr × eligibility × modulator × gate.
 Grounded in Friston 2005 on free energy and synaptic plasticity.
 
 ::: scpn_phase_orchestrator.coupling.plasticity
+    options:
+      skip_local_inventory: true
 
 ## Transfer Entropy Adaptive Coupling
 
@@ -110,6 +120,8 @@ to detect causal direction. Coupling adapts based on directed
 information flow (Lizier 2012).
 
 ::: scpn_phase_orchestrator.coupling.te_adaptive
+    options:
+      skip_local_inventory: true
 
 ## Audit Trail with Deterministic Replay
 

@@ -169,14 +169,6 @@ The timeline fails closed on:
   boolean aliases, malformed integer fields, non-plain booleans, or non-string
   provenance/hash fields.
 
-::: scpn_phase_orchestrator.upde.pha_c_timeline.PHACTimelineRecord
-
-::: scpn_phase_orchestrator.upde.pha_c_timeline.build_pha_c_event_timeline
-
-::: scpn_phase_orchestrator.upde.pha_c_timeline.pha_c_event_timeline_to_dict
-
-::: scpn_phase_orchestrator.upde.pha_c_timeline.verify_pha_c_event_timeline
-
 ## API documentation
 
 ::: scpn_phase_orchestrator.upde.pha_c_timeline

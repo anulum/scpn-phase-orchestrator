@@ -132,12 +132,6 @@ comparisons by normalising relative-velocity effects by coupling structure.
 Because output includes the per-step `doppler_term`, teams can attribute recovery
 latency either to transport effects or to control actuation.
 
-::: scpn_phase_orchestrator.upde.doppler.DopplerEngine
-
-::: scpn_phase_orchestrator.upde.doppler.doppler_term
-
-::: scpn_phase_orchestrator.upde.doppler.doppler_run
-
 ## API documentation
 
 ::: scpn_phase_orchestrator.upde.doppler

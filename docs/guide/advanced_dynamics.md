@@ -52,6 +52,8 @@ weights = predictor.precision_weighted_coupling()
 ```
 
 ::: scpn_phase_orchestrator.upde.prediction
+    options:
+      skip_local_inventory: true
 
 ## Combinatorial Hodge Decomposition of Coupling
 
@@ -96,6 +98,8 @@ dθ_i/dt = ω_i + (σ₁/N) Σ_j K_ij sin(θ_j - θ_i)
 Gambuzza et al. 2023, Nature Physics; Tang et al. 2025.
 
 ::: scpn_phase_orchestrator.upde.simplicial
+    options:
+      skip_local_inventory: true
 
 ## Time-Delayed Coupling
 
@@ -104,6 +108,8 @@ to instantaneous coupling. Time delays generate "effective higher-order
 interactions for free" (Ciszak et al. 2025).
 
 ::: scpn_phase_orchestrator.upde.delay
+    options:
+      skip_local_inventory: true
 
 ## Stochastic Resonance with Optimal Noise
 
@@ -114,6 +120,8 @@ Optimal noise: D* ≈ K·R_det/2 (Tselios et al. 2025). Self-consistency
 via modified Bessel transcendental equation (Acebrón et al. 2005).
 
 ::: scpn_phase_orchestrator.upde.stochastic
+    options:
+      skip_local_inventory: true
 
 ## Geometric (Torus-Preserving) Integrator
 
@@ -125,6 +133,8 @@ Essential for long timescale simulations where standard Euler accumulates
 phase wrapping errors.
 
 ::: scpn_phase_orchestrator.upde.geometric
+    options:
+      skip_local_inventory: true
 
 ## Ott-Antonsen Mean-Field Reduction
 
@@ -139,6 +149,8 @@ Used by the PredictiveSupervisor as a fast forward model for MPC
 (O(1) vs O(N) for full simulation).
 
 ::: scpn_phase_orchestrator.upde.reduction
+    options:
+      skip_local_inventory: true
 
 ## Second-Order Inertial Kuramoto (Power Grids)
 
@@ -165,6 +177,8 @@ R = engine.coherence(theta)  # phase coherence
 ```
 
 ::: scpn_phase_orchestrator.upde.inertial
+    options:
+      skip_local_inventory: true
 
 ## Financial Market Synchronization
 
@@ -183,6 +197,8 @@ warnings = sync_warning(R, threshold=0.7)  # upward crossings of the mean R
 ```
 
 ::: scpn_phase_orchestrator.upde.market
+    options:
+      skip_local_inventory: true
 
 ## Swarmalator Dynamics
 
@@ -219,3 +235,5 @@ O'Keeffe, Hong, Strogatz, Nature Communications 2017.
 Experimental: Nature Communications Dec 2025 (colloidal system).
 
 ::: scpn_phase_orchestrator.upde.swarmalator
+    options:
+      skip_local_inventory: true

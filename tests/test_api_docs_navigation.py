@@ -234,3 +234,40 @@ def test_public_source_modules_have_api_autodoc() -> None:
     missing = public_modules - documented_modules - AUTODOC_EXCLUSIONS
 
     assert missing == set()
+
+
+def _is_part(name: str) -> bool:
+    """Whether ``name`` is a class or function rather than a module or package."""
+    path = Path("src", *name.split("."))
+    return not (path.is_dir() or path.with_suffix(".py").is_file())
+
+
+def test_each_module_has_one_address_among_the_pages_that_render_it() -> None:
+    """Links lead to one page; the others say ``skip_local_inventory``."""
+    directive = re.compile(r"^:{3,4} (\S+)\n((?:    .*\n|\n(?=    ))*)", re.MULTILINE)
+    owners: dict[str, list[str]] = {}
+    rendered: dict[str, list[str]] = {}
+    for page in sorted(DOCS_ROOT.rglob("*.md")):
+        for name, options in directive.findall(page.read_text(encoding="utf-8")):
+            rendered.setdefault(name, []).append(page.as_posix())
+            owners.setdefault(name, [])
+            if "skip_local_inventory: true" not in options:
+                owners[name].append(page.as_posix())
+
+    twice = {n: p for n, p in rendered.items() if len(p) != len(set(p))}
+    assert twice == {}
+    # A class or function beside its whole module would stand there twice.
+    beside = {
+        n: set(p) & set(rendered.get(n.rpartition(".")[0], ()))
+        for n, p in rendered.items()
+        if _is_part(n)
+    }
+    assert {n: p for n, p in beside.items() if p} == {}
+    # The page of a whole module may stand for the classes and functions in it.
+    orphans = {n for n, p in owners.items() if not p}
+    assert {n.rpartition(".")[0] for n in orphans} <= {
+        n for n, p in owners.items() if p
+    }
+    assert {n: p for n, p in owners.items() if len(p) > 1} == {}
+    shared = [p for n, p in owners.items() if len(rendered[n]) > 1]
+    assert not [page for pages in shared for page in pages if "/guide/" in page]

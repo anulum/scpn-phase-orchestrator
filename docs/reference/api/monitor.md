@@ -105,6 +105,8 @@ See the [Merge Window reference](monitor_merge_window.md) for the contract,
 use cases, and benchmark command.
 
 ::: scpn_phase_orchestrator.monitor.merge_window
+    options:
+      skip_local_inventory: true
 
 ## Signal Temporal Logic Runtime Verification
 
@@ -355,6 +357,7 @@ result = monitor.evaluate(
 
 ::: scpn_phase_orchestrator.monitor.evs
     options:
+      skip_local_inventory: true
       members:
         - EVSMonitor
 
@@ -410,6 +413,8 @@ co-varying source pair has positive synergy; a fully redundant configuration has
 vanishing synergy).
 
 ::: scpn_phase_orchestrator.monitor.pid
+    options:
+      skip_local_inventory: true
 
 ## Integrated-Information Monitor
 
@@ -732,6 +737,8 @@ embedded = delay_embed(signal, delay=tau, dimension=m)
 **References:** Takens 1981, Lecture Notes in Mathematics 898:366-381.
 
 ::: scpn_phase_orchestrator.monitor.embedding
+    options:
+      skip_local_inventory: true
 
 ## Psychedelic State Metrics
 
@@ -820,6 +827,8 @@ result = phase_poincare(phases, oscillator_idx=0, section_phase=0.0)
 ```
 
 ::: scpn_phase_orchestrator.monitor.poincare
+    options:
+      skip_local_inventory: true
 
 ## Sleep Stage Classifier
 
@@ -830,15 +839,8 @@ and a functional desynchronisation flag. Includes ultradian
 **Detailed documentation:** [Sleep Staging — detailed reference](monitor_sleep_staging.md)
 
 ::: scpn_phase_orchestrator.monitor.sleep_staging
-
-## Hybrid Order Monitoring
-
-Hybrid classical/quantum order-parameter monitors and deterministic example
-fixtures for review-only cosimulation evidence.
-
-::: scpn_phase_orchestrator.monitor.hybrid_order
-
-::: scpn_phase_orchestrator.monitor.hybrid_order_examples
+    options:
+      skip_local_inventory: true
 
 ## Information Replay Examples
 

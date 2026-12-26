@@ -68,6 +68,10 @@ def validate_diagnostic_plan_depth(
 ) -> None:
     """Validate all members added by producer envelope version 1.2.0.
 
+    The declarations remain synthetic design metadata. In particular, signal
+    quantity and unit text never select a candidate, change its registered
+    carrier, create an observation, or establish a physical phase.
+
     Parameters
     ----------
     plan : Mapping[str, object]
@@ -78,10 +82,6 @@ def validate_diagnostic_plan_depth(
         Declared clock kind for each clock identifier.
     frame_kinds : Mapping[str, str]
         Declared frame kind for each reference-frame identifier.
-
-    The declarations remain synthetic design metadata. In particular, signal
-    quantity and unit text never select a candidate, change its registered
-    carrier, create an observation, or establish a physical phase.
     """
     _validate_signal_inventories(plan, candidate_classes)
     _validate_frame_transformations(plan, frame_kinds)

@@ -45,6 +45,8 @@ Standard Kuramoto order parameter R = |⟨exp(iθ)⟩| and Phase-Locking
 Value matrix PLV_ij = |⟨exp(i(θ_i - θ_j))⟩_t|.
 
 ::: scpn_phase_orchestrator.upde.order_params
+    options:
+      skip_local_inventory: true
 
 ## Phase-Amplitude Coupling (PAC)
 
@@ -56,6 +58,8 @@ Central to neuroscience — cross-frequency coupling between brain
 oscillation bands (theta-gamma, alpha-beta).
 
 ::: scpn_phase_orchestrator.upde.pac
+    options:
+      skip_local_inventory: true
 
 ## Chimera State Detection
 
@@ -71,6 +75,7 @@ See the [CPU monitor contract](../reference/api/monitor_chimera.md) and the
 
 ::: scpn_phase_orchestrator.monitor.chimera
     options:
+      skip_local_inventory: true
       show_bases: false
       show_source: false
       members: false
@@ -87,6 +92,7 @@ Distinguishes true entrainment from broadband phase-locking artifacts.
 
 ::: scpn_phase_orchestrator.monitor.evs
     options:
+      skip_local_inventory: true
       show_root_heading: false
       members: false
 
@@ -101,6 +107,8 @@ Detects when groups carry synergistic (non-redundant) information
 about global phase (Williams & Beer 2010).
 
 ::: scpn_phase_orchestrator.monitor.pid
+    options:
+      skip_local_inventory: true
 
 ## Lyapunov Exponent
 
@@ -108,6 +116,8 @@ Real-time estimation of the maximal Lyapunov exponent. Positive =
 chaos, zero = edge of chaos (critical), negative = stable attractor.
 
 ::: scpn_phase_orchestrator.monitor.lyapunov
+    options:
+      skip_local_inventory: true
 
 ## Entropy Production
 
@@ -115,6 +125,8 @@ Measures thermodynamic irreversibility of the phase dynamics.
 Higher entropy production = system further from equilibrium.
 
 ::: scpn_phase_orchestrator.monitor.entropy_prod
+    options:
+      skip_local_inventory: true
 
 ## Winding Number
 
@@ -123,6 +135,8 @@ the phase wraps around the circle. Integer-valued topological
 invariant.
 
 ::: scpn_phase_orchestrator.monitor.winding
+    options:
+      skip_local_inventory: true
 
 ## Inter-Trial Phase Coherence (ITPC)
 
@@ -130,6 +144,8 @@ Phase consistency across repeated trials or time windows.
 Standard neuroscience measure for event-related phase locking.
 
 ::: scpn_phase_orchestrator.monitor.itpc
+    options:
+      skip_local_inventory: true
 
 ## Coupling Estimation from Data
 
@@ -142,6 +158,8 @@ The harmonics method captures real biological coupling shapes
 (Stankovski 2017).
 
 ::: scpn_phase_orchestrator.autotune.coupling_est
+    options:
+      skip_local_inventory: true
 
 ## Read with operational intent
 
@@ -171,6 +189,8 @@ independent. Python and Rust use different seeded noise laws. See the
 [complete contract and current measurements](../reference/api/coupling_connectome.md).
 
 ::: scpn_phase_orchestrator.coupling.connectome
+    options:
+      skip_local_inventory: true
 
 ## Monitoring stack as a decision chain
 

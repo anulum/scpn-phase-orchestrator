@@ -139,14 +139,6 @@ The handoff fails closed on:
   boolean aliases, malformed integer fields, non-plain booleans, or non-string
   provenance/hash fields.
 
-::: scpn_phase_orchestrator.upde.pha_c_handoff.PHACHandoffRecord
-
-::: scpn_phase_orchestrator.upde.pha_c_handoff.build_pha_c_handoff_record
-
-::: scpn_phase_orchestrator.upde.pha_c_handoff.pha_c_handoff_record_to_dict
-
-::: scpn_phase_orchestrator.upde.pha_c_handoff.verify_pha_c_handoff_record
-
 ## API documentation
 
 ::: scpn_phase_orchestrator.upde.pha_c_handoff

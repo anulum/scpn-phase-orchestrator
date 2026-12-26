@@ -166,12 +166,6 @@ The moving-frame engine fails closed on:
 - backend output with non-finite positions, phases outside `[0, 2*pi)`, or
   final positions that violate the ballistic schedule residual tolerance.
 
-::: scpn_phase_orchestrator.upde.moving_frame.MovingFrameUPDEEngine
-
-::: scpn_phase_orchestrator.upde.moving_frame.moving_frame_run
-
-::: scpn_phase_orchestrator.upde.moving_frame.moving_frame_run_python
-
 ## API documentation
 
 ::: scpn_phase_orchestrator.upde.moving_frame

@@ -83,6 +83,8 @@ numerical verification to the loaded native library.
 ::: scpn_phase_orchestrator.runtime.kernel
 
 ::: scpn_phase_orchestrator.runtime.server.create_app
+    options:
+      skip_local_inventory: true
 
 ## Command module
 

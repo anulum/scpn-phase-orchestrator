@@ -452,6 +452,7 @@ for method in ("euler", "rk4", "rk45"):
 
 ::: scpn_phase_orchestrator.upde.engine.UPDEEngine
     options:
+        skip_local_inventory: true
         show_root_heading: true
         members_order: source
 

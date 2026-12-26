@@ -331,7 +331,7 @@ plugins:
             members_order: source
             show_signature_annotations: true
             separate_signature: true
-            docstring_style: google
+            docstring_style: numpy
             merge_init_into_class: true
 
 markdown_extensions:

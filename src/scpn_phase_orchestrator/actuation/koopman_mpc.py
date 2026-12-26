@@ -197,6 +197,9 @@ class KoopmanMPCDecision:
         ``"OPTIMAL"`` if the solver converged, otherwise ``"MAX_ITER"``.
     active_bounds : bool
         Whether any element of ``proposed_input`` sits on an actuator bound.
+
+    Attributes
+    ----------
     content_hash : str
         The SHA-256 of the canonical, rounded decision payload.
     """

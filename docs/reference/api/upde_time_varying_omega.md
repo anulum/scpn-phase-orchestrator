@@ -144,3 +144,5 @@ nominal model and the frequency evolution used to drive it.
 ## Public API
 
 ::: scpn_phase_orchestrator.upde.engine.upde_run_omega_schedule
+    options:
+      skip_local_inventory: true

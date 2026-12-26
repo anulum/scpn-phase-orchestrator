@@ -52,6 +52,8 @@ effectively filtering out noise and revealing the underlying topology.
   (e.g., a component failure that changes the interaction physics).
 
 ::: scpn_phase_orchestrator.autotune.sindy
+    options:
+      skip_local_inventory: true
 
 ## Frequency Identification
 
@@ -69,6 +71,8 @@ See [Frequency Identification](autotune_freq_id.md).
 Estimates the coupling matrix $K_{nm}$ assuming a fixed interaction model.
 
 ::: scpn_phase_orchestrator.autotune.coupling_est
+    options:
+      skip_local_inventory: true
 
 ## End-to-End Pipeline
 

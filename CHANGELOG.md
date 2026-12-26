@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-26 — the API pages show parameters, return values and exceptions as tables
+
+- `mkdocs.yml` read the docstrings as Google sections, while the source writes NumPy sections. That style recognises 1
+  of the 1,420 lists of parameters in the package; the pages showed the others as plain text. The setting is `numpy`
+  now, and the types in the tables link to their own entries.
+- 39 of the 367 documented names stand on two or three pages, and each page registered the address. One page keeps it
+  now: the page of the module, otherwise the overview; a guide only where no reference page has the module.
+- Seven pages rendered a module, or parts of it, twice. The second rendering is removed.
+- `tests/test_docstring_sections.py` reads every docstring in the style that `mkdocs.yml` names and requires each
+  underlined heading to become its section, for parameters that exist. `tests/test_api_docs_navigation.py` requires
+  one address for each module.
+
 ### Fixed — 2026-12-26 — the browser engine hands out copies and refuses arrays of another length
 
 - `WasmEngine.get_phases` returned a window into the memory of the module, so an array that a page had read changed
