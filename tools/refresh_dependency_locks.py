@@ -315,6 +315,10 @@ LOCKS: tuple[LockSpec, ...] = (
         "requirements/dependency-check-tools.in",
     ),
     _input_lock(
+        "requirements/import-contract-tools.txt",
+        "requirements/import-contract-tools.in",
+    ),
+    _input_lock(
         "requirements/publish-tools.txt",
         "requirements/publish-tools.in",
         strip_extras=True,

@@ -520,3 +520,100 @@ DEP002 = [
     # Until 2027-01-31: the bridge has no CI job with the installed package yet.
     "scpn-control",
 ]
+
+# Import contracts: ``lint-imports`` in the module-linkage job. An import through
+# other modules breaks them as a direct one does. tests/test_import_contracts.py
+# holds the names to the map in tools/check_product_boundaries.py.
+[tool.importlinter]
+root_package = "scpn_phase_orchestrator"
+
+[[tool.importlinter.contracts]]
+name = "The core stands without the runtime and the integrations"
+type = "forbidden"
+source_modules = [
+    "scpn_phase_orchestrator._array_types",
+    "scpn_phase_orchestrator._compat",
+    "scpn_phase_orchestrator._http",
+    "scpn_phase_orchestrator._json_input",
+    "scpn_phase_orchestrator._validation",
+    "scpn_phase_orchestrator.actuation",
+    "scpn_phase_orchestrator.binding",
+    "scpn_phase_orchestrator.coupling",
+    "scpn_phase_orchestrator.exceptions",
+    "scpn_phase_orchestrator.imprint",
+    "scpn_phase_orchestrator.monitor",
+    "scpn_phase_orchestrator.oscillators",
+    "scpn_phase_orchestrator.reactor_semantics",
+    "scpn_phase_orchestrator.ssgf",
+    "scpn_phase_orchestrator.supervisor",
+    "scpn_phase_orchestrator.upde",
+]
+forbidden_modules = [
+    "scpn_phase_orchestrator.adapters",
+    "scpn_phase_orchestrator.api",
+    "scpn_phase_orchestrator.apps",
+    "scpn_phase_orchestrator.artifacts",
+    "scpn_phase_orchestrator.assurance",
+    "scpn_phase_orchestrator.audit",
+    "scpn_phase_orchestrator.drivers",
+    "scpn_phase_orchestrator.evaluation",
+    "scpn_phase_orchestrator.grpc_gen",
+    "scpn_phase_orchestrator.meta",
+    "scpn_phase_orchestrator.plugins",
+    "scpn_phase_orchestrator.reporting",
+    "scpn_phase_orchestrator.runtime",
+    "scpn_phase_orchestrator.scaffold",
+    "scpn_phase_orchestrator.studio",
+]
+
+[[tool.importlinter.contracts]]
+name = "The integrations stand without the runtime"
+type = "forbidden"
+source_modules = [
+    "scpn_phase_orchestrator.adapters",
+    "scpn_phase_orchestrator.drivers",
+]
+forbidden_modules = [
+    "scpn_phase_orchestrator.api",
+    "scpn_phase_orchestrator.apps",
+    "scpn_phase_orchestrator.artifacts",
+    "scpn_phase_orchestrator.assurance",
+    "scpn_phase_orchestrator.audit",
+    "scpn_phase_orchestrator.evaluation",
+    "scpn_phase_orchestrator.grpc_gen",
+    "scpn_phase_orchestrator.meta",
+    "scpn_phase_orchestrator.plugins",
+    "scpn_phase_orchestrator.reporting",
+    "scpn_phase_orchestrator.runtime",
+    "scpn_phase_orchestrator.scaffold",
+    "scpn_phase_orchestrator.studio",
+]
+
+[[tool.importlinter.contracts]]
+name = "Of the experimental parts both use the accelerators at most"
+type = "forbidden"
+source_modules = [
+    "scpn_phase_orchestrator._array_types",
+    "scpn_phase_orchestrator._compat",
+    "scpn_phase_orchestrator._http",
+    "scpn_phase_orchestrator._json_input",
+    "scpn_phase_orchestrator._validation",
+    "scpn_phase_orchestrator.actuation",
+    "scpn_phase_orchestrator.adapters",
+    "scpn_phase_orchestrator.binding",
+    "scpn_phase_orchestrator.coupling",
+    "scpn_phase_orchestrator.drivers",
+    "scpn_phase_orchestrator.exceptions",
+    "scpn_phase_orchestrator.imprint",
+    "scpn_phase_orchestrator.monitor",
+    "scpn_phase_orchestrator.oscillators",
+    "scpn_phase_orchestrator.reactor_semantics",
+    "scpn_phase_orchestrator.ssgf",
+    "scpn_phase_orchestrator.supervisor",
+    "scpn_phase_orchestrator.upde",
+]
+forbidden_modules = [
+    "scpn_phase_orchestrator.autotune",
+    "scpn_phase_orchestrator.nn",
+    "scpn_phase_orchestrator.visualization",
+]

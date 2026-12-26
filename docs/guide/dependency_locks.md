@@ -57,6 +57,9 @@ All lockfiles are hash-pinned and committed under `requirements/`:
   `requirements/*.in` inputs. Publish tooling is installed with dependencies
   from the hashed lock because `build` and `twine` need their runtime
   dependency graphs during isolated artifact checks.
+- `workflow-lint-tools.txt` / `dependency-check-tools.txt` /
+  `import-contract-tools.txt` — one checker each for the static CI jobs, from
+  the matching `requirements/*.in` inputs.
 - `ci-tools.txt` / `docs-tools.txt` — hand-maintained hash-pinned lists without
   a generator header; `make lock-refresh` does not rewrite them.
 

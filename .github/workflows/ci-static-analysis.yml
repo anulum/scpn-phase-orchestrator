@@ -177,3 +177,9 @@ jobs:
       - run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
       - run: python tools/check_product_boundaries.py
       - run: python tools/check_test_module_linkage.py
+      - name: Import contracts of src (import-linter)
+        # Last step: its lock may move click. The contracts are in
+        # pyproject.toml, [tool.importlinter].
+        run: |
+          pip install --require-hashes --no-deps -r requirements/import-contract-tools.txt
+          lint-imports --no-cache

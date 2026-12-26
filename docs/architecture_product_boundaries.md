@@ -88,6 +88,12 @@ boundaries. The checker fails on unclassified source modules and unclassified
 first-party imports, so new surfaces cannot bypass the architecture contract by
 landing outside the boundary map.
 
+The guard reads direct imports. `lint-imports` (import-linter, contracts in
+`pyproject.toml`) follows them through every module in between: Core Engine
+reaches neither Runtime nor Integrations, Integrations do not reach Runtime, and
+neither reaches an experimental part other than the accelerators. Both take the
+same four groups; `tests/test_import_contracts.py` fails when they differ.
+
 This guard deliberately starts with the highest-value invariant: Core Engine is
 the stable lower layer. Later migration batches should add stricter rules for
 Runtime-to-Experimental coupling and optional integration dependency isolation

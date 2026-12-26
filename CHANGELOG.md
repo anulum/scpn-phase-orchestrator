@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-26 — import contracts between the four product layers
+
+- The `module-linkage` job runs `lint-imports` with three contracts in `pyproject.toml`: the core reaches neither the
+  runtime nor the integrations, the integrations do not reach the runtime, and neither reaches an experimental part
+  other than the accelerators. An import through other modules counts; `tools/check_product_boundaries.py` reads
+  direct imports only. All three hold on the present source.
+- `tests/test_import_contracts.py` compares the contracts with the map of that tool.
+
 ### Fixed — 2026-12-26 — the API pages show parameters, return values and exceptions as tables
 
 - `mkdocs.yml` read the docstrings as Google sections, while the source writes NumPy sections. That style recognises 1

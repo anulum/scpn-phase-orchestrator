@@ -12,7 +12,7 @@
     "research_experimental_modules": 205,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 135,
-    "test_files": 1213
+    "test_files": 1214
   },
   "documentation": {
     "public_pages": [
@@ -2525,6 +2525,7 @@
       "tests/test_icf_impact_diagnostic_plan_review.py",
       "tests/test_icf_laser_diagnostic_plan_review.py",
       "tests/test_identity_coherence.py",
+      "tests/test_import_contracts.py",
       "tests/test_imprint_actuation.py",
       "tests/test_imprint_audit_replay_workflows.py",
       "tests/test_imprint_state.py",
