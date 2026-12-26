@@ -153,7 +153,7 @@ def _combine(
     destination: Path,
     name: str,
     profiles: list[tuple[Path, ProfileReceipt]],
-    config: Path,
+    package_roots: list[str],
 ) -> tuple[Coverage, dict[str, object]]:
     """Combine untouched real databases and verify their exact line/arc union.
 
@@ -162,6 +162,10 @@ def _combine(
     arcs. A member measured both in the installed package and in the checkout
     source it was built from is one member. A checkout member that resolves to
     another path, such as a symbolic link, changes the membership and is refused.
+
+    The recorded package roots replace the path table of the project's settings.
+    That table serves the tests that run a copied checkout; a profile with a file
+    of such a copy is refused.
     """
     expected: dict[str, set[tuple[int, int]]] = {}
     inputs: list[str] = []
@@ -180,8 +184,10 @@ def _combine(
             canonical = str(root / "src/scpn_phase_orchestrator" / relative)
             expected.setdefault(canonical, set()).update(raw.arcs(measured) or [])
     measurement = Coverage(
-        config_file=str(config), data_file=str(destination / (".coverage." + name))
+        config_file=str(root / "pyproject.toml"),
+        data_file=str(destination / (".coverage." + name)),
     )
+    measurement.set_option("paths", {"profile_package": package_roots})
     measurement.combine(data_paths=inputs, strict=True, keep=True)
     measurement.save()
     license_artifact(destination / (".coverage." + name))
@@ -277,8 +283,7 @@ def _aggregate(
             "aggregate destination already exists; preserve previous evidence"
         )
     destination.mkdir(parents=True)
-    config = destination / "measurement-config.toml"
-    aliases = list(
+    package_roots = list(
         dict.fromkeys(
             [str(root / "src/scpn_phase_orchestrator")]
             + [receipts[profile]["package_root"] for profile in PROFILES]
@@ -290,26 +295,19 @@ def _aggregate(
             ]
         )
     )
-    config.write_text(
-        (root / "pyproject.toml").read_text(encoding="utf-8")
-        + "\n[tool.coverage.paths]\nprofile_package = "
-        + json.dumps(aliases)
-        + "\n",
-        encoding="utf-8",
-    )
     baseline, before = _combine(
         root,
         destination,
         "genuine",
         [(directories[p], receipts[p]) for p in ("native", "absent")],
-        config,
+        package_roots,
     )
     complete, after = _combine(
         root,
         destination,
         "all",
         [(directories[p], receipts[p]) for p in PROFILES],
-        config,
+        package_roots,
     )
     before_files = cast(dict[str, dict[str, object]], before["files"])
     after_files = cast(dict[str, dict[str, object]], after["files"])
