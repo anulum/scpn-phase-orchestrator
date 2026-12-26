@@ -490,17 +490,16 @@ allocations.
 
 ### Test Coverage
 
-- **Rust tests:** 7 (geometric module in spo-engine)
+- **Rust tests:** geometric module in spo-engine
   - Free rotation, phase range, synchronisation, zero steps,
     unit circle preservation, external drive, identical phases
-- **Python tests:** 6 (`tests/test_torus_engine.py`)
+- **Python tests:** `tests/test_torus_engine.py`
   - Output on torus, pure rotation exact, wrapping smooth,
     synchronisation, run shape, preserves sync
 - **Backend tests:** `tests/test_geometric_backends.py` covers Rust, Go,
   Julia, and Mojo parity plus direct accelerator boundary contracts for
   malformed vectors, flattened matrix buffers, scalar controls, step counts,
   and zero-step torus normalisation.
-- **Source lines:** 205 (Rust) + 102 (Python) = 307 total
 
 ---
 

@@ -511,16 +511,15 @@ stages (k1-k4).
 
 ### Test Coverage
 
-- **Rust tests:** 7 (splitting module in spo-engine)
+- **Rust tests:** splitting module in spo-engine
   - Free rotation (exact), synchronisation, phases in range, zero steps,
     external drive, second-order accuracy verification, identical phases
-- **Python tests:** 13 (`tests/test_splitting.py`)
+- **Python tests:** `tests/test_splitting.py`
   - Output range, zero coupling rotation, synchronisation, agreement
     with monolithic RK4, run n_steps, external drive, preserves sync,
     reversibility, finite stability (2000 steps), pipeline end-to-end
     (CouplingBuilder → Splitting → Regime), R convergence vs monolithic,
     performance budget (step(64) < 3ms)
-- **Source lines:** 260 (Rust) + 122 (Python) = 382 total
 
 ---
 

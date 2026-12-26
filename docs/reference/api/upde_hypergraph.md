@@ -422,12 +422,11 @@ Python: Same edge storage + NumPy temporaries for pairwise terms.
 
 ### Test Coverage
 
-- **Rust tests:** 9 (hypergraph module in spo-engine)
+- **Rust tests:** hypergraph module in spo-engine
   - Free rotation, pairwise-only synchronisation, 3-body effect,
     4-body, mixed-order, external drive, zero steps, order parameter
     synchronised, order parameter uniform
-- **Python tests:** 11 (`tests/test_hypergraph.py`)
-- **Source lines:** 242 (Rust) + 176 (Python) = 418 total
+- **Python tests:** `tests/test_hypergraph.py`
 
 ---
 

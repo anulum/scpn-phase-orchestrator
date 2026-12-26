@@ -589,12 +589,10 @@ Rust provides >10x speedup via Rayon parallelisation over time windows.
 
 ## Test Coverage
 
-- `tests/test_market.py` — 18 tests: extract_phase shape, phase in [0,2π),
+- `tests/test_market.py` — extract_phase shape, phase in [0,2π),
   R bounds [0,1], R=1 for identical phases, R≈0 for random, detect_regimes
   labels, sync_warning crossing detection, PLV shape, PLV symmetry, PLV
   range [0,1], window edge cases, Rust parity
-
-Total: **18 tests**.
 
 ---
 

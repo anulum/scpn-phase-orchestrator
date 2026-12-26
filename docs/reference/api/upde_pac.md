@@ -567,24 +567,22 @@ Negligible compared to input data.
 
 ## Test Coverage
 
-- `tests/test_pac.py` — 20 tests: MI bounds, non-negative amplitude
+- `tests/test_pac.py` — MI bounds, non-negative amplitude
   enforcement, vector/history validation, dispatcher fallback, backend payload
   validation, `pac_matrix` shape/range checks, and `pac_gate` threshold
   semantics.
-- `tests/test_pac_parity.py` — 20 tests: Python fallback contracts, malformed
+- `tests/test_pac_parity.py` — Python fallback contracts, malformed
   inputs, backend fallback payload checks, Rust parity when available, and
   matrix layout guards.
-- `tests/test_pac_backends.py` — 112 tests: direct Rust, Julia, Go, and Mojo
+- `tests/test_pac_backends.py` — direct Rust, Julia, Go, and Mojo
   boundary contracts, runtime-loading guards, parity checks, Mojo text-protocol
   cardinality, and cross-backend consistency.
 - `tests/test_pac_stability.py` — 7 slow stability/property tests for bounded
   MI, modulation-depth ordering, uncorrelated noise floor, and matrix
   invariants.
-- `tests/test_pac_public_backend_output_contracts.py` — 6 public dispatcher
-  tests covering optional backend output rejection, valid output publication,
-  loader-failure fallback, and timing-probe unavailability.
-
-Total collected PAC tests: **165**.
+- `tests/test_backend_discovery.py` and
+  `tests/test_wrong_answers_of_the_kernel.py` — loading, fallback and refused
+  answers of the optional backends, for this and the other modules.
 
 ---
 

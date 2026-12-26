@@ -575,8 +575,7 @@ phase space but destroys deterministic dynamics.
 - `tests/test_stochastic_self_consistency.py` — deterministic default-range and
   analytical self-consistency edge cases.
 
-The focused owning slice contains **85 tests** and covers
-`upde/stochastic.py` at exact **100% line and branch coverage**.
+Together these files cover every line and branch of `upde/stochastic.py`.
 
 ---
 

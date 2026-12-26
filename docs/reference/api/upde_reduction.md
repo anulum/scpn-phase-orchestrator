@@ -380,15 +380,14 @@ No heap allocation in the inner loop.
 
 ### Test Coverage
 
-- **Rust tests:** 9 (reduction module in spo-engine)
+- **Rust tests:** reduction module in spo-engine
   - Steady-state subcritical/supercritical, convergence, subcritical
     decay, rotation with ω₀, fit_lorentzian, zero steps, psi angle,
     critical coupling
-- **Python tests:** 12 (`tests/test_ott_antonsen.py`)
+- **Python tests:** `tests/test_ott_antonsen.py`
   - Critical coupling, below/above/at K_c, step finite, run convergence,
     run decay, negative delta raises, predict_from_oscillators,
     predict identical omegas, OAState fields, pipeline wiring
-- **Source lines:** 208 (Rust) + 99 (Python) = 307 total
 
 ---
 

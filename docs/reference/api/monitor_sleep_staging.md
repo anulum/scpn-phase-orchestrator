@@ -422,7 +422,7 @@ that explicitly request it; the Rust library remains available to Rust callers.
 
 ### Test Coverage
 
-- **Rust tests:** 10 (sleep_staging module in spo-engine)
+- **Rust tests:** sleep_staging module in spo-engine
   - N3, N2, N1, REM with desync, Wake, Wake low desync,
     ultradian basic, ultradian no N3, ultradian empty, wrapping
 - **Python tests:** `tests/test_sleep_staging.py` and

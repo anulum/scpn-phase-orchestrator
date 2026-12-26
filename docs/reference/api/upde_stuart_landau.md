@@ -576,18 +576,18 @@ tolerance; the clamp is applied once at the end of the step there too.
 
 ## Test Coverage
 
-- `tests/test_stuart_landau_engine.py` — 26 tests: step shape, euler/rk4/rk45,
+- `tests/test_stuart_landau_engine.py` — step shape, euler/rk4/rk45,
   amplitude clamping, NaN rejection, order parameter, mean amplitude,
   μ>0 limit cycle convergence, μ<0 decay, amplitude death
-- `tests/test_stuart_landau_coupling.py` — 12 tests: phase coupling, amplitude
+- `tests/test_stuart_landau_coupling.py` — phase coupling, amplitude
   coupling, epsilon scaling, knm_r symmetry
-- `tests/test_stuart_landau_parity.py` — 7 tests: Rust vs Python numerical parity
+- `tests/test_stuart_landau_parity.py` — Rust vs Python numerical parity
 - `tests/test_stuart_landau_validation.py` — public scalar/array ingress,
   observable-state, optional Rust state-output, and adaptive-timestep contracts
-- `tests/test_stuart_landau_nn.py` — 24 tests: JAX layer integration
-- `tests/test_stuart_landau_binding.py` — 15 tests: YAML binding
-- `tests/test_stuart_landau_cli.py` — 15 tests: CLI integration
-- `tests/test_stuart_landau_imprint.py` — 7 tests: imprint feedback
+- `tests/test_stuart_landau_nn.py` — JAX layer integration
+- `tests/test_stuart_landau_binding.py` — YAML binding
+- `tests/test_stuart_landau_cli.py` — CLI integration
+- `tests/test_stuart_landau_imprint.py` — imprint feedback
 
 Focused engine contract slice: **92 collected, 85 passed, 7 expected optional
 Rust skips**, with exact **100% line and branch coverage** for

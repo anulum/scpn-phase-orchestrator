@@ -434,11 +434,11 @@ due to SIMD optimisation in NumPy's C backend.
 
 ### Test Coverage
 
-- **Rust tests:** 10 (envelope module in spo-engine)
+- **Rust tests:** envelope module in spo-engine
   - Constant signal, modulation depth constant, modulation depth range,
     empty signal, window one, output length, window equals length,
     window larger than length, sinusoidal envelope, modulation depth zeros
-- **Python tests:** 16 (`tests/test_envelope.py`)
+- **Python tests:** `tests/test_envelope.py`
   - Empty signal, single value, output length, RMS values non-negative,
     window 1, AM signal tracking, 2-D per-column, window larger,
     constant returns zero, full modulation, partial modulation,
@@ -453,7 +453,6 @@ due to SIMD optimisation in NumPy's C backend.
   the bounded cumulative-sum rounding, depth within `1e-12`), and runs
   Python-only and Rust-only child-process profiles in which absent owners
   refuse by name.
-- **Source lines:** 168 (Rust) + 75 (Python) = 243 total
 
 ---
 

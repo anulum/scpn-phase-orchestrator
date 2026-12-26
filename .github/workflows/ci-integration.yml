@@ -77,7 +77,6 @@ jobs:
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_rust_loader_wraps_spo_kernel_flattened_arrays
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_go_loader_invokes_shared_object_loader
           --deselect=tests/test_hodge_backends.py::TestBackendLoaderDispatch::test_mojo_loader_runs_preflight_and_returns_backend
-          --deselect=tests/test_hodge_backends.py::TestBackendResolution::test_resolve_backends_chooses_first_available_backend
           --deselect=tests/test_chimera_dispatch_contracts.py::test_resolve_backends_keeps_python_when_optional_loaders_fail
           --deselect=tests/test_ssgf_ethical_cost_inputs.py::test_backends_agree_on_valid_inputs
           --deselect=tests/test_delay_backends.py::TestRustParity

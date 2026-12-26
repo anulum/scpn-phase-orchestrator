@@ -344,9 +344,7 @@ sigma = entropy_production_rate(phases, omegas, knm, 0.5, 0.01, backend="julia")
 
 ## 7. Tests
 
-Three files (21 tests total):
-
-### 7.1 `tests/test_entropy_prod_algorithm.py` — 11 tests
+### 7.1 `tests/test_entropy_prod_algorithm.py`
 
 * `TestNonNegativity` — Σ ≥ 0 on random inputs.
 * `TestFixedPoint` — synchronised + ω = 0 → Σ = 0; uncoupled +
@@ -362,7 +360,7 @@ Three files (21 tests total):
 * `TestDispatcherSurface` — Python always available; active is
   first.
 
-### 7.2 `tests/test_entropy_prod_backends.py` — 7 tests
+### 7.2 `tests/test_entropy_prod_backends.py`
 
 * `TestRustParity` — Hypothesis sweep over random ``(N, seed)``
   pairs at 1e-12.
@@ -372,7 +370,7 @@ Three files (21 tests total):
 * `TestCrossBackendConsistency` — iterates every
   `AVAILABLE_BACKENDS` entry under the tolerance matrix.
 
-### 7.3 `tests/test_entropy_prod_stability.py` — 3 tests
+### 7.3 `tests/test_entropy_prod_stability.py`
 
 `@pytest.mark.slow`:
 
@@ -383,7 +381,7 @@ Three files (21 tests total):
 * `test_alpha_sweep_monotone_in_knm_variance` — with ``ω = 0``,
   doubling ``α`` exactly quadruples Σ.
 
-### 7.4 `tests/test_entropy_prod_real_runtime.py` — 18 tests
+### 7.4 `tests/test_entropy_prod_real_runtime.py`
 
 No substitutes: every owner is called by name through the public function.
 

@@ -526,8 +526,8 @@ consistent with the topological interpretation.
 | `src/scpn_phase_orchestrator/monitor/_npe_go.py` | `ctypes` bridge |
 | `src/scpn_phase_orchestrator/monitor/_npe_mojo.py` | subprocess bridge |
 | `tests/test_npe.py` | Pre-existing algorithm tests |
-| `tests/test_npe_backends.py` | 12 per-backend parity tests |
-| `tests/test_npe_stability.py` | 5 stability tests (slow) |
+| `tests/test_npe_backends.py` | Per-backend parity tests |
+| `tests/test_npe_stability.py` | Stability tests (slow) |
 | `benchmarks/npe_benchmark.py` | Multi-backend wall-clock harness |
 
 ---

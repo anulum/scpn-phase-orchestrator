@@ -350,11 +350,9 @@ finally:
 
 ## 7. Tests
 
-Three files (31 tests):
-
 ### 7.1 `tests/test_itpc_algorithm.py` — algorithmic properties
 
-18 tests. Highlights:
+Highlights:
 
 * `TestShape` — output shape matches ``n_timepoints``; 1-D input =
   single trial; empty trials → empty output.
@@ -372,7 +370,7 @@ Three files (31 tests):
 
 ### 7.2 `tests/test_itpc_backends.py` — cross-backend parity
 
-10 tests (Hypothesis-driven for Rust and Go):
+Hypothesis-driven for Rust and Go:
 
 * `TestRustParity` — Hypothesis sweep + persistence check at
   `1e-12`.

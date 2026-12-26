@@ -414,15 +414,14 @@ numeric-string phase aliases cannot be laundered through NumPy float coercion.
 
 ### Test Coverage
 
-- **Rust tests:** 10 (simplicial module in spo-engine)
+- **Rust tests:** simplicial module in spo-engine
   - Identical phases (no drift), zero coupling (free rotation), 3-body effect,
     external drive, synchronisation, phase range, single step, combined
     pairwise + 3-body, zero steps, phase-lag α
-- **Python tests:** 7 (`tests/test_simplicial.py`)
+- **Python tests:** `tests/test_simplicial.py`
   - σ₂=0 reduces to standard Kuramoto, 3-body changes dynamics,
     synchronisation with 3-body, brute-force parity, σ₂ setter, small N,
     run n_steps
-- **Source lines:** 295 (Rust) + 130 (Python) = 425 total
 
 ---
 

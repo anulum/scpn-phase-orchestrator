@@ -12,7 +12,7 @@
     "research_experimental_modules": 205,
     "runtime_serving_modules": 160,
     "rust_kernel_files": 135,
-    "test_files": 1211
+    "test_files": 1212
   },
   "documentation": {
     "public_pages": [
@@ -2637,6 +2637,7 @@
       "tests/test_multiverse_risk_gate.py",
       "tests/test_mutation_killers.py",
       "tests/test_mypy_strict_surface.py",
+      "tests/test_named_tests_exist.py",
       "tests/test_nan_inf_edges.py",
       "tests/test_nchannel_acceptance.py",
       "tests/test_ndarray_type_hygiene.py",

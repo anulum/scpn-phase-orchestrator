@@ -289,8 +289,6 @@ Focused winding coverage lives in five module-owned test files.
 
 ### 7.1 `tests/test_winding_algorithm.py`
 
-10 tests:
-
 * `TestAnalyticIdentity` — constant-ω rotator matches
   ``floor(ω·T·dt / 2π)`` up to ±1; ω = 0 → 0.
 * `TestSignConvention` — positive ω → w ≥ 0; negative → ≤ 0.

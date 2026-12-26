@@ -448,17 +448,16 @@ compared to integration costs.
 
 ### Test Coverage
 
-- **Rust tests:** 7 (prior module in spo-engine)
+- **Rust tests:** prior module in spo-engine
   - Log-probability at mean (= 0), decreases away from mean,
     symmetric around mean, distance-decay diagonal zero,
     distance-decay symmetric, distance-decay monotone decreasing,
     distance-decay values with zero decay
-- **Python tests:** 10 (`tests/test_coupling_prior.py`)
+- **Python tests:** `tests/test_coupling_prior.py`
   - Default values, sample reproducibility, sample positive,
     log_probability at mean, log_probability away, estimate_Kc
     positive, estimate_Kc with identical omegas, K_c zero for
     identical omegas, pipeline wiring, Bayesian sweep
-- **Source lines:** 119 (Rust) + 113 (Python) = 232 total
 
 ---
 

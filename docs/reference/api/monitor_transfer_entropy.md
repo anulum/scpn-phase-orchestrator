@@ -402,7 +402,7 @@ regularisation so parity holds bit-for-bit.
 | `src/scpn_phase_orchestrator/experimental/accelerators/monitor/_te_go.py` | `ctypes` bridge |
 | `src/scpn_phase_orchestrator/experimental/accelerators/monitor/_te_mojo.py` | subprocess bridge |
 | `tests/test_transfer_entropy_backends.py` | Per-backend parity and boundary tests |
-| `tests/test_transfer_entropy_stability.py` | 6 stability tests (slow) |
+| `tests/test_transfer_entropy_stability.py` | Stability tests (slow) |
 | `benchmarks/transfer_entropy_benchmark.py` | Multi-backend wall-clock harness |
 
 ---

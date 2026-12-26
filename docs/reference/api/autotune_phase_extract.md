@@ -369,9 +369,8 @@ the roadmap.
 
 ### Test Coverage
 
-- **Rust tests:** 6 (phase_extract module in spo-engine)
-- **Python tests:** 9 (`tests/test_phase_extract.py`)
-- **Source lines:** 209 (Rust) + 79 (Python) = 288 total
+- **Rust tests:** phase_extract module in spo-engine
+- **Python tests:** `tests/test_phase_extract.py`
 
 ---
 

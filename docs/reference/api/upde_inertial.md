@@ -590,7 +590,7 @@ eliminates intermediate array allocation.
 
 ## Test Coverage
 
-- `tests/test_inertial.py` — 13 tests: step shape, run trajectory shapes,
+- `tests/test_inertial.py` — step shape, run trajectory shapes,
   zero power convergence, frequency deviation bounds, coherence range,
   high damping overdamped behaviour, low damping oscillatory behaviour,
   heterogeneous inertia, Rust parity, energy-like conservation

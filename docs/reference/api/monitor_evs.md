@@ -415,12 +415,12 @@ current latency guarantee.
 
 ### Test Coverage
 
-- **Rust tests:** 6 (evs module in spo-engine)
+- **Rust tests:** evs module in spo-engine
   - Perfect sync high specificity, random phases low specificity,
     zero frequencies, empty input, mean_itpc synchronised,
     mean_itpc uniform
-- **Python owner suite:** 63 tests (`tests/test_evs.py`) with exact 100%
-  statement and branch coverage of the Python EVS module
+- **Python owner suite:** `tests/test_evs.py`, every statement and branch of
+  the Python EVS module
   - EVSResult creation, entrained detection, pause-window normalisation,
     specificity replay, threshold sensitivity, edge cases, and pipeline wiring
 

@@ -444,9 +444,8 @@ $O(N^4)$ total. For $N = 16$, $T = 200$: ~4.6 ms.
 
 ### Test Coverage
 
-- **Rust tests:** 7 (coupling_est module in spo-engine)
-- **Python tests:** 11 (`tests/test_coupling_estimation.py`)
-- **Source lines:** 238 (Rust) + 124 (Python) = 362 total
+- **Rust tests:** coupling_est module in spo-engine
+- **Python tests:** `tests/test_coupling_est.py`
 
 ---
 

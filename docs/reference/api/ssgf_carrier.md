@@ -433,15 +433,14 @@ The bottleneck is the microcycle, not the decode.
 
 ### Test Coverage
 
-- **Rust tests:** 8 (carrier module in spo-engine)
+- **Rust tests:** carrier module in spo-engine
   - Decode zero z, diagonal zero, non-negative, softplus large positive,
     softplus large negative, softplus zero, gradient zero at minimum,
     gradient direction
-- **Python tests:** 12 (`tests/test_carrier.py` and pipeline tests)
+- **Python tests:** `tests/test_ssgf_carrier.py` and pipeline tests
   - Constructor, decode shape, decode non-negative, decode diagonal,
     update step increment, update cost recorded, reset, z property,
     SSGFState fields, pipeline wiring, softplus values
-- **Source lines:** 164 (Rust) + 130 (Python) = 294 total
 
 ---
 
