@@ -674,8 +674,7 @@ def _build_backlog(
             "**Complete the PhysioNet corpora** — the multi-scale CSD variant "
             "is ready to run on CHB-MIT scalp EEG and MIT-BIH AFDB via "
             "`tools/fetch_real_corpora.py` and the `--multiscale` flag on each "
-            "early-warning capstone. Download requires a free credentialed "
-            "PhysioNet account (PHYSIONET_USER/PHYSIONET_PASSWORD)."
+            "early-warning capstone. Both corpora are open; no account is needed."
         )
 
     # Catch-all for remaining detectors.

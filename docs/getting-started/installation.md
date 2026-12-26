@@ -226,22 +226,18 @@ redistributing protected recordings:
 
 ```bash
 python tools/fetch_real_corpora.py dakos        # Early-Warning-Signals climate records
-python tools/fetch_real_corpora.py psml         # Zenodo power-system oscillation dataset (5.2 GB)
+python tools/fetch_real_corpora.py psml         # Zenodo power-system oscillation dataset (5.2 GB, needs unzip)
+python tools/fetch_real_corpora.py physionet-chbmit physionet-afdb  # EEG and ECG records from PhysioNet
 ```
 
-The EEG and cardiac corpora come from PhysioNet and require a free
-credentialed account (CITI training).  Provide credentials via environment
-variables or command-line flags:
+All four sources are open; no account is needed. `tools/real_corpora.json` names
+each file with its source, licence, size and SHA-256, and a file enters `data/`
+only when both agree. An interrupted download continues with the next run.
 
-```bash
-export PHYSIONET_USER=your_user
-export PHYSIONET_PASSWORD=your_password
-python tools/fetch_real_corpora.py physionet-chbmit physionet-afdb
-```
-
-Run `python tools/fetch_real_corpora.py verify` to check which corpora are
-complete.  Only derived, sealed artefacts are committed; raw recordings stay in
-`data/` and are never added to the repository.
+Run `python tools/fetch_real_corpora.py verify` to compare the files in `data/`
+with the manifest; the exit code is 1 when one is missing or differs. Only
+derived, sealed artefacts are committed; raw recordings stay in `data/` and are
+never added to the repository.
 
 ## Security and compliance checkpoints at install time
 

@@ -555,6 +555,7 @@ class TestMetaAnalysisCorpusShapes:
 
         assert "**Refine the `critical_slowing_down` family** — it wins in 2" in report
         assert "**Complete the PhysioNet corpora**" in report
+        assert "Both corpora are open; no account is needed." in report
         assert "**Study `novel_detector` transferability**" in report
 
     def test_cli_reports_a_missing_root(

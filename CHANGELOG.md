@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — the corpus fetcher verifies what it fetches
+
+- `tools/fetch_real_corpora.py` never compared a digest, and `verify` counted files. `tools/real_corpora.json` names the
+  53 files of the four corpora with source, licence, size and SHA-256 now; a file that differs is refused, and `verify`
+  ends with exit code 1 when one is missing or differs.
+- A source that ignored the request to continue a file had the whole file appended to the first part.
+- The Dakos records come from a fixed commit in place of the branch `master`.
+- Without `unzip` the PSML archive could not be unpacked, because most of its entries are Deflate64; the tool says so.
+
+### Removed — 2026-12-27 — PhysioNet credentials of the corpus fetcher
+
+- `--physionet-user`, `--physionet-password` and their two environment variables are gone. Both PhysioNet corpora are
+  open; the installation guide and the detector report asked for an account that nobody needs.
+
 ### Added — 2026-12-26 — every picture and paper has a licence entry, and CI lints all of them
 
 - `REUSE.toml` names 20 pictures and typeset papers that only the entry for all files had covered. A test requires an

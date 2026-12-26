@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "corpora": [
+    {
+      "name": "dakos",
+      "title": "Palaeoclimate transition records, Dakos et al. 2008",
+      "source": "https://github.com/earlywarningtoolbox/datasets",
+      "licence": "none stated by the source; cite only",
+      "folder": "dakos_climate_transitions",
+      "base_url": "https://raw.githubusercontent.com/earlywarningtoolbox/datasets/224675653f348e67a6c822d768f91f5123eab52e/",
+      "files": [
+        {"name": "Eo_Gl_Y1int.txt", "bytes": 3167, "sha256": "27792c69a44fcfee6cd6bbb99768bd6406c200c27a75706d820cd0cfff4189b8"},
+        {"name": "Eo_Gl_Yt.txt", "bytes": 3292, "sha256": "ee1d66f890dd1f3cfc5b97a212f454ba0f635b91965d7e52729bb081d0dbc76f"},
+        {"name": "GBA_temp_Y1int.txt", "bytes": 1045, "sha256": "1b2674ff86c4368f912b3df0e564bc5112c82d135810e1fcc1e8eea3ab528fd1"},
+        {"name": "GBA_temp_Yt.txt", "bytes": 1021, "sha256": "5cef98f8e1eee7d81c6cbf062e87521f9cc43f03c622e7aaf528cf74370fe1d6"},
+        {"name": "Vostok1deut_Y1int.txt", "bytes": 4995, "sha256": "2d60d1574b1372043fe223ccdd61cecf939e6d897e1c9d7c3838149d9ecd3058"},
+        {"name": "Vostok1deut_Yt.txt", "bytes": 6048, "sha256": "09d3dbf53ed6e6fb4e4ccef61e85945057bc6ab456250a0168bc5be823e5f078"},
+        {"name": "Vostok2deut_Y1int.txt", "bytes": 1168, "sha256": "fba7d12ab7688ef34338bc8f68af001ba2434ce2bbc46e678ca8b7e4358c1e08"},
+        {"name": "Vostok2deut_Yt.txt", "bytes": 3080, "sha256": "9758e82fd938d2da5d7480ebbac218dfaffb1028bb66b26a4e6a31184cf6adec"},
+        {"name": "Vostok3deut_Y1int.txt", "bytes": 1194, "sha256": "8f1f033d19995d92a7ec99a47304da4bda0ce0ea3ff9aea53ef53cc8fc20297f"},
+        {"name": "Vostok3deut_Yt.txt", "bytes": 1638, "sha256": "bb7fbba2c2d42ec5e494b42ab182544bf906c6a3615aa5f509e5df2ef01756f3"},
+        {"name": "Vostok4deut_Y1int.txt", "bytes": 986, "sha256": "b2f8cafc34776a675212a6ddc85d6e86b67ec5d53fbdc0df122634ba070a0477"},
+        {"name": "Vostok4deut_Yt.txt", "bytes": 1371, "sha256": "1207220adb23b42dc57f5deef3730068b4d01a0dd5e393d1514882b7565c988f"},
+        {"name": "YD2PB_grayscale_Y1int.txt", "bytes": 16596, "sha256": "9f220fe90fe3231eabd1e0e5bf99461a135c367d2ae4f0b92c8dc04a5c4c66ef"},
+        {"name": "YD2PB_grayscale_Yt.txt", "bytes": 15918, "sha256": "b18d983f55cffecd8d99482fa82d062b2f27ee82d68715048ab7edc8bb9b61ae"},
+        {"name": "terrigenous_Y1int.txt", "bytes": 234, "sha256": "a8a807a603d1fc641639e9f50a06961faf5d0c3d94053757041ee26ef7e1b3f3"},
+        {"name": "terrigenous_Yt.txt", "bytes": 200, "sha256": "779f0b002ae82ae5731ba5dfa9efd0b046012a543d630029c28ef42aae4260fe"}
+      ]
+    },
+    {
+      "name": "psml",
+      "title": "PSML millisecond co-simulation of a 23-bus grid, Zheng et al. 2021",
+      "source": "https://zenodo.org/records/5130612",
+      "licence": "CC-BY-4.0",
+      "folder": "psml_grid_oscillation",
+      "base_url": "https://zenodo.org/records/5130612/files/",
+      "unpack": true,
+      "files": [
+        {"name": "PSML.zip", "bytes": 5179159297, "sha256": "a9c3acbb4c0e2d83b98035e32dd733d2d3da85b0958d37e8c7288a23528817eb"}
+      ]
+    },
+    {
+      "name": "physionet-chbmit",
+      "title": "CHB-MIT Scalp EEG Database 1.0.0, subject chb01",
+      "source": "https://physionet.org/content/chbmit/1.0.0/",
+      "licence": "ODC-By-1.0",
+      "folder": "chb01_seizures",
+      "base_url": "https://physionet.org/files/chbmit/1.0.0/chb01/",
+      "files": [
+        {"name": "chb01_01.edf", "bytes": 42399744, "sha256": "92ec026f633dca94ee74c2e2b67cf9d58aa50da700b650a1696cf497dac073e3"},
+        {"name": "chb01_02.edf", "bytes": 42399744, "sha256": "185bebea970f5dfac5b3044d04b9f7c4fa007b8c6bbea744e8b69f8b39d1f060"},
+        {"name": "chb01_03.edf", "bytes": 42399744, "sha256": "4c4a95a9b4331aeaadadd538763eb2e735950d9aa615b85ee6246c784be8ae90"},
+        {"name": "chb01_04.edf", "bytes": 42399744, "sha256": "d91d190b2362697fe2cdef922a593baabadcb12fde437bd8d50c01b084ca9030"},
+        {"name": "chb01_05.edf", "bytes": 42399744, "sha256": "935accfd943e9ab372e65e21fbfd1e93a5c84e32dc717b685548f3301cc2fd6e"},
+        {"name": "chb01_06.edf", "bytes": 42399744, "sha256": "bfe5d1a037e7ecb14b01365a86c00dd7605ff2ad262ed272619053baa9ed44a6"},
+        {"name": "chb01_07.edf", "bytes": 42399744, "sha256": "246799e93621ef43a1e80e22d2aa5c794e437e416d1ee8e5b761741f35e6a1a4"},
+        {"name": "chb01_15.edf", "bytes": 42399744, "sha256": "00157966600e41bec0754d189d4fb92b020b214cb7e559df1421c6dc29ee8eca"},
+        {"name": "chb01_16.edf", "bytes": 42399744, "sha256": "6c90e98a1938c9c2308ac9777ba3221dc5811d93db4186ff09f50b9a4ee7c710"},
+        {"name": "chb01_18.edf", "bytes": 42399744, "sha256": "da6c386c78d6f8348b38886b90bf67e4dc2e6f26e5eb657c1920d612fc0651b5"},
+        {"name": "chb01_21.edf", "bytes": 42399744, "sha256": "ceb3e5c3e6d513ed8894d6d5d5fd4599c5650e98a1a1c960660b0031b720e559"},
+        {"name": "chb01_26.edf", "bytes": 27385344, "sha256": "c70832d28f4e2905e5f0179fdb7d5ec24c4f24006adf6a9905b60072a75cc630"}
+      ]
+    },
+    {
+      "name": "physionet-afdb",
+      "title": "MIT-BIH Atrial Fibrillation Database 1.0.0",
+      "source": "https://physionet.org/content/afdb/1.0.0/",
+      "licence": "ODC-By-1.0",
+      "folder": "afdb_atrial_fibrillation",
+      "base_url": "https://physionet.org/files/afdb/1.0.0/",
+      "files": [
+        {"name": "04015.atr", "bytes": 198, "sha256": "ea11d47f1a52422939eadb46c544b1ae42c2111afbe1fd14afd43f4469fa2c8d"},
+        {"name": "04015.dat", "bytes": 27617280, "sha256": "4ad116853bd565e58926cbde9f4370c59c5aa91333fad860cee1a8ebd9653f49"},
+        {"name": "04015.hea", "bytes": 110, "sha256": "71bc68d08d79f6e18d6097a039fe5bf8965192ab9456e6458eb7e8d217d97297"},
+        {"name": "04043.atr", "bytes": 2318, "sha256": "098cb44c066d3a662d07810f54c6439cbbbc8229bfc686a73ecccc528a92bde8"},
+        {"name": "04043.dat", "bytes": 27617280, "sha256": "0799eb0da3303a59ee200345d0d1efc812cf5a664e8159c5972590ec6208e460"},
+        {"name": "04043.hea", "bytes": 108, "sha256": "5756b5a8b6613706ad436614ff90a4fd89361072944ac369f1926e4fbfcf9551"},
+        {"name": "04048.atr", "bytes": 204, "sha256": "4fa9fcd2301079fa3c84eb994f5c5629c6e712311e2110aeebbc45cee1232ffb"},
+        {"name": "04048.dat", "bytes": 27617280, "sha256": "776fa3f53a8f34d239609da61ac8de706b1a818a1d5bdb4afe4edd064e5c5f68"},
+        {"name": "04048.hea", "bytes": 109, "sha256": "bc6a4149f5a79673d17bb495bfc8c3a34574d8a639076d5f812a68abeeb5ebcd"},
+        {"name": "04126.atr", "bytes": 204, "sha256": "7b21ce5b08bc6e9a53af5dbfa7a98beb57548ae2fb83a4ce6eab2507bd46bcd2"},
+        {"name": "04126.dat", "bytes": 27617280, "sha256": "02978abdaab2121d486807668ca5a4ed033ee40f301f64f217ca935f34b49468"},
+        {"name": "04126.hea", "bytes": 107, "sha256": "b8b0a61fe284b2a9e77ff7a41105ffc8e03282691f021b89c9c4682e4eb40ec9"},
+        {"name": "04746.atr", "bytes": 148, "sha256": "bcd2eab8aabd780cd11ad648caa21234c594c79e65479e5c4d41eaee09c1602a"},
+        {"name": "04746.dat", "bytes": 27617280, "sha256": "eb6591b583e778989138a53d746721700955188bf0bdb83ded31102d29587a71"},
+        {"name": "04746.hea", "bytes": 109, "sha256": "7eb1f73b75b6ed6e668b007d6dd9f0645280d5989197a58199edfa7529ffa888"},
+        {"name": "04908.atr", "bytes": 234, "sha256": "5589eb55199fad1ea3650426eeda567a519e246299a87c0f4a9e197879c8fee1"},
+        {"name": "04908.dat", "bytes": 27617280, "sha256": "eeb668c14966b1e3d9a53f344e258f0de936bfb253f0b22e838b67f9db2af398"},
+        {"name": "04908.hea", "bytes": 105, "sha256": "13c190ed1db4376e708a996eee83358bb34f7581d54040c82d2291eb8c116bf5"},
+        {"name": "05091.atr", "bytes": 220, "sha256": "41a108a914abeac6480e7c3398893b666fa6cdd487b2f47a734fcfd50a5342f1"},
+        {"name": "05091.dat", "bytes": 27617280, "sha256": "abc375deb01996b8212a3574e797a81e2aa93cdcb65cd0c41e7bdab4b640c270"},
+        {"name": "05091.hea", "bytes": 109, "sha256": "e9985ed4f52d7a2f3784437f38f1ec103ef67049be01167b31e3ad839e510423"},
+        {"name": "07879.atr", "bytes": 58, "sha256": "f2411dda8bb2236deae85423ee1a421621b6d8836ad4e3c22dbf17d437dbf3bf"},
+        {"name": "07879.dat", "bytes": 27617280, "sha256": "96c24aa6c9b6ba8ba9ae8c7f89e434b33cc24bf9bb57520808e796572ef69a13"},
+        {"name": "07879.hea", "bytes": 108, "sha256": "2b58cfc1767d46906eb5bd59a4ae40443af49afbef88c5daca9c0161b9475e76"}
+      ]
+    }
+  ]
+}
