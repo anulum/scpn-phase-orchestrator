@@ -51,3 +51,5 @@ jobs:
           echo "$RUNNER_TEMP/hadolint" >> "$GITHUB_PATH"
       - name: Run pre-commit hooks
         run: pre-commit run --all-files --show-diff-on-failure --color=always
+      - name: Lint the licence of every file (REUSE)
+        run: reuse lint

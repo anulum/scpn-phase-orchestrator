@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-26 — every picture and paper has a licence entry, and CI lints all of them
+
+- `REUSE.toml` names 20 pictures and typeset papers that only the entry for all files had covered. A test requires an
+  entry of its own for every tracked picture, font, recording and PDF.
+- The `pre-commit` workflow ends with `reuse lint`, installed from `requirements/precommit-tools.txt`.
+
 ### Fixed — 2026-12-26 — two install commands lost their version bound in the shell
 
 - `pip install sc-neurocore>=3.13.0` in `examples/neurocore_cosimulation.py` and in

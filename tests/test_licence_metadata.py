@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import tomllib
 from datetime import UTC, datetime
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import yaml
@@ -256,6 +257,54 @@ def test_reuse_code_annotations_preserve_the_code_start_year() -> None:
     assert matched == patterns
 
 
+def _tracked_files() -> list[str]:
+    git = shutil.which("git")
+    assert git is not None
+    listing = subprocess.run(
+        [git, "-C", str(ROOT), "ls-files", "-z"], check=True, stdout=subprocess.PIPE
+    ).stdout
+    return [name for name in listing.decode("utf-8").split("\0") if name]
+
+
+def test_every_picture_font_and_paper_has_one_licence_entry_of_its_own() -> None:
+    """A file with terms of its own must not pass by the entry for all files."""
+    blanket, *entries = tomllib.loads(_read("REUSE.toml"))["annotations"]
+    assert blanket["path"] == ["*", "**/*"]
+    paths = [e["path"] if isinstance(e["path"], list) else [e["path"]] for e in entries]
+    media = re.compile(
+        r"\.(avif|bmp|eot|eps|gif|ico|jpe?g|mov|mp[34]|ogg|otf|pdf|png|svg|tiff?|ttf"
+        r"|wav|webm|webp|woff2?)$",
+        re.IGNORECASE,
+    )
+    files = [name for name in _tracked_files() if media.search(name)]
+    owners = {
+        name: [
+            i for i, own in enumerate(paths) if any(fnmatchcase(name, p) for p in own)
+        ]
+        for name in files
+    }
+    assert files
+    assert {name: found for name, found in owners.items() if len(found) != 1} == {}
+    named = {p for own in paths for p in own if media.search(p) and "*" not in p}
+    assert named <= set(files)
+
+
+def test_the_hosted_hook_job_lints_the_licence_of_every_file() -> None:
+    """``reuse lint`` ends the job, from the hash-locked tools it installs."""
+    workflow = yaml.safe_load(_read(".github", "workflows", "pre-commit.yml"))
+    steps = workflow["jobs"]["pre-commit"]["steps"]
+    assert steps[-1]["run"] == "reuse lint"
+    assert not {"if", "continue-on-error"} & set(steps[-1])
+    lock = "requirements/precommit-tools.txt"
+    install = f"python -m pip install --require-hashes -r {lock}"
+    assert install in [step.get("run") for step in steps]
+    assert re.search(
+        r"^reuse==\d+\.\d+\.\d+ \\\n    --hash=sha256:[0-9a-f]{64}",
+        _read(lock),
+        re.MULTILINE,
+    )
+
+
 def test_brand_logos_override_the_software_licence_with_the_owner_terms() -> None:
     """All tracked brand logos use the exact separate owner-approved licence."""
     annotations = tomllib.loads(_read("REUSE.toml"))["annotations"]
@@ -266,21 +315,10 @@ def test_brand_logos_override_the_software_licence_with_the_owner_terms() -> Non
         "docs/assets/fortis_studio_logo.jpg",
         "docs/assets/protoscience_logo.png",
     }
-    git = shutil.which("git")
-    assert git is not None
-    tracked = subprocess.run(
-        [git, "-C", str(ROOT), "ls-files", "-z"],
-        check=True,
-        stdout=subprocess.PIPE,
-    ).stdout.decode("utf-8")
     brand_name = re.compile(
         r"anulum[_-]logo|fortis_studio_logo|protoscience_logo", re.IGNORECASE
     )
-    assert {
-        name
-        for name in tracked.split("\0")
-        if name and brand_name.search(Path(name).name)
-    } == logos
+    assert {n for n in _tracked_files() if brand_name.search(Path(n).name)} == logos
     assert set(brand["path"]) == logos
     assert brand["precedence"] == "override"
     assert brand["SPDX-FileCopyrightText"] == (

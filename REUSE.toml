@@ -52,6 +52,27 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# Pictures and typeset papers, each named: a new one does not pass by the first
+# entry. synchronization_manifold.png and ablation.png are drawn by
+# tools/generate_header.py and domainpacks/metaphysics_demo/run.py; orcid_qr.png
+# is a QR code of the author's ORCID address.
+[[annotations]]
+path = [
+    "docs/assets/orcid_qr.png",
+    "docs/assets/scpn_siac_claims_evidence.svg",
+    "docs/assets/scpn_siac_contract_layer.svg",
+    "docs/assets/scpn_siac_evidence_path.svg",
+    "docs/assets/scpn_siac_group_map.jpg",
+    "docs/assets/scpn_siac_group_map.png",
+    "docs/assets/scpn_siac_group_map.svg",
+    "docs/assets/scpn_siac_plan_gates.svg",
+    "docs/assets/synchronization_manifold.png",
+    "domainpacks/metaphysics_demo/ablation.png",
+    "papers/submissions/**/*.pdf",
+]
+SPDX-FileCopyrightText = "2026 Miroslav Šotek <protoscience@anulum.li>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # The owner's brand kit, copied byte for byte; see
 # LICENSES/LicenseRef-Owner-Supplied-Emblem.txt.
 [[annotations]]
