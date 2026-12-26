@@ -975,7 +975,7 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
 name = "spo-engine"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "criterion",
  "nalgebra",
@@ -987,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "spo-ffi"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "numpy",
  "pyo3",
@@ -999,14 +999,14 @@ dependencies = [
 
 [[package]]
 name = "spo-oscillators"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "spo-types",
 ]
 
 [[package]]
 name = "spo-supervisor"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1016,7 +1016,7 @@ dependencies = [
 
 [[package]]
 name = "spo-types"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1025,7 +1025,7 @@ dependencies = [
 
 [[package]]
 name = "spo-wasm"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "js-sys",
  "serde",
