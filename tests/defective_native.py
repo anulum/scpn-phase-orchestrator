@@ -111,10 +111,15 @@ class Call(NamedTuple):
 
 
 def _link_except(source: Path, target: Path, name: str) -> Path:
-    """Link all of ``source`` but ``name`` into ``target``; return its place there."""
+    """Link all of ``source`` but ``name`` into ``target``; return its place there.
+
+    ``juliapkg.json`` is left out as well. juliapkg would take the one of a scratch
+    checkout for changed requirements, resolve the shared Julia project again, and do
+    the same for the next interpreter without the checkout, which then prints it.
+    """
     target.mkdir(parents=True)
     for entry in source.iterdir():
-        if entry.name not in {name, "__pycache__"}:
+        if entry.name not in {name, "__pycache__", "juliapkg.json"}:
             (target / entry.name).symlink_to(entry)
     return target / name
 

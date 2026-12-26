@@ -466,6 +466,28 @@ jobs:
           measurement.combine(data_paths=[str(database.parent)], strict=True, keep=True)
           measurement.save()
           PY
+      - name: Append the Julia adapters against files that fail or answer wrongly
+        # Their interpreters measure themselves from the start, so this step has a
+        # database of its own and joins it without deleting a raw one. The files of
+        # six owners outside NATIVE_ASSET_NAMES are not installed here.
+        env:
+          COVERAGE_FILE: ${{ github.workspace }}/.ci-branch-julia/.coverage
+        run: |
+          . .venv/bin/activate
+          mkdir -p .ci-branch-julia
+          python -m pytest \
+            tests/test_defective_coupling_and_measure_backends.py \
+            tests/test_defective_integrator_backends.py \
+            tests/test_defective_julia_backends.py \
+            tests/test_defective_native_loading.py \
+            tests/test_defective_native_runs.py \
+            tests/test_defective_phase_engines.py \
+            tests/test_julia_side_file_absence.py \
+            -k "julia and not (absence and (hypergraph or koopman or pac or pid or psychedelic or twin))" \
+            -o addopts= --strict-markers --tb=short -p no:cacheprovider \
+            --cov=scpn_phase_orchestrator --cov-branch --cov-report= --cov-fail-under=0
+          coverage combine --append --keep \
+            --data-file="$PWD/.ci-branch/native/.coverage" .ci-branch-julia/.coverage
       - name: Qualify the UPDE resolver order with the provisioned Go library
         # These child-process profiles are deselected from the measured step
         # above, because their symlinked environments must not land in its

@@ -105,6 +105,8 @@ KERNEL = """
 import math
 import os
 
+import numpy as np
+
 class NoArray:
     def __array__(self, *state, **options):
         raise TypeError("no array")
@@ -112,6 +114,7 @@ class NoArray:
 NONE = [0.0] * 4
 ANSWERS = {
     "right": (2, [0.0, 0.25, 0.25, 0.0], NONE),
+    "arrays": (2, np.array([0.0, 0.25, 0.25, 0.0]), np.zeros(4)),
     "count": (3, [0.0, 0.25, 0.25, 0.0], NONE),
     "infinite weight": (2, [0.0, math.inf, math.inf, 0.0], NONE),
     "infinite lag": (2, [0.0, 0.25, 0.25, 0.0], [0.0, math.nan, 0.0, 0.0]),
@@ -124,6 +127,7 @@ ANSWERS = {
     "complex lag": (2, [0.0, 0.25, 0.25, 0.0], [0j] * 4),
     "numeric text": (2, ["0.0", "0.25", "0.25", "0.0"], NONE),
     "text": (2, [0.0, 0.25, 0.25, 0.0], ["bad"] * 4),
+    "one text": (2, [0.0, "bad", 0.25, 0.0], NONE),
     "short": (2, [0.0, 0.25], NONE),
     "no array": (2, NoArray(), NONE),
 }
@@ -149,6 +153,7 @@ WRONG_ANSWERS = [
     "complex lag",
     "numeric text",
     "text",
+    "one text",
     "short",
     "no array",
 ]
@@ -159,12 +164,13 @@ def test_a_wrong_answer_of_the_kernel_is_replaced(tmp_path: Path) -> None:
     root = checkout_with_own_native_files(tmp_path)
     write_kernel(root, KERNEL)
     function = "coupling.knm:CouplingBuilder.build"
-    right, *replaced = outcomes(
-        root,
-        [Call(a, function, [2, 0.5, 0.3]) for a in ("right", *WRONG_ANSWERS)],
+    answers = ("right", "arrays", *WRONG_ANSWERS)
+    right, arrays, *replaced = outcomes(
+        root, [Call(answer, function, [2, 0.5, 0.3]) for answer in answers]
     )
-    assert isinstance(right, list)
-    assert right[:2] == [[[0.0, 0.25], [0.25, 0.0]], [[0.0, 0.0], [0.0, 0.0]]]
+    for state in (right, arrays):
+        assert isinstance(state, list)
+        assert state[:2] == [[[0.0, 0.25], [0.25, 0.0]], [[0.0, 0.0], [0.0, 0.0]]]
     for answer, state in zip(WRONG_ANSWERS, replaced, strict=True):
         assert isinstance(state, list), (answer, state)
         weight = pytest.approx(0.5 * np.exp(-0.3), rel=3e-15)

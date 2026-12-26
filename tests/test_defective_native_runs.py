@@ -27,6 +27,7 @@ from scpn_phase_orchestrator.experimental.accelerators._native_run import (
 )
 from scpn_phase_orchestrator.monitor.winding import AVAILABLE_BACKENDS
 from tests.defective_native import (
+    SOURCE,
     Call,
     checkout_with_own_native_files,
     outcomes,
@@ -346,3 +347,12 @@ def test_the_error_is_a_failure_and_a_refusal(kind: type[Exception]) -> None:
         require_go_success(7, "WindingNumbers")
 
     assert refusal.type is NativeRunError
+
+
+def test_a_scratch_checkout_asks_juliapkg_for_nothing(tmp_path: Path) -> None:
+    """A new file of requirements would make it resolve the shared project again."""
+    package = checkout_with_own_native_files(tmp_path) / "src" / SOURCE.name
+
+    assert (SOURCE / "juliapkg.json").is_file()
+    assert (package / "py.typed").is_file()
+    assert not (package / "juliapkg.json").exists()

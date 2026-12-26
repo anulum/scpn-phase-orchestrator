@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -42,7 +43,7 @@ try:
     assert Path(package.__file__).resolve().is_relative_to(Path(sys.prefix))
     mode = sys.argv[1]
     assert importlib.metadata.version('spo-kernel') == (
-        '0.5.0' if mode == 'legacy' else '0.5.11')
+        '0.5.0' if mode == 'legacy' else sys.argv[2])
     assert hasattr(spo_kernel, 'attnres_modulate_rust') is (mode == 'current')
     projection = np.eye(2).reshape(1,2,2)
     def call(owner):
@@ -86,6 +87,8 @@ def test_original_historical_kernel_export_refusal_and_recovery() -> None:
     }
     environment = {**os.environ, "SPO_BRANCH_RECORDING_ROOT": str(ROOT)}
     environment.pop("COVERAGE_PROCESS_START", None)
+    project = ROOT / "spo-kernel" / "crates" / "spo-ffi" / "pyproject.toml"
+    version = tomllib.loads(project.read_text(encoding="utf-8"))["project"]["version"]
 
     def install(wheel: Path) -> None:
         process = subprocess.run(
@@ -109,7 +112,7 @@ def test_original_historical_kernel_export_refusal_and_recovery() -> None:
 
     def probe(mode: str) -> dict[str, object]:
         process = subprocess.run(
-            [sys.executable, "-I", "-B", "-c", PROBE, mode],
+            [sys.executable, "-I", "-B", "-c", PROBE, mode, version],
             cwd=Path(sys.prefix),
             env=environment,
             capture_output=True,
