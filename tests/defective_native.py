@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -182,6 +183,16 @@ def write_program(target: Path) -> None:
     """
     target.write_text(f"#!{sys.executable}\n{_ANSWERING_PROGRAM}", encoding="utf-8")
     target.chmod(0o755)
+
+
+def kernel_names() -> tuple[list[str], list[str]]:
+    """Return the names of the functions and of the classes of the Rust kernel."""
+    bindings = (
+        SOURCE.parents[1] / "spo-kernel" / "crates" / "spo-ffi" / "src" / "lib.rs"
+    )
+    text = bindings.read_text("utf-8")
+    functions = re.findall(r"wrap_pyfunction!\(\s*(?:\w+::)*(\w+)", text)
+    return functions, re.findall(r"add_class::<(\w+)>", text)
 
 
 def write_kernel(root: Path, source: str) -> None:

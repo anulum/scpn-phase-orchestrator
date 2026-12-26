@@ -27,6 +27,7 @@ from tests.defective_native import (
     SOURCE,
     Call,
     checkout_with_own_native_files,
+    kernel_names,
     outcomes,
     unix_files,
     write_kernel,
@@ -279,9 +280,7 @@ def test_every_module_with_owners_has_a_call() -> None:
 
 def _kernel(failure: str = 'RuntimeError("no memory")') -> str:
     """Return a kernel with the names of the real one, whose functions all fail."""
-    bindings = (REPOSITORY / "spo-kernel/crates/spo-ffi/src/lib.rs").read_text("utf-8")
-    functions = re.findall(r"wrap_pyfunction!\(\s*(?:\w+::)*(\w+)", bindings)
-    classes = re.findall(r"add_class::<(\w+)>", bindings)
+    functions, classes = kernel_names()
     kernel = [f"def {name}(*state): raise {failure}\n" for name in functions]
     for name in classes:
         kernel += [f"class {name}:\n"]

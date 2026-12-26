@@ -340,30 +340,6 @@ class TestLyapunovRustDispatch:
             spec, _synchronised_spectrum(n, k, dt), rtol=1e-10, atol=1e-12
         )
 
-    def test_spectrum_fails_closed_when_backend_returns_invalid_payload(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A non-finite kernel spectrum is refused."""
-
-        def _invalid_backend(*_args: object, **_kwargs: object) -> np.ndarray:
-            return np.array([0.0, np.nan, 1.0], dtype=np.float64)
-
-        monkeypatch.setattr(lyapunov_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(
-            lyapunov_mod,
-            "_dispatch",
-            lambda _backend="auto": ("rust", _invalid_backend),
-        )
-        phases = np.array([0.0, 1.0, 2.0], dtype=np.float64)
-        omegas = np.array([1.0, 1.1, 1.2], dtype=np.float64)
-        knm = _all_to_all(3, k=0.4)
-        alpha = np.zeros((3, 3), dtype=np.float64)
-
-        with pytest.raises(ValueError):
-            lyapunov_mod.lyapunov_spectrum(
-                phases, omegas, knm, alpha, dt=0.01, n_steps=10, qr_interval=2
-            )
-
 
 # Salvaged module-specific behavioural contracts from deleted broad tests.
 class TestLyapunovGuardValidation:

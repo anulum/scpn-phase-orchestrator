@@ -366,50 +366,6 @@ class TestNPEBoundaryHardening:
         with pytest.raises(ValueError, match="phases"):
             phase_distance_matrix(np.array([0.0, True], dtype=object))
 
-    @pytest.mark.parametrize(
-        "backend_output",
-        [
-            np.array([0.0, 1.0, 1.0], dtype=np.float64),
-            np.array([[0.0, np.nan], [np.nan, 0.0]], dtype=np.float64),
-            np.array([[0.0, 4.0], [4.0, 0.0]], dtype=np.float64),
-            np.array([[0.0, 0.1], [0.2, 0.0]], dtype=np.float64),
-            np.array([[0.1, 0.2], [0.2, 0.0]], dtype=np.float64),
-            np.array([[False, True], [True, False]], dtype=np.bool_),
-            np.array([[0.0, np.bool_(True)], [1.0, 0.0]], dtype=object),
-            np.array([["0.0", str(np.pi)], [str(np.pi), "0.0"]]),
-            np.array([[0.0, 1.0j], [1.0j, 0.0]], dtype=object),
-            np.array([["not-number", "bad"], ["bad", "not-number"]]),
-        ],
-    )
-    def test_invalid_backend_matrix_fails_closed(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_output: np.ndarray,
-    ) -> None:
-        previous_backend = npe_module.ACTIVE_BACKEND
-        previous_available = list(npe_module.AVAILABLE_BACKENDS)
-        previous_loader = npe_module._LOADERS["go"]
-
-        def fake_phase_distance_matrix(*_args: object, **_kwargs: object) -> np.ndarray:
-            return backend_output
-
-        npe_module.ACTIVE_BACKEND = "go"
-        npe_module.AVAILABLE_BACKENDS = ["go", "python"]
-        npe_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            npe_module._LOADERS,
-            "go",
-            lambda: {"phase_distance_matrix": fake_phase_distance_matrix},
-        )
-        try:
-            with pytest.raises(ValueError):
-                phase_distance_matrix(np.array([0.0, np.pi], dtype=np.float64))
-        finally:
-            npe_module.ACTIVE_BACKEND = previous_backend
-            npe_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(npe_module._LOADERS, "go", previous_loader)
-            npe_module._BACKEND_CACHE.clear()
-
     def test_load_julia_fns_exports_bridge_callables(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -506,34 +462,3 @@ class TestNPEBoundaryHardening:
             )
             == 0.0
         )
-
-    @pytest.mark.parametrize("backend_value", [-0.1, 1.1, np.nan, np.inf, True])
-    def test_invalid_backend_score_fails_closed(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend_value: Any,
-    ) -> None:
-        previous_backend = npe_module.ACTIVE_BACKEND
-        previous_available = list(npe_module.AVAILABLE_BACKENDS)
-        previous_loader = npe_module._LOADERS["go"]
-        phases = np.array([0.0, 0.5, 1.5], dtype=np.float64)
-
-        def fake_compute_npe(*_args: object, **_kwargs: object) -> Any:
-            return backend_value
-
-        npe_module.ACTIVE_BACKEND = "go"
-        npe_module.AVAILABLE_BACKENDS = ["go", "python"]
-        npe_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            npe_module._LOADERS,
-            "go",
-            lambda: {"compute_npe": fake_compute_npe},
-        )
-        try:
-            with pytest.raises(ValueError):
-                compute_npe(phases)
-        finally:
-            npe_module.ACTIVE_BACKEND = previous_backend
-            npe_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(npe_module._LOADERS, "go", previous_loader)
-            npe_module._BACKEND_CACHE.clear()

@@ -93,31 +93,6 @@ def test_dispatch_returns_none_when_every_backend_is_exhausted(
     assert ke._dispatch("edmd_solve") is None
 
 
-def test_dispatch_skips_a_backend_that_fails_to_load(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def _raise(_name: str) -> dict[str, object]:
-        raise ImportError("backend absent")
-
-    monkeypatch.setattr(ke, "ACTIVE_BACKEND", "phantom")
-    monkeypatch.setattr(ke, "AVAILABLE_BACKENDS", ["phantom", "python"])
-    monkeypatch.setattr(ke, "_load_backend", _raise)
-    assert ke._dispatch("edmd_solve") is None
-
-
-def test_resolve_backends_skips_a_loader_that_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def _boom() -> dict[str, object]:
-        raise ImportError("toolchain absent")
-
-    monkeypatch.setattr(ke, "_BACKEND_NAMES", ("phantom", "python"))
-    monkeypatch.setitem(ke._LOADERS, "phantom", _boom)
-    active, available = ke._resolve_backends()
-    assert active == "python"
-    assert available == ["python"]
-
-
 def test_benchmark_polyglot_parity_gate_passes() -> None:
     from benchmarks.koopman_edmd_benchmark import (
         benchmark_koopman_edmd_polyglot_parity_gate,

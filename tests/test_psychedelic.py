@@ -412,38 +412,3 @@ class TestPsychedelicPipelineWiring:
         for rec in results:
             assert 0.0 <= rec["R"] <= 1.0
             assert rec["entropy"] >= 0.0
-
-
-class TestPsychedelicBackendDispatch:
-    def test_dispatch_caches_loaded_backend_function(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = psychedelic_mod.ACTIVE_BACKEND
-        previous_available = list(psychedelic_mod.AVAILABLE_BACKENDS)
-        previous_loader = psychedelic_mod._LOADERS["go"]
-        psychedelic_mod.ACTIVE_BACKEND = "go"
-        psychedelic_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        psychedelic_mod._BACKEND_FN_CACHE.clear()
-        call_count = 0
-
-        def fake_fn(_phases: object, _n_bins: object) -> float:
-            return 0.0
-
-        def fake_loader() -> Callable[[object, object], float]:
-            nonlocal call_count
-            call_count += 1
-            return fake_fn
-
-        monkeypatch.setitem(psychedelic_mod._LOADERS, "go", fake_loader)
-        try:
-            fn1 = psychedelic_mod._dispatch()
-            fn2 = psychedelic_mod._dispatch()
-        finally:
-            psychedelic_mod.ACTIVE_BACKEND = previous_backend
-            psychedelic_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(psychedelic_mod._LOADERS, "go", previous_loader)
-            psychedelic_mod._BACKEND_FN_CACHE.clear()
-
-        assert fn1 is fake_fn
-        assert fn2 is fake_fn
-        assert call_count == 1

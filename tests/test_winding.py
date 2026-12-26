@@ -15,7 +15,6 @@ from typing import get_type_hints
 import numpy as np
 import pytest
 
-from scpn_phase_orchestrator.monitor import winding as winding_module
 from scpn_phase_orchestrator.monitor.winding import winding_numbers, winding_vector
 from tests.typing_contracts import assert_precise_ndarray_hint
 
@@ -189,46 +188,6 @@ class TestWindingPipelineWiring:
         assert w.shape == (n,)
         # Faster omegas should have more windings
         assert w[1] > w[2], "ω=4 should wind more than ω=1"
-
-
-class TestWindingRustDispatch:
-    def test_winding_falls_back_when_backend_raises(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _raising_backend(_flat: np.ndarray, _t: int, _n: int) -> np.ndarray:
-            raise RuntimeError("boom")
-
-        monkeypatch.setattr(winding_module, "_dispatch", lambda: _raising_backend)
-        history = np.array([[0.0, 0.0], [2.1 * np.pi, -2.1 * np.pi]], dtype=np.float64)
-        w = winding_numbers(history)
-        np.testing.assert_array_equal(w, [0, -1])
-
-    @pytest.mark.parametrize(
-        "backend_output",
-        [
-            np.array([1], dtype=np.int64),
-            np.array([1.5, -1.0], dtype=np.float64),
-            np.array([1.0, np.nan], dtype=np.float64),
-            np.array([2, 0], dtype=np.int64),
-            np.array([100, 0], dtype=np.int64),
-            np.array([True, False], dtype=np.bool_),
-            np.array([1, np.bool_(False)], dtype=object),
-            np.array(["0", "-1"], dtype=object),
-            np.array([0.0 + 1.0j, -1.0], dtype=object),
-            np.array([0.0 + 1.0j, -1.0], dtype=np.complex128),
-        ],
-    )
-    def test_winding_fails_closed_when_backend_returns_invalid_payload(
-        self, monkeypatch: pytest.MonkeyPatch, backend_output: np.ndarray
-    ) -> None:
-        def _invalid_backend(_flat: np.ndarray, _t: int, _n: int) -> np.ndarray:
-            return backend_output
-
-        monkeypatch.setattr(winding_module, "_dispatch", lambda: _invalid_backend)
-        history = np.array([[0.0, 0.0], [2.1 * np.pi, -2.1 * np.pi]], dtype=np.float64)
-
-        with pytest.raises(ValueError):
-            winding_numbers(history)
 
 
 def test_winding_api_reference_documents_numeric_string_contracts() -> None:

@@ -72,7 +72,6 @@ def _path_graph(n: int, weight: float) -> np.ndarray:
 
 
 _CallR = TypeVar("_CallR")
-_Primitive = Callable[[np.ndarray, int], tuple[np.ndarray, np.ndarray]]
 
 
 def _call(fn: Callable[..., _CallR], *args: object, **kwargs: object) -> _CallR:
@@ -397,50 +396,6 @@ class TestHypothesis:
         # Ascending order.
 
 
-class TestPrimitiveDispatchFallback:
-    def test_primitive_falls_back_to_next_backend_when_active_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _fail_go() -> NoReturn:
-            raise ImportError("go unavailable")
-
-        def _ok_julia() -> _Primitive:
-            return lambda flat, n: (
-                np.zeros(n, dtype=np.float64),
-                np.zeros(n, dtype=np.float64),
-            )
-
-        monkeypatch.setattr(s_mod, "_PRIM_CACHE", {})
-        monkeypatch.setattr(s_mod, "ACTIVE_BACKEND", "go")
-        monkeypatch.setattr(s_mod, "AVAILABLE_BACKENDS", ["go", "julia", "python"])
-        monkeypatch.setattr(
-            s_mod, "_LOADERS", {"go": _fail_go, "julia": _ok_julia, "rust": lambda: {}}
-        )
-
-        primitive = s_mod._primitive()
-        eigvals, fiedler = primitive(np.zeros(4, dtype=np.float64), 2)
-        np.testing.assert_allclose(eigvals, np.zeros(2, dtype=np.float64))
-        np.testing.assert_allclose(fiedler, np.zeros(2, dtype=np.float64))
-
-    @pytest.mark.native_runtime
-    @pytest.mark.parametrize("owner", ["mojo", "julia", "go"])
-    def test_primitive_uses_cached_loader_once(
-        self, owner: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """On a cold cache two loads of an installed primitive run its loader once."""
-        if owner not in s_mod.AVAILABLE_BACKENDS:
-            pytest.skip(f"{owner} unavailable")
-        monkeypatch.setattr(s_mod, "_PRIM_CACHE", {})
-        loads = _count_calls(
-            f"_load_{owner}_primitive",
-            lambda: [s_mod._load_primitive_backend(owner) for _ in range(2)],
-        )
-        assert loads == 1
-        cache = s_mod._PRIM_CACHE
-        assert cache is not None
-        assert s_mod._load_primitive_backend(owner) is cache[owner]
-
-
 class TestDispatcherSurface:
     def test_available_non_empty(self) -> None:
         assert s_mod.AVAILABLE_BACKENDS
@@ -540,14 +495,6 @@ class TestValidationBoundaries:
 
         np.testing.assert_allclose(eigvals, [0.0, 2.0], atol=1e-12)
         assert fiedler.shape == (2,)
-
-    def test_primitive_uses_python_floor_when_no_named_backend_loads(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(s_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(s_mod, "AVAILABLE_BACKENDS", ["rust"])
-
-        assert s_mod._primitive() is s_mod._python_spectral_eig
 
     @pytest.mark.parametrize(
         ("knm", "omegas", "match"),

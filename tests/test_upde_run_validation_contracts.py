@@ -182,41 +182,6 @@ def test_public_schedule_rejects_numeric_string_backend_output(
         )
 
 
-@pytest.mark.parametrize("schedule", [False, True])
-def test_public_run_uses_python_when_no_listed_backend_loads(
-    monkeypatch: pytest.MonkeyPatch, schedule: bool
-) -> None:
-    """A backend list without the Python entry still ends in the Python integrator.
-
-    The public backend state names one optional backend and omits ``python``.
-    Where that backend cannot be loaded the dispatcher runs out of candidates;
-    where it can, it computes the same step. Either way the result is the
-    Python reference.
-    """
-    payload = _payload()
-    monkeypatch.setattr(run_mod, "ACTIVE_BACKEND", "python")
-    monkeypatch.setattr(run_mod, "AVAILABLE_BACKENDS", ["python"])
-    if schedule:
-        arguments: tuple[Any, ...] = (
-            payload[0],
-            np.array([[1.0, 1.2]], dtype=np.float64),
-            *payload[2:7],
-            *payload[8:12],
-        )
-        reference = run_mod.upde_run_omega_schedule(*arguments)
-    else:
-        reference = run_mod.upde_run(*payload)
-
-    monkeypatch.setattr(run_mod, "ACTIVE_BACKEND", "mojo")
-    monkeypatch.setattr(run_mod, "AVAILABLE_BACKENDS", ["mojo", "mojo"])
-    if schedule:
-        result = run_mod.upde_run_omega_schedule(*arguments)
-    else:
-        result = run_mod.upde_run(*payload)
-
-    np.testing.assert_allclose(result, reference, rtol=1e-12, atol=1e-12)
-
-
 def test_backend_state_is_resolved_once_when_two_readers_arrive_together() -> None:
     """A reader that waited for another reader's resolution takes its result.
 

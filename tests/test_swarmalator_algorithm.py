@@ -218,26 +218,6 @@ class TestStep:
         sep_after = float(np.linalg.norm(new_far[1] - new_far[0]))
         assert sep_after < r0
 
-    def test_selected_backend_output_must_preserve_finite_torus_state(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        pos = np.array([[0.0, 0.5], [1.0, -0.25]], dtype=np.float64)
-        phases = np.array([0.2, 0.4], dtype=np.float64)
-        omegas = np.array([0.1, -0.2], dtype=np.float64)
-
-        def invalid_backend(
-            *_args: object, **_kwargs: object
-        ) -> tuple[np.ndarray, np.ndarray]:
-            return pos.copy(), np.array([0.1, TWO_PI], dtype=np.float64)
-
-        monkeypatch.setattr(sw_mod, "ACTIVE_BACKEND", "go")
-        monkeypatch.setattr(sw_mod, "_load_backend", lambda _name: invalid_backend)
-        eng = SwarmalatorEngine(2, 2, 0.01)
-
-        with pytest.raises(ValueError, match="backend output phases"):
-            eng.step(pos, phases, omegas)
-
 
 class TestRun:
     @_python

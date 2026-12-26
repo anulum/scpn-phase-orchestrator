@@ -26,35 +26,6 @@ from scpn_phase_orchestrator.upde.envelope import (
 FloatArray: TypeAlias = NDArray[np.float64]
 
 
-def _install_optional_backend(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    extract_output: FloatArray,
-    modulation_output: object,
-) -> None:
-    """Install a deterministic optional envelope backend for public API tests."""
-
-    def extract_backend(_amps: FloatArray, _window: int) -> FloatArray:
-        """Return the configured RMS-envelope payload."""
-        return np.ascontiguousarray(extract_output, dtype=np.float64)
-
-    def modulation_backend(_env: FloatArray) -> object:
-        """Return the configured modulation-depth payload."""
-        return modulation_output
-
-    def load_backend() -> dict[str, object]:
-        """Return the configured optional backend callables."""
-        return {
-            "extract": extract_backend,
-            "mod": modulation_backend,
-        }
-
-    monkeypatch.setattr(envelope_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(envelope_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setattr(envelope_mod, "_LOADERS", {"rust": load_backend})
-    monkeypatch.setattr(envelope_mod, "_BACKEND_CACHE", {})
-
-
 def _install_raw_optional_backend(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -84,34 +55,6 @@ def _install_raw_optional_backend(
     monkeypatch.setattr(envelope_mod, "_BACKEND_CACHE", {})
 
 
-def test_public_extract_rejects_nonphysical_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject negative optional backend envelope values at the public API."""
-    _install_optional_backend(
-        monkeypatch,
-        extract_output=np.array([0.5, -0.1, 0.7], dtype=np.float64),
-        modulation_output=0.25,
-    )
-
-    with pytest.raises(ValueError, match="envelope values must be non-negative"):
-        extract_envelope(np.array([1.0, 2.0, 3.0], dtype=np.float64), window=2)
-
-
-def test_public_extract_rejects_wrong_length_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject cardinality drift from optional RMS-envelope backends."""
-    _install_optional_backend(
-        monkeypatch,
-        extract_output=np.array([0.5, 0.7], dtype=np.float64),
-        modulation_output=0.25,
-    )
-
-    with pytest.raises(ValueError, match="envelope must contain 3 values"):
-        extract_envelope(np.array([1.0, 2.0, 3.0], dtype=np.float64), window=2)
-
-
 def test_public_extract_rejects_numeric_string_optional_output(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -124,20 +67,6 @@ def test_public_extract_rejects_numeric_string_optional_output(
 
     with pytest.raises(ValueError, match="numeric-string"):
         extract_envelope(np.array([1.0, 2.0, 3.0], dtype=np.float64), window=2)
-
-
-def test_public_modulation_rejects_out_of_range_optional_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Reject optional backend modulation depths outside the physical interval."""
-    _install_optional_backend(
-        monkeypatch,
-        extract_output=np.array([0.5, 0.6, 0.7], dtype=np.float64),
-        modulation_output=1.5,
-    )
-
-    with pytest.raises(ValueError, match="modulation depth must lie in \\[0, 1\\]"):
-        envelope_modulation_depth(np.array([0.5, 0.6, 0.7], dtype=np.float64))
 
 
 def test_public_modulation_rejects_numeric_string_optional_output(

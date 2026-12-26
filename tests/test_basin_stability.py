@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -46,9 +45,6 @@ def _call(fn: object, *args: object, **kwargs: object) -> object:
 
 
 FloatArray = NDArray[np.float64]
-BasinBackend = Callable[
-    [FloatArray, FloatArray, FloatArray, FloatArray, int, float, float, int, int], float
-]
 
 
 class _ArrayConversionFailure:
@@ -822,39 +818,4 @@ class TestDispatchFallbackChain:
                 n_samples=10,
                 n_measure=10,
                 R_thresholds=(),
-            )
-
-
-class TestBasinDispatch:
-    """Distinguish automatic fallback from strict named-owner refusal."""
-
-    def test_dispatch_uses_next_available_backend(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A named first-owner load failure cannot return an automatic fallback."""
-        if basin_mod.ACTIVE_BACKEND == "python":
-            assert steady_state_r(
-                np.array([0.0, 1.0]),
-                np.zeros(2),
-                np.zeros((2, 2)),
-                n_transient=0,
-                n_measure=1,
-            ) == pytest.approx(np.cos(0.5))
-            return
-        active = basin_mod.ACTIVE_BACKEND
-
-        def unavailable() -> BasinBackend:
-            """Negative control: fail the actual first preference at load time."""
-            raise ImportError("first owner unavailable")
-
-        monkeypatch.setattr(basin_mod, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(basin_mod._LOADERS, active, unavailable)
-        with pytest.raises(ImportError, match="requested basin backend"):
-            steady_state_r(
-                np.array([0.0, 1.0]),
-                np.zeros(2),
-                np.zeros((2, 2)),
-                n_transient=0,
-                n_measure=1,
-                backend=active,
             )

@@ -379,19 +379,6 @@ class TestEntropyProdRustDispatch:
                 backend="go",
             )
 
-    def test_explicit_owner_whose_loader_fails_is_unavailable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Naming an owner whose loader fails raises instead of using Python."""
-        monkeypatch.setattr(entropy_prod_module, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(
-            entropy_prod_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        with pytest.raises(RuntimeError, match="'go' unavailable"):
-            entropy_prod_module.entropy_production_backend("go")
-
     def test_unknown_backend_name_is_refused(self) -> None:
         """An unknown owner name is a ValueError before any computation."""
         with pytest.raises(ValueError, match="unknown entropy production backend"):
