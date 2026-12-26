@@ -175,12 +175,6 @@ class TestDispatcherSurface:
     def test_active_is_first(self) -> None:
         assert pid_module.AVAILABLE_BACKENDS[0] == pid_module.ACTIVE_BACKEND
 
-    def test_dispatch_returns_none_for_python(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(pid_module, "ACTIVE_BACKEND", "python")
-        assert pid_module._dispatch() is None
-
 
 class TestPidPipelineWiring:
     """Pipeline: engine phase history → PID redundancy/synergy between groups."""

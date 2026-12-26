@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import cProfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -516,21 +515,6 @@ class TestBasinStabilityEdgeSemantics:
 class TestBasinStabilityDefensiveContracts:
     """Reject malformed ingress and unavailable-owner negative controls."""
 
-    def test_dispatch_returns_python_fallback_when_all_loaders_fail(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Injected loader failures leave the explicit Python fallback available."""
-
-        def fail_backend(_name: str) -> BasinBackend:
-            raise ImportError("backend unavailable")
-
-        monkeypatch.setattr(basin_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(basin_mod, "AVAILABLE_BACKENDS", ["rust"])
-        monkeypatch.setattr(basin_mod, "_load_backend", fail_backend)
-
-        assert basin_mod._dispatch() is None
-
     def test_boolean_alias_probe_treats_conversion_failure_as_not_boolean(
         self,
     ) -> None:
@@ -810,39 +794,6 @@ class TestDispatchFallbackChain:
         if owner != "python":
             assert cached is not None and basin_mod._BACKEND_CACHE[owner] is cached
 
-    def test_dispatch_falls_back_to_next_backend_when_active_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected first-loader failure leaves subsequent owners original."""
-        if basin_mod.ACTIVE_BACKEND == "python":
-            assert steady_state_r(
-                np.array([0.0, 1.0]),
-                np.zeros(2),
-                np.zeros((2, 2)),
-                n_transient=0,
-                n_measure=1,
-            ) == pytest.approx(np.cos(0.5))
-            return
-        active = basin_mod.ACTIVE_BACKEND
-
-        def unavailable() -> BasinBackend:
-            """Negative control: fail the actual first preference at load time."""
-            raise ImportError("first owner unavailable")
-
-        monkeypatch.setattr(basin_mod, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(basin_mod._LOADERS, active, unavailable)
-        with cProfile.Profile() as profile:
-            result = steady_state_r(
-                np.array([0.0, 1.0]),
-                np.zeros(2),
-                np.zeros((2, 2)),
-                n_transient=0,
-                n_measure=1,
-            )
-        assert result == pytest.approx(np.cos(0.5), abs=2e-15)
-        profile.create_stats()
-        assert any("steady_state_r" in key[2] for key in profile.stats)
-
     def test_public_empty_window_does_not_integrate_unused_transient(self) -> None:
         """An unused transient cannot overflow an empty public measurement window."""
         assert (
@@ -876,34 +827,6 @@ class TestDispatchFallbackChain:
 
 class TestBasinDispatch:
     """Distinguish automatic fallback from strict named-owner refusal."""
-
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An injected unavailable loader leaves the Python automatic fallback."""
-        import scpn_phase_orchestrator.upde.basin_stability as basin_mod
-
-        previous_backend = basin_mod.ACTIVE_BACKEND
-        previous_available = list(basin_mod.AVAILABLE_BACKENDS)
-        previous_loader = basin_mod._LOADERS["go"]
-        previous_cache = dict(basin_mod._BACKEND_CACHE)
-        basin_mod.ACTIVE_BACKEND = "go"
-        basin_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        basin_mod._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            basin_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = basin_mod._dispatch()
-        finally:
-            basin_mod.ACTIVE_BACKEND = previous_backend
-            basin_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(basin_mod._LOADERS, "go", previous_loader)
-            basin_mod._BACKEND_CACHE = previous_cache
-
-        assert backend is None
 
     def test_dispatch_uses_next_available_backend(
         self, monkeypatch: pytest.MonkeyPatch

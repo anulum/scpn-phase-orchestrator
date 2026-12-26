@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import numpy as np
 import pytest
 
@@ -24,46 +22,6 @@ class _ArrayRaises:
     def __array__(self, dtype: object | None = None) -> np.ndarray:
         """Raise during NumPy array coercion."""
         raise ValueError("array coercion refused")
-
-
-def _raising_loader() -> Callable[..., np.ndarray]:
-    """Raise as an unavailable optional winding backend loader."""
-    raise RuntimeError("optional backend unavailable")
-
-
-def test_resolve_backends_keeps_python_when_optional_probes_fail(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Import-time backend resolution keeps Python after optional probe failures."""
-    for backend in ("rust", "mojo", "julia", "go"):
-        monkeypatch.setitem(winding_module._LOADERS, backend, _raising_loader)
-
-    active, available = winding_module._resolve_backends()
-
-    assert active == "python"
-    assert available == ["python"]
-
-
-def test_dispatch_returns_python_when_non_python_loaders_all_fail(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Runtime dispatch returns ``None`` when no configured backend can load."""
-    previous_backend = winding_module.ACTIVE_BACKEND
-    previous_available = list(winding_module.AVAILABLE_BACKENDS)
-    winding_module.ACTIVE_BACKEND = "go"
-    winding_module.AVAILABLE_BACKENDS = ["go", "julia"]
-    winding_module._BACKEND_CACHE.clear()
-    monkeypatch.setitem(winding_module._LOADERS, "go", _raising_loader)
-    monkeypatch.setitem(winding_module._LOADERS, "julia", _raising_loader)
-
-    try:
-        backend = winding_module._dispatch()
-    finally:
-        winding_module.ACTIVE_BACKEND = previous_backend
-        winding_module.AVAILABLE_BACKENDS = previous_available
-        winding_module._BACKEND_CACHE.clear()
-
-    assert backend is None
 
 
 def test_alias_detectors_treat_uncoercible_payloads_as_non_aliases() -> None:

@@ -87,28 +87,6 @@ class TestModuleLoadersAndHelpers:
 
         assert callable(loaded)
 
-    def test_dispatch_returns_none_when_every_non_python_candidate_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = psychedelic_mod.ACTIVE_BACKEND
-        previous_available = list(psychedelic_mod.AVAILABLE_BACKENDS)
-        previous_loader = psychedelic_mod._LOADERS["go"]
-        psychedelic_mod.ACTIVE_BACKEND = "go"
-        psychedelic_mod.AVAILABLE_BACKENDS = []
-        psychedelic_mod._BACKEND_FN_CACHE.clear()
-        monkeypatch.setitem(
-            psychedelic_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(RuntimeError("unavailable")),
-        )
-        try:
-            assert psychedelic_mod._dispatch() is None
-        finally:
-            psychedelic_mod.ACTIVE_BACKEND = previous_backend
-            psychedelic_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(psychedelic_mod._LOADERS, "go", previous_loader)
-            psychedelic_mod._BACKEND_FN_CACHE.clear()
-
     def test_alias_helpers_tolerate_array_protocol_failures(self) -> None:
         failing = _ArrayProtocolFailure()
 

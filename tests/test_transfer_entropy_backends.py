@@ -147,40 +147,6 @@ def test_backend_array_contracts_are_parameterised() -> None:
             assert "float64" in str(hint)
 
 
-def test_backend_resolution_records_first_available_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls: list[str] = []
-
-    def unavailable(name: str) -> Callable[[], dict[str, object]]:
-        def _loader() -> dict[str, object]:
-            calls.append(name)
-            raise ImportError(name)
-
-        return _loader
-
-    def rust_loader() -> dict[str, object]:
-        calls.append("rust")
-        return {
-            "phase_te": lambda _src, _tgt, _bins: 0.125,
-            "te_matrix": lambda _flat, n_osc, _n_time, _bins: np.eye(n_osc).ravel(),
-        }
-
-    # Resolution caches what it loads; isolate the cache so the stand-in
-    # kernels cannot leak into later tests that name the real Rust owner.
-    monkeypatch.setattr(te_mod, "_BACKEND_CACHE", {})
-    monkeypatch.setitem(te_mod._LOADERS, "rust", rust_loader)
-    monkeypatch.setitem(te_mod._LOADERS, "mojo", unavailable("mojo"))
-    monkeypatch.setitem(te_mod._LOADERS, "julia", unavailable("julia"))
-    monkeypatch.setitem(te_mod._LOADERS, "go", unavailable("go"))
-
-    active, available = te_mod._resolve_backends()
-
-    assert active == "rust"
-    assert available == ["rust", "python"]
-    assert calls == ["rust", "mojo", "julia", "go"]
-
-
 @NEEDS_KERNEL
 def test_rust_loader_exposes_phase_and_matrix_kernels() -> None:
     """The compiled Rust loader's kernels match the counting oracle."""

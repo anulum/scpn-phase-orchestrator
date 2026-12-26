@@ -25,28 +25,8 @@ from scpn_phase_orchestrator.monitor.recurrence import (
 )
 
 
-def _broken_rust_loader(*_args: object) -> dict[str, object]:
-    raise RuntimeError("broken backend")
-
-
 def _missing_cross_kernel_loader(*_args: object) -> dict[str, object]:
     return {"rm": lambda *_args: np.zeros((0,), dtype=np.uint8)}
-
-
-def test_recurrence_matrix_falls_back_to_python_when_loader_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    trajectory = np.array([[0.0], [0.3], [1.2]], dtype=np.float64)
-
-    monkeypatch.setattr(recurrence_mod, "ACTIVE_BACKEND", "python")
-    expected = recurrence_matrix(trajectory, 0.75)
-
-    monkeypatch.setattr(recurrence_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(recurrence_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setitem(recurrence_mod._LOADERS, "rust", _broken_rust_loader)
-
-    result = recurrence_matrix(trajectory, 0.75)
-    np.testing.assert_array_equal(result, expected)
 
 
 def test_cross_recurrence_matrix_falls_back_to_python_when_kernel_missing(

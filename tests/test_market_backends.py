@@ -20,9 +20,7 @@ rounding, so parity is tight (~1e-15) but not always 0.0.
 from __future__ import annotations
 
 import contextlib
-import cProfile
 from collections.abc import Callable, Iterator
-from typing import NoReturn
 
 import numpy as np
 import pytest
@@ -47,7 +45,6 @@ from scpn_phase_orchestrator.upde.market import (
     market_order_parameter,
     market_plv,
 )
-from tests._runtime_owners import owner_params
 
 TOL = 1e-12
 FloatArray = NDArray[np.float64]
@@ -308,60 +305,3 @@ class TestHypothesisParity:
         ref = _plv_backend("python", seed, T=T, N=N, W=W)
         got = _plv_backend("go", seed, T=T, N=N, W=W)
         assert np.max(np.abs(got - ref)) < TOL
-
-
-class TestDispatchFallbackChain:
-    def test_dispatch_falls_back_to_next_backend_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        calls: dict[str, int] = {"rust": 0, "go": 0}
-
-        def _fail_rust() -> NoReturn:
-            calls["rust"] += 1
-            raise ImportError("missing rust backend")
-
-        def _ok_go() -> tuple[Callable[..., FloatArray], Callable[..., FloatArray]]:
-            calls["go"] += 1
-            return (
-                lambda phases_flat, t, n: np.full(t, 0.5, dtype=np.float64),
-                lambda phases_flat, t, n, window: np.zeros(
-                    ((t - window + 1), n, n), dtype=np.float64
-                ),
-            )
-
-        monkeypatch.setattr(m_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(m_mod, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(m_mod, "_LOADERS", {"rust": _fail_rust, "go": _ok_go})
-        monkeypatch.setattr(m_mod, "_BACKEND_CACHE", {})
-
-        phases = np.zeros((6, 2), dtype=np.float64)
-        op = m_mod.market_order_parameter(phases)
-        assert op.shape == (6,)
-        assert np.allclose(op, 0.5)
-        assert calls == {"rust": 1, "go": 1}
-
-    @pytest.mark.parametrize("owner", owner_params(["rust", "mojo", "julia", "go"]))
-    def test_dispatch_uses_cached_loader_once(
-        self, owner: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Two public calls on a cold cache run the real loader exactly once."""
-        if owner not in m_mod.AVAILABLE_BACKENDS:
-            pytest.skip(f"{owner} unavailable")
-        monkeypatch.setattr(m_mod, "_BACKEND_CACHE", {})
-        loader_name = f"_load_{owner}_fn"
-        phases = np.linspace(0.0, 3.0, 21).reshape(7, 3)
-        profile = cProfile.Profile()
-        profile.enable()
-        try:
-            first = m_mod.market_order_parameter(phases, backend=owner)
-            second = m_mod.market_order_parameter(phases, backend=owner)
-        finally:
-            profile.disable()
-        loads = sum(
-            entry.callcount
-            for entry in profile.getstats()
-            if not isinstance(entry.code, str) and entry.code.co_name == loader_name
-        )
-        assert loads == 1
-        np.testing.assert_array_equal(first, second)
-        assert m_mod._BACKEND_CACHE[owner] is m_mod._load_backend(owner)

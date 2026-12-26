@@ -725,26 +725,6 @@ class TestDispatcherFallthroughForRust:
         finally:
             _reset(prev)
 
-    def test_dispatch_returns_python_fallback_when_chain_reaches_python(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(em_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(em_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-        monkeypatch.setitem(em_mod._LOADERS, "rust", lambda: {"mi": None})
-        monkeypatch.setattr(em_mod, "_BACKEND_CACHE", {})
-        assert em_mod._dispatch("mi") == ("python", None)
-
-    def test_dispatch_returns_none_when_non_python_backends_have_no_kernel(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(em_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(em_mod, "AVAILABLE_BACKENDS", ["rust"])
-        monkeypatch.setitem(em_mod._LOADERS, "rust", lambda: {"mi": None})
-        monkeypatch.setattr(em_mod, "_BACKEND_CACHE", {})
-        assert em_mod._dispatch("mi") == ("python", None)
-
     @pytest.mark.native_runtime
     def test_rust_loader_wraps_flat_delay_kernel(self) -> None:
         """The installed Rust kernel returns exact windows through the public API."""

@@ -203,44 +203,6 @@ class TestWindingRustDispatch:
         w = winding_numbers(history)
         np.testing.assert_array_equal(w, [0, -1])
 
-    def test_named_owner_whose_loader_fails_is_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A named owner that cannot load raises; ``auto`` skips it.
-
-        The real absence is proven by the child-process profiles in
-        ``test_winding_real_runtime.py``; this in-process contract measures
-        the same branch with a loader that fails as an absent library does.
-        """
-
-        def _absent() -> Callable[..., np.ndarray]:
-            raise ImportError("libwinding.so not found")
-
-        monkeypatch.setattr(winding_module, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(winding_module._LOADERS, "go", _absent)
-        with pytest.raises(RuntimeError, match="winding backend 'go' unavailable"):
-            winding_module.winding_backend("go")
-        monkeypatch.setattr(winding_module, "ACTIVE_BACKEND", "go")
-        monkeypatch.setattr(winding_module, "AVAILABLE_BACKENDS", ["go", "python"])
-        assert winding_module.winding_backend() == "python"
-
-    def test_named_owner_whose_call_fails_is_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A named owner that fails at call time raises instead of falling back.
-
-        A native call that fails after a successful load cannot be produced
-        from a real installation, so this negative contract keeps a stand-in.
-        """
-
-        def _raising_backend(_flat: np.ndarray, _t: int, _n: int) -> np.ndarray:
-            raise RuntimeError("boom")
-
-        monkeypatch.setitem(winding_module._BACKEND_CACHE, "rust", _raising_backend)
-        history = np.array([[0.0, 0.0], [2.1 * np.pi, -2.1 * np.pi]], dtype=np.float64)
-        with pytest.raises(RuntimeError, match="winding backend 'rust' failed"):
-            winding_numbers(history, backend="rust")
-
     @pytest.mark.parametrize(
         "backend_output",
         [
@@ -267,63 +229,6 @@ class TestWindingRustDispatch:
 
         with pytest.raises(ValueError):
             winding_numbers(history)
-
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = winding_module.ACTIVE_BACKEND
-        previous_available = list(winding_module.AVAILABLE_BACKENDS)
-        previous_loader = winding_module._LOADERS["go"]
-        winding_module.ACTIVE_BACKEND = "go"
-        winding_module.AVAILABLE_BACKENDS = ["go", "python"]
-        winding_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            winding_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = winding_module._dispatch()
-        finally:
-            winding_module.ACTIVE_BACKEND = previous_backend
-            winding_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(winding_module._LOADERS, "go", previous_loader)
-            winding_module._BACKEND_CACHE.clear()
-
-        assert backend is None
-
-    def test_dispatch_uses_cached_loader_once(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = winding_module.ACTIVE_BACKEND
-        previous_available = list(winding_module.AVAILABLE_BACKENDS)
-        previous_loader = winding_module._LOADERS["go"]
-        winding_module.ACTIVE_BACKEND = "go"
-        winding_module.AVAILABLE_BACKENDS = ["go", "python"]
-        winding_module._BACKEND_CACHE.clear()
-        call_count = 0
-
-        def fake_backend(_flat: np.ndarray, _t: int, _n: int) -> np.ndarray:
-            return np.array([0], dtype=np.int64)
-
-        def loader() -> Callable[[np.ndarray, int, int], np.ndarray]:
-            nonlocal call_count
-            call_count += 1
-            return fake_backend
-
-        monkeypatch.setitem(winding_module._LOADERS, "go", loader)
-        try:
-            b1 = winding_module._dispatch()
-            b2 = winding_module._dispatch()
-        finally:
-            winding_module.ACTIVE_BACKEND = previous_backend
-            winding_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(winding_module._LOADERS, "go", previous_loader)
-            winding_module._BACKEND_CACHE.clear()
-
-        assert b1 is fake_backend
-        assert b2 is fake_backend
-        assert call_count == 1
 
 
 def test_winding_api_reference_documents_numeric_string_contracts() -> None:

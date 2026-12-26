@@ -324,79 +324,6 @@ class TestDispatcher:
         assert calls == 1
         assert 0.0 <= elapsed < float("inf")
 
-    def test_resolve_backends_falls_back_to_python_if_optional_backends_fail(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def broken_loader(name: str) -> dict[str, object]:
-            raise ImportError(f"{name} unavailable")
-
-        monkeypatch.setattr(op_mod, "_load_backend", broken_loader)
-        monkeypatch.setattr(op_mod, "_BACKEND_CACHE", {})
-
-        active, available = op_mod._resolve_backends()
-
-        assert available == ["python"]
-        assert active == "python"
-
-    def test_dispatch_falls_back_to_next_backend_when_active_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        calls: dict[str, int] = {"rust": 0, "go": 0}
-
-        def _fail_rust() -> dict[str, object]:
-            calls["rust"] += 1
-            raise ImportError("rust unavailable")
-
-        def _ok_go() -> dict[str, object]:
-            calls["go"] += 1
-            return {
-                "order_parameter": lambda phases: (0.75, 0.0),
-                "plv": lambda a, b: 0.5,
-                "layer_coherence": lambda phases, idx: 0.25,
-            }
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(op_mod, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(op_mod, "_LOADERS", {"rust": _fail_rust, "go": _ok_go})
-        monkeypatch.setattr(op_mod, "_BACKEND_CACHE", {})
-
-        owner, fn = op_mod._dispatch("order_parameter")
-        assert owner == "go"
-        assert callable(fn)
-        assert fn(np.array([0.0, 1.0], dtype=np.float64)) == (0.75, 0.0)
-        assert calls == {"rust": 1, "go": 1}
-
-    @pytest.mark.parametrize("owner", owner_params(["rust", "mojo", "julia", "go"]))
-    def test_dispatch_uses_cached_loader_once(
-        self, owner: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """On a cold cache two loads of an installed owner run its loader once."""
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        if owner not in op_mod.AVAILABLE_BACKENDS:
-            pytest.skip(f"{owner} unavailable")
-        monkeypatch.setattr(op_mod, "_BACKEND_CACHE", {})
-        profile = cProfile.Profile()
-        profile.enable()
-        try:
-            first = op_mod._load_backend(owner)
-            second = op_mod._load_backend(owner)
-        finally:
-            profile.disable()
-        loads = sum(
-            entry.callcount
-            for entry in profile.getstats()
-            if not isinstance(entry.code, str)
-            and entry.code.co_name == f"_load_{owner}_fns"
-        )
-        assert loads == 1
-        assert first is second
-        assert set(first) == {"order_parameter", "plv", "layer_coherence"}
-
     def test_dispatch_returns_none_when_active_backend_symbol_missing(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -466,20 +393,6 @@ class TestDispatcher:
         assert owner == "go"
         assert callable(fn)
         assert fn(np.array([0.0], dtype=np.float64)) == (0.3, 0.0)
-
-    def test_dispatch_falls_back_when_active_backend_raises(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def failing_loader(name: str) -> dict[str, object]:
-            raise OSError(f"{name} backend failed after selection")
-
-        monkeypatch.setattr(op_mod, "ACTIVE_BACKEND", "mojo")
-        monkeypatch.setattr(op_mod, "_HAS_RUST", False)
-        monkeypatch.setattr(op_mod, "_load_backend", failing_loader)
-
-        assert op_mod._dispatch("plv") == ("python", None)
 
     @pytest.mark.parametrize(
         "owner", owner_params(["python", "rust", "mojo", "julia", "go"])

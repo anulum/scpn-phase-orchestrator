@@ -486,38 +486,6 @@ class _ArrayRaises:
 class TestDispatchFallthrough:
     """Preserve numerical auto-mode fallback after bounded loader failures."""
 
-    def test_dispatch_skips_failing_active_and_dedups(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A loader-failure diagnostic falls back through the real public model."""
-        attempts: list[str] = []
-
-        def unavailable(name: str) -> delay_mod._DelayBackend:
-            """Refuse every native load; never supply a successful solver."""
-            attempts.append(name)
-            raise ImportError("injected loader refusal")
-
-        monkeypatch.setattr(delay_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(delay_mod, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(delay_mod, "_load_backend", unavailable)
-        result = DelayedEngine(2, dt=0.01, delay_steps=3).run(
-            np.array([0.4, 1.1]),
-            np.ones(2),
-            np.array([[0.0, 0.5], [0.2, 0.0]]),
-            0.2,
-            0.3,
-            np.full((2, 2), 0.01),
-            n_steps=4,
-        )
-        np.testing.assert_allclose(
-            result,
-            [0.45155943106653923, 1.1289796554407023],
-            atol=1e-13,
-            rtol=0.0,
-        )
-        assert attempts == ["rust", "go"]
-
     def test_dispatch_returns_none_when_only_python(self) -> None:
         """Explicit NumPy selection produces the scalar delayed reference trajectory."""
         result = DelayedEngine(2, dt=0.01, delay_steps=3).run(
@@ -529,35 +497,6 @@ class TestDispatchFallthrough:
             np.full((2, 2), 0.01),
             n_steps=4,
             backend="python",
-        )
-        np.testing.assert_allclose(
-            result,
-            [0.45155943106653923, 1.1289796554407023],
-            atol=1e-13,
-            rtol=0.0,
-        )
-
-    def test_dispatch_none_when_all_accelerators_fail(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Native loader exhaustion retains a real NumPy result for legacy auto mode."""
-
-        def unavailable(_name: str) -> delay_mod._DelayBackend:
-            """Refuse an accelerator without synthesising numerical success."""
-            raise ImportError("injected loader refusal")
-
-        monkeypatch.setattr(delay_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(delay_mod, "AVAILABLE_BACKENDS", ["rust", "go"])
-        monkeypatch.setattr(delay_mod, "_load_backend", unavailable)
-        result = DelayedEngine(2, dt=0.01, delay_steps=3).run(
-            np.array([0.4, 1.1]),
-            np.ones(2),
-            np.array([[0.0, 0.5], [0.2, 0.0]]),
-            0.2,
-            0.3,
-            np.full((2, 2), 0.01),
-            n_steps=4,
         )
         np.testing.assert_allclose(
             result,

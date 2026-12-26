@@ -403,19 +403,6 @@ def test_backend_loader_success_paths(owner: str) -> None:
     _assert_kernel_follows_law(owner, loader())
 
 
-def test_dispatch_skips_failed_optional_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def unavailable_backend(_name: str) -> object:
-        raise ImportError("backend unavailable")
-
-    monkeypatch.setattr(sm_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(sm_mod, "AVAILABLE_BACKENDS", [])
-    monkeypatch.setattr(sm_mod, "_load_backend", unavailable_backend)
-
-    assert sm_mod._dispatch() is None
-
-
 @pytest.mark.parametrize(
     ("module", "fn_name", "loader_name"),
     [

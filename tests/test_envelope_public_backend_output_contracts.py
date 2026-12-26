@@ -154,28 +154,6 @@ def test_public_modulation_rejects_numeric_string_optional_output(
         envelope_modulation_depth(np.array([0.5, 0.6, 0.7], dtype=np.float64))
 
 
-def test_public_dispatch_falls_back_to_python_after_loader_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Fall through to the Python floor when optional backend loading fails."""
-
-    def fail_loader() -> dict[str, object]:
-        """Raise the optional-backend unavailability signal."""
-        raise ImportError("compiled envelope backend unavailable")
-
-    monkeypatch.setattr(envelope_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(envelope_mod, "AVAILABLE_BACKENDS", ["python"])
-    monkeypatch.setattr(envelope_mod, "_LOADERS", {"rust": fail_loader})
-    monkeypatch.setattr(envelope_mod, "_BACKEND_CACHE", {})
-
-    result = extract_envelope(np.array([1.0, 2.0, 3.0], dtype=np.float64), window=2)
-
-    np.testing.assert_allclose(
-        result,
-        np.array([np.sqrt(2.5), np.sqrt(2.5), np.sqrt(6.5)], dtype=np.float64),
-    )
-
-
 def test_public_dispatch_ignores_backend_missing_requested_callable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

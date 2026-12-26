@@ -442,54 +442,6 @@ class TestPrimitiveDispatchFallback:
 
 
 class TestDispatcherSurface:
-    def test_resolve_backends_ignores_optional_loader_failures(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Unavailable optional backends must be skipped while preserving
-        import-path order and a deterministic python fallback."""
-        calls: list[str] = []
-
-        def fail() -> NoReturn:
-            calls.append("fail")
-            raise RuntimeError("backend not available")
-
-        def ok() -> _Primitive:
-            calls.append("ok")
-
-            def _primitive(flat: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
-                return np.arange(n, dtype=np.float64), np.ones(n, dtype=np.float64)
-
-            return _primitive
-
-        monkeypatch.setitem(s_mod._LOADERS, "rust", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "mojo", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "julia", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "go", ok)
-
-        active_backend, available_backends = s_mod._resolve_backends()
-
-        assert active_backend == "go"
-        assert available_backends == ["go", "python"]
-        assert calls == ["fail", "fail", "fail", "ok"]
-
-    def test_resolve_backends_falls_back_to_python_when_all_fail(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """If all optional loaders fail, python remains the runtime default."""
-
-        def fail() -> NoReturn:
-            raise OSError("toolchain not usable")
-
-        monkeypatch.setitem(s_mod._LOADERS, "rust", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "mojo", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "julia", fail)
-        monkeypatch.setitem(s_mod._LOADERS, "go", fail)
-
-        active_backend, available_backends = s_mod._resolve_backends()
-
-        assert active_backend == "python"
-        assert available_backends == ["python"]
-
     def test_available_non_empty(self) -> None:
         assert s_mod.AVAILABLE_BACKENDS
         assert "python" in s_mod.AVAILABLE_BACKENDS

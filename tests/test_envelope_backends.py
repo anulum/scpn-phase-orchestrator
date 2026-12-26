@@ -694,58 +694,6 @@ class TestBackendLoaderContracts:
         assert depth == pytest.approx((1.25 - 0.5) / (1.25 + 0.5), rel=1e-15)
 
 
-class TestDispatchFallbackChain:
-    """Automatic dispatch falls through failing owners."""
-
-    def test_dispatch_falls_back_to_next_backend_when_active_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A failing active owner hands automatic dispatch to the next one."""
-        calls: dict[str, int] = {"rust": 0, "go": 0}
-
-        def _fail_rust() -> dict[str, object]:
-            calls["rust"] += 1
-            raise ImportError("rust unavailable")
-
-        def _ok_go() -> dict[str, object]:
-            calls["go"] += 1
-            return {
-                "extract": lambda amps, window: np.ascontiguousarray(
-                    amps, dtype=np.float64
-                ),
-                "mod": lambda env: 0.25,
-            }
-
-        monkeypatch.setattr(e_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(e_mod, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(e_mod, "_LOADERS", {"rust": _fail_rust, "go": _ok_go})
-        monkeypatch.setattr(e_mod, "_BACKEND_CACHE", {})
-
-        owner, fn = e_mod._dispatch("mod")
-        assert owner == "go"
-        assert callable(fn)
-        assert float(fn(np.array([1.0], dtype=np.float64))) == 0.25
-        assert calls == {"rust": 1, "go": 1}
-
-    def test_dispatch_falls_back_to_python_when_active_backend_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An active owner that disappears falls back to the NumPy law."""
-
-        def broken_loader() -> dict[str, object]:
-            raise OSError("backend disappeared after discovery")
-
-        monkeypatch.setattr(e_mod, "ACTIVE_BACKEND", "go")
-        monkeypatch.setitem(e_mod._LOADERS, "go", broken_loader)
-        e_mod._BACKEND_CACHE.pop("go", None)
-
-        amps = np.array([1.0, 2.0, 3.0], dtype=np.float64)
-        got = extract_envelope(amps, window=2)
-        expected = np.array([np.sqrt(2.5), np.sqrt(2.5), np.sqrt(6.5)])
-
-        np.testing.assert_allclose(got, expected)
-
-
 class TestExplicitOwnerContracts:
     """Named owners never hand the call to another owner."""
 

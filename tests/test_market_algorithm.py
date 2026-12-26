@@ -475,19 +475,3 @@ class TestNamedMarketOwners:
             rtol=0.0,
             atol=atol,
         )
-
-    def test_absent_owner_and_unknown_name_are_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """An absent named owner is a RuntimeError; an unknown name a ValueError."""
-
-        def broken_loader() -> tuple[object, object]:
-            """Fail like a missing shared library."""
-            raise OSError("libmarket.so missing")
-
-        monkeypatch.setattr(m_mod, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(m_mod._LOADERS, "go", broken_loader)
-        with pytest.raises(RuntimeError, match="market backend 'go' unavailable"):
-            market_order_parameter(np.zeros((3, 2)), backend="go")
-        with pytest.raises(ValueError, match="unknown market backend"):
-            m_mod.market_plv(np.zeros((3, 2)), 2, backend="cuda")

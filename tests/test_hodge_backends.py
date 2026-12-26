@@ -30,7 +30,6 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator.coupling import (
     _hodge_validation as hodge_validation,
 )
-from scpn_phase_orchestrator.coupling import hodge as h_mod
 from scpn_phase_orchestrator.coupling.hodge import (
     AVAILABLE_BACKENDS,
     HodgeResult,
@@ -504,66 +503,3 @@ class TestBackendLoaderDispatch:
         assert result.gradient[0, 1] == pytest.approx(0.125 * np.sin(0.3), abs=1e-12)
         np.testing.assert_allclose(result.curl, 0.0, atol=1e-12)
         np.testing.assert_allclose(result.harmonic, 0.0, atol=1e-12)
-
-
-class TestBackendResolution:
-    @pytest.mark.native_runtime
-    def test_resolve_backends_chooses_first_available_backend(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        calls: list[str] = []
-        real_go_loader = h_mod._load_go_fn
-
-        def _fail() -> h_mod.HodgeBackend:
-            calls.append("fail")
-            raise RuntimeError("backend unavailable")
-
-        def _go() -> h_mod.HodgeBackend:
-            calls.append("go")
-            return real_go_loader()
-
-        monkeypatch.setitem(h_mod._LOADERS, "rust", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "mojo", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "julia", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "go", _go)
-
-        active, available = h_mod._resolve_backends()
-        assert active == "go"
-        assert available == ["go", "python"]
-        assert calls == ["fail", "fail", "fail", "go"]
-        monkeypatch.setattr(h_mod, "ACTIVE_BACKEND", active)
-        monkeypatch.setattr(h_mod, "AVAILABLE_BACKENDS", available)
-        monkeypatch.setattr(h_mod, "_BACKEND_CACHE", {})
-        result = hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([0.0, 0.4])
-        )
-        assert result.gradient[0, 1] == pytest.approx(np.sin(0.4), abs=1e-12)
-
-    def test_resolve_backends_falls_back_to_python_when_all_backends_fail(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        calls: list[str] = []
-
-        def _fail() -> h_mod.HodgeBackend:
-            calls.append("fail")
-            raise RuntimeError("backend unavailable")
-
-        monkeypatch.setitem(h_mod._LOADERS, "rust", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "mojo", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "julia", _fail)
-        monkeypatch.setitem(h_mod._LOADERS, "go", _fail)
-
-        active, available = h_mod._resolve_backends()
-
-        assert active == "python"
-        assert available == ["python"]
-        assert calls == ["fail", "fail", "fail", "fail"]
-        monkeypatch.setattr(h_mod, "ACTIVE_BACKEND", active)
-        monkeypatch.setattr(h_mod, "AVAILABLE_BACKENDS", available)
-        monkeypatch.setattr(h_mod, "_BACKEND_CACHE", {})
-        result = hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([0.0, 0.4])
-        )
-        assert result.gradient[0, 1] == pytest.approx(np.sin(0.4), abs=1e-12)

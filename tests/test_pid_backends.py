@@ -200,10 +200,6 @@ class TestDirectBackendBoundaryContracts:
             backend(history, t, n, np.asarray(ga), np.asarray(gb), n_bins)
 
 
-def _matrix_backend(*args: object) -> tuple[float, float]:
-    return (0.5, 0.25)
-
-
 def _oracle_pid(
     rows: list[list[float]], group_a: list[int], group_b: list[int], n_bins: int
 ) -> tuple[float, float]:
@@ -273,15 +269,3 @@ class TestBackendLoaderDispatch:
             exp_red, exp_syn = _oracle_pid(history.tolist(), [0, 1], [2, 3, 4], n_bins)
             assert red == pytest.approx(exp_red, abs=1e-12)
             assert syn == pytest.approx(exp_syn, abs=1e-12)
-
-    def test_resolve_backends_falls_back_to_python(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _fail() -> pid_module.PidBackend:
-            raise RuntimeError("unavailable")
-
-        for name in ("rust", "mojo", "julia", "go"):
-            monkeypatch.setitem(pid_module._LOADERS, name, _fail)
-        active, available = pid_module._resolve_backends()
-        assert active == "python"
-        assert available == ["python"]

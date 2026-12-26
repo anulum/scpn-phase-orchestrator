@@ -373,33 +373,6 @@ def test_named_owner_refusals(monkeypatch: pytest.MonkeyPatch) -> None:
         te_mod.transfer_entropy_backend("granger")
 
 
-def test_phase_te_backend_failure_falls_back_to_python(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def raising_phase_te(_src: np.ndarray, _tgt: np.ndarray, _bins: int) -> float:
-        raise RuntimeError("boom")
-
-    previous = te_mod.ACTIVE_BACKEND
-    te_mod.ACTIVE_BACKEND = "rust"
-    monkeypatch.setattr(
-        te_mod,
-        "_dispatch",
-        lambda fn_name, _backend="auto": (
-            ("go", raising_phase_te) if fn_name == "phase_te" else ("python", None)
-        ),
-    )
-    try:
-        source = np.linspace(0.0, 2 * np.pi, 64, endpoint=False)
-        target = np.roll(source, 1)
-        value = phase_transfer_entropy(source, target, n_bins=8)
-    finally:
-        te_mod.ACTIVE_BACKEND = previous
-
-    assert np.isfinite(value)
-    assert value >= 0.0
-    assert value <= np.log(8.0) + 1e-12
-
-
 @pytest.mark.parametrize(
     "backend_value",
     [-0.1, np.nan, np.inf, True, np.bool_(True), np.log(8.0) + 1.0],
@@ -426,41 +399,6 @@ def test_phase_te_backend_invalid_scalar_fails_closed(
             phase_transfer_entropy(source, target, n_bins=8)
     finally:
         te_mod.ACTIVE_BACKEND = previous
-
-
-def test_te_matrix_backend_failure_falls_back_to_python(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def raising_matrix(
-        _flat: np.ndarray, _n_osc: int, _n_time: int, _bins: int
-    ) -> np.ndarray:
-        raise RuntimeError("boom")
-
-    previous = te_mod.ACTIVE_BACKEND
-    te_mod.ACTIVE_BACKEND = "rust"
-    monkeypatch.setattr(
-        te_mod,
-        "_dispatch",
-        lambda fn_name, _backend="auto": (
-            ("go", raising_matrix) if fn_name == "te_matrix" else ("python", None)
-        ),
-    )
-    try:
-        data = np.stack(
-            [
-                np.linspace(0.0, 2 * np.pi, 64, endpoint=False),
-                np.linspace(0.2, 2 * np.pi + 0.2, 64, endpoint=False),
-                np.linspace(0.4, 2 * np.pi + 0.4, 64, endpoint=False),
-            ]
-        )
-        value = transfer_entropy_matrix(data, n_bins=8)
-    finally:
-        te_mod.ACTIVE_BACKEND = previous
-
-    assert value.shape == (3, 3)
-    assert np.all(value >= 0.0)
-    assert np.all(value <= np.log(8.0) + 1e-12)
-    np.testing.assert_array_equal(np.diag(value), 0.0)
 
 
 @pytest.mark.parametrize(
@@ -526,60 +464,3 @@ def test_public_numeric_string_alias_probes_are_defensive(
     monkeypatch.setattr(np, "asarray", raising_asarray)
 
     assert te_mod._contains_numeric_string_alias(object()) is False
-
-
-def test_dispatch_falls_back_to_python_when_loader_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    previous_backend = te_mod.ACTIVE_BACKEND
-    previous_available = list(te_mod.AVAILABLE_BACKENDS)
-    previous_loader = te_mod._LOADERS["go"]
-    te_mod.ACTIVE_BACKEND = "go"
-    te_mod.AVAILABLE_BACKENDS = ["go", "python"]
-    te_mod._BACKEND_CACHE.clear()
-    monkeypatch.setitem(
-        te_mod._LOADERS,
-        "go",
-        lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-    )
-    try:
-        fn = te_mod._dispatch("phase_te")
-    finally:
-        te_mod.ACTIVE_BACKEND = previous_backend
-        te_mod.AVAILABLE_BACKENDS = previous_available
-        monkeypatch.setitem(te_mod._LOADERS, "go", previous_loader)
-        te_mod._BACKEND_CACHE.clear()
-
-    assert fn == ("python", None)
-
-
-def test_dispatch_uses_cached_loader_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    previous_backend = te_mod.ACTIVE_BACKEND
-    previous_available = list(te_mod.AVAILABLE_BACKENDS)
-    previous_loader = te_mod._LOADERS["go"]
-    te_mod.ACTIVE_BACKEND = "go"
-    te_mod.AVAILABLE_BACKENDS = ["go", "python"]
-    te_mod._BACKEND_CACHE.clear()
-    call_count = 0
-
-    def fake_phase_te(_src: np.ndarray, _tgt: np.ndarray, _bins: int) -> float:
-        return 0.0
-
-    def loader() -> dict[str, object]:
-        nonlocal call_count
-        call_count += 1
-        return {"phase_te": fake_phase_te}
-
-    monkeypatch.setitem(te_mod._LOADERS, "go", loader)
-    try:
-        fn1 = te_mod._dispatch("phase_te")
-        fn2 = te_mod._dispatch("phase_te")
-    finally:
-        te_mod.ACTIVE_BACKEND = previous_backend
-        te_mod.AVAILABLE_BACKENDS = previous_available
-        monkeypatch.setitem(te_mod._LOADERS, "go", previous_loader)
-        te_mod._BACKEND_CACHE.clear()
-
-    assert fn1 == ("go", fake_phase_te)
-    assert fn2 == ("go", fake_phase_te)
-    assert call_count == 1

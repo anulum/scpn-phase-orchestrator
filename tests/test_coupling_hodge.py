@@ -272,56 +272,6 @@ def test_large_phase_values_preserve_phase_shift_invariance(
 class TestDispatchFallbackChain:
     """Real cached owners and explicit optional-loader failures."""
 
-    def test_dispatch_returns_python_when_every_backend_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Explicit loader faults still reach the real NumPy computation."""
-
-        def _fail() -> None:
-            raise ImportError("backend unavailable")
-
-        monkeypatch.setattr(hodge, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(hodge, "AVAILABLE_BACKENDS", ["go"])
-        monkeypatch.setattr(hodge, "_LOADERS", {"rust": _fail, "go": _fail})
-        monkeypatch.setattr(hodge, "_BACKEND_CACHE", {})
-
-        result = hodge_decomposition(
-            np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([0.0, 0.4])
-        )
-        assert result.gradient[0, 1] == pytest.approx(np.sin(0.4), abs=1e-12)
-
-    @pytest.mark.native_runtime
-    @pytest.mark.parametrize("backend", ["go"])
-    def test_dispatch_falls_back_to_next_backend_when_active_fails(
-        self, monkeypatch: pytest.MonkeyPatch, backend: str
-    ) -> None:
-        """An explicit loader fault must fall through to the real Go operation."""
-        calls = {"rust": 0, "go": 0}
-        original_go_loader = hodge._LOADERS[backend]
-
-        def unavailable_rust() -> hodge.HodgeBackend:
-            calls["rust"] += 1
-            raise ImportError("injected Rust loader unavailability")
-
-        def observed_go_loader() -> hodge.HodgeBackend:
-            calls["go"] += 1
-            return original_go_loader()
-
-        monkeypatch.setattr(hodge, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(hodge, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(hodge, "_BACKEND_CACHE", {})
-        monkeypatch.setattr(
-            hodge, "_LOADERS", {"rust": unavailable_rust, "go": observed_go_loader}
-        )
-        phases = np.array([0.3, -0.2])
-        knm = np.array([[0.0, 1.0], [1.0, 0.0]])
-        result = hodge_decomposition(knm, phases)
-        assert calls == {"rust": 1, "go": 1}
-        assert result.gradient[0, 1] == pytest.approx(np.sin(-0.5))
-        np.testing.assert_allclose(result.gradient, result.flow, atol=1e-12)
-        np.testing.assert_allclose(result.curl, 0.0, atol=1e-12)
-        np.testing.assert_allclose(result.harmonic, 0.0, atol=1e-12)
-
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("backend", ["rust", "go", "julia", "mojo"])
     def test_dispatch_uses_cached_loader_once(self, backend: str) -> None:

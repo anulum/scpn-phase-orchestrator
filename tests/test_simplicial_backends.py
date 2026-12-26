@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import math
 from collections.abc import Callable, Iterator
-from typing import TypeAlias, TypeVar, cast
+from typing import TypeAlias, cast
 
 import numpy as np
 import pytest
@@ -32,9 +32,6 @@ from scpn_phase_orchestrator.upde import (
 from scpn_phase_orchestrator.upde import simplicial as s_mod
 from scpn_phase_orchestrator.upde.simplicial import SimplicialEngine
 from tests._runtime_owners import NEEDS_KERNEL
-
-_R_CALL = TypeVar("_R_CALL")
-
 
 TWO_PI = 2.0 * math.pi
 TOL = 1e-12
@@ -553,100 +550,3 @@ class TestOptionalLoaderSuccessPaths:
     def test_go_loader_runs_shared_library_probe(self) -> None:
         """The real Go loader probes its library and follows the law."""
         _assert_loader_follows_law("go")
-
-
-class TestDispatchFallbackChain:
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        previous_backend = s_mod.ACTIVE_BACKEND
-        previous_available = list(s_mod.AVAILABLE_BACKENDS)
-        previous_loader = s_mod._LOADERS["go"]
-        s_mod.ACTIVE_BACKEND = "go"
-        s_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        s_mod._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            s_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = s_mod._dispatch()
-        finally:
-            s_mod.ACTIVE_BACKEND = previous_backend
-            s_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(s_mod._LOADERS, "go", previous_loader)
-            s_mod._BACKEND_CACHE.clear()
-
-        assert backend is None
-
-    def test_dispatch_returns_none_when_every_loader_fails(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        previous_backend = s_mod.ACTIVE_BACKEND
-        previous_available = list(s_mod.AVAILABLE_BACKENDS)
-        previous_loader = s_mod._LOADERS["go"]
-        s_mod.ACTIVE_BACKEND = "go"
-        s_mod.AVAILABLE_BACKENDS = ["go"]
-        s_mod._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            s_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(OSError("go backend unavailable")),
-        )
-        try:
-            backend = s_mod._dispatch()
-        finally:
-            s_mod.ACTIVE_BACKEND = previous_backend
-            s_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(s_mod._LOADERS, "go", previous_loader)
-            s_mod._BACKEND_CACHE.clear()
-
-        assert backend is None
-
-    def test_dispatch_uses_cached_loader_once(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        previous_backend = s_mod.ACTIVE_BACKEND
-        previous_available = list(s_mod.AVAILABLE_BACKENDS)
-        previous_loader = s_mod._LOADERS["go"]
-        s_mod.ACTIVE_BACKEND = "go"
-        s_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        s_mod._BACKEND_CACHE.clear()
-        call_count = 0
-
-        def fake_backend(
-            phases: np.ndarray,
-            _omegas: np.ndarray,
-            _knm_flat: np.ndarray,
-            _alpha_flat: np.ndarray,
-            _n: int,
-            _zeta: float,
-            _psi: float,
-            _sigma2: float,
-            _dt: float,
-            _n_steps: int,
-        ) -> np.ndarray:
-            return np.asarray(phases, dtype=np.float64)
-
-        def loader() -> DirectRunner:
-            nonlocal call_count
-            call_count += 1
-            return fake_backend
-
-        monkeypatch.setitem(s_mod._LOADERS, "go", loader)
-        try:
-            b1 = s_mod._dispatch()
-            b2 = s_mod._dispatch()
-        finally:
-            s_mod.ACTIVE_BACKEND = previous_backend
-            s_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(s_mod._LOADERS, "go", previous_loader)
-            s_mod._BACKEND_CACHE.clear()
-
-        assert b1 is fake_backend
-        assert b2 is fake_backend
-        assert call_count == 1

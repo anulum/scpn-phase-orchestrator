@@ -608,58 +608,6 @@ class TestBackendDispatch:
         C = correlation_integral(traj, eps, max_pairs=3, seed=99, backend="go")
         np.testing.assert_array_equal(C, expected)
 
-    @pytest.mark.parametrize("backend", ["rust", "go"])
-    def test_correlation_integral_backend_runtime_failure_falls_back_to_python(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend: str,
-    ) -> None:
-        """Runtime backend failures preserve the exact Python result."""
-        previous_backend = dim_mod.ACTIVE_BACKEND
-        previous_loader = dim_mod._LOADERS[backend]
-
-        def failing_ci(*_args: object) -> FloatArray:
-            raise RuntimeError(f"{backend} backend unavailable")
-
-        dim_mod.ACTIVE_BACKEND = backend
-        dim_mod._BACKEND_FN_CACHE.clear()
-        monkeypatch.setitem(dim_mod._LOADERS, backend, lambda: {"ci": failing_ci})
-        try:
-            C = correlation_integral(
-                np.array([[0.0], [1.0], [2.0]], dtype=np.float64),
-                np.array([0.5, 1.5], dtype=np.float64),
-                max_pairs=10,
-            )
-        finally:
-            dim_mod.ACTIVE_BACKEND = previous_backend
-            monkeypatch.setitem(dim_mod._LOADERS, backend, previous_loader)
-            dim_mod._BACKEND_FN_CACHE.clear()
-
-        np.testing.assert_array_equal(C, np.array([0.0, 2.0 / 3.0]))
-
-    def test_kaplan_yorke_backend_runtime_failure_falls_back_to_python(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """Runtime backend failures preserve the exact Python KY result."""
-        previous_backend = dim_mod.ACTIVE_BACKEND
-        previous_loader = dim_mod._LOADERS["go"]
-
-        def failing_ky(*_args: object) -> float:
-            raise RuntimeError("go backend unavailable")
-
-        dim_mod.ACTIVE_BACKEND = "go"
-        dim_mod._BACKEND_FN_CACHE.clear()
-        monkeypatch.setitem(dim_mod._LOADERS, "go", lambda: {"ky": failing_ky})
-        try:
-            result = kaplan_yorke_dimension(np.array([0.5, -1.0]))
-        finally:
-            dim_mod.ACTIVE_BACKEND = previous_backend
-            monkeypatch.setitem(dim_mod._LOADERS, "go", previous_loader)
-            dim_mod._BACKEND_FN_CACHE.clear()
-
-        assert result == pytest.approx(1.5)
-
 
 class TestCorrelationDimensionEdgeCases:
     def test_few_valid_c_eps(self) -> None:
@@ -726,31 +674,3 @@ def test_public_dispatch_refuses_missing_callable_contract(
         np.testing.assert_array_equal(
             correlation_integral([[0.0], [1.0]], [2.0]), [1.0]
         )
-
-
-def test_public_optional_loader_refusal_preserves_python_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Automatic ownership falls back after an explicit loader refusal."""
-
-    def refuse() -> dict[str, object]:
-        raise ImportError("deliberate loader refusal")
-
-    monkeypatch.setattr(dim_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(dim_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setattr(dim_mod, "_BACKEND_FN_CACHE", {})
-    monkeypatch.setitem(dim_mod._LOADERS, "rust", refuse)
-    np.testing.assert_array_equal(correlation_integral([[0.0], [1.0]], [2.0]), [1.0])
-
-
-def test_required_rust_execution_failure_never_silently_falls_back(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failure-only Rust callback verifies explicit-owner error propagation."""
-
-    def refuse(*_args: object) -> NoReturn:
-        raise RuntimeError("deliberate native execution refusal")
-
-    monkeypatch.setattr(dim_mod, "_BACKEND_FN_CACHE", {"rust": {"ci": refuse}})
-    with pytest.raises(RuntimeError, match="backend 'rust' failed"):
-        correlation_integral([[0.0], [1.0]], [2.0], backend="rust")

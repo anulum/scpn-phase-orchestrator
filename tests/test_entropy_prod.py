@@ -8,8 +8,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import numpy as np
 import pytest
 
@@ -348,98 +346,6 @@ class TestEntropyProdRustDispatch:
                 alpha=1.0,
                 dt=0.01,
             )
-
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A failing loader in automatic selection resolves to Python."""
-        previous_backend = entropy_prod_module.ACTIVE_BACKEND
-        previous_available = list(entropy_prod_module.AVAILABLE_BACKENDS)
-        previous_loader = entropy_prod_module._LOADERS["go"]
-        entropy_prod_module.ACTIVE_BACKEND = "go"
-        entropy_prod_module.AVAILABLE_BACKENDS = ["go", "python"]
-        entropy_prod_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            entropy_prod_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = entropy_prod_module._dispatch()
-        finally:
-            entropy_prod_module.ACTIVE_BACKEND = previous_backend
-            entropy_prod_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(entropy_prod_module._LOADERS, "go", previous_loader)
-            entropy_prod_module._BACKEND_CACHE.clear()
-
-        assert backend == ("python", None)
-
-    def test_dispatch_returns_python_when_all_selected_loaders_fail(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """With every native loader failing, automatic selection resolves to Python."""
-        previous_backend = entropy_prod_module.ACTIVE_BACKEND
-        previous_available = list(entropy_prod_module.AVAILABLE_BACKENDS)
-        previous_loader = entropy_prod_module._LOADERS["go"]
-        entropy_prod_module.ACTIVE_BACKEND = "go"
-        entropy_prod_module.AVAILABLE_BACKENDS = ["go"]
-        entropy_prod_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            entropy_prod_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = entropy_prod_module._dispatch()
-        finally:
-            entropy_prod_module.ACTIVE_BACKEND = previous_backend
-            entropy_prod_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(entropy_prod_module._LOADERS, "go", previous_loader)
-            entropy_prod_module._BACKEND_CACHE.clear()
-
-        assert backend == ("python", None)
-
-    def test_dispatch_uses_cached_loader_once(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Repeated dispatch loads an owner once and reuses it."""
-        previous_backend = entropy_prod_module.ACTIVE_BACKEND
-        previous_available = list(entropy_prod_module.AVAILABLE_BACKENDS)
-        previous_loader = entropy_prod_module._LOADERS["go"]
-        entropy_prod_module.ACTIVE_BACKEND = "go"
-        entropy_prod_module.AVAILABLE_BACKENDS = ["go", "python"]
-        entropy_prod_module._BACKEND_CACHE.clear()
-        call_count = 0
-
-        def fake_backend(
-            _phases: np.ndarray,
-            _omegas: np.ndarray,
-            _knm: np.ndarray,
-            _alpha: float,
-            _dt: float,
-        ) -> float:
-            """Return zero dissipation."""
-            return 0.0
-
-        def loader() -> Callable[..., float]:
-            """Count loads and hand out the stand-in kernel."""
-            nonlocal call_count
-            call_count += 1
-            return fake_backend
-
-        monkeypatch.setitem(entropy_prod_module._LOADERS, "go", loader)
-        try:
-            b1 = entropy_prod_module._dispatch()
-            b2 = entropy_prod_module._dispatch()
-        finally:
-            entropy_prod_module.ACTIVE_BACKEND = previous_backend
-            entropy_prod_module.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(entropy_prod_module._LOADERS, "go", previous_loader)
-            entropy_prod_module._BACKEND_CACHE.clear()
-
-        assert b1 == ("go", fake_backend)
-        assert b2 == ("go", fake_backend)
-        assert call_count == 1
 
     def test_explicit_owner_failure_raises(
         self, monkeypatch: pytest.MonkeyPatch

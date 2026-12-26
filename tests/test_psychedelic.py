@@ -415,30 +415,6 @@ class TestPsychedelicPipelineWiring:
 
 
 class TestPsychedelicBackendDispatch:
-    def test_dispatch_falls_back_to_python_when_backend_loading_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = psychedelic_mod.ACTIVE_BACKEND
-        previous_available = list(psychedelic_mod.AVAILABLE_BACKENDS)
-        previous_loader = psychedelic_mod._LOADERS["go"]
-        psychedelic_mod.ACTIVE_BACKEND = "go"
-        psychedelic_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        psychedelic_mod._BACKEND_FN_CACHE.clear()
-        monkeypatch.setitem(
-            psychedelic_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            fn = psychedelic_mod._dispatch()
-        finally:
-            psychedelic_mod.ACTIVE_BACKEND = previous_backend
-            psychedelic_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(psychedelic_mod._LOADERS, "go", previous_loader)
-            psychedelic_mod._BACKEND_FN_CACHE.clear()
-
-        assert fn is None
-
     def test_dispatch_caches_loaded_backend_function(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

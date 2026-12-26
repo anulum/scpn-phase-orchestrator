@@ -300,27 +300,6 @@ class TestDispatch:
         with pytest.raises(ValueError, match="exact reference"):
             transition_entropy(series, 3, 1)
 
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        previous_backend = oe_module.ACTIVE_BACKEND
-        previous_available = list(oe_module.AVAILABLE_BACKENDS)
-        oe_module.ACTIVE_BACKEND = "go"
-        oe_module.AVAILABLE_BACKENDS = ["go", "python"]
-        oe_module._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            oe_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            fn = oe_module._dispatch("transition_entropy")
-        finally:
-            oe_module.ACTIVE_BACKEND = previous_backend
-            oe_module.AVAILABLE_BACKENDS = previous_available
-            oe_module._BACKEND_CACHE.clear()
-        assert fn == ("python", None)
-
 
 class TestPythonReferencePath:
     def test_both_primitives_return_reference_without_backend(
@@ -433,23 +412,6 @@ class TestDispatchInternals:
         assert set(loaded) == {"ordinal_pattern_sequence", "transition_entropy"}
         assert callable(loaded["ordinal_pattern_sequence"])
         assert callable(loaded["transition_entropy"])
-
-    def test_resolve_backends_skips_failing_loader(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setitem(
-            oe_module._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go unavailable")),
-        )
-        oe_module._BACKEND_CACHE.clear()
-        try:
-            active, available = oe_module._resolve_backends()
-        finally:
-            oe_module._BACKEND_CACHE.clear()
-        assert "go" not in available
-        assert available[-1] == "python"
-        assert active == available[0]
 
     def test_dispatch_skips_loader_missing_function(
         self, monkeypatch: pytest.MonkeyPatch

@@ -39,38 +39,6 @@ def _history() -> NDArray[np.float64]:
     )
 
 
-def test_public_pid_skips_duplicate_failed_accelerated_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A failed accelerated backend falls through to Python once per name."""
-
-    def _fail_loader() -> pid_module.PidBackend:
-        raise RuntimeError("backend unavailable")
-
-    pid_module._BACKEND_CACHE.clear()
-    monkeypatch.setattr(pid_module, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(pid_module, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setitem(pid_module._LOADERS, "rust", _fail_loader)
-
-    assert redundancy(_history(), [0, 1], [2, 3], 4) >= 0.0
-
-
-def test_public_pid_uses_python_when_all_accelerated_backends_fail(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """If every configured accelerated backend fails, Python remains available."""
-
-    def _fail_loader() -> pid_module.PidBackend:
-        raise RuntimeError("backend unavailable")
-
-    pid_module._BACKEND_CACHE.clear()
-    monkeypatch.setattr(pid_module, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(pid_module, "AVAILABLE_BACKENDS", ["rust"])
-    monkeypatch.setitem(pid_module._LOADERS, "rust", _fail_loader)
-
-    assert synergy(_history(), [0, 1], [2, 3], 4) >= 0.0
-
-
 def test_public_pid_uses_python_when_selected_backend_raises_runtime_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

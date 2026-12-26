@@ -17,7 +17,6 @@ import pytest
 
 from scpn_phase_orchestrator.monitor import lyapunov as lyapunov_mod
 from scpn_phase_orchestrator.monitor.lyapunov import (
-    LyapunovBackendFn,
     LyapunovGuard,
     LyapunovState,
 )
@@ -341,34 +340,6 @@ class TestLyapunovRustDispatch:
             spec, _synchronised_spectrum(n, k, dt), rtol=1e-10, atol=1e-12
         )
 
-    def test_spectrum_falls_back_to_python_when_backend_raises(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """In auto mode a failing kernel falls back to the NumPy spectrum."""
-
-        def _raising_backend(
-            *_args: object,
-            **_kwargs: object,
-        ) -> np.ndarray:
-            raise RuntimeError("boom")
-
-        monkeypatch.setattr(lyapunov_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(
-            lyapunov_mod,
-            "_dispatch",
-            lambda _backend="auto": ("rust", _raising_backend),
-        )
-        phases = np.array([0.0, 1.0, 2.0], dtype=np.float64)
-        omegas = np.array([1.0, 1.1, 1.2], dtype=np.float64)
-        knm = _all_to_all(3, k=0.4)
-        alpha = np.zeros((3, 3), dtype=np.float64)
-
-        spec = lyapunov_mod.lyapunov_spectrum(
-            phases, omegas, knm, alpha, dt=0.01, n_steps=10, qr_interval=2
-        )
-        assert spec.shape == (3,)
-        assert np.all(np.isfinite(spec))
-
     def test_spectrum_fails_closed_when_backend_returns_invalid_payload(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -392,75 +363,6 @@ class TestLyapunovRustDispatch:
             lyapunov_mod.lyapunov_spectrum(
                 phases, omegas, knm, alpha, dt=0.01, n_steps=10, qr_interval=2
             )
-
-    def test_dispatch_falls_back_to_python_when_loader_fails(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A failing loader resolves to the NumPy spectrum."""
-        previous_backend = lyapunov_mod.ACTIVE_BACKEND
-        previous_available = list(lyapunov_mod.AVAILABLE_BACKENDS)
-        previous_loader = lyapunov_mod._LOADERS["go"]
-        lyapunov_mod.ACTIVE_BACKEND = "go"
-        lyapunov_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        lyapunov_mod._BACKEND_CACHE.clear()
-        monkeypatch.setitem(
-            lyapunov_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(ImportError("go backend unavailable")),
-        )
-        try:
-            backend = lyapunov_mod._dispatch()
-        finally:
-            lyapunov_mod.ACTIVE_BACKEND = previous_backend
-            lyapunov_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(lyapunov_mod._LOADERS, "go", previous_loader)
-            lyapunov_mod._BACKEND_CACHE.clear()
-
-        assert backend == ("python", None)
-
-    def test_dispatch_uses_cached_loader_once(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Repeated dispatch loads an owner once."""
-        previous_backend = lyapunov_mod.ACTIVE_BACKEND
-        previous_available = list(lyapunov_mod.AVAILABLE_BACKENDS)
-        previous_loader = lyapunov_mod._LOADERS["go"]
-        lyapunov_mod.ACTIVE_BACKEND = "go"
-        lyapunov_mod.AVAILABLE_BACKENDS = ["go", "python"]
-        lyapunov_mod._BACKEND_CACHE.clear()
-        call_count = 0
-
-        def fake_backend(
-            _phases: np.ndarray,
-            _omegas: np.ndarray,
-            _knm: np.ndarray,
-            _alpha: np.ndarray,
-            _dt: float,
-            _n_steps: int,
-            _qr_interval: int,
-            _zeta: float,
-            _psi: float,
-        ) -> np.ndarray:
-            return np.zeros(3, dtype=np.float64)
-
-        def loader() -> LyapunovBackendFn:
-            nonlocal call_count
-            call_count += 1
-            return fake_backend
-
-        monkeypatch.setitem(lyapunov_mod._LOADERS, "go", loader)
-        try:
-            b1 = lyapunov_mod._dispatch()
-            b2 = lyapunov_mod._dispatch()
-        finally:
-            lyapunov_mod.ACTIVE_BACKEND = previous_backend
-            lyapunov_mod.AVAILABLE_BACKENDS = previous_available
-            monkeypatch.setitem(lyapunov_mod._LOADERS, "go", previous_loader)
-            lyapunov_mod._BACKEND_CACHE.clear()
-
-        assert b1 == ("go", fake_backend)
-        assert b2 == ("go", fake_backend)
-        assert call_count == 1
 
 
 # Salvaged module-specific behavioural contracts from deleted broad tests.

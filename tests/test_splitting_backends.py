@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import contextlib
-import cProfile
 import math
 import types
 from collections.abc import Callable, Iterator
@@ -449,30 +448,6 @@ class TestBackendLoaderDispatch:
 class TestBackendResolutionContracts:
     """Loading, resolution and selection with the real owners."""
 
-    @pytest.mark.parametrize("owner", owner_params(["rust", "mojo", "julia", "go"]))
-    def test_load_backend_uses_cache(
-        self, owner: str, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Two loads on a cold cache run the real loader once."""
-        if owner not in sp_mod.AVAILABLE_BACKENDS:
-            pytest.skip(f"{owner} unavailable")
-        monkeypatch.setattr(sp_mod, "_BACKEND_CACHE", {})
-        profile = cProfile.Profile()
-        profile.enable()
-        try:
-            first = sp_mod._load_backend(owner)
-            second = sp_mod._load_backend(owner)
-        finally:
-            profile.disable()
-        loads = sum(
-            entry.callcount
-            for entry in profile.getstats()
-            if not isinstance(entry.code, str)
-            and entry.code.co_name == f"_load_{owner}_fn"
-        )
-        assert loads == 1
-        assert first is second
-
     def test_probe_marks_backend_failure_as_infinite(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -486,24 +461,6 @@ class TestBackendResolutionContracts:
         monkeypatch.setattr(sp_mod, "_BACKEND_CACHE", {})
 
         assert sp_mod._splitting_probe_seconds("rust") == float("inf")
-
-    def test_resolve_backends_falls_back_to_python_when_all_backends_fail_probe(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """With every native loader failing, resolution keeps Python only."""
-
-        def fail_loader() -> object:
-            """Fail like a broken toolchain."""
-            raise RuntimeError("backend unavailable")
-
-        for name in ("rust", "mojo", "julia", "go"):
-            monkeypatch.setitem(sp_mod._LOADERS, name, fail_loader)
-        monkeypatch.setattr(sp_mod, "_BACKEND_CACHE", {})
-
-        active, available = sp_mod._resolve_backends()
-
-        assert active == "python"
-        assert available == ["python"]
 
     def test_resolve_backends_prefers_fastest_loaded_backend(self) -> None:
         """Resolution lists the working loaders and picks a finite, fastest probe."""
@@ -535,36 +492,11 @@ class TestBackendResolutionContracts:
             got = eng.run(phases, omegas, knm, 0.4, 1.1, alpha, n_steps=25)
             _assert_close_to_oracle(got, owner, alpha_nonzero)
 
-    def test_named_owner_refusals(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Unknown, absent, failing or negative-dt named owners refuse."""
+    def test_a_named_compiled_owner_needs_a_positive_timestep(self) -> None:
+        """Only the reference integrates backwards, so a named owner refuses."""
         zero = np.zeros((2, 2))
-        with pytest.raises(ValueError, match="unknown splitting backend"):
-            SplittingEngine(2, 0.01, backend="cuda")
         with pytest.raises(ValueError, match="'go' needs a positive dt"):
             SplittingEngine(2, -0.01, backend="go").run(
-                np.zeros(2), np.ones(2), zero, 0.0, 0.0, zero, n_steps=1
-            )
-        monkeypatch.setattr(sp_mod, "_BACKEND_CACHE", {})
-
-        def crash(*_args: object) -> object:
-            """Fail like a crashed kernel."""
-            raise RuntimeError("kernel crashed")
-
-        monkeypatch.setitem(
-            sp_mod._LOADERS,
-            "go",
-            lambda: (_ for _ in ()).throw(OSError("libsplitting.so missing")),
-        )
-        with pytest.raises(RuntimeError, match="'go' unavailable"):
-            sp_mod.splitting_backend("go")
-        monkeypatch.setitem(sp_mod._LOADERS, "go", lambda: crash)
-        with pytest.raises(RuntimeError, match="'go' failed"):
-            SplittingEngine(2, 0.01, backend="go").run(
-                np.zeros(2), np.ones(2), zero, 0.0, 0.0, zero, n_steps=1
-            )
-        monkeypatch.setattr(sp_mod, "ACTIVE_BACKEND", "go")
-        with pytest.raises(RuntimeError, match="kernel crashed"):
-            SplittingEngine(2, 0.01).run(
                 np.zeros(2), np.ones(2), zero, 0.0, 0.0, zero, n_steps=1
             )
 

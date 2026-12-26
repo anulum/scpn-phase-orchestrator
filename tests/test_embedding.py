@@ -788,52 +788,6 @@ class TestEmbeddingBackendFallbacks:
         with pytest.raises(ValueError):
             nearest_neighbor_distances(np.array([[0.0], [1.0], [3.0]]))
 
-    def test_optimal_delay_rust_failure_falls_back_to_python(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _raising_optimal_delay(
-            _signal: np.ndarray, _max_lag: int, _n_bins: int
-        ) -> int:
-            raise RuntimeError("boom")
-
-        previous = em_mod.ACTIVE_BACKEND
-        em_mod.ACTIVE_BACKEND = "rust"
-        monkeypatch.setattr(
-            em_mod,
-            "_load_backend",
-            lambda name: {"optimal_delay": _raising_optimal_delay},
-        )
-        try:
-            tau = optimal_delay(np.sin(np.linspace(0.0, 6 * np.pi, 400)), max_lag=40)
-        finally:
-            em_mod.ACTIVE_BACKEND = previous
-        assert tau >= 1
-
-    def test_optimal_dimension_rust_failure_falls_back_to_python(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def _raising_optimal_dimension(
-            _signal: np.ndarray, _delay: int, _max_dim: int, _rtol: float, _atol: float
-        ) -> int:
-            raise RuntimeError("boom")
-
-        previous = em_mod.ACTIVE_BACKEND
-        em_mod.ACTIVE_BACKEND = "rust"
-        monkeypatch.setattr(
-            em_mod,
-            "_load_backend",
-            lambda name: {"optimal_dimension": _raising_optimal_dimension},
-        )
-        try:
-            dim = optimal_dimension(
-                np.sin(np.linspace(0.0, 8 * np.pi, 600)),
-                delay=2,
-                max_dim=5,
-            )
-        finally:
-            em_mod.ACTIVE_BACKEND = previous
-        assert 1 <= dim <= 5
-
 
 class TestDispatchOwnership:
     @pytest.mark.native_runtime
@@ -1032,20 +986,3 @@ class TestExplicitOwnerContracts:
         assert optimal_dimension(signal, 2, 5) == optimal_dimension(
             signal, 2, 5, backend="python"
         )
-
-    def test_unavailable_owner_is_skipped_or_refused(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A loader failure skips the owner in auto mode and refuses it explicitly."""
-
-        def _unavailable() -> dict[str, object]:
-            raise OSError("shared library missing")
-
-        monkeypatch.setattr(em_mod, "ACTIVE_BACKEND", "go")
-        monkeypatch.setattr(em_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-        monkeypatch.setattr(em_mod, "_BACKEND_CACHE", {})
-        monkeypatch.setitem(em_mod._LOADERS, "go", _unavailable)
-        assert em_mod.embedding_backend("de") == "python"
-        assert em_mod.embedding_backend("optimal_delay") == "python"
-        with pytest.raises(RuntimeError, match="embedding backend 'go' unavailable"):
-            em_mod.embedding_backend("de", "go")

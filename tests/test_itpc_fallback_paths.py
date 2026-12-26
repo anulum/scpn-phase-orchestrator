@@ -18,51 +18,7 @@ import numpy as np
 import pytest
 
 from scpn_phase_orchestrator.monitor import itpc as itpc_mod
-from scpn_phase_orchestrator.monitor.itpc import compute_itpc, itpc_persistence
-
-
-def test_compute_itpc_falls_back_to_python_when_active_backend_loader_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases = np.array([[0.0, 0.5], [1.0, 1.5]], dtype=np.float64)
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "python")
-    expected = compute_itpc(phases)
-
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "rust")
-    monkeypatch.setattr(itpc_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-    monkeypatch.setitem(
-        itpc_mod._LOADERS,
-        "rust",
-        lambda: (_ for _ in ()).throw(RuntimeError("missing rust backend")),
-    )
-
-    result = compute_itpc(phases)
-    itpc_mod._BACKEND_FN_CACHE.clear()
-    np.testing.assert_allclose(result, expected)
-
-
-def test_compute_itpc_falls_back_when_active_backend_call_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases = np.array([[0.0, 0.5], [1.0, 1.5]], dtype=np.float64)
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "python")
-    expected = compute_itpc(phases)
-
-    def raising_itpc(*_args: object) -> np.ndarray:
-        raise RuntimeError("kernel crashed after dispatch")
-
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(itpc_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    itpc_mod._BACKEND_FN_CACHE.clear()
-    monkeypatch.setitem(
-        itpc_mod._LOADERS,
-        "go",
-        lambda: {"itpc": raising_itpc},
-    )
-
-    result = compute_itpc(phases)
-    itpc_mod._BACKEND_FN_CACHE.clear()
-    np.testing.assert_allclose(result, expected)
+from scpn_phase_orchestrator.monitor.itpc import itpc_persistence
 
 
 def test_itpc_persistence_falls_back_to_python_when_persistence_kernel_missing(
@@ -80,32 +36,6 @@ def test_itpc_persistence_falls_back_to_python_when_persistence_kernel_missing(
         itpc_mod._LOADERS,
         "go",
         lambda: {"itpc": lambda *args: np.array([1.0, 1.0, 1.0])},
-    )
-
-    result = itpc_persistence(phases, [0, 1, 4])
-    itpc_mod._BACKEND_FN_CACHE.clear()
-    assert result == pytest.approx(expected)
-
-
-def test_itpc_persistence_falls_back_when_active_backend_call_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    phases = np.array([[0.0, 0.3, 0.6], [0.0, 0.3, 0.6]], dtype=np.float64)
-    pause_idx = np.array([0, 1, 4], dtype=np.int64)
-
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "python")
-    expected = itpc_persistence(phases, pause_idx)
-
-    def raising_persistence(*_args: object) -> float:
-        raise RuntimeError("kernel crashed after dispatch")
-
-    monkeypatch.setattr(itpc_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(itpc_mod, "AVAILABLE_BACKENDS", ["go", "python"])
-    itpc_mod._BACKEND_FN_CACHE.clear()
-    monkeypatch.setitem(
-        itpc_mod._LOADERS,
-        "go",
-        lambda: {"persistence": raising_persistence},
     )
 
     result = itpc_persistence(phases, [0, 1, 4])

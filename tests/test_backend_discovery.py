@@ -162,7 +162,7 @@ CALLS = [
         "",
         "upde.reduction:OttAntonsenReduction.run",
         [0.2, 8],
-        geometry=[0.5, 0.1, 1.0],
+        geometry=[0.5, 0.1, 1.0, 0.01],
     ),
     Call("", "upde.simplicial:SimplicialEngine.run", RUN, geometry=[2, 0.01, 0.5]),
     Call("", "upde.splitting:SplittingEngine.run", RUN, geometry=[2, 0.01]),
@@ -204,8 +204,89 @@ SELECTORS = [  # public functions that name the owner of an operation
 ]
 
 
+_NOTED_KERNEL = """
+import sys
+from pathlib import Path
+
+
+class _Kernel:
+    __spec__ = __spec__
+
+    def __getattribute__(self, name):
+        if name != "__dict__" and name not in _NAMES:
+            return object.__getattribute__(self, name)
+        with _NOTES.open("a") as notes:
+            print(name, file=notes)
+        return _NAMES if name == "__dict__" else _NAMES[name]
+
+
+_NAMES = {name: value for name, value in globals().items() if name[0] != "_"}
+_NOTES = Path(__file__).with_name("loads.txt")
+sys.modules[__name__] = _Kernel()
+"""
+
+
+_BREAKING_KERNEL = """
+import os, sys
+
+
+class _Kernel:
+    __spec__ = __spec__
+
+    def __getattribute__(self, name):
+        if name[:2] == "__" and name != "__dict__":
+            return object.__getattribute__(self, name)
+        faults = {"value": ValueError, "type": TypeError}
+        if os.environ["ANSWER"] in faults:
+            raise faults[os.environ["ANSWER"]]("broken contract")
+        if name == "__dict__":
+            return {}
+        raise AttributeError(name)
+
+
+sys.modules[__name__] = _Kernel()
+"""
+REPORTING = {  # these report the failure of an owner; the others use the reference
+    "coupling.hodge",
+    "coupling.spatial_modulator",
+    "monitor.koopman_edmd",
+    "monitor.twin_confidence",
+    "upde._run",
+    "upde.basin_stability",
+    "upde.envelope",
+    "upde.geometric",
+    "upde.hypergraph",
+    "upde.inertial",
+    "upde.market",
+    "upde.order_params",
+    "upde.pac",
+    "upde.reduction",
+    "upde.splitting",
+    "upde.swarmalator",
+}
+PYTHON = {"ACTIVE_BACKEND": "python", "AVAILABLE_BACKENDS": ["python"]}
+RUST = {"ACTIVE_BACKEND": "rust", "AVAILABLE_BACKENDS": ["rust", "python"]}
+WITHOUT_RUST = {  # the kernel has no function for these
+    "coupling.spectral:spectral_eig",
+    "monitor.embedding:mutual_information",
+    "monitor.embedding:nearest_neighbor_distances",
+}
+
+
 def test_every_module_with_owners_has_a_call() -> None:
     assert {call.function.partition(":")[0] for call in CALLS} | STRICT == set(MODULES)
+
+
+def _kernel(failure: str = 'RuntimeError("no memory")') -> str:
+    """Return a kernel with the names of the real one, whose functions all fail."""
+    bindings = (REPOSITORY / "spo-kernel/crates/spo-ffi/src/lib.rs").read_text("utf-8")
+    functions = re.findall(r"wrap_pyfunction!\(\s*(?:\w+::)*(\w+)", bindings)
+    classes = re.findall(r"add_class::<(\w+)>", bindings)
+    kernel = [f"def {name}(*state): raise {failure}\n" for name in functions]
+    for name in classes:
+        kernel += [f"class {name}:\n"]
+        kernel += [f"    def __init__(*state, **options): raise {failure}\n"]
+    return "".join(kernel)
 
 
 def _checkout(folder: Path, installed: Sequence[str] = ()) -> Path:
@@ -216,12 +297,7 @@ def _checkout(folder: Path, installed: Sequence[str] = ()) -> Path:
     """
     root = checkout_with_own_native_files(folder)
     (root / "src" / "juliacall.py").write_text('raise ImportError("no Julia")\n')
-    bindings = (REPOSITORY / "spo-kernel/crates/spo-ffi/src/lib.rs").read_text("utf-8")
-    functions = re.findall(r"wrap_pyfunction!\(\s*(?:\w+::)*(\w+)", bindings)
-    classes = re.findall(r"add_class::<(\w+)>", bindings)
-    kernel = [f"def {name}(*state): raise RuntimeError\n" for name in functions]
-    kernel += [f"class {name}: pass\n" for name in classes]
-    write_kernel(root, "".join(kernel) if "rust" in installed else "")
+    write_kernel(root, _kernel() if "rust" in installed else "")
     if "go" in installed:
         for source in GO:
             names = re.findall(r"^//export (\w+)", source.read_text("utf-8"), re.M)
@@ -287,19 +363,66 @@ def test_a_damaged_owner_is_passed_over(tmp_path: Path) -> None:
     assert _found(root) == {module: ("python", ["python"]) for module in MODULES}
 
 
-def test_an_owner_named_by_the_caller_is_required(tmp_path: Path) -> None:
-    """No other owner takes the place of one that is asked for but not installed."""
-    calls = [call for call in CALLS if "backend" in _parameters(call.function)]
+def test_an_owner_is_loaded_once(tmp_path: Path) -> None:
+    """The kernel notes what a loader takes from it; more calls take nothing more."""
+    root = _checkout(tmp_path)
+    write_kernel(root, _kernel() + _NOTED_KERNEL)
+    notes = root / "src" / "loads.txt"
+    calls = [
+        *(call._replace(state=RUST) for call in CALLS),
+        Call("", "coupling.attention_residuals:attnres_modulate", [SQUARE, PHASES]),
+        Call("", "coupling.spectral:fiedler_value", [SQUARE], state=RUST),
+        Call("", "monitor.chimera:local_order_parameter", [PHASES, SQUARE]),
+    ]
+
+    seen = outcomes(root, calls)
+    once = notes.read_text("utf-8").split()
+    notes.unlink()
+    outcomes(root, calls * 3)
+
+    assert notes.read_text("utf-8").split() == once
+    assert "spo_kernel" not in str(seen)  # no module failed to import the kernel
+
+
+@pytest.mark.parametrize("fault", ["value", "type"])
+def test_a_broken_contract_of_an_owner_is_reported(tmp_path: Path, fault: str) -> None:
+    """An owner that is absent is passed over; one that breaks its contract is not.
+
+    The kernel breaks it while a module looks for its owners, and then once more when
+    the owner that a module names as active is loaded for a call.
+    """
+    root = _checkout(tmp_path)
+    write_kernel(root, _BREAKING_KERNEL)
+    calls = [
+        *(call for call in CALLS if call.function not in WITHOUT_RUST),
+        Call("", "coupling.spectral:fiedler_value", [SQUARE]),
+    ]
+
+    found = outcomes(root, [Call(fault, f"{m}:ACTIVE_BACKEND", []) for m in MODULES])
     seen = outcomes(
-        _checkout(tmp_path),
+        root,
         [
-            call._replace(options={**call.options, "backend": owner})
-            for call in [*calls, *SELECTORS]
-            for owner in (*OWNERS, "gone")
+            each
+            for call in calls
+            for each in (call, call._replace(answer=fault, state=RUST))
         ],
     )
 
-    for call in [*calls, *SELECTORS]:
+    assert found == ["broken contract"] * len(MODULES)
+    for call, before, after in zip(calls, seen[::2], seen[1::2], strict=True):
+        assert not isinstance(before, str), (call.function, before)
+        assert after == "broken contract", call.function
+
+
+def test_an_owner_named_by_the_caller_is_required(tmp_path: Path) -> None:
+    """No other owner takes the place of one that is asked for but not installed."""
+    calls = [call for call in [*CALLS, *SELECTORS] if _takes_an_owner(call)]
+    seen = outcomes(
+        _checkout(tmp_path),
+        [_served_by(owner, call) for call in calls for owner in (*OWNERS, "gone")],
+    )
+
+    for call in calls:
         *absent, unknown = map(str, seen[: len(OWNERS) + 1])
         del seen[: len(OWNERS) + 1]
         for owner, refusal in zip(OWNERS, absent, strict=True):
@@ -309,14 +432,41 @@ def test_an_owner_named_by_the_caller_is_required(tmp_path: Path) -> None:
         assert unknown.endswith("backend: 'gone'"), (call.function, unknown)
 
 
-def _parameters(function: str) -> set[str]:
+def test_an_unknown_operation_has_no_owner(tmp_path: Path) -> None:
+    """A selector refuses the name of an operation that its module does not have."""
+    selectors = {call.function for call in SELECTORS if call.arguments}
+    seen = outcomes(
+        _checkout(tmp_path),
+        [Call("", selector, ["gone"]) for selector in sorted(selectors)],
+    )
+
+    for selector, refusal in zip(sorted(selectors), seen, strict=True):
+        assert re.fullmatch(r"unknown .*'gone'.*", str(refusal)), (selector, refusal)
+
+
+def _parameters(function: str) -> list[str]:
     """Return the names of the parameters of a function or method of the package."""
     module, _, path = function.partition(":")
     found: object = import_module(f"scpn_phase_orchestrator.{module}")
     for name in path.split("."):
         found = getattr(found, name)
     assert callable(found)
-    return set(inspect.signature(found).parameters)
+    return list(inspect.signature(found).parameters)
+
+
+def _takes_an_owner(call: Call) -> bool:
+    """Tell whether the caller may name the owner, in the call or for its engine."""
+    engine = call.function.rpartition(".")[0] if call.geometry else call.function
+    return "backend" in _parameters(call.function) + _parameters(engine)
+
+
+def _served_by(owner: str, call: Call) -> Call:
+    """Name the owner in the call, or as the last argument of its engine."""
+    if "backend" in _parameters(call.function):
+        return call._replace(options={**call.options, "backend": owner})
+    engine = _parameters(call.function.rpartition(".")[0])
+    assert engine.index("backend") == len(call.geometry), call.function
+    return call._replace(geometry=[*call.geometry, owner])
 
 
 def test_the_reference_serves_when_the_active_owner_cannot_load(tmp_path: Path) -> None:
@@ -337,3 +487,56 @@ def test_the_reference_serves_when_the_active_owner_cannot_load(tmp_path: Path) 
         del seen[: len(states)]
         assert not isinstance(reference, str), (call.function, reference)
         assert others == [reference] * len(others), call.function
+
+
+def test_the_next_owner_serves_when_the_active_one_cannot_load(tmp_path: Path) -> None:
+    """The kernel refuses every problem, which shows that it was asked.
+
+    Two functions cannot show it: ``optimal_delay`` asks only an active Rust, and the
+    delayed engine takes the reference when an owner refuses.
+    """
+    root = _checkout(tmp_path)
+    write_kernel(root, _kernel('ValueError("asked")'))
+    state = {"ACTIVE_BACKEND": "go", "AVAILABLE_BACKENDS": ["go", "rust", "python"]}
+    left_out = {"monitor.embedding:optimal_delay", "upde.delay:DelayedEngine.run"}
+    left_out |= WITHOUT_RUST
+    calls = [call for call in CALLS if call.function not in left_out]
+
+    seen = outcomes(root, [call._replace(state=state) for call in [*calls, *SELECTORS]])
+
+    assert dict(zip((call.function for call in calls), seen, strict=False)) == {
+        call.function: "asked" for call in calls
+    }
+    assert seen[len(calls) :] == ["rust"] * len(SELECTORS)
+
+
+def test_an_owner_that_fails_during_a_call_is_replaced_or_reported(
+    tmp_path: Path,
+) -> None:
+    """The reference takes the place of an owner only if the caller did not name it."""
+    root = _checkout(tmp_path, ["rust"])
+    named = [
+        _served_by("rust", call)
+        for call in CALLS
+        if _takes_an_owner(call) and call.function not in WITHOUT_RUST
+    ]
+    seen = outcomes(
+        root,
+        [
+            *(call._replace(state=state) for call in CALLS for state in (PYTHON, RUST)),
+            *named,
+        ],
+    )
+
+    both = 2 * len(CALLS)
+    for call, reference, served in zip(
+        CALLS, seen[:both:2], seen[1:both:2], strict=True
+    ):
+        assert not isinstance(reference, str), (call.function, reference)
+        reported = call.function.partition(":")[0] in REPORTING
+        assert served == ("no memory" if reported else reference), call.function
+    for call, refusal in zip(named, seen[both:], strict=True):
+        assert re.fullmatch("no memory|.* backend 'rust' failed", str(refusal)), (
+            call.function,
+            refusal,
+        )

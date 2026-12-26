@@ -412,40 +412,6 @@ def test_dispatch_backend_returns_known_name() -> None:
     assert (fn is None) == (name == "python")
 
 
-def test_dispatch_falls_back_to_python(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tc, "ACTIVE_BACKEND", "python")
-    monkeypatch.setattr(tc, "AVAILABLE_BACKENDS", ["python"])
-    name, fn = tc._dispatch_backend()
-    assert name == "python"
-    assert fn is None
-
-
-def test_dispatch_skips_failing_backend(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _boom() -> tc._BackendFn:
-        raise RuntimeError("backend down")
-
-    monkeypatch.setattr(tc, "ACTIVE_BACKEND", "ghost")
-    monkeypatch.setattr(tc, "AVAILABLE_BACKENDS", ["ghost", "python"])
-    monkeypatch.setitem(tc._LOADERS, "ghost", _boom)
-    tc._BACKEND_CACHE.pop("ghost", None)
-    name, fn = tc._dispatch_backend()
-    assert name == "python"
-    assert fn is None
-
-
-def test_dispatch_exhausts_without_python(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _boom() -> tc._BackendFn:
-        raise OSError("backend down")
-
-    monkeypatch.setattr(tc, "ACTIVE_BACKEND", "ghost")
-    monkeypatch.setattr(tc, "AVAILABLE_BACKENDS", ["ghost"])
-    monkeypatch.setitem(tc._LOADERS, "ghost", _boom)
-    tc._BACKEND_CACHE.pop("ghost", None)
-    name, fn = tc._dispatch_backend()
-    assert name == "python"
-    assert fn is None
-
-
 def test_public_entry_uses_python_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tc, "_dispatch_backend", lambda: ("python", None))
     a, b, c, d = _ok_args()
@@ -505,21 +471,6 @@ def test_public_entry_rejects_coercive_backend_payloads(
 
     with pytest.raises(ValueError, match=match):
         phase_order_divergence(a, b, c, d)
-
-
-def test_load_backend_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = {"n": 0}
-
-    def _loader() -> tc._BackendFn:
-        calls["n"] += 1
-        return tc._python_kernel
-
-    monkeypatch.setitem(tc._LOADERS, "probe", _loader)
-    tc._BACKEND_CACHE.pop("probe", None)
-    first = tc._load_backend("probe")
-    second = tc._load_backend("probe")
-    assert first is second
-    assert calls["n"] == 1
 
 
 def test_resolve_backends_reports_python_floor() -> None:

@@ -108,18 +108,3 @@ class TestPythonFallbackEdgeCases:
             pause_indices=np.array([-5, 100, 999]),
         )
         assert out == 0.0
-
-    def test_resolve_skips_broken_loader(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A loader that raises must be skipped rather than aborting
-        backend resolution."""
-        from scpn_phase_orchestrator.monitor import itpc as it_mod
-
-        def _broken() -> dict[str, object]:
-            raise ImportError("simulated toolchain missing")
-
-        monkeypatch.delitem(it_mod._BACKEND_FN_CACHE, "rust", raising=False)
-        monkeypatch.setitem(it_mod._LOADERS, "rust", _broken)
-        first, available = it_mod._resolve_backends()
-        assert "rust" not in available
-        assert "python" in available
-        assert first == available[0]

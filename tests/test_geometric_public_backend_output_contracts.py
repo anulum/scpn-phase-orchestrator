@@ -83,23 +83,3 @@ def test_public_torus_rejects_numeric_string_optional_output(
 
     with pytest.raises(ValueError, match="result.*numeric-string"):
         _run_public_engine()
-
-
-def test_public_torus_uses_python_floor_after_stale_backend_loader_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Use the Python floor when stale optional backend metadata cannot load."""
-
-    def fail_loader() -> TorusBackendFn:
-        """Raise the optional-backend unavailability signal."""
-        raise ImportError("compiled torus backend unavailable")
-
-    monkeypatch.setattr(geometric_mod, "ACTIVE_BACKEND", "go")
-    monkeypatch.setattr(geometric_mod, "AVAILABLE_BACKENDS", ["go"])
-    monkeypatch.setattr(geometric_mod, "_LOADERS", {"go": fail_loader})
-    monkeypatch.setattr(geometric_mod, "_BACKEND_CACHE", {})
-
-    np.testing.assert_allclose(
-        _run_public_engine(),
-        np.array([0.12, 0.21, 0.295], dtype=np.float64),
-    )

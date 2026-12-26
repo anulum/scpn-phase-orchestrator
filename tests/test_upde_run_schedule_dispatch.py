@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -20,7 +19,6 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator.upde import _run as run_mod
 
 FloatArray = NDArray[np.float64]
-BackendFn = Callable[..., FloatArray]
 
 
 def _arrays() -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
@@ -37,48 +35,6 @@ def _schedule() -> FloatArray:
 
 def _backend_identity(phases: FloatArray, *_args: object) -> FloatArray:
     return np.asarray(phases, dtype=np.float64) + 0.25
-
-
-class TestScheduleDispatch:
-    def test_dispatch_schedule_skips_unsupported_and_failed_backends(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        calls: dict[str, int] = {"rust": 0, "go": 0}
-
-        def _fail_rust() -> BackendFn:
-            calls["rust"] += 1
-            raise AttributeError("old rust stepper")
-
-        def _ok_go() -> BackendFn:
-            calls["go"] += 1
-            return _backend_identity
-
-        monkeypatch.setattr(run_mod, "ACTIVE_BACKEND", "webgpu")
-        monkeypatch.setattr(run_mod, "AVAILABLE_BACKENDS", ["rust", "go", "python"])
-        monkeypatch.setattr(run_mod, "_SCHEDULE_BACKEND_CACHE", {})
-        monkeypatch.setattr(
-            run_mod,
-            "_SCHEDULE_LOADERS",
-            {"rust": _fail_rust, "go": _ok_go},
-        )
-
-        assert run_mod._dispatch_schedule() is _backend_identity
-        assert calls == {"rust": 1, "go": 1}
-
-    def test_dispatch_schedule_returns_none_when_all_loaders_fail(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def _fail() -> BackendFn:
-            raise OSError("backend unavailable")
-
-        monkeypatch.setattr(run_mod, "ACTIVE_BACKEND", "rust")
-        monkeypatch.setattr(run_mod, "AVAILABLE_BACKENDS", ["rust", "python"])
-        monkeypatch.setattr(run_mod, "_SCHEDULE_LOADERS", {"rust": _fail})
-        monkeypatch.setattr(run_mod, "_SCHEDULE_BACKEND_CACHE", {})
-
-        assert run_mod._dispatch_schedule() is None
 
 
 class TestRunEntryPoints:

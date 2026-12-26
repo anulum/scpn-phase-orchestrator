@@ -251,32 +251,6 @@ class TestHodgeDecomposition:
         with pytest.raises(ValueError, match="knm must contain only finite"):
             invalid_input_call(knm, phases)
 
-    def test_dispatch_skips_duplicate_and_failed_backends(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Injected duplicate unavailability still reaches the real NumPy caller."""
-        from scpn_phase_orchestrator.coupling import hodge as hodge_mod
-
-        attempts: list[str] = []
-
-        def unavailable(owner: str) -> hodge_mod.HodgeBackend:
-            attempts.append(owner)
-            raise RuntimeError("injected backend unavailability")
-
-        monkeypatch.setattr(hodge_mod, "ACTIVE_BACKEND", "julia")
-        monkeypatch.setattr(hodge_mod, "AVAILABLE_BACKENDS", ["julia", "python"])
-        monkeypatch.setattr(hodge_mod, "_load_backend", unavailable)
-        coupling = _symmetric_coupling(2)
-        phases = np.array([0.0, 0.5])
-        result = hodge_decomposition(coupling, phases)
-        assert attempts == ["julia"]
-        assert result.gradient[0, 1] == pytest.approx(np.sin(0.5))
-        monkeypatch.setattr(hodge_mod, "AVAILABLE_BACKENDS", [])
-        attempts.clear()
-        result = hodge_decomposition(coupling, phases)
-        assert attempts == ["julia"]
-        assert result.gradient[0, 1] == pytest.approx(np.sin(0.5))
-
     def test_python_tuple_api_matches_public_result(self) -> None:
         """Public NumPy components match the analytic complete-triangle projection."""
         result = hodge_decomposition(
