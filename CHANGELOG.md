@@ -28,7 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rpds-py 2026.9.1 → 2026.12.2, turbohtml 1.17.5 → 1.18.1 and the stubs `types-jsonschema` of 2026-12-24.
 - Rust: cc 1.15.0 → 1.16.0, proc-macro2 1.0.107 → 1.0.109, wasm-bindgen 0.2.130 → 0.2.131, js-sys and web-sys 0.3.107 →
   0.3.108. `Cargo.lock` names `tokio`, which js-sys uses only for Emscripten; no build of SPO contains it.
-- Studio web: vite 8.4.5 → 8.4.6 and pnpm 12.30.1 → 12.31.0.
+- Studio web: vite 8.4.5 → 8.4.6 and pnpm 12.30.1 → 12.31.0; 18 packages that it takes indirectly are at the newest
+  release their ranges admit.
 
 ### Fixed
 
