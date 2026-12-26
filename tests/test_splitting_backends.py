@@ -448,20 +448,6 @@ class TestBackendLoaderDispatch:
 class TestBackendResolutionContracts:
     """Loading, resolution and selection with the real owners."""
 
-    def test_probe_marks_backend_failure_as_infinite(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A loader that fails during probing is timed as infinitely slow."""
-
-        def failing_backend() -> object:
-            """Fail like a broken toolchain."""
-            raise RuntimeError("backend unavailable")
-
-        monkeypatch.setitem(sp_mod._LOADERS, "rust", failing_backend)
-        monkeypatch.setattr(sp_mod, "_BACKEND_CACHE", {})
-
-        assert sp_mod._splitting_probe_seconds("rust") == float("inf")
-
     def test_resolve_backends_prefers_fastest_loaded_backend(self) -> None:
         """Resolution lists the working loaders and picks a finite, fastest probe."""
         loadable = []

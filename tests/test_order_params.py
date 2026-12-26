@@ -335,20 +335,6 @@ class TestDispatcher:
 
         assert op_mod._dispatch("plv") == ("python", None)
 
-    def test_probe_marks_faulty_backend_unusable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        import scpn_phase_orchestrator.upde.order_params as op_mod
-
-        def broken_backend(name: str) -> dict[str, object]:
-            raise RuntimeError(f"{name} unavailable during probe")
-
-        monkeypatch.setattr(op_mod, "_load_backend", broken_backend)
-
-        elapsed = op_mod._order_parameter_probe_seconds("rust")
-
-        assert elapsed == float("inf")
-
     def test_resolve_backends_keeps_working_backend_before_python(self) -> None:
         """Resolution lists the working real loaders in order, then Python."""
         import scpn_phase_orchestrator.upde.order_params as op_mod

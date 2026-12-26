@@ -388,13 +388,11 @@ def test_a_damaged_owner_is_passed_over(tmp_path: Path) -> None:
     (root / "src" / "juliacall.py").write_text("")
 
     assert _found(root) == {module: ("python", ["python"]) for module in MODULES}
-    runtimes = [f"{part}._julia_runtime" for part in ("coupling", "monitor", "upde")]
-    assert (
-        outcomes(
-            root, [Call("", f"{part}:require_juliacall_main", []) for part in runtimes]
-        )
-        == ["juliacall.Main unavailable; Julia runtime not initialised"] * 3
-    )
+    check = "_julia_runtime:require_julia"
+    checks = [f"{part}.{check}call_main" for part in ("coupling", "monitor", "upde")]
+    checks += [f"experimental.accelerators.{check}_main"]
+    refusal = "juliacall.Main unavailable; Julia runtime not initialised"
+    assert outcomes(root, [Call("", name, []) for name in checks]) == [refusal] * 4
 
 
 def test_an_owner_is_loaded_once(tmp_path: Path) -> None:

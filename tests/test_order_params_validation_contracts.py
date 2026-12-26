@@ -10,15 +10,9 @@
 
 from __future__ import annotations
 
-import sys
-from types import ModuleType
-
 import numpy as np
 import pytest
 
-from scpn_phase_orchestrator.experimental.accelerators.upde import (
-    _order_params_julia as order_params_julia,
-)
 from scpn_phase_orchestrator.upde import (
     _order_params_validation as order_params_validation,
 )
@@ -31,18 +25,6 @@ class _ArrayRaises:
     def __array__(self, dtype: object | None = None) -> np.ndarray:
         """Raise during NumPy array coercion."""
         raise ValueError("array coercion refused")
-
-
-def test_direct_julia_loader_rejects_runtime_without_main(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Direct Julia bridge loading must report an unavailable runtime cleanly."""
-    stub = ModuleType("juliacall")
-    monkeypatch.setitem(sys.modules, "juliacall", stub)
-    monkeypatch.setattr(order_params_julia, "_JULIA_MODULE", None)
-
-    with pytest.raises(ImportError, match="juliacall.Main unavailable"):
-        order_params_julia._ensure_julia_loaded()
 
 
 def test_boolean_alias_detector_treats_uncoercible_payload_as_non_alias() -> None:
