@@ -13,7 +13,7 @@
 # synapse objects and feeds their state into SPO every tick.
 #
 # Usage: python examples/neurocore_cosimulation.py
-# Requires: pip install scpn-phase-orchestrator sc-neurocore>=3.13.0
+# Requires: pip install scpn-phase-orchestrator "sc-neurocore>=3.13.0"
 
 from __future__ import annotations
 

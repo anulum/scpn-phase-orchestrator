@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-26 — two install commands lost their version bound in the shell
+
+- `pip install sc-neurocore>=3.13.0` in `examples/neurocore_cosimulation.py` and in
+  `adapters/synapse_coupling_bridge.py` had no quotation marks: the shell wrote a file named `=3.13.0` and pip saw no
+  bound.
+- `tests/test_documented_install_commands.py` reads every `pip install` in the Markdown and Python files. Each names a
+  distribution that was looked up on PyPI and an extra that `pyproject.toml` defines, and quotes a version bound.
+
 ### Fixed — 2026-12-26 — the Helm chart installs the image of its release
 
 - `deploy/helm` named the image `0.5.0`, which the registry does not hold, so an installation ended in a failed image

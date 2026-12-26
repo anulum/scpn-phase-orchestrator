@@ -22,7 +22,7 @@ Maps three synapse types to SPO coupling parameters:
    oscillations modulate the imprint memory vector m_k. High Ca²⁺
    enhances imprint accumulation; low Ca²⁺ accelerates decay.
 
-Requires: pip install sc-neurocore>=3.13.0
+Requires: pip install "sc-neurocore>=3.13.0"
 """
 
 from __future__ import annotations
