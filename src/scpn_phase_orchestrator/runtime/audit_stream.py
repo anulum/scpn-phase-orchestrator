@@ -228,6 +228,46 @@ def _audit_envelope_class() -> type[Message]:
 _AuditEnvelope = _audit_envelope_class()
 
 
+def _has_text_keys(value: dict[Any, Any] | list[Any] | tuple[Any, ...]) -> bool:
+    """Return whether every key at every depth is a string."""
+    if isinstance(value, dict):
+        if not all(isinstance(key, str) for key in value):
+            return False
+        value = tuple(value.values())
+    # Only containers cost a call: a coupling matrix is a list of many numbers.
+    return all(
+        _has_text_keys(item) for item in value if isinstance(item, (dict, list, tuple))
+    )
+
+
+def with_text_keys(payload: Payload) -> Payload:
+    """Return the payload with the keys that a JSON reader will see.
+
+    JSON writes the key ``2`` as ``"2"``, and as numbers ``2`` comes before
+    ``10`` while as text it comes after. A payload hashed before that change is
+    not the one a reader hashes.
+
+    Parameters
+    ----------
+    payload : Payload
+        The payload as the caller built it.
+
+    Returns
+    -------
+    Payload
+        The same object when all keys are strings, else a converted copy.
+
+    Raises
+    ------
+    ValueError
+        If the payload cannot be written as finite JSON.
+    """
+    if _has_text_keys(payload):
+        return payload
+    converted: Payload = json.loads(_canonical_json(payload))
+    return converted
+
+
 def _canonical_json(payload: Payload) -> str:
     """Return the canonical JSON encoding of a payload."""
     try:
@@ -237,8 +277,8 @@ def _canonical_json(payload: Payload) -> str:
             separators=(",", ":"),
             sort_keys=True,
         )
-    except ValueError as exc:
-        raise ValueError("payload must contain only finite JSON numbers") from exc
+    except (TypeError, ValueError) as exc:
+        raise ValueError("payload must contain only finite JSON values") from exc
 
 
 def _validate_audit_label(field_name: str, value: object) -> str:
@@ -260,7 +300,8 @@ def _validate_audit_label(field_name: str, value: object) -> str:
     ------
     ValueError
         If the label is not a non-empty string of at most
-        ``_AUDIT_LABEL_MAX_LEN`` characters free of control characters.
+        ``_AUDIT_LABEL_MAX_LEN`` characters free of control characters, or if
+        it has no UTF-8 encoding.
     """
     if not isinstance(value, str) or not value:
         raise ValueError(f"{field_name} must be a non-empty string")
@@ -270,6 +311,8 @@ def _validate_audit_label(field_name: str, value: object) -> str:
         )
     if any(ord(char) < 32 for char in value):
         raise ValueError(f"{field_name} must not contain control characters")
+    if any("\ud800" <= char <= "\udfff" for char in value):
+        raise ValueError(f"{field_name} must not contain surrogates")
     return value
 
 
@@ -452,11 +495,11 @@ class EventStreamWriter:
         """
         canonical_payload, resolved_type = self._prepare(payload, event_type)
         payload_sha256 = hashlib.sha256(canonical_payload.encode()).hexdigest()
-        self._sequence += 1
+        sequence = self._sequence + 1
         now_ns = time.time_ns()
         event_hash = _event_hash(
             stream_id=self._stream_id,
-            sequence=self._sequence,
+            sequence=sequence,
             event_type=resolved_type,
             recorded_at_unix_ns=now_ns,
             source="spo",
@@ -477,7 +520,7 @@ class EventStreamWriter:
                 _signature_material(
                     audit_mode=audit_mode,
                     stream_id=self._stream_id,
-                    sequence=self._sequence,
+                    sequence=sequence,
                     event_type=resolved_type,
                     recorded_at_unix_ns=now_ns,
                     source="spo",
@@ -492,7 +535,7 @@ class EventStreamWriter:
         message = cast("Any", _AuditEnvelope())
         message.schema_version = SCHEMA_VERSION
         message.stream_id = self._stream_id
-        message.sequence = self._sequence
+        message.sequence = sequence
         message.event_type = resolved_type
         recorded_at = message.recorded_at
         recorded_at.seconds = now_ns // 1_000_000_000
@@ -507,10 +550,11 @@ class EventStreamWriter:
         message.signature = signature
         message.audit_mode = audit_mode
         raw = message.SerializeToString(deterministic=True)
+        # Nothing above changed the writer, so a refused event leaves no gap.
+        self._sequence, self._previous_hash = sequence, event_hash
         # One write per frame, so a concurrent tail never sees a length
         # prefix without its envelope between two separate writes.
         self._fh.write(_encode_varint(len(raw)) + raw)
-        self._previous_hash = event_hash
 
     def resolve_event_type(
         self, payload: Payload, *, event_type: str | None = None
@@ -540,7 +584,7 @@ class EventStreamWriter:
         ValueError
             If the payload is not a JSON object mapping of finite JSON values,
             or the event type is not a non-empty string of at most 128
-            characters free of control characters.
+            characters free of control characters and surrogates.
         """
         return self._prepare(payload, event_type)[1]
 
@@ -549,7 +593,7 @@ class EventStreamWriter:
         """Return the canonical payload and validated event type, else raise."""
         if not isinstance(payload, dict):
             raise ValueError("payload must be a JSON object mapping")
-        canonical_payload = _canonical_json(payload)
+        canonical_payload = _canonical_json(with_text_keys(payload))
         resolved_type = (
             _event_type_for_payload(payload) if event_type is None else event_type
         )

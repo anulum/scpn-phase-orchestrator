@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import numpy as np
 from numpy.typing import NDArray
@@ -39,6 +39,7 @@ from scpn_phase_orchestrator.runtime.audit_signing import (
 from scpn_phase_orchestrator.runtime.audit_stream import (
     EventStreamWriter,
     read_event_stream,
+    with_text_keys,
 )
 from scpn_phase_orchestrator.runtime.audit_stream import (
     verify_event_stream_integrity as verify_event_stream_events,
@@ -97,6 +98,21 @@ def _same_file(left: Path, right: Path) -> bool:
     return left.resolve() == right.resolve()
 
 
+def _open_for_append(path: Path) -> TextIO:
+    """Open the log at the beginning of a line.
+
+    A last record that lost its line end is complete; the next one would
+    continue its line and make both unreadable.
+    """
+    log = path.open("a", encoding="utf-8", buffering=1)
+    if path.stat().st_size:
+        with path.open("rb") as written:
+            written.seek(-1, os.SEEK_END)
+            if written.read() != b"\n":
+                log.write("\n")
+    return log
+
+
 class AuditLogger:
     """Append-only JSONL audit log for UPDE simulation steps."""
 
@@ -137,7 +153,7 @@ class AuditLogger:
             )
         if self._audit_key is not None and self._sequence > 0:
             self._ensure_existing_stream_is_signed()
-        self._fh = self._path.open("a", encoding="utf-8", buffering=1)
+        self._fh = _open_for_append(self._path)
         self._event_stream = (
             EventStreamWriter(event_stream) if event_stream is not None else None
         )
@@ -182,6 +198,12 @@ class AuditLogger:
 
     def _write_record(self, record: dict[str, Any]) -> None:
         """Append an audit record to the JSONL log, else raise."""
+        try:
+            record = with_text_keys(record)
+        except ValueError as exc:
+            raise AuditError(
+                "audit payload must contain only finite JSON values"
+            ) from exc
         if self._event_stream is not None:
             # Refuse before the JSONL line or the signing sequence advances,
             # so the two sinks never diverge on a record the stream rejects.
@@ -200,15 +222,19 @@ class AuditLogger:
             clean["_payload_hash"] = _payload_hash(clean)
         json_line = _dumps_audit_json(clean, compact=True)
         digest = hashlib.sha256((self._prev_hash + json_line).encode()).hexdigest()
-        self._prev_hash = digest
         stored = {**clean, "_hash": digest}
-        self._fh.write(_dumps_audit_json(stored) + "\n")
+        line = _dumps_audit_json(stored) + "\n"
+        # Nothing above changed the logger, so a refused record leaves no gap.
+        self._sequence += 1
+        self._prev_hash = digest
+        self._event_stream_integrity = None
+        self._fh.write(line)
         if self._event_stream is not None:
             self._event_stream.write(stored)
 
     def _attach_signature_metadata(self, clean: dict[str, Any]) -> dict[str, Any]:
-        """Attach signature metadata to an audit record."""
-        self._sequence += 1
+        """Return the record signed as the next of the log."""
+        sequence = self._sequence + 1
         payload = _payload_without_audit_metadata(clean)
         payload_hash = _payload_hash(payload)
         timestamp_ns = time.time_ns()
@@ -228,7 +254,7 @@ class AuditLogger:
             "payload_hash": payload_hash,
             "previous_event_hash": self._prev_hash,
             "schema_version": _AUDIT_SCHEMA_VERSION,
-            "sequence": self._sequence,
+            "sequence": sequence,
             "stream_id": self._stream_id,
             "timestamp_unix_ns": timestamp_ns,
         }
@@ -241,7 +267,7 @@ class AuditLogger:
             **clean,
             "_audit_schema_version": _AUDIT_SCHEMA_VERSION,
             "_audit_mode": audit_mode,
-            "_audit_sequence": self._sequence,
+            "_audit_sequence": sequence,
             "_audit_stream_id": self._stream_id,
             "_audit_timestamp_unix_ns": timestamp_ns,
             "_payload_hash": payload_hash,
@@ -505,13 +531,15 @@ class AuditLogger:
         self._write_record(record)
 
     def close(self) -> None:
-        """Flush and close the audit log file handle."""
-        self._fh.flush()
-        if self._event_stream is not None:
-            if self._event_stream_integrity is None:
+        """Verify the event stream, if any, and close the files of the log."""
+        try:
+            self._fh.flush()
+            if self._event_stream is not None and self._event_stream_integrity is None:
                 self.verify_event_stream_integrity()
-            self._event_stream.close()
-        self._fh.close()
+        finally:
+            if self._event_stream is not None:
+                self._event_stream.close()
+            self._fh.close()
 
     def verify_event_stream_integrity(self) -> AuditStreamIntegrityResult | None:
         """Verify the configured protobuf event stream after flushing writes.

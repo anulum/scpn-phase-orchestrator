@@ -16,6 +16,7 @@ opens a gap that fails integrity verification.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -29,6 +30,7 @@ from scpn_phase_orchestrator.runtime.audit_stream import (
     read_event_stream,
     verify_event_stream_integrity,
 )
+from scpn_phase_orchestrator.runtime.replay import ReplayEngine
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -44,8 +46,12 @@ _BAD_EVENTS = [
     pytest.param({"note": 1}, "x" * 129, id="explicit-type-too-long"),
     pytest.param({"note": 1}, "bad\ttype", id="explicit-type-control-char"),
     pytest.param({"note": 1}, "", id="explicit-type-empty"),
+    pytest.param({"event": "\ud800"}, None, id="derived-type-surrogate"),
+    pytest.param({"note": 1}, "\udfff", id="explicit-type-surrogate"),
     pytest.param([1, 2], None, id="payload-not-mapping"),
     pytest.param({"value": float("nan")}, None, id="payload-non-finite"),
+    pytest.param({"value": object()}, None, id="payload-not-json"),
+    pytest.param({"value": {1: "a", "b": 2}}, None, id="payload-keys-do-not-sort"),
 ]
 
 
@@ -136,3 +142,84 @@ def test_logger_without_stream_keeps_long_event_names(tmp_path: Path) -> None:
     with AuditLogger(jsonl_path) as logger:
         logger.log_event("e" * 200, {"n": 1})
     assert len(jsonl_path.read_text(encoding="utf-8").strip().splitlines()) == 1
+
+
+def _verified_records(path: Path) -> list[dict[str, object]]:
+    records = ReplayEngine(path).load()
+    assert ReplayEngine.verify_integrity(records) == (True, len(records))
+    return records
+
+
+@pytest.mark.parametrize("value", [float("inf"), object()])
+def test_a_refused_record_leaves_no_gap_in_a_signed_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: object
+) -> None:
+    """The sequence is signed, so a number spent on nothing breaks the log."""
+    monkeypatch.setenv("SPO_AUDIT_KEY", "a key of this test")
+    path = tmp_path / "run.jsonl"
+    with AuditLogger(path) as log:
+        log.log_event("before", {})
+        with pytest.raises(AuditError, match="finite JSON values"):
+            log.log_event("refused", {"value": value})
+        with pytest.raises(AuditError, match="finite JSON values"):
+            log.log_event("refused", {"_audit_note": value})
+        log.log_event("after", {})
+    assert [r["_audit_sequence"] for r in _verified_records(path)] == [1, 2]
+
+
+def test_number_keys_are_hashed_as_the_text_that_a_reader_sees(
+    tmp_path: Path,
+) -> None:
+    """``2`` sorts before ``10`` as a number and after it as text."""
+    data = {"by_layer": [{2: "b", 10: ({True: 1, False: 0},)}]}
+    path, stream = tmp_path / "run.jsonl", tmp_path / "run.spoa"
+    with AuditLogger(path, event_stream=stream) as log:
+        log.log_event("layers", data)
+    (record,) = _verified_records(path)
+    expected = [{"2": "b", "10": [{"true": 1, "false": 0}]}]
+    assert record["by_layer"] == expected
+    (event,) = read_event_stream(stream)
+    assert json.loads(event.payload_json) == record
+    assert list(data["by_layer"][0]) == [2, 10]
+
+
+def test_the_summary_at_the_end_counts_what_came_after_an_earlier_look(
+    tmp_path: Path,
+) -> None:
+    """A result of the middle of the run is not the result of the run."""
+    log = AuditLogger(tmp_path / "run.jsonl", event_stream=tmp_path / "run.spoa")
+    log.log_event("first", {})
+    middle = log.verify_event_stream_integrity()
+    log.log_event("second", {})
+    assert log.event_stream_integrity is None
+    log.close()
+    end = log.event_stream_integrity
+    assert middle is not None
+    assert end is not None
+    assert (middle.verified_events, end.verified_events) == (1, 2)
+
+
+def test_a_log_that_lost_its_last_line_end_can_be_continued(tmp_path: Path) -> None:
+    """The next record begins a line of its own."""
+    path = tmp_path / "run.jsonl"
+    with AuditLogger(path) as log:
+        log.log_event("first", {})
+    path.write_bytes(path.read_bytes().removesuffix(b"\n"))
+    with AuditLogger(path) as log:
+        log.log_event("second", {})
+    assert [r["event"] for r in _verified_records(path)] == ["first", "second"]
+
+
+def test_closing_beside_a_damaged_stream_still_closes_both_files(
+    tmp_path: Path,
+) -> None:
+    """The damage is reported, and no later write reaches the files."""
+    path, stream = tmp_path / "run.jsonl", tmp_path / "run.spoa"
+    log = AuditLogger(path, event_stream=stream)
+    log.log_event("first", {})
+    stream.write_bytes(b"not a stream")
+    with pytest.raises(ValueError, match="not an SPO audit event stream"):
+        log.close()
+    with pytest.raises(ValueError, match="closed file"):
+        log.log_event("second", {})
+    assert len(_verified_records(path)) == 1

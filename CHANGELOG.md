@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — an honest audit log could fail its own verification
+
+- A record that a signed log refused (a value that is not finite JSON) still used up a sequence number, so everything
+  after it was reported as altered. The logger and the event stream change their state only for a record they write.
+- Two or more number keys in a payload were hashed in the order of numbers and read in the order of text (`2`, `10`
+  against `"10"`, `"2"`). The chain failed from that record on and the event stream could not be read at all. Keys
+  become text before the payload is hashed.
+- An event type without a UTF-8 encoding reached the JSONL log and not the stream; it is refused before both.
+- `AuditLogger.close` reported the result of an earlier look at the stream when records had followed it, and left both
+  files open when the stream could not be read.
+- A log whose last line end was lost can be continued; the next record had been written into the same line.
+
 ### Fixed — 2026-12-27 — the corpus fetcher verifies what it fetches
 
 - `tools/fetch_real_corpora.py` never compared a digest, and `verify` counted files. `tools/real_corpora.json` names the
