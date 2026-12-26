@@ -318,8 +318,37 @@ Tagged releases are built, scanned, and pushed to GitHub Container Registry:
 docker pull ghcr.io/anulum/scpn-phase-orchestrator:latest
 
 # Pull a specific version
-docker pull ghcr.io/anulum/scpn-phase-orchestrator:0.5.0
+docker pull ghcr.io/anulum/scpn-phase-orchestrator:1.7.1
 ```
+
+## Kubernetes
+
+`deploy/helm` holds a chart with one Deployment and one Service. It is not in a
+chart repository; install it from a checkout of the release tag:
+
+```bash
+git clone --branch v1.7.1 --depth 1 https://github.com/anulum/scpn-phase-orchestrator.git
+helm install coherence scpn-phase-orchestrator/deploy/helm
+```
+
+The chart takes the image of its own release unless `image.tag` names another.
+Up to release 1.7.1 the chart names an image that was never published; add
+`--set image.tag=1.7.1` there.
+
+The container listens on port 8000; `service.port` changes only the Service. It
+runs as UID 1000 without capabilities and with a read-only root file system, and
+CI starts the image under the same restrictions and the same memory limit.
+
+Anyone who reaches the Service can call `/api/step` and `/api/reset` unless
+`apiKeySecret.name` names a Secret. With it the container runs in production
+mode and both calls need the value of its entry `api-key` as `X-API-Key`:
+
+```bash
+kubectl create secret generic spo-api-key --from-file=api-key=./api-key.txt
+helm install coherence scpn-phase-orchestrator/deploy/helm --set apiKeySecret.name=spo-api-key
+```
+
+The probes read `/api/state`, which needs no key.
 
 The publish pipeline (`.github/workflows/publish.yml`) performs:
 

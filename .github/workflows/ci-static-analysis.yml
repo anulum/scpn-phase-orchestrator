@@ -63,6 +63,27 @@ jobs:
           echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+      - name: Helm chart
+        # The official release binary, verified against its pinned SHA-256
+        # before it runs. The Service gets another port and a key, because the
+        # container must keep the port of the image and read the Secret.
+        env:
+          HELM_VERSION: "4.3.3"
+          HELM_SHA256: "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656"
+        run: |
+          archive="helm-v${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://get.helm.sh/$archive"
+          echo "${HELM_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" linux-amd64/helm
+          helm="$RUNNER_TEMP/linux-amd64/helm"
+          "$helm" lint --strict deploy/helm
+          "$helm" template spo deploy/helm --set service.port=9000 \
+            --set apiKeySecret.name=spo-api-key > "$RUNNER_TEMP/chart.yaml"
+          version="$(sed -n 's/^version: //p' CITATION.cff)"
+          grep -F "image: \"ghcr.io/anulum/scpn-phase-orchestrator:${version}\"" "$RUNNER_TEMP/chart.yaml"
+          grep -F "containerPort: 8000" "$RUNNER_TEMP/chart.yaml"
+          grep -F "port: 9000" "$RUNNER_TEMP/chart.yaml"
+          grep -F "name: spo-api-key" "$RUNNER_TEMP/chart.yaml"
       - name: Workflow security audit (zizmor)
         # Offline audits only; every finding of medium or higher severity fails.
         run: |

@@ -6,191 +6,107 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Tests for check_version_sync.py
 
-"""Unit tests for ``tools/check_version_sync.py``.
+"""Run ``tools/check_version_sync.py`` on copies of the files it reads.
 
-Gate that pyproject.toml, CITATION.cff, and spo-kernel/Cargo.toml
-agree on the release version. Covers the three regex extractors, the
-missing-file / missing-key paths, and the mismatch vs match exit
-codes by running the script as a subprocess against a scratch repo
-layout.
+Each copy differs from the repository in one place, so a place that the tool
+stopped reading would pass here unseen only if its row disappeared as well.
 """
 
 from __future__ import annotations
 
-import importlib.util
+import re
+import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
-from types import ModuleType
 
-TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
-SCRIPT = TOOLS_DIR / "check_version_sync.py"
+import pytest
 
-
-def _load() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "_check_version_sync_test_mod", SCRIPT
-    )
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
-mod = _load()
-
-
-# ---------------------------------------------------------------------
-# _extract
-# ---------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parents[1]
+CHART = "deploy/helm/Chart.yaml"
+GUIDE = "docs/guide/production.md"
+PACKAGE = "src/scpn_phase_orchestrator/__init__.py"
+#: Label of the place, its file, and the text before and after the version.
+PLACES = [
+    ("pyproject.toml", "pyproject.toml", '\nversion = "', '"'),
+    ("CITATION.cff", "CITATION.cff", "\nversion: ", "\n"),
+    ("Cargo.toml", "spo-kernel/Cargo.toml", '\nversion = "', '"'),
+    (PACKAGE, PACKAGE, '\n__version__ = "', '"'),
+    ("Helm chart version", CHART, "\nversion: ", "\n"),
+    ("Helm chart appVersion", CHART, '\nappVersion: "', '"'),
+    (f"{GUIDE} (image)", GUIDE, "scpn-phase-orchestrator:", "\n"),
+    (f"{GUIDE} (tag)", GUIDE, "git clone --branch v", " "),
+]
 
 
-class TestExtract:
-    def test_pyproject_version_pattern(self, tmp_path: Path) -> None:
-        f = tmp_path / "pyproject.toml"
-        f.write_text('[project]\nname = "foo"\nversion = "0.6.0"\n', encoding="utf-8")
-        assert mod._extract(f, r'^version\s*=\s*"([^"]+)"') == "0.6.0"
-
-    def test_citation_version_pattern(self, tmp_path: Path) -> None:
-        f = tmp_path / "CITATION.cff"
-        f.write_text("cff-version: 1.2.0\nversion: 0.6.0\n", encoding="utf-8")
-        assert mod._extract(f, r"^version:\s*(\S+)") == "0.6.0"
-
-    def test_cargo_nested_version_ignored(self, tmp_path: Path) -> None:
-        """The regex is anchored at line-start; nested ``version = "x"``
-        lines inside ``[dependencies]`` would not match by accident."""
-        f = tmp_path / "Cargo.toml"
-        f.write_text(
-            '[package]\nname = "x"\nversion = "0.6.0"\n'
-            '[dependencies]\nserde = { version = "1.0" }\n',
-            encoding="utf-8",
-        )
-        assert mod._extract(f, r'^version\s*=\s*"([^"]+)"') == "0.6.0"
-
-    def test_missing_pattern_returns_none(self, tmp_path: Path) -> None:
-        f = tmp_path / "empty.toml"
-        f.write_text("name = 'foo'\n", encoding="utf-8")
-        assert mod._extract(f, r'^version\s*=\s*"([^"]+)"') is None
+def _version() -> str:
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    return str(tomllib.loads(text)["project"]["version"])
 
 
-# ---------------------------------------------------------------------
-# End-to-end via subprocess
-# ---------------------------------------------------------------------
-
-
-def _make_repo(
-    tmp_path: Path,
-    py_ver: str | None,
-    cite_ver: str | None,
-    cargo_ver: str | None,
-    package_ver: str | None = None,
-) -> Path:
-    """Lay out a scratch repo with the three version-bearing files."""
-    if py_ver is not None:
-        (tmp_path / "pyproject.toml").write_text(
-            f'[project]\nname = "foo"\nversion = "{py_ver}"\n', encoding="utf-8"
-        )
-    if cite_ver is not None:
-        (tmp_path / "CITATION.cff").write_text(
-            f"cff-version: 1.2.0\nversion: {cite_ver}\n", encoding="utf-8"
-        )
-    if cargo_ver is not None:
-        kernel = tmp_path / "spo-kernel"
-        kernel.mkdir()
-        (kernel / "Cargo.toml").write_text(
-            f'[package]\nname = "spo-kernel"\nversion = "{cargo_ver}"\n',
-            encoding="utf-8",
-        )
-    if package_ver is None:
-        package_ver = py_ver
-    if package_ver is not None:
-        package_root = tmp_path / "src" / "scpn_phase_orchestrator"
-        package_root.mkdir(parents=True)
-        (package_root / "__init__.py").write_text(
-            f'__version__ = "{package_ver}"\n',
-            encoding="utf-8",
-        )
-    return tmp_path
-
-
-def _run_with_fake_root(repo: Path) -> subprocess.CompletedProcess[str]:
-    """Run the script with ROOT redirected to ``repo``.
-
-    The script resolves ROOT from its own file location, so we exec a
-    small wrapper that monkeypatches ``mod.ROOT`` before calling main.
-    """
-    wrapper = (
-        "import importlib.util, sys;"
-        f"spec = importlib.util.spec_from_file_location('m', r'{SCRIPT}');"
-        "m = importlib.util.module_from_spec(spec);"
-        "sys.modules['m'] = m;"
-        "spec.loader.exec_module(m);"
-        f"m.ROOT = __import__('pathlib').Path(r'{repo}');"
-        "sys.exit(m.main())"
-    )
+def _run(*arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-c", wrapper],
+        [sys.executable, str(ROOT / "tools/check_version_sync.py"), *arguments],
         capture_output=True,
         text=True,
         check=False,
     )
 
 
-def test_all_in_sync_returns_zero(tmp_path: Path) -> None:
-    repo = _make_repo(tmp_path, "0.6.0", "0.6.0", "0.6.0")
-    proc = _run_with_fake_root(repo)
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "OK: all versions = 0.6.0" in proc.stdout
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    """Copy the files that name the version, and nothing else."""
+    for name in {place[1] for place in PLACES}:
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    return tmp_path
 
 
-def test_pyproject_mismatch_returns_one(tmp_path: Path) -> None:
-    repo = _make_repo(tmp_path, "0.6.1", "0.6.0", "0.6.0")
-    proc = _run_with_fake_root(repo)
-    assert proc.returncode == 1
-    assert "version mismatch" in proc.stdout
-    assert "pyproject.toml: 0.6.1" in proc.stdout
+def _replace(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, (path, old)
+    path.write_text(text.replace(old, new), encoding="utf-8")
 
 
-def test_cargo_mismatch_returns_one(tmp_path: Path) -> None:
-    repo = _make_repo(tmp_path, "0.6.0", "0.6.0", "0.5.9")
-    proc = _run_with_fake_root(repo)
-    assert proc.returncode == 1
-    assert "Cargo.toml: 0.5.9" in proc.stdout
+def test_the_repository_names_one_version() -> None:
+    """Without arguments the tool reads its own checkout."""
+    result = _run()
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == f"OK: all versions = {_version()}\n"
 
 
-def test_package_mismatch_returns_one(tmp_path: Path) -> None:
-    repo = _make_repo(tmp_path, "0.6.0", "0.6.0", "0.6.0", "0.5.9")
-    proc = _run_with_fake_root(repo)
-    assert proc.returncode == 1
-    assert "src/scpn_phase_orchestrator/__init__.py: 0.5.9" in proc.stdout
+@pytest.mark.parametrize(("label", "name", "before", "after"), PLACES)
+def test_another_version_in_one_place_is_named(
+    checkout: Path, label: str, name: str, before: str, after: str
+) -> None:
+    """The report shows every place, the odd one with its own version."""
+    _replace(checkout / name, before + _version() + after, before + "0.5.0" + after)
+    result = _run("--root", str(checkout))
+    assert result.returncode == 1
+    *places, verdict = result.stdout.splitlines()
+    assert verdict == "FAIL: version mismatch"
+    assert places == [
+        f"  {place[0]}: {'0.5.0' if place[0] == label else _version()}"
+        for place in PLACES
+    ]
 
 
-def test_missing_file_returns_one(tmp_path: Path) -> None:
-    """Deleting CITATION.cff should surface as a FileNotFoundError via
-    the regex reader; script exits non-zero."""
-    repo = _make_repo(tmp_path, "0.6.0", None, "0.6.0")
-    proc = _run_with_fake_root(repo)
-    assert proc.returncode != 0
+@pytest.mark.parametrize(("label", "name", "before", "after"), PLACES)
+def test_a_place_without_a_version_is_named(
+    checkout: Path, label: str, name: str, before: str, after: str
+) -> None:
+    """A renamed key or an unnumbered image does not count as agreement."""
+    _replace(checkout / name, before + _version() + after, before + after)
+    result = _run("--root", str(checkout))
+    assert result.returncode == 1
+    assert result.stdout == f"FAIL: could not extract version from: {label}\n"
 
 
-def test_pyproject_version_missing_returns_one(tmp_path: Path) -> None:
-    (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "foo"\n', encoding="utf-8"
-    )
-    (tmp_path / "CITATION.cff").write_text("version: 0.6.0\n", encoding="utf-8")
-    kernel = tmp_path / "spo-kernel"
-    kernel.mkdir()
-    (kernel / "Cargo.toml").write_text(
-        '[package]\nversion = "0.6.0"\n', encoding="utf-8"
-    )
-    package_root = tmp_path / "src" / "scpn_phase_orchestrator"
-    package_root.mkdir(parents=True)
-    (package_root / "__init__.py").write_text(
-        '__version__ = "0.6.0"\n',
-        encoding="utf-8",
-    )
-    proc = _run_with_fake_root(tmp_path)
-    assert proc.returncode == 1
-    assert "could not extract version" in proc.stdout
-    assert "pyproject.toml" in proc.stdout
+def test_a_missing_file_is_named_and_not_a_traceback(checkout: Path) -> None:
+    """Both rows of the chart are missing when the chart is."""
+    (checkout / CHART).unlink()
+    result = _run("--root", str(checkout))
+    assert (result.returncode, result.stderr) == (1, "")
+    assert re.search(r"from: Helm chart version, Helm chart appVersion$", result.stdout)

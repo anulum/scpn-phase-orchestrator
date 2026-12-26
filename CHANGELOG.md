@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-26 — the Helm chart installs the image of its release
+
+- `deploy/helm` named the image `0.5.0`, which the registry does not hold, so an installation ended in a failed image
+  pull. The chart takes the image of its own release now; `image.tag` still names another.
+- `service.port` changed the port of the container too, while the image listens on 8000: with another value no probe
+  passed. It changes only the Service now.
+- `apiKeySecret` names a Secret with the key for `/api/step` and `/api/reset` and turns production mode on.
+- `docs/guide/production.md` describes the chart, and its example pulls an image that exists.
+- CI lints and renders the chart with Helm 4.3.3 and starts the release image under the restrictions of the chart.
+  `tools/check_version_sync.py` reads the chart and the page as well, takes `--root`, and names a place with an empty
+  version, where it had read the next line as the version.
+
 ### Added — 2026-12-26 — import contracts between the four product layers
 
 - The `module-linkage` job runs `lint-imports` with three contracts in `pyproject.toml`: the core reaches neither the

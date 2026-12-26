@@ -29,14 +29,27 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: spo
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           ports:
             - name: http
-              containerPort: {{ .Values.service.port }}
+              # The command of the image listens here, whatever port the Service has.
+              containerPort: 8000
               protocol: TCP
+          {{- with .Values.apiKeySecret }}
+          {{- if .name }}
+          env:
+            - name: SPO_ENV
+              value: production
+            - name: SPO_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .name }}
+                  key: {{ .key }}
+          {{- end }}
+          {{- end }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.path }}

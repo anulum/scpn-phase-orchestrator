@@ -124,7 +124,10 @@ jobs:
       - name: Start both images and ask for their health
         run: |
           set -euo pipefail
-          docker run --detach --name release --publish 127.0.0.1:8000:8000 spo-ci:release
+          # The restrictions and the memory limit of deploy/helm/values.yaml.
+          docker run --detach --name release --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --memory 512m \
+            --publish 127.0.0.1:8000:8000 spo-ci:release
           docker run --detach --name queuewaves --publish 127.0.0.1:8080:8080 spo-ci:queuewaves
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
             http://127.0.0.1:8000/api/health | jq --exit-status '.status == "healthy"'
