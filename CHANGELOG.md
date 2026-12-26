@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-26 — the browser engine hands out copies and refuses arrays of another length
+
+- `WasmEngine.get_phases` returned a window into the memory of the module, so an array that a page had read changed
+  with the next step and became empty when the memory grew. It returns a copy now.
+- `step` and `run` left the last oscillators where they were when `omegas` was too short, and ignored values past the
+  last oscillator. `set_phases` stopped the module. All three throw an `Error` that names both lengths, and the
+  engine keeps its phases. `new WasmEngine(0)` throws as well.
+- The crate `spo-wasm` forbids `unsafe` code and drops `serde` and `serde_json`, which it never used.
+- The documentation workflow runs the JavaScript tests against the module that it built. Those of the module were
+  skipped in hosted runs, because no workflow builds it where they look for it.
+
 ## [1.7.1] - 2026-12-27
 
 ### Upgrade notes

@@ -64,7 +64,8 @@ node --test spo-kernel/crates/spo-wasm/example/
 
 The helper suite also checks the deterministic scenario catalogue, drives the
 compiled `WasmEngine` directly (skipped when `wasm-pkg/` is not built), and
-cross-checks the WASM order parameter against the pure helper. The hosted
+cross-checks the WASM order parameter against the pure helper. `SPO_WASM_PKG`
+names another folder of the compiled module; with it no test is skipped. The hosted
 `docs/demo/` helper is kept byte-identical to this source helper by the Python
 playground test suite.
 
@@ -74,11 +75,15 @@ The module exports a single `WasmEngine` class:
 
 | Member | Signature | Description |
 |--------|-----------|-------------|
-| `new WasmEngine` | `(n: number)` | Create `n` oscillators at zero phase |
+| `new WasmEngine` | `(n: number)` | Create `n` oscillators at zero phase; throws for `n = 0` |
 | `set_phases` | `(phases: Float64Array) -> void` | Replace the phase vector |
-| `get_phases` | `() -> Float64Array` | View of the current phases |
-| `step` | `(omegas: Float64Array, coupling: number, dt: number) -> number` | Advance one mean-field Euler step, return the order parameter R |
-| `run` | `(omegas: Float64Array, coupling: number, dt: number, n_steps: number) -> number` | Advance `n_steps` steps, return the final R |
+| `get_phases` | `() -> Float64Array` | Copy of the current phases, which later steps do not change |
+| `step` | `(omegas: Float64Array, coupling: number, dt: number) -> number` | Advance one mean-field Euler step, return the order parameter R before it |
+| `run` | `(omegas: Float64Array, coupling: number, dt: number, n_steps: number) -> number` | Advance `n_steps` steps, return R before the last one, or 0 for no step |
+
+`phases` and `omegas` hold one value for each oscillator. An array of another
+length throws an `Error` that names both lengths, and the engine keeps its
+phases.
 
 ## License
 

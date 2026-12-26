@@ -6,9 +6,16 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SCPN Phase Orchestrator — WASM bindings (Optimized)
 
+//! Mean-field Kuramoto oscillators for the browser.
+//!
+//! The crate stands alone: it shares no code with `spo-engine` and serves the
+//! playground and small pages.
+#![forbid(unsafe_code)]
+
 use js_sys::Float64Array;
 use wasm_bindgen::prelude::*;
 
+/// A ring of oscillators that JavaScript advances step by step.
 #[wasm_bindgen]
 pub struct WasmEngine {
     n: usize,
@@ -19,27 +26,94 @@ pub struct WasmEngine {
 
 #[wasm_bindgen]
 impl WasmEngine {
+    /// Create `n` oscillators at phase zero.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `n` is zero, for which no order parameter exists.
     #[wasm_bindgen(constructor)]
-    #[must_use]
-    pub fn new(n: usize) -> Self {
-        Self {
+    pub fn new(n: usize) -> Result<WasmEngine, JsError> {
+        if n == 0 {
+            return Err(JsError::new("n must be at least 1"));
+        }
+        Ok(Self {
             n,
             phases: vec![0.0; n],
             sin_theta: vec![0.0; n],
             cos_theta: vec![0.0; n],
-        }
+        })
     }
 
-    pub fn set_phases(&mut self, new_phases: Float64Array) {
-        new_phases.copy_to(&mut self.phases);
+    /// Replace the phases, in radians.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `new_phases` does not hold one value for each oscillator.
+    /// The engine then keeps its phases.
+    pub fn set_phases(&mut self, new_phases: Float64Array) -> Result<(), JsError> {
+        self.phases = self.one_for_each("phases", &new_phases)?;
+        Ok(())
     }
 
+    /// Return a copy of the phases, in radians, that JavaScript owns.
+    ///
+    /// Later steps, growing memory and `free` do not change it.
     #[must_use]
     pub fn get_phases(&self) -> Float64Array {
-        unsafe { Float64Array::view(&self.phases) }
+        Float64Array::from(self.phases.as_slice())
     }
 
-    pub fn step(&mut self, omegas: Float64Array, coupling: f64, dt: f64) -> f64 {
+    /// Advance one Euler step of `dt` and return the order parameter R of the
+    /// phases before that step.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `omegas` does not hold one value for each oscillator. The
+    /// engine then keeps its phases.
+    pub fn step(&mut self, omegas: Float64Array, coupling: f64, dt: f64) -> Result<f64, JsError> {
+        let omegas = self.one_for_each("omegas", &omegas)?;
+        Ok(self.advance(&omegas, coupling, dt))
+    }
+
+    /// Advance `n_steps` steps and return the order parameter R of the phases
+    /// before the last one, or 0 without a step.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `omegas` does not hold one value for each oscillator. The
+    /// engine then keeps its phases.
+    pub fn run(
+        &mut self,
+        omegas: Float64Array,
+        coupling: f64,
+        dt: f64,
+        n_steps: usize,
+    ) -> Result<f64, JsError> {
+        let omegas = self.one_for_each("omegas", &omegas)?;
+        let mut r = 0.0;
+        for _ in 0..n_steps {
+            r = self.advance(&omegas, coupling, dt);
+        }
+        Ok(r)
+    }
+}
+
+impl WasmEngine {
+    /// Copy `values` into Rust, provided there is one for each oscillator.
+    fn one_for_each(&self, name: &str, values: &Float64Array) -> Result<Vec<f64>, JsError> {
+        let values = values.to_vec();
+        if values.len() == self.n {
+            return Ok(values);
+        }
+        Err(JsError::new(&format!(
+            "{name} must hold {} values, one for each oscillator, and holds {}",
+            self.n,
+            values.len()
+        )))
+    }
+
+    /// Advance one step; `omegas` holds one value for each oscillator.
+    fn advance(&mut self, omegas: &[f64], coupling: f64, dt: f64) -> f64 {
         let n = self.n;
         let mut sum_s = 0.0;
         let mut sum_c = 0.0;
@@ -62,22 +136,13 @@ impl WasmEngine {
         };
 
         let ks = coupling * r;
-        let omegas_vec = omegas.to_vec();
 
-        for (i, omega) in omegas_vec.iter().copied().enumerate().take(n) {
+        for (i, omega) in omegas.iter().copied().enumerate() {
             // sin(psi - theta) = s_psi * cos_theta - c_psi * sin_theta
             let coupling_term = ks * (s_psi * self.cos_theta[i] - c_psi * self.sin_theta[i]);
             self.phases[i] += (omega + coupling_term) * dt;
         }
 
-        r
-    }
-
-    pub fn run(&mut self, omegas: Float64Array, coupling: f64, dt: f64, n_steps: usize) -> f64 {
-        let mut r = 0.0;
-        for _ in 0..n_steps {
-            r = self.step(omegas.clone(), coupling, dt);
-        }
         r
     }
 }

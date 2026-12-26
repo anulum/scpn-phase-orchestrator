@@ -17,11 +17,13 @@ covered from the Python test run (and from CI) wherever Node.js is available.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_DIR = REPO_ROOT / "spo-kernel" / "crates" / "spo-wasm" / "example"
@@ -129,23 +131,50 @@ def test_docs_workflow_generates_hosted_wasm_bundle() -> None:
     ) in workflow
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not available")
-def test_node_simulation_suite_passes() -> None:
+def test_docs_workflow_tests_the_bundle_that_it_built() -> None:
+    steps = yaml.safe_load(DOCS_WORKFLOW.read_text(encoding="utf-8"))["jobs"][
+        "validate"
+    ]["steps"]
+    names = [step.get("name") for step in steps]
+    tested = names.index("Test the bundle that was built")
+    assert names.index("Build hosted WASM demo bundle") < tested
+    assert steps[tested]["env"] == {"SPO_WASM_PKG": "docs/wasm-pkg"}
+    assert steps[tested]["run"] == (
+        f"node --test {SIMULATION_TEST.relative_to(REPO_ROOT).as_posix()}"
+    )
+
+
+def _simulation_suite(environment: dict[str, str]) -> subprocess.CompletedProcess[str]:
     node = shutil.which("node")
-    assert node is not None  # guarded by the skipif above
-    result = subprocess.run(  # noqa: S603 - fixed args, resolved executable, no shell
-        # Pin the TAP reporter: the default ``node --test`` reporter is
-        # version- and environment-dependent (newer runtimes emit the ``spec``
-        # reporter, ``✔ name (1.2ms)``, with no ``# fail 0`` summary line), so
-        # without this the suite passes while the assertion below cannot find
-        # its summary marker. TAP keeps both the exit code and the summary
-        # deterministic across Node versions.
+    assert node is not None  # guarded by the skipif of the callers
+    # Pin the TAP reporter: the default ``node --test`` reporter is
+    # version- and environment-dependent (newer runtimes emit the ``spec``
+    # reporter, ``✔ name (1.2ms)``, with no ``# fail 0`` summary line), so
+    # without this the suite passes while the assertions below cannot find
+    # its summary marker. TAP keeps both the exit code and the summary
+    # deterministic across Node versions.
+    return subprocess.run(
         [node, "--test", "--test-reporter=tap", str(SIMULATION_TEST)],
         capture_output=True,
         text=True,
-        cwd=str(EXAMPLE_DIR),
+        cwd=EXAMPLE_DIR,
+        env=environment,
         check=False,
     )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not available")
+def test_a_named_bundle_that_is_missing_fails_the_suite(tmp_path: Path) -> None:
+    result = _simulation_suite({**os.environ, "SPO_WASM_PKG": str(tmp_path)})
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "# skipped 0" in result.stdout, result.stdout
+    assert "not ok 14 - phases that were read stay as they were read" in result.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not available")
+def test_node_simulation_suite_passes() -> None:
+    environment = {k: v for k, v in os.environ.items() if k != "SPO_WASM_PKG"}
+    result = _simulation_suite(environment)
     combined = result.stdout + result.stderr
     # ``node --test`` exits non-zero iff any subtest fails — the authoritative
     # signal — and the pinned TAP output then reliably carries ``# fail 0``.

@@ -8,6 +8,7 @@
 // Language: ECMAScript 2022 modules.
 
 // Run with: node --test spo-kernel/crates/spo-wasm/example/
+// SPO_WASM_PKG names the folder of the compiled module; with it no test is skipped.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -33,7 +34,8 @@ import {
 } from "./simulation.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const WASM_DIR = resolve(HERE, "../../../../wasm-pkg");
+const NAMED_WASM_DIR = process.env.SPO_WASM_PKG;
+const WASM_DIR = NAMED_WASM_DIR ? resolve(NAMED_WASM_DIR) : resolve(HERE, "../../../../wasm-pkg");
 
 const VALID = { n: 32, coupling: 2.0, dt: 0.05, freqSpread: 0.4 };
 
@@ -138,15 +140,92 @@ test("coherenceLabel partitions the order parameter", () => {
   assert.equal(coherenceLabel(0.95), "synchronised");
 });
 
-test("WASM engine synchronises as coupling grows", async (t) => {
+/**
+ * Load the compiled engine, or skip the test when it was not built.
+ * @param {import("node:test").TestContext} t
+ * @returns {Promise<{WasmEngine: Function, memory: WebAssembly.Memory} | null>}
+ */
+async function compiledEngine(t) {
   const glue = resolve(WASM_DIR, "spo_wasm.js");
   const binary = resolve(WASM_DIR, "spo_wasm_bg.wasm");
-  if (!existsSync(glue) || !existsSync(binary)) {
+  if (!NAMED_WASM_DIR && (!existsSync(glue) || !existsSync(binary))) {
     t.skip("wasm-pkg not built; run `wasm-pack build --target web` first");
-    return;
+    return null;
   }
   const { default: init, WasmEngine } = await import(glue);
-  await init({ module_or_path: await readFile(binary) });
+  const { memory } = await init({ module_or_path: await readFile(binary) });
+  return { WasmEngine, memory };
+}
+
+test("phases that were read stay as they were read", async (t) => {
+  const compiled = await compiledEngine(t);
+  if (compiled === null) return;
+  const { WasmEngine, memory } = compiled;
+
+  const n = 24;
+  const start = spreadPhases(n);
+  const engine = new WasmEngine(n);
+  engine.set_phases(start);
+  const read = engine.get_phases();
+  assert.notEqual(read.buffer, memory.buffer);
+
+  engine.step(buildOmegas(n, 0.3, 1.0), 2.0, 0.05);
+  assert.deepEqual(read, start);
+  assert.notDeepEqual(engine.get_phases(), start);
+
+  memory.grow(1);
+  assert.deepEqual(read, start);
+  engine.free();
+  assert.deepEqual(read, start);
+});
+
+test("the engine refuses an array of another length and keeps its phases", async (t) => {
+  const compiled = await compiledEngine(t);
+  if (compiled === null) return;
+  const { WasmEngine } = compiled;
+
+  assert.throws(() => new WasmEngine(0), { name: "Error", message: "n must be at least 1" });
+  const engine = new WasmEngine(3);
+  const start = Float64Array.of(0.1, 0.2, 0.3);
+  engine.set_phases(start);
+  for (const length of [0, 2, 4]) {
+    const wrong = new Float64Array(length).fill(1);
+    const refusal = (name) => ({
+      name: "Error",
+      message: `${name} must hold 3 values, one for each oscillator, and holds ${length}`,
+    });
+    assert.throws(() => engine.set_phases(wrong), refusal("phases"));
+    assert.throws(() => engine.step(wrong, 1, 0.1), refusal("omegas"));
+    assert.throws(() => engine.run(wrong, 1, 0.1, 2), refusal("omegas"));
+    assert.deepEqual(engine.get_phases(), start);
+  }
+  engine.step(new Float64Array(3).fill(1), 0, 0.5);
+  assert.deepEqual(engine.get_phases(), start.map((phase) => phase + 0.5));
+});
+
+test("run advances as the same number of steps does", async (t) => {
+  const compiled = await compiledEngine(t);
+  if (compiled === null) return;
+  const { WasmEngine } = compiled;
+
+  const n = 24;
+  const omegas = buildOmegas(n, 0.3, 1.0);
+  const [stepped, ran] = [new WasmEngine(n), new WasmEngine(n)];
+  stepped.set_phases(spreadPhases(n));
+  ran.set_phases(spreadPhases(n));
+  assert.equal(ran.run(omegas, 2.0, 0.05, 0), 0);
+  let r = 0;
+  for (let step = 0; step < 50; step += 1) {
+    r = stepped.step(omegas, 2.0, 0.05);
+  }
+  assert.equal(ran.run(omegas, 2.0, 0.05, 50), r);
+  assert.deepEqual(ran.get_phases(), stepped.get_phases());
+});
+
+test("WASM engine synchronises as coupling grows", async (t) => {
+  const compiled = await compiledEngine(t);
+  if (compiled === null) return;
+  const { WasmEngine } = compiled;
 
   const n = 24;
   const omegas = buildOmegas(n, 0.3, 1.0);
@@ -159,8 +238,7 @@ test("WASM engine synchronises as coupling grows", async (t) => {
     }
     // `step` reports R of the current phases before advancing, so the pure
     // helper on a snapshot of those phases must equal the next step's return.
-    // `get_phases` is a view into WASM memory, so copy it before stepping.
-    const snapshot = Float64Array.from(engine.get_phases());
+    const snapshot = engine.get_phases();
     const nextR = engine.step(omegas, coupling, 0.05);
     assert.ok(Math.abs(orderParameter(snapshot) - nextR) < 1e-9);
     return r;

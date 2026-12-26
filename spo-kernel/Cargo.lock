@@ -1028,8 +1028,6 @@ name = "spo-wasm"
 version = "1.7.1"
 dependencies = [
  "js-sys",
- "serde",
- "serde_json",
  "wasm-bindgen",
 ]
 
