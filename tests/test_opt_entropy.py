@@ -402,17 +402,6 @@ class TestBackendBoundaryHardening:
 
 
 class TestDispatchInternals:
-    def test_load_julia_fns_returns_bridge_callables(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(oe_module, "require_juliacall_main", lambda: object())
-
-        loaded = oe_module._load_julia_fns()
-
-        assert set(loaded) == {"ordinal_pattern_sequence", "transition_entropy"}
-        assert callable(loaded["ordinal_pattern_sequence"])
-        assert callable(loaded["transition_entropy"])
-
     def test_dispatch_skips_loader_missing_function(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

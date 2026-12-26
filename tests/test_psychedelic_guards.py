@@ -78,15 +78,6 @@ class TestModuleLoadersAndHelpers:
             monkeypatch.setattr(builtins, "__import__", original_import)
             importlib.reload(psychedelic_mod)
 
-    def test_load_julia_fn_returns_entropy_callable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(psychedelic_mod, "require_juliacall_main", lambda: None)
-
-        loaded = psychedelic_mod._load_julia_fn()
-
-        assert callable(loaded)
-
     def test_alias_helpers_tolerate_array_protocol_failures(self) -> None:
         failing = _ArrayProtocolFailure()
 

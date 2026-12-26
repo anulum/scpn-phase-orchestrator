@@ -18,8 +18,6 @@ from __future__ import annotations
 
 import contextlib
 import math
-import sys
-import types
 from collections.abc import Callable, Iterator
 from typing import TypeAlias, TypeVar
 
@@ -386,17 +384,6 @@ class TestBackendLoaderContracts:
         }[owner]
         args = _swing_case()
         _assert_matches_oracle(loader()(*args), args)
-
-    def test_julia_loader_rejects_partial_juliacall_runtime(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """A juliacall module without Main is refused by the loader."""
-        fake_juliacall = types.ModuleType("juliacall")
-        monkeypatch.setitem(sys.modules, "juliacall", fake_juliacall)
-
-        with pytest.raises(ImportError, match="juliacall.Main"):
-            i_mod._load_julia_fn()
 
 
 def _direct_payload(n: int = 4) -> BackendArgs:

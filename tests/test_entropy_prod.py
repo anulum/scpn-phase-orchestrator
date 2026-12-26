@@ -279,16 +279,6 @@ class TestEntropyProdPipelineWiring:
 class TestEntropyProdRustDispatch:
     """Dispatch, fallback and explicit-owner contracts with stand-in kernels."""
 
-    def test_load_julia_function_returns_bridge_callable(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The public Julia loader requires runtime availability before exporting."""
-        monkeypatch.setattr(entropy_prod_module, "require_juliacall_main", lambda: None)
-
-        loaded = entropy_prod_module._load_julia_fn()
-
-        assert callable(loaded)
-
     def test_entropy_production_falls_back_when_backend_raises(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -288,14 +288,40 @@ def _kernel(failure: str = 'RuntimeError("no memory")') -> str:
     return "".join(kernel)
 
 
+_JULIA = """
+class JuliaError(Exception):
+    pass
+
+
+class _Main:
+    def include(self, path):
+        open(path).close()
+        return self
+
+    def __getattr__(self, name):
+        return self
+
+    def __call__(self, *state):
+        raise RuntimeError("no memory")
+
+
+Main = _Main()
+"""
+
+
 def _checkout(folder: Path, installed: Sequence[str] = ()) -> Path:
     """Return a checkout with the ``installed`` owners, whose functions all fail.
 
     The native files have the names and the functions of the sources in the repository.
-    Without Rust the kernel is empty. Julia is absent.
+    Without Rust the kernel is empty, and without Julia its package cannot be imported.
     """
     root = checkout_with_own_native_files(folder)
-    (root / "src" / "juliacall.py").write_text('raise ImportError("no Julia")\n')
+    package = root / "src" / "juliacall.py"
+    package.write_text('raise ImportError("no Julia")\n')
+    if "julia" in installed:
+        package.write_text(_JULIA)
+        for source in (REPOSITORY / "julia").glob("*.jl"):
+            (root / "julia" / source.name).write_text("# included, not run\n")
     write_kernel(root, _kernel() if "rust" in installed else "")
     if "go" in installed:
         for source in GO:
@@ -323,8 +349,9 @@ def _found(root: Path) -> dict[str, tuple[object, object]]:
         (),
         ("rust",),
         pytest.param(("mojo",), marks=unix_files),
+        ("julia",),
         pytest.param(("go",), marks=unix_files),
-        pytest.param(("rust", "mojo", "go"), marks=unix_files),
+        pytest.param(OWNERS, marks=unix_files),
     ],
 )
 def test_installed_owners_are_found_in_the_order_of_preference(
@@ -351,15 +378,23 @@ def test_installed_owners_are_found_in_the_order_of_preference(
 
 
 def test_a_damaged_owner_is_passed_over(tmp_path: Path) -> None:
-    """Neither a file that is no library nor a program that cannot start is taken."""
+    """No broken kernel, library or program is taken, nor a Julia without ``Main``."""
     root = _checkout(tmp_path)
     write_kernel(root, 'raise ImportError("undefined symbol: PyInit_spo_kernel")\n')
     for source in GO:
         (root / "go" / f"lib{source.stem}.so").write_text("truncated")
     for source in MOJO:
         (root / "mojo" / f"{source.stem}_mojo").write_text("truncated")
+    (root / "src" / "juliacall.py").write_text("")
 
     assert _found(root) == {module: ("python", ["python"]) for module in MODULES}
+    runtimes = [f"{part}._julia_runtime" for part in ("coupling", "monitor", "upde")]
+    assert (
+        outcomes(
+            root, [Call("", f"{part}:require_juliacall_main", []) for part in runtimes]
+        )
+        == ["juliacall.Main unavailable; Julia runtime not initialised"] * 3
+    )
 
 
 def test_an_owner_is_loaded_once(tmp_path: Path) -> None:

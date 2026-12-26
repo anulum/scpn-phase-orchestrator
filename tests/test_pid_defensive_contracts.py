@@ -52,17 +52,6 @@ def test_public_pid_uses_python_when_selected_backend_raises_runtime_error(
     assert synergy(_history(), [0, 1], [2, 3], 4) >= 0.0
 
 
-def test_public_pid_load_julia_function_returns_bridge_callable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The public Julia loader requires runtime availability before exporting."""
-    monkeypatch.setattr(pid_module, "require_juliacall_main", lambda: None)
-
-    loaded = pid_module._load_julia_fn()
-
-    assert callable(loaded)
-
-
 def test_public_pid_zero_timestep_nonempty_history_returns_zero(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

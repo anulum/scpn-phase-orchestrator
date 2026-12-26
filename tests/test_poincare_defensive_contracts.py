@@ -115,18 +115,6 @@ def test_rust_backend_loader_wraps_and_pads_kernel_outputs() -> None:
     np.testing.assert_allclose(times, [alpha, 0.0], atol=1e-12)
 
 
-def test_julia_backend_loader_returns_poincare_callables(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Julia backend loader must expose both public dispatch callables."""
-    monkeypatch.setattr(poincare_module, "require_juliacall_main", lambda: None)
-
-    loaded = poincare_module._load_julia_fns()
-
-    assert callable(loaded["section"])
-    assert callable(loaded["phase"])
-
-
 def test_dispatch_returns_none_when_backend_lacks_requested_callable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -294,19 +294,6 @@ class TestHypothesisParity:
         assert np.max(np.abs(got - ref)) < TOL
 
 
-class TestDispatchFallbackChain:
-    def test_load_julia_fn_returns_bridge_when_runtime_gate_passes(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def runtime_gate() -> object:
-            return object()
-
-        monkeypatch.setattr(h_mod, "require_juliacall_main", runtime_gate)
-
-        assert h_mod._load_julia_fn() is hypergraph_run_julia
-
-
 def _direct_payload(n: int = 6) -> BackendArgs:
     phases = np.linspace(0.1, 1.1, n, dtype=np.float64)
     omegas = np.linspace(0.2, 0.7, n, dtype=np.float64)

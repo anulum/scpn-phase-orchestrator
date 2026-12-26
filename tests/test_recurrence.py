@@ -9,9 +9,7 @@
 from __future__ import annotations
 
 import math
-import sys
 from collections.abc import Callable
-from types import ModuleType
 from typing import Any
 
 import numpy as np
@@ -272,36 +270,6 @@ class TestRecurrenceMatrix:
             recurrence_module._BACKEND_CACHE.clear()
             recurrence_module.ACTIVE_BACKEND = previous_active
             recurrence_module.AVAILABLE_BACKENDS = previous_available
-
-    def test_julia_loader_returns_backend_functions(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        module_name = (
-            "scpn_phase_orchestrator.experimental.accelerators.monitor."
-            "_recurrence_julia"
-        )
-        fake_module = ModuleType(module_name)
-
-        def fake_recurrence_matrix() -> None:
-            return None
-
-        def fake_cross_recurrence_matrix() -> None:
-            return None
-
-        # The module namespace is filled through its __dict__, which is typed.
-        vars(fake_module).update(
-            recurrence_matrix_julia=fake_recurrence_matrix,
-            cross_recurrence_matrix_julia=fake_cross_recurrence_matrix,
-        )
-        monkeypatch.setitem(sys.modules, module_name, fake_module)
-        monkeypatch.setattr(recurrence_module, "require_juliacall_main", lambda: None)
-
-        loaded = recurrence_module._load_julia_fns()
-
-        assert loaded == {
-            "rm": fake_recurrence_matrix,
-            "cross_rm": fake_cross_recurrence_matrix,
-        }
 
 
 class TestRQA:

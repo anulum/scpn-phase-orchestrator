@@ -33,18 +33,6 @@ class _ArrayRaises:
         raise ValueError("array coercion refused")
 
 
-def test_order_params_julia_resolver_rejects_runtime_without_main(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The dispatcher must not advertise Julia when ``juliacall.Main`` is absent."""
-    stub = ModuleType("juliacall")
-    monkeypatch.setitem(sys.modules, "juliacall", stub)
-    order_params._BACKEND_CACHE.clear()
-
-    with pytest.raises(ImportError, match="juliacall.Main unavailable"):
-        order_params._load_julia_fns()
-
-
 def test_direct_julia_loader_rejects_runtime_without_main(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

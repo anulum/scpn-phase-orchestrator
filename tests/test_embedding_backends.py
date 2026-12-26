@@ -736,18 +736,6 @@ class TestDispatcherFallthroughForRust:
         np.testing.assert_array_equal(got, _reference_de(signal, 2, 3))
         np.testing.assert_array_equal(signal, np.arange(10, dtype=np.float64) ** 2)
 
-    def test_julia_loader_returns_bridge_callables(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(em_mod, "require_juliacall_main", lambda: object())
-
-        loaded = em_mod._load_julia_fns()
-
-        assert callable(loaded["de"])
-        assert callable(loaded["mi"])
-        assert callable(loaded["nn"])
-
     @pytest.mark.native_runtime
     @pytest.mark.parametrize("seed", [12, 31])
     def test_rust_active_uses_native_delay_and_dimension_wrappers(

@@ -20,9 +20,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from scpn_phase_orchestrator.experimental.accelerators.monitor import (
-    _te_go,
-)
+from scpn_phase_orchestrator.experimental.accelerators.monitor import _te_go
 from scpn_phase_orchestrator.experimental.accelerators.monitor import (
     _te_validation as te_validation,
 )
@@ -167,17 +165,6 @@ def test_rust_loader_exposes_phase_and_matrix_kernels() -> None:
         rtol=0.0,
         atol=1e-12,
     )
-
-
-def test_julia_loader_exposes_direct_bridge_callables(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(te_mod, "require_juliacall_main", lambda: None)
-
-    kernels = te_mod._load_julia_fns()
-
-    assert kernels["phase_te"] is phase_te_julia
-    assert kernels["te_matrix"] is te_matrix_julia
 
 
 @pytest.mark.parametrize(

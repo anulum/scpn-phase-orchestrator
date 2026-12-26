@@ -18,8 +18,6 @@ dictionaries, the fit, and the predictor roll-out.
 
 from __future__ import annotations
 
-import sys
-import types
 from collections.abc import Callable
 from typing import NoReturn, TypeVar
 
@@ -27,7 +25,6 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-import scpn_phase_orchestrator.monitor.koopman_edmd as koopman_module
 from scpn_phase_orchestrator.monitor.koopman_edmd import (
     ACTIVE_BACKEND,
     AVAILABLE_BACKENDS,
@@ -82,26 +79,6 @@ def test_python_backend_is_always_the_floor() -> None:
     assert "python" in AVAILABLE_BACKENDS
     assert AVAILABLE_BACKENDS[-1] == "python"
     assert ACTIVE_BACKEND in AVAILABLE_BACKENDS
-
-
-def test_julia_loader_returns_the_runtime_callable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    module_name = (
-        "scpn_phase_orchestrator.experimental.accelerators.monitor._koopman_edmd_julia"
-    )
-    fake_module = types.ModuleType(module_name)
-
-    def fake_solver(*args: object) -> tuple[object, ...]:
-        return args
-
-    monkeypatch.setattr(
-        fake_module, "koopman_edmd_solve_julia", fake_solver, raising=False
-    )
-    monkeypatch.setitem(sys.modules, module_name, fake_module)
-    monkeypatch.setattr(koopman_module, "require_juliacall_main", lambda: object())
-
-    assert koopman_module._load_julia_fns() == {"edmd_solve": fake_solver}
 
 
 # --------------------------------------------------------------------------- #

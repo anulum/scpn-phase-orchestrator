@@ -366,17 +366,6 @@ class TestNPEBoundaryHardening:
         with pytest.raises(ValueError, match="phases"):
             phase_distance_matrix(np.array([0.0, True], dtype=object))
 
-    def test_load_julia_fns_exports_bridge_callables(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setattr(npe_module, "require_juliacall_main", lambda: None)
-
-        loaded = npe_module._load_julia_fns()
-
-        assert callable(loaded["phase_distance_matrix"])
-        assert callable(loaded["compute_npe"])
-
     def test_dispatch_skips_backend_missing_requested_callable(
         self,
         monkeypatch: pytest.MonkeyPatch,
