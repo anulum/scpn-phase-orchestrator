@@ -15,8 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed — 2026-12-26 — toolchains, images and locks at current releases
 
+- Rust 1.100.1 → 1.101.0 in `Dockerfile`, maturin 1.17.0 → 1.17.1, action-gh-release 3.1.0 → 3.1.1, and a newer digest
+  of the fuzzing base image.
 - fastapi 0.168.4 → 0.168.5, hypothesis 6.177.3 → 6.179.0, juliacall 0.9.37 → 0.9.38, markdown 3.11.4 → 3.11.5,
   rpds-py 2026.9.1 → 2026.12.2, turbohtml 1.17.5 → 1.18.1 and the stubs `types-jsonschema` of 2026-12-24.
+- Rust: cc 1.15.0 → 1.16.0, proc-macro2 1.0.107 → 1.0.109, wasm-bindgen 0.2.130 → 0.2.131, js-sys and web-sys 0.3.107 →
+  0.3.108. `Cargo.lock` names `tokio`, which js-sys uses only for Emscripten; no build of SPO contains it.
+- Studio web: vite 8.4.5 → 8.4.6 and pnpm 12.30.1 → 12.31.0.
 
 ### Fixed
 

@@ -44,7 +44,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL \
         -o /tmp/rustup-init && \
     echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c - && \
     chmod +x /tmp/rustup-init && \
-    /tmp/rustup-init -y --profile minimal --default-toolchain 1.100.1 && \
+    /tmp/rustup-init -y --profile minimal --default-toolchain 1.101.0 && \
     rm /tmp/rustup-init
 
 COPY requirements/ci-tools.txt /tmp/ci-tools.txt
