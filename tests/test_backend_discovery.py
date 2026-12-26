@@ -61,6 +61,7 @@ PATH: list[object] = [[0.1, 0.2], [0.3, 0.4], [0.6, 0.9], [1.0, 1.7]]
 CROSSING: list[object] = [[-1.0, 0.0], [1.0, 0.5], [-1.0, 1.0], [1.0, 2.0]]
 TURNS: list[object] = [[0.0, 0.0], [2.5, 1.0], [5.0, 2.0], [7.5, 3.0]]
 RUN: list[object] = [PHASES, RATES, SQUARE, 0.0, 0.0, NO_LAG, 2]
+OTT = [0.5, 0.1, 1.0, 0.01]
 CALLS = [
     Call("", "coupling.hodge:hodge_decomposition", [SQUARE, PHASES]),
     Call(
@@ -163,7 +164,7 @@ CALLS = [
         "",
         "upde.reduction:OttAntonsenReduction.run",
         [0.2, 8],
-        geometry=[0.5, 0.1, 1.0, 0.01],
+        geometry=OTT,
     ),
     Call("", "upde.simplicial:SimplicialEngine.run", RUN, geometry=[2, 0.01, 0.5]),
     Call("", "upde.splitting:SplittingEngine.run", RUN, geometry=[2, 0.01]),
@@ -464,6 +465,33 @@ def test_an_owner_named_by_the_caller_is_required(tmp_path: Path) -> None:
         assert unknown.endswith("backend: 'gone'"), (call.function, unknown)
 
 
+def test_what_only_the_kernel_has_falls_to_python(tmp_path: Path) -> None:
+    """Two searches and two closed forms exist in Rust and Python only.
+
+    Without the kernel the searches name Python, and an engine that requires Rust
+    refuses its closed forms.
+    """
+    root = _checkout(tmp_path)
+    searches = [
+        Call("", "monitor.embedding:embedding_backend", [operation])
+        for operation in ("optimal_delay", "optimal_dimension")
+    ]
+    closed_forms = [
+        Call("", f"upde.reduction:OttAntonsenReduction.{name}", given, geometry=OTT)
+        for name, given in (
+            ("steady_state_R", []),
+            ("predict_from_oscillators", [PHASES, 1.0]),
+        )
+    ]
+
+    assert outcomes(root, searches) == ["python", "python"]
+    assert not any(isinstance(each, str) for each in outcomes(root, closed_forms))
+    assert (
+        outcomes(root, [_served_by("rust", call) for call in closed_forms])
+        == ["reduction backend 'rust' unavailable"] * 2
+    )
+
+
 def test_an_unknown_operation_has_no_owner(tmp_path: Path) -> None:
     """A selector refuses the name of an operation that its module does not have."""
     selectors = {call.function for call in SELECTORS if call.arguments}
@@ -542,20 +570,27 @@ def test_the_next_owner_serves_when_the_active_one_cannot_load(tmp_path: Path) -
     assert seen[len(calls) :] == ["rust"] * len(SELECTORS)
 
 
+@pytest.mark.parametrize("owner", ["rust", "julia"])
 def test_an_owner_that_fails_during_a_call_is_replaced_or_reported(
-    tmp_path: Path,
+    tmp_path: Path, owner: str
 ) -> None:
     """The reference takes the place of an owner only if the caller did not name it."""
-    root = _checkout(tmp_path, ["rust"])
+    root = _checkout(tmp_path, [owner])
+    active = {"ACTIVE_BACKEND": owner, "AVAILABLE_BACKENDS": [owner, "python"]}
+    left_out = WITHOUT_RUST if owner == "rust" else set()
     named = [
-        _served_by("rust", call)
+        _served_by(owner, call)
         for call in CALLS
-        if _takes_an_owner(call) and call.function not in WITHOUT_RUST
+        if _takes_an_owner(call) and call.function not in left_out
     ]
     seen = outcomes(
         root,
         [
-            *(call._replace(state=state) for call in CALLS for state in (PYTHON, RUST)),
+            *(
+                call._replace(state=state)
+                for call in CALLS
+                for state in (PYTHON, active)
+            ),
             *named,
         ],
     )
@@ -568,7 +603,7 @@ def test_an_owner_that_fails_during_a_call_is_replaced_or_reported(
         reported = call.function.partition(":")[0] in REPORTING
         assert served == ("no memory" if reported else reference), call.function
     for call, refusal in zip(named, seen[both:], strict=True):
-        assert re.fullmatch("no memory|.* backend 'rust' failed", str(refusal)), (
+        assert re.fullmatch(f"no memory|.* backend '{owner}' failed", str(refusal)), (
             call.function,
             refusal,
         )
