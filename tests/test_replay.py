@@ -230,6 +230,9 @@ def test_signed_integrity_rejects_missing_signature_dict(
         lambda entry: entry.update({"_audit_stream_id": ""}),
         lambda entry: entry.update({"_audit_timestamp_unix_ns": -1}),
         lambda entry: entry.update({"_payload_hash": "bad"}),
+        # Of the right length, but no text that a digest can be compared with.
+        lambda entry: entry["_signature"].update({"value": "é" * 64}),
+        lambda entry: entry.update({"_payload_hash": "é" * 64}),
     ],
 )
 def test_signed_integrity_rejects_malformed_signature_metadata(

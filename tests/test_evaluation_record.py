@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from scpn_phase_orchestrator.assurance._hashing import canonical_record_hash
@@ -154,6 +156,14 @@ class TestSignedAuditRecord:
             signing_key_id=signed.signing_key_id,
         )
         assert forged.content_hash != signed.content_hash
+        assert forged.verify_signature(self._keyring()) is False
+
+    def test_a_signature_with_other_than_ascii_characters_does_not_verify(self) -> None:
+        """The comparison refused such a text with ``TypeError``."""
+        signed = seal_detector_audit(
+            _audit(), corpus_id="c", captured_at="t", key=self._KEY
+        )
+        forged = replace(signed, signature="é" * 64)
         assert forged.verify_signature(self._keyring()) is False
 
     def test_rotation_keyring_still_verifies_an_old_signature(self) -> None:

@@ -24,7 +24,7 @@ import logging
 from math import isfinite
 from numbers import Real
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 import numpy as np
 
@@ -523,6 +523,15 @@ class ReplayEngine:
         return True
 
 
+def _is_digest_text(value: object) -> TypeGuard[str]:
+    """Return whether ``value`` is text that can be compared with a digest.
+
+    ``hmac.compare_digest`` refuses text with other than ASCII characters, so a
+    stored value with one is no digest rather than an error.
+    """
+    return isinstance(value, str) and len(value) == 64 and value.isascii()
+
+
 def _verify_hmac_signature(
     entry: dict[str, Any],
     audit_keys: dict[str, str],
@@ -537,7 +546,7 @@ def _verify_hmac_signature(
     if signature.get("algorithm") != SIGNATURE_ALGORITHM:
         return False
     signature_value = signature.get("value")
-    if not isinstance(signature_value, str) or len(signature_value) != 64:
+    if not _is_digest_text(signature_value):
         return False
     key_id = signature.get("key_id")
     if not isinstance(key_id, str):
@@ -560,7 +569,7 @@ def _verify_hmac_signature(
         return False
     if not isinstance(timestamp_ns, int) or timestamp_ns < 0:
         return False
-    if not isinstance(payload_hash, str) or len(payload_hash) != 64:
+    if not _is_digest_text(payload_hash):
         return False
 
     payload = _payload_without_audit_metadata(entry)

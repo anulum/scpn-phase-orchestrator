@@ -43,6 +43,38 @@ def minimal_simulation() -> SimulationState:
 
 
 @contextmanager
+def phase_stream_target(
+    simulation: SimulationState,
+    *,
+    address: str = "127.0.0.1:0",
+    workers: int = 2,
+    interceptors: tuple[object, ...] = (),
+) -> Iterator[str]:
+    """Serve ``simulation`` and yield the target to which a channel connects.
+
+    A port of 0 becomes a free one; the path of a ``unix:`` address stays.
+    """
+    server = grpc.server(
+        futures.ThreadPoolExecutor(max_workers=workers), interceptors=interceptors
+    )
+    _register(PhaseStreamServicer(simulation), server)
+    port = server.add_insecure_port(address)
+    server.start()
+    try:
+        yield address[:-1] + str(port) if address.endswith(":0") else address
+    finally:
+        server.stop(None).wait()
+
+
+@contextmanager
+def phase_stream_client(target: str) -> Iterator[PhaseOrchestratorStub]:
+    """Yield a stub whose channel shares its connection with no other channel."""
+    options = (("grpc.use_local_subchannel_pool", 1),)
+    with grpc.insecure_channel(target, options=options) as channel:
+        yield _open_stub(channel)
+
+
+@contextmanager
 def phase_stream_server(
     simulation: SimulationState,
     *,
@@ -50,17 +82,13 @@ def phase_stream_server(
     interceptors: tuple[object, ...] = (),
 ) -> Iterator[PhaseOrchestratorStub]:
     """Serve ``simulation`` on a free loopback port and yield a connected stub."""
-    server = grpc.server(
-        futures.ThreadPoolExecutor(max_workers=workers), interceptors=interceptors
-    )
-    _register(PhaseStreamServicer(simulation), server)
-    port = server.add_insecure_port("127.0.0.1:0")
-    server.start()
-    try:
-        with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
-            yield _open_stub(channel)
-    finally:
-        server.stop(None).wait()
+    with (
+        phase_stream_target(
+            simulation, workers=workers, interceptors=interceptors
+        ) as target,
+        phase_stream_client(target) as stub,
+    ):
+        yield stub
 
 
 def refusal(call: Callable[[], object]) -> tuple[Any, str]:

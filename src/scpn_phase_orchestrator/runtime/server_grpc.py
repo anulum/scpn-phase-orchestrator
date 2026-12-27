@@ -93,9 +93,19 @@ def _snap_to_response(snap: dict[str, Any]) -> StateResponse:
 
 
 def _peer_identity(context: Any) -> str:
-    """Return the caller's transport address, or ``"local"`` without one."""
+    """Return the caller's host, or ``"local"`` for a call without a transport.
+
+    gRPC names a network peer ``ipv4:<host>:<port>`` or, with the brackets quoted,
+    ``ipv6:%5B<host>%5D:<port>``. Every connection has a port of its own, so the
+    port must not tell callers apart. Any other peer, such as ``unix:``, is
+    returned as it is.
+    """
     peer = context.peer() if context is not None and hasattr(context, "peer") else ""
-    return peer if isinstance(peer, str) and peer else "local"
+    if not isinstance(peer, str) or not peer:
+        return "local"
+    if peer.startswith(("ipv4:", "ipv6:")):
+        return peer.rpartition(":")[0]
+    return peer
 
 
 def _end_of_call(context: Any) -> threading.Event:
@@ -326,15 +336,19 @@ class PhaseStreamServicer(PhaseOrchestratorServicer):
         if context is not None and hasattr(context, "invocation_metadata"):
             metadata = _normalise_metadata(context.invocation_metadata())
         supplied = metadata.get("x-api-key")
+        # As bytes: compare_digest refuses text with other than ASCII characters.
         if self._api_key is not None and (
-            supplied is None or not hmac.compare_digest(supplied, self._api_key)
+            supplied is None
+            or not hmac.compare_digest(
+                supplied.encode("utf-8", "surrogatepass"), os.fsencode(self._api_key)
+            )
         ):
             code = grpc.StatusCode.UNAUTHENTICATED if grpc is not None else None
             self._abort(context, code, "Invalid or missing x-api-key")
         # Without a configured key the metadata value is whatever the client
         # sends, so keying the limiter on it let every request pick a fresh
-        # bucket. Rate-limit an unauthenticated caller by its peer address, as
-        # the HTTP server does with the client host.
+        # bucket. Rate-limit an unauthenticated caller by its host, as the HTTP
+        # server does.
         if self._api_key is not None and supplied is not None:
             identity = supplied
         else:

@@ -71,7 +71,8 @@ dataclass message layer when `protobuf` is absent.
 
 `StateResponse`: `step`, `R_global`, `regime`, repeated `LayerState`,
 `amplitude_mode`, `mean_amplitude`. Optional API-key + rate limiting via
-`SPO_GRPC_*` environment variables.
+`SPO_GRPC_*` environment variables. The limit is counted per API key, or per host
+of the caller when no key is configured; a new connection brings no new allowance.
 
 Error details never carry exception text. A malformed request is refused with
 `INVALID_ARGUMENT` and the authored sentence of `GrpcRequestRefusalError`

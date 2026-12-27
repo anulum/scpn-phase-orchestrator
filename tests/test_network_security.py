@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -18,6 +19,7 @@ from scpn_phase_orchestrator.runtime.network_security import (
     FixedWindowRateLimiter,
     TokenBucketRateLimiter,
     env_int,
+    http_api_key_matches,
     is_production_mode,
 )
 
@@ -31,6 +33,27 @@ def _call(fn: Callable[..., _R_CALL], *args: object, **kwargs: object) -> _R_CAL
 
 def test_presplit_network_security_module_is_removed() -> None:
     assert importlib.util.find_spec("scpn_phase_orchestrator.network_security") is None
+
+
+@pytest.mark.parametrize(
+    ("supplied", "configured", "expected"),
+    [
+        (b"plain-key", b"plain-key", True),
+        (b"plain-kez", b"plain-key", False),
+        (b"plain", b"plain-key", False),
+        ("kľúč".encode(), "kľúč".encode(), True),
+        (b"\xe9", "kľúč".encode(), False),
+        (b"\xe9", b"\xe9", True),
+        (b"", b"plain-key", False),
+    ],
+)
+def test_an_api_key_is_compared_by_its_bytes(
+    supplied: bytes, configured: bytes, expected: bool
+) -> None:
+    """The header is decoded as the servers do it, the key as the environment."""
+    header = supplied.decode("latin-1")
+    assert http_api_key_matches(header, os.fsdecode(configured)) is expected
+    assert http_api_key_matches(None, os.fsdecode(configured)) is False
 
 
 def test_is_production_mode_uses_service_specific_env(

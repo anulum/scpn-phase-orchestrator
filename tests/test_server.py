@@ -273,17 +273,17 @@ class TestFastAPIEndpoints:
         """Key comparison must route through hmac.compare_digest (no plain !=)."""
         import hmac as hmac_module
 
-        from scpn_phase_orchestrator.runtime import server as server_module
+        from scpn_phase_orchestrator.runtime import network_security
         from scpn_phase_orchestrator.runtime.server import create_app
 
-        compared: list[tuple[str, str]] = []
+        compared: list[tuple[bytes, bytes]] = []
         real_compare = hmac_module.compare_digest
 
-        def recording_compare(a: str, b: str) -> bool:
+        def recording_compare(a: bytes, b: bytes) -> bool:
             compared.append((a, b))
             return real_compare(a, b)
 
-        assert vars(server_module)["hmac"] is hmac_module
+        assert vars(network_security)["hmac"] is hmac_module
         monkeypatch.setattr(hmac_module, "compare_digest", recording_compare)
         monkeypatch.setenv("SPO_ENV", "production")
         monkeypatch.setenv("SPO_API_KEY", "test-key")
@@ -295,8 +295,8 @@ class TestFastAPIEndpoints:
 
         assert wrong.status_code == 401
         assert right.status_code == 200
-        assert ("wrong-key", "test-key") in compared
-        assert ("test-key", "test-key") in compared
+        assert (b"wrong-key", b"test-key") in compared
+        assert (b"test-key", b"test-key") in compared
 
     def test_production_rate_limits_mutations(
         self, monkeypatch: pytest.MonkeyPatch

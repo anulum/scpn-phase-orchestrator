@@ -9,14 +9,15 @@
 """Small network-service security helpers shared by optional HTTP surfaces.
 
 The module provides production-mode environment detection, validated
-non-negative integer environment parsing, and a thread-safe per-identity
-token-bucket rate limiter. Helpers are intentionally local and dependency-free:
-they do not configure servers, store credentials, or perform authentication by
-themselves.
+non-negative integer environment parsing, the comparison of an API key from an
+HTTP header, and a thread-safe per-identity token-bucket rate limiter. Helpers
+are intentionally local and dependency-free: they do not configure servers,
+store credentials, or refuse a request by themselves.
 """
 
 from __future__ import annotations
 
+import hmac
 import os
 import threading
 import time
@@ -27,6 +28,7 @@ __all__ = [
     "FixedWindowRateLimiter",
     "TokenBucketRateLimiter",
     "env_int",
+    "http_api_key_matches",
     "is_production_mode",
 ]
 
@@ -91,6 +93,31 @@ def env_int(name: str, default: int) -> int:
     if value < 0:
         raise ValueError(f"{name} must be non-negative")
     return value
+
+
+def http_api_key_matches(supplied: str | None, configured: str) -> bool:
+    """Return whether an HTTP header holds the configured API key.
+
+    The keys are compared by their bytes, in a time that does not depend on where
+    they differ. ``hmac.compare_digest`` refuses text with other than ASCII
+    characters, so a client could cause an internal error with such a key.
+
+    Parameters
+    ----------
+    supplied : str | None
+        The header value as the server decoded it, from latin-1, or ``None``
+        for a request without the header.
+    configured : str
+        The key as ``os.environ`` holds it.
+
+    Returns
+    -------
+    bool
+        ``True`` when both are the same bytes.
+    """
+    return supplied is not None and hmac.compare_digest(
+        supplied.encode("latin-1"), os.fsencode(configured)
+    )
 
 
 #: Tracked identities above which buckets that have refilled completely are

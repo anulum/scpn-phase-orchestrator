@@ -12,7 +12,7 @@
     "research_experimental_modules": 205,
     "runtime_serving_modules": 162,
     "rust_kernel_files": 135,
-    "test_files": 1228
+    "test_files": 1230
   },
   "documentation": {
     "public_pages": [
@@ -2065,6 +2065,7 @@
       "tests/test_afdb_af_evidence.py",
       "tests/test_analytic_phase_pipeline.py",
       "tests/test_api_docs_navigation.py",
+      "tests/test_api_key_bytes.py",
       "tests/test_apt_source_policy.py",
       "tests/test_architecture_studio_manifest.py",
       "tests/test_assurance_case.py",
@@ -2498,6 +2499,7 @@
       "tests/test_grid_oscillation_detector.py",
       "tests/test_grpc_caller_safe_errors.py",
       "tests/test_grpc_gen_aliases.py",
+      "tests/test_grpc_peer_identity.py",
       "tests/test_grpc_rate_limit_identity.py",
       "tests/test_grpc_service.py",
       "tests/test_gse2565_dnb_evidence.py",

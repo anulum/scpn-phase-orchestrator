@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-27 — API keys are compared by their bytes, and a new gRPC connection brings no new allowance
+
+- The gRPC rate limit counted a caller without a key by host and port, so each new connection over IPv4 or IPv6 had a full
+  allowance. It counts the host. **Clients behind one address share one allowance**, as they do over HTTP.
+- An API key with characters outside ASCII, sent or configured, was answered with an internal error by the HTTP, gRPC and
+  QueueWaves servers. A wrong one is refused and a right one accepted now.
+- An audit signature or payload hash with such characters fails the verification instead of raising `TypeError`.
+
 ### Fixed — 2026-12-27 — a refused call changes nothing
 
 - `BoundaryObserver.observe` keeps its step, `PolicyEngine.evaluate` uses up neither a cooldown nor a firing,

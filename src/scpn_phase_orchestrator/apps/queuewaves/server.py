@@ -16,7 +16,6 @@ the server does not accept remote actuation commands.
 """
 
 import asyncio
-import hmac
 import json
 import logging
 import os
@@ -39,7 +38,10 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     PhaseComputePipeline,
     PipelineSnapshot,
 )
-from scpn_phase_orchestrator.runtime.network_security import FixedWindowRateLimiter
+from scpn_phase_orchestrator.runtime.network_security import (
+    FixedWindowRateLimiter,
+    http_api_key_matches,
+)
 
 if TYPE_CHECKING:
     from fastapi import FastAPI, WebSocket
@@ -135,10 +137,10 @@ def create_app(cfg: QueueWavesConfig) -> object:
         """Assert network access is permitted, else raise."""
         if api_key is None:
             identity = request.client.host if request.client is not None else "local"
-        elif x_api_key is None or not hmac.compare_digest(x_api_key, api_key):
+        elif not http_api_key_matches(x_api_key, api_key):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
         else:
-            identity = x_api_key
+            identity = api_key
         if limiter is not None and not limiter.allow(identity):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
@@ -337,13 +339,11 @@ def create_app(cfg: QueueWavesConfig) -> object:
     async def ws_stream(websocket: WebSocket) -> None:
         """Read-only observer stream with keepalive-only inbound messages."""
         ws_key = websocket.headers.get("x-api-key")
-        if api_key is not None and (
-            ws_key is None or not hmac.compare_digest(ws_key, api_key)
-        ):
+        if api_key is not None and not http_api_key_matches(ws_key, api_key):
             await websocket.close(code=1008, reason="Invalid or missing X-API-Key")
             return
         if limiter is not None:
-            identity = websocket.headers.get("x-api-key") or "websocket"
+            identity = api_key or "websocket"
             if not limiter.allow(identity):
                 await websocket.close(code=1013, reason="Rate limit exceeded")
                 return

@@ -270,6 +270,35 @@ def test_websocket_rejects_present_but_wrong_api_key(
     assert exc_info.value.code == 1008
 
 
+@pytest.mark.parametrize("configured", ["plain-key", "kľúč"])
+@pytest.mark.parametrize("wrong", [b"\xe9", "kľúčik".encode()])
+def test_a_key_with_other_than_ascii_characters_is_a_key_like_any_other(
+    minimal_config: QueueWavesConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    configured: str,
+    wrong: bytes,
+) -> None:
+    """The comparison refused such a key with an internal error."""
+    cfg = replace(minimal_config, security=SecurityConfig(mode="production"))
+    monkeypatch.setenv(cfg.security.api_key_env, configured)
+    client = TestClient(_asgi(create_app(cfg)))
+    right = {b"X-API-Key": configured.encode()}
+
+    refused = client.get("/api/v1/health", headers={b"X-API-Key": wrong})
+    accepted = client.get("/api/v1/health", headers=right)
+
+    assert refused.status_code == 401
+    assert accepted.status_code == 200
+    with (
+        pytest.raises(WebSocketDisconnect) as closed,
+        client.websocket_connect("/ws/stream", headers={b"X-API-Key": wrong}),
+    ):
+        pass
+    assert closed.value.code == 1008
+    with client.websocket_connect("/ws/stream", headers=right):
+        pass
+
+
 def test_production_requires_api_key_env(
     minimal_config: QueueWavesConfig,
     monkeypatch: pytest.MonkeyPatch,

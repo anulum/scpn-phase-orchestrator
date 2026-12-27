@@ -238,7 +238,10 @@ class AuditRecord:
         expected = hmac.new(
             key.encode(), self.content_hash.encode(), hashlib.sha256
         ).hexdigest()
-        return hmac.compare_digest(self.signature, expected)
+        # compare_digest refuses text with other than ASCII characters.
+        return self.signature.isascii() and hmac.compare_digest(
+            self.signature, expected
+        )
 
 
 def seal_detector_audit(
