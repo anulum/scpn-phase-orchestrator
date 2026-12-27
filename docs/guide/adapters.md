@@ -480,6 +480,9 @@ entry, and an id already held by another address is ignored. A malformed
 datagram is dropped. A node built without `peer_addresses` neither sends nor
 accepts heartbeats.
 
+A node runs once. `stop()` ends both threads and releases the socket, and
+`start()` on a stopped node raises `RuntimeError`; build a new node instead.
+
 ### LSLBCIBridge
 
 Estimates the phase of one EEG rhythm from a Lab Streaming Layer stream. Install

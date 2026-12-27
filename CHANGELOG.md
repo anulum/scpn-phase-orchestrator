@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — a mesh node that reported a start without a thread
+
+- `GaianMeshNode.start` returned without an error on a node that had been stopped, and the second call reported it as
+  running. A stopped node now always refuses; a system without a free thread leaves nothing half started.
+- `stop` waits for both threads before it closes their socket, and no longer for the next heartbeat interval.
+- A refused `update_local_state` had already replaced the order parameter, and peers received it with the old phase.
+- A peer whose heartbeat lies in the future of a clock that was set back is stale, not active until the clock catches up.
+
 ### Fixed — 2026-12-27 — safety promises that a protocol net could bypass
 
 - With a `protocol_net`, a hard boundary violation did not force CRITICAL: the marking of the net alone set the regime.

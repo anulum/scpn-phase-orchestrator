@@ -41,6 +41,9 @@ from scpn_phase_orchestrator.upde._phase_wrap import wrap_phase
 
 __all__ = ["GaianMeshNode", "PeerState"]
 
+_RECEIVE_TIMEOUT_S = 0.2
+_JOIN_TIMEOUT_S = 5.0
+
 
 @dataclass
 class PeerState:
@@ -119,7 +122,7 @@ def _valid_peer_state(peer: PeerState, *, now: float, timeout_s: float) -> bool:
         and 0.0 <= float(peer.R) <= 1.0
         and isfinite(float(peer.psi))
         and isfinite(float(peer.timestamp))
-        and (now - float(peer.timestamp)) < timeout_s
+        and 0.0 <= now - float(peer.timestamp) < timeout_s
     )
 
 
@@ -215,6 +218,9 @@ class GaianMeshNode:
     The peers' macroscopic fields are combined into a resultant vector,
     which is then applied to the local integration engine via the external
     driver parameters `zeta` and `psi`.
+
+    A node owns its UDP socket from construction to ``stop`` and runs once: a
+    stopped node cannot start again. Calls are safe from several threads.
     """
 
     def __init__(
@@ -252,6 +258,9 @@ class GaianMeshNode:
         self._node_of_sender: dict[tuple[str, int], str] = {}
         self._sender_of_node: dict[str, tuple[str, int]] = {}
         self._peers_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._lifecycle_lock = threading.Lock()
+        self._stop_requested = threading.Event()
         self._running = False
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -264,49 +273,50 @@ class GaianMeshNode:
         self._broadcast_thread: threading.Thread | None = None
 
     def start(self) -> None:
-        """Start the mesh networking threads.
+        """Start the mesh networking threads; a running node keeps its threads.
 
         Raises
         ------
         RuntimeError
-            If the mesh networking threads cannot start.
+            If the node was stopped before, or the system refuses a thread.
         """
-        if self._running:
-            return
-
-        self._running = True
-        if self._listen_thread is None:
+        with self._lifecycle_lock:
+            if self._running:
+                return
+            if self._stop_requested.is_set():
+                raise RuntimeError("a stopped mesh node cannot start again")
+            self._sock.settimeout(_RECEIVE_TIMEOUT_S)
+            self._running = True
             self._listen_thread = threading.Thread(
                 target=self._listen_loop,
+                name=f"mesh-listen-{self.node_id}",
                 daemon=True,
             )
             self._broadcast_thread = threading.Thread(
                 target=self._broadcast_loop,
+                name=f"mesh-send-{self.node_id}",
                 daemon=True,
             )
-
-        listen_thread = self._listen_thread
-        broadcast_thread = self._broadcast_thread
-        if listen_thread is None or broadcast_thread is None:
-            raise RuntimeError("mesh threads were not initialised")
-
-        if listen_thread.is_alive() or broadcast_thread.is_alive():
-            return
-
-        listen_thread.start()
-        broadcast_thread.start()
+            try:
+                self._listen_thread.start()
+                self._broadcast_thread.start()
+            except RuntimeError:
+                self._shut_down()
+                raise
 
     def stop(self) -> None:
-        """Stop the mesh networking threads."""
-        self._running = False
-        if self._sock.fileno() != -1:
-            with contextlib.suppress(OSError):
-                self._sock.close()
+        """Stop the networking threads and release the UDP socket."""
+        with self._lifecycle_lock:
+            self._shut_down()
 
-        if self._listen_thread is not None and self._listen_thread.is_alive():
-            self._listen_thread.join(timeout=1.0)
-        if self._broadcast_thread is not None and self._broadcast_thread.is_alive():
-            self._broadcast_thread.join(timeout=1.0)
+    def _shut_down(self) -> None:
+        """End both threads, then close the socket they use."""
+        self._running = False
+        self._stop_requested.set()
+        for thread in (self._listen_thread, self._broadcast_thread):
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=_JOIN_TIMEOUT_S)
+        self._sock.close()
 
     def __enter__(self) -> GaianMeshNode:
         """Start networking threads on ``with GaianMeshNode(...) as node:``."""
@@ -320,6 +330,8 @@ class GaianMeshNode:
     def update_local_state(self, R: float, psi: float) -> None:
         """Update the local macro state to be broadcasted to peers.
 
+        A refused value leaves both parts of the state as they were.
+
         Parameters
         ----------
         R : float
@@ -327,8 +339,9 @@ class GaianMeshNode:
         psi : float
             Mean phase in radians.
         """
-        self._local_R = _require_unit_interval(R, field="R")
-        self._local_psi = _require_phase(psi, field="psi")
+        checked = _require_unit_interval(R, field="R"), _require_phase(psi, field="psi")
+        with self._state_lock:
+            self._local_R, self._local_psi = checked
 
     def compute_mesh_drive(self) -> tuple[float, float]:
         """Compute the effective external drive (zeta, psi) from the mesh.
@@ -338,11 +351,12 @@ class GaianMeshNode:
             zeta: The magnitude of the mesh mean field.
             psi_target: The phase angle of the mesh mean field.
         """
-        now = time.time()
         with self._peers_lock:
             peers = list(self._peers.values())
+            now = time.time()
 
-        # Filter out stale peers
+        # Filter out stale peers. A heartbeat from the future means that the
+        # clock was set back; its true age is unknown, so it is stale too.
         active_peers = [
             p
             for p in peers
@@ -396,8 +410,7 @@ class GaianMeshNode:
 
     def _listen_loop(self) -> None:
         """Background loop to receive UDP heartbeats from configured peers."""
-        self._sock.settimeout(0.5)
-        while self._running:
+        while not self._stop_requested.is_set():
             try:
                 data, addr = self._sock.recvfrom(1024)
                 sender = (str(addr[0]), int(addr[1]))
@@ -423,21 +436,16 @@ class GaianMeshNode:
 
     def _broadcast_loop(self) -> None:
         """Background loop to broadcast local state to peers."""
-        while self._running:
-            if not self.peer_addresses:
-                time.sleep(self.heartbeat_interval_s)
-                continue
-
-            msg = json.dumps(
-                {
+        while not self._stop_requested.is_set():
+            with self._state_lock:
+                state = {
                     "node_id": self.node_id,
                     "R": self._local_R,
                     "psi": self._local_psi,
                 }
-            ).encode("utf-8")
-
+            msg = json.dumps(state).encode("utf-8")
             for addr in self.peer_addresses:
                 with contextlib.suppress(OSError):
                     self._sock.sendto(msg, addr)
 
-            time.sleep(self.heartbeat_interval_s)
+            self._stop_requested.wait(self.heartbeat_interval_s)
