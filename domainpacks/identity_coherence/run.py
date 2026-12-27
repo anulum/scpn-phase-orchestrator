@@ -362,7 +362,9 @@ def main() -> None:
     if spec.imprint_model is None:
         raise RuntimeError("binding spec defines no imprint_model")
     imprint_model = ImprintModel(
-        spec.imprint_model.decay_rate, spec.imprint_model.saturation
+        spec.imprint_model.decay_rate,
+        spec.imprint_model.saturation,
+        spec.imprint_model.modulates,
     )
     imprint_state = load_imprint(n_osc)
 
@@ -552,7 +554,9 @@ def run_stuart_landau() -> None:
     if spec.imprint_model is None:
         raise RuntimeError("binding spec defines no imprint_model")
     imprint_model = ImprintModel(
-        spec.imprint_model.decay_rate, spec.imprint_model.saturation
+        spec.imprint_model.decay_rate,
+        spec.imprint_model.saturation,
+        spec.imprint_model.modulates,
     )
     imprint_state = load_imprint(n_osc)
 

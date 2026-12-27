@@ -145,7 +145,9 @@ class SimulationState:
         self.imprint_state: ImprintState | None = None
         if spec.imprint_model is not None:
             self.imprint_model = ImprintModel(
-                spec.imprint_model.decay_rate, spec.imprint_model.saturation
+                spec.imprint_model.decay_rate,
+                spec.imprint_model.saturation,
+                spec.imprint_model.modulates,
             )
             self.imprint_state = ImprintState(m_k=np.zeros(self.n_osc), last_update=0.0)
 
@@ -193,6 +195,13 @@ class SimulationState:
             eff_alpha = self.imprint_model.modulate_lag(eff_alpha, self.imprint_state)
         if self.geo_constraints:
             eff_knm = project_knm(eff_knm, self.geo_constraints)
+        eff_mu = self.mu
+        if (
+            eff_mu is not None
+            and self.imprint_model is not None
+            and self.imprint_state is not None
+        ):
+            eff_mu = self.imprint_model.modulate_mu(eff_mu, self.imprint_state)
         psi = (
             _driver_psi(self.psi_driver, self.step_count, self.spec.sample_period_s)
             if self.psi_driver is not None
@@ -202,7 +211,7 @@ class SimulationState:
         if (
             self.amplitude_mode
             and self.sl_engine is not None
-            and self.mu is not None
+            and eff_mu is not None
             and self.sl_state is not None
             and self.coupling.knm_r is not None
             and self.spec.amplitude is not None
@@ -210,7 +219,7 @@ class SimulationState:
             self.sl_state = self.sl_engine.step(
                 self.sl_state,
                 self.omegas,
-                self.mu,
+                eff_mu,
                 eff_knm,
                 self.coupling.knm_r,
                 self.zeta,

@@ -44,6 +44,7 @@ from scpn_phase_orchestrator.binding.types import (
     resolve_extractor_type,
 )
 from scpn_phase_orchestrator.exceptions import BindingError
+from scpn_phase_orchestrator.imprint.update import IMPRINT_TARGETS
 
 if TYPE_CHECKING:
     import yaml
@@ -511,8 +512,12 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
                 _require(imprint_map, "saturation", "imprint_model"),
                 "imprint_model.saturation",
             ),
-            modulates=_optional_list(
-                imprint_map.get("modulates"), "imprint_model.modulates"
+            modulates=(
+                list(IMPRINT_TARGETS)
+                if imprint_map.get("modulates") is None
+                else _optional_str_list(
+                    imprint_map["modulates"], "imprint_model.modulates"
+                )
             ),
         )
 

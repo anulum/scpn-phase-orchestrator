@@ -27,9 +27,12 @@ from numpy.typing import NDArray
 from scpn_phase_orchestrator._array_types import require_real_values
 from scpn_phase_orchestrator.imprint.state import ImprintState
 
-__all__ = ["ImprintModel"]
+__all__ = ["IMPRINT_TARGETS", "ImprintModel"]
 
 FloatArray: TypeAlias = NDArray[np.float64]
+
+#: The channels an imprint can modulate, by the names a binding spec uses.
+IMPRINT_TARGETS = ("K", "alpha", "mu")
 
 
 def _contains_boolean_alias(value: object) -> bool:
@@ -135,17 +138,42 @@ class ImprintModel:
     Modulates: K (phase coupling), alpha (lag), mu (bifurcation).
     Does NOT modulate knm_r (amplitude coupling strength) — amplitude
     coupling topology is fixed by the binding spec, not learned.
+
+    Parameters
+    ----------
+    decay_rate : float
+        Exponential forgetting rate in 1/s, finite and non-negative.
+    saturation : float
+        The largest imprint, finite and positive.
+    modulates : Iterable[str]
+        The channels this imprint acts on, out of :data:`IMPRINT_TARGETS`. The
+        method of any other channel returns its input unchanged. The imprint
+        itself is accumulated in every case.
+
+    Raises
+    ------
+    ValueError
+        If a parameter is out of range or a channel is unknown.
     """
 
-    def __init__(self, decay_rate: float, saturation: float):
+    def __init__(
+        self,
+        decay_rate: float,
+        saturation: float,
+        modulates: Iterable[str] = IMPRINT_TARGETS,
+    ):
         decay_rate = _finite_real(decay_rate, "decay_rate")
         saturation = _finite_real(saturation, "saturation")
         if decay_rate < 0.0:
             raise ValueError(f"decay_rate must be non-negative, got {decay_rate}")
         if saturation <= 0.0:
             raise ValueError(f"saturation must be positive, got {saturation}")
+        channels = [modulates] if isinstance(modulates, str) else list(modulates)
+        if any(channel not in IMPRINT_TARGETS for channel in channels):
+            raise ValueError(f"modulates may only name {', '.join(IMPRINT_TARGETS)}")
         self._decay_rate = decay_rate
         self._saturation = saturation
+        self._modulates = frozenset(channels)
 
     def update(
         self, state: ImprintState, exposure: FloatArray, dt: float
@@ -187,7 +215,7 @@ class ImprintModel:
         )
 
     def modulate_coupling(self, knm: FloatArray, imprint: ImprintState) -> FloatArray:
-        """Scale Knm rows by (1 + m_k).
+        """Scale Knm rows by (1 + m_k) if this imprint modulates ``K``.
 
         Parameters
         ----------
@@ -199,15 +227,17 @@ class ImprintModel:
         Returns
         -------
         FloatArray
-            Scale Knm rows by (1 + m_k).
+            The scaled matrix, or an equal copy without the channel ``K``.
         """
         m_k, _ = _validated_state(imprint)
         knm = _finite_square_matrix(knm, "knm", size=m_k.shape[0])
+        if "K" not in self._modulates:
+            return knm
         result: FloatArray = knm * (1.0 + m_k)[:, np.newaxis]
         return result
 
     def modulate_lag(self, alpha: FloatArray, imprint: ImprintState) -> FloatArray:
-        """Shift phase lags by antisymmetric imprint offset.
+        """Shift phase lags by ``m_i - m_j`` if this imprint modulates ``alpha``.
 
         Parameters
         ----------
@@ -219,16 +249,18 @@ class ImprintModel:
         Returns
         -------
         FloatArray
-            Shift phase lags by antisymmetric imprint offset.
+            The shifted lags, or an equal copy without the channel ``alpha``.
         """
         m_k, _ = _validated_state(imprint)
         alpha = _finite_square_matrix(alpha, "alpha", size=m_k.shape[0])
+        if "alpha" not in self._modulates:
+            return alpha
         offset = m_k[:, np.newaxis] - m_k[np.newaxis, :]
         result: FloatArray = alpha + offset
         return result
 
     def modulate_mu(self, mu: FloatArray, imprint: ImprintState) -> FloatArray:
-        """Scale bifurcation parameter: μ_k * (1 + m_k).
+        """Scale μ_k by (1 + m_k) if this imprint modulates ``mu``.
 
         Parameters
         ----------
@@ -240,9 +272,11 @@ class ImprintModel:
         Returns
         -------
         FloatArray
-            Scale bifurcation parameter: μ_k * (1 + m_k).
+            The scaled parameter, or an equal copy without the channel ``mu``.
         """
         m_k, _ = _validated_state(imprint)
         mu = _finite_vector(mu, "mu", length=m_k.shape[0])
+        if "mu" not in self._modulates:
+            return mu
         result: FloatArray = mu * (1.0 + m_k)
         return result

@@ -563,7 +563,9 @@ def simulate(
     imprint_state: ImprintState | None = None
     if spec.imprint_model is not None:
         imprint_model = ImprintModel(
-            spec.imprint_model.decay_rate, spec.imprint_model.saturation
+            spec.imprint_model.decay_rate,
+            spec.imprint_model.saturation,
+            spec.imprint_model.modulates,
         )
         imprint_state = ImprintState(m_k=np.zeros(n_osc), last_update=0.0)
 

@@ -19,6 +19,9 @@ import math
 import numpy as np
 import pytest
 
+from scpn_phase_orchestrator.imprint.state import ImprintState
+from scpn_phase_orchestrator.imprint.update import ImprintModel
+
 spo = pytest.importorskip("spo_kernel")
 
 
@@ -263,6 +266,28 @@ class TestPyImprintModel:
         im = spo.PyImprintModel(2, 0.0, 10.0)
         with pytest.raises(ValueError):
             im.modulate_lag([1.0] * 5)
+
+    def test_both_languages_accumulate_the_same_history(self) -> None:
+        rng = np.random.default_rng(7)
+        kernel = spo.PyImprintModel(6, 0.3, 1.2)
+        model = ImprintModel(0.3, 1.2)
+        state = ImprintState(m_k=np.zeros(6), last_update=0.0)
+        knm, alpha = rng.normal(size=(2, 6, 6))
+        for exposure in rng.uniform(0.0, 4.0, size=(60, 6)):
+            kernel.update(exposure.tolist(), 0.05)
+            state = model.update(state, exposure, 0.05)
+        assert 0 < np.count_nonzero(state.m_k == 1.2) < 6
+        np.testing.assert_allclose(kernel.m, state.m_k, rtol=1e-12)
+        np.testing.assert_allclose(
+            kernel.modulate_coupling(knm.ravel().tolist()),
+            model.modulate_coupling(knm, state).ravel(),
+            rtol=1e-12,
+        )
+        np.testing.assert_allclose(
+            kernel.modulate_lag(alpha.ravel().tolist()),
+            model.modulate_lag(alpha, state).ravel(),
+            rtol=1e-12,
+        )
 
     def test_reset(self) -> None:
         im = spo.PyImprintModel(2, 0.0, 10.0)

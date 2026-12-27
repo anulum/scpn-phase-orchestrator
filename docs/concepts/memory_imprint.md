@@ -9,8 +9,8 @@
 ## Purpose
 
 The imprint model tracks cumulative exposure history per oscillator.
-The imprint vector `M_k` modulates coupling strength and phase lag,
-encoding long-term adaptation without requiring explicit retraining or
+The imprint vector `M_k` modulates coupling strength, phase lag and the
+bifurcation parameter, encoding long-term adaptation without requiring explicit retraining or
 configuration changes. It is the mechanism by which the system learns
 from its own dynamics.
 
@@ -71,9 +71,10 @@ it can sextuple. These bounds should be coordinated with the
 
 ## Modulation Targets
 
-The imprint vector modulates the coupling pipeline through two
-independent channels: coupling strength (K) and phase lag (alpha).
-Which channels are active is configured in the binding spec.
+The imprint vector acts through three independent channels: coupling
+strength (K), phase lag (alpha) and the bifurcation parameter (mu) of the
+Stuart-Landau engine. Which channels are active is configured in the binding
+spec.
 
 ### Coupling Modulation
 
@@ -88,29 +89,34 @@ intuition that well-established connections are more influential.
 The scaling is applied before each UPDE integration step:
 
 ```python
-model = ImprintModel(decay_rate=0.01, saturation=2.0)
-state = ImprintState(n=8)
+model = ImprintModel(decay_rate=0.01, saturation=2.0, modulates=["K"])
+state = ImprintState(m_k=np.zeros(8), last_update=0.0)
 
 # Each step:
-model.update(state, exposure=current_exposure, dt=0.01)
-knm_effective = model.modulate_coupling(state, knm_base)
-engine.step(phases, omegas, knm_effective, zeta, psi, alpha)
+knm_effective = model.modulate_coupling(knm_base, state)
+phases = engine.step(phases, omegas, knm_effective, zeta, psi, alpha)
+state = model.update(state, exposure=current_exposure, dt=0.01)
 ```
 
 ### Lag Modulation
 
 ```text
-alpha_ij_effective = alpha_ij + M_i
+alpha_ij_effective = alpha_ij + (M_i - M_j)
 ```
 
-Additive shift: oscillator i's incoming phase lag is increased by its
-imprint value. High imprint introduces a directional bias — the
-oscillator "expects" incoming signals to arrive with a delay
-proportional to past exposure.
+Antisymmetric shift: the lag between two oscillators moves by the difference
+of their imprints. Two oscillators with the same exposure keep their lag; one
+with more exposure than its neighbour gains a lag towards it.
 
-This models adaptation to consistent phase relationships: if oscillator
-i consistently receives signals from j at a specific phase offset, the
-imprint shifts alpha to encode that relationship.
+### Bifurcation Modulation
+
+```text
+mu_i_effective = mu_i * (1 + M_i)
+```
+
+Only a binding with an `amplitude` section has a bifurcation parameter. The
+imprint moves an oscillator further from the Hopf bifurcation, on the side
+where it already is.
 
 ### Configuring Modulation Targets
 
@@ -124,10 +130,11 @@ imprint_model:
   modulates: ["K", "alpha"]
 ```
 
-Valid targets: `"K"`, `"alpha"`, or both. Omitting a target disables
-that modulation channel. Using both simultaneously creates coupled
-adaptation: imprint strengthens connections (K) while also shifting
-their preferred phase relationship (alpha).
+Valid targets are `"K"`, `"alpha"` and `"mu"`; `spo validate` refuses any
+other name. A target that the list leaves out is not modulated. Without the
+key `modulates` all three are active, and an empty list accumulates the
+imprint without any effect on the dynamics. `spo run`, the live server and the
+runners of the domain packs follow the same list.
 
 ## Exposure Signal
 
@@ -142,9 +149,8 @@ per oscillator. Common choices:
 | External | Supervisor-provided signal | Reward/punishment for reinforcement learning. |
 | Constant | `1.0` | Pure time-based accumulation (clock). |
 
-The exposure signal is NOT clamped — negative exposure is valid and
-causes the imprint to decrease faster than natural decay. This allows
-active forgetting driven by, e.g., error signals.
+The exposure must be finite and non-negative; `ImprintModel.update` refuses
+any other value. The imprint falls only through its decay.
 
 ## Attribution
 
@@ -157,10 +163,9 @@ state.attribution
 # {"eeg_alpha": 0.45, "spike_rate": 0.22, "external_reward": 0.15}
 ```
 
-Attribution is updated alongside the imprint vector. When multiple
-exposure sources contribute in the same step, their contributions are
-tracked proportionally. This enables post-hoc analysis of what drove
-the adaptation.
+`ImprintModel.update` carries the attribution over unchanged. A caller that
+knows the sources of its exposure writes their shares into the state it passes
+on; the model cannot derive them from the summed exposure.
 
 ## Lifecycle
 
@@ -168,23 +173,34 @@ the adaptation.
 2. **Update**: each integration step, call
    `ImprintModel.update(state, exposure, dt)`.
 3. **Modulate**: before UPDE integration, apply modulation via
-   `modulate_coupling()` and/or `modulate_lag()`.
-4. **Attribute**: attribution dict updated alongside exposure sources.
+   `modulate_coupling()`, `modulate_lag()` and `modulate_mu()`.
+4. **Attribute** (optional): the caller records the exposure sources.
 5. **Persist** (optional): save `ImprintState` to disk for
    cross-session continuity.
 
 ### State Persistence
 
-The `ImprintState` can be serialised to JSON for persistence across
-sessions:
+`ImprintState` is a frozen dataclass of an array, a number and a dictionary, so
+its fields can be written to JSON for persistence across sessions:
 
 ```python
 import json
-serialised = state.to_dict()
-json.dump(serialised, open("imprint_state.json", "w"))
+from pathlib import Path
+
+record = {
+    "m_k": state.m_k.tolist(),
+    "last_update": state.last_update,
+    "attribution": state.attribution,
+}
+Path("imprint_state.json").write_text(json.dumps(record), encoding="utf-8")
 
 # Next session:
-state = ImprintState.from_dict(json.load(open("imprint_state.json")))
+record = json.loads(Path("imprint_state.json").read_text(encoding="utf-8"))
+state = ImprintState(
+    m_k=np.array(record["m_k"]),
+    last_update=record["last_update"],
+    attribution=record["attribution"],
+)
 ```
 
 This is critical for BCI applications where the imprint encodes
@@ -193,18 +209,20 @@ user-specific calibration that accumulates over days or weeks.
 ## Rust Implementation
 
 The `ImprintModel` has a Rust counterpart in `spo-engine::imprint`.
-The Rust path handles the update and modulation in a single pass over
-the arrays, avoiding Python loop overhead for large N. The FFI wrapper
-`PyImprintModel` is registered in `spo_kernel`.
+The FFI wrapper `PyImprintModel` is registered in `spo_kernel`. The Python
+class does not call it: both are implementations of the same update.
 
 ```rust
-let mut model = ImprintModel::new(decay_rate, saturation, n);
+let mut model = ImprintModel::new(n, decay_rate, saturation)?;
 model.update(&exposure, dt);
-model.modulate_coupling(&mut knm, n);
+model.modulate_coupling(&mut knm)?;
+model.modulate_lag(&mut alpha)?;
 ```
 
-The Rust implementation is bit-for-bit identical to the Python version
-for all inputs (verified by `tests/test_ffi_parity.py`).
+`tests/test_spo_kernel_ffi_contracts.py` compares both over a random history
+of exposures. The Rust model has no `mu` channel and no target list: its caller
+calls the methods it needs. It leaves its state unchanged for an exposure that
+the Python version refuses with an error.
 
 ## Interaction with Plasticity
 
@@ -246,11 +264,13 @@ The test suite covers:
   prediction).
 - Saturation clamping (verify M_k never exceeds saturation).
 - Coupling modulation correctness (verify row-wise scaling).
-- Lag modulation correctness (verify additive shift).
-- Attribution tracking (verify contributions are proportional).
-- Rust-Python parity (verify identical output for random inputs).
+- Lag modulation correctness (verify antisymmetric shift).
+- Target list (verify that each target changes a run by itself, and that the
+  live server follows `simulate` for every selection of targets).
+- Attribution (verify that an update carries it over).
+- Rust-Python parity (verify equal results for random exposures).
 - Zero exposure leaves imprint unchanged (minus natural decay).
-- Negative exposure accelerates decay.
+- Negative exposure is refused.
 
 ## Design Decisions
 

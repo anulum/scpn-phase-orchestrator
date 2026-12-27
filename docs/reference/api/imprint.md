@@ -54,18 +54,20 @@ where:
 The result is clipped to $[0, m_{\text{sat}}]$ where $m_{\text{sat}}$
 is the saturation threshold, preventing runaway accumulation.
 
-**Decay rate interpretation:**
+**Decay rate interpretation** (the timescale is $1/\lambda$, whatever the step):
 
 | $\lambda$ | Timescale | Analogy |
 |-----------|-----------|---------|
 | 0.0 | Permanent | Long-term potentiation |
-| 0.01 | ~100 steps | Working memory |
-| 0.1 | ~10 steps | Sensory adaptation |
-| 1.0 | ~1 step | No memory (reactive) |
+| 0.01 | 100 s | Working memory |
+| 0.1 | 10 s | Sensory adaptation |
+| 1.0 | 1 s | Short trace |
 
 ## Modulation Channels
 
-The imprint modulates three UPDE parameters:
+The imprint can modulate three UPDE parameters. `ImprintModel` acts on those that
+`modulates` names (`"K"`, `"alpha"`, `"mu"`; all three by default), and a binding
+spec sets them in `imprint_model.modulates`:
 
 ### Coupling ($K_{nm}$)
 
@@ -156,11 +158,16 @@ records which signals caused the modulation.
 
 - `decay_rate >= 0` (non-negative; 0 = permanent memory)
 - `saturation > 0` (positive; prevents runaway accumulation)
+- `modulates` names only `K`, `alpha` and `mu`
 
 ## ImprintModel
 
 ```python
-ImprintModel(decay_rate: float, saturation: float)
+ImprintModel(
+    decay_rate: float,
+    saturation: float,
+    modulates: Iterable[str] = ("K", "alpha", "mu"),
+)
 ```
 
 | Method | Signature | Description |

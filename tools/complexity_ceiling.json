@@ -23,7 +23,7 @@
     "src/scpn_phase_orchestrator/binding/loader.py::load_binding_spec": 16,
     "src/scpn_phase_orchestrator/binding/topos_examples.py::ToposDomainObligation._validate": 14,
     "src/scpn_phase_orchestrator/binding/validator.py::_protocol_net_errors": 19,
-    "src/scpn_phase_orchestrator/binding/validator.py::validate_binding_spec": 53,
+    "src/scpn_phase_orchestrator/binding/validator.py::validate_binding_spec": 50,
     "src/scpn_phase_orchestrator/coupling/_connectome_validation.py::_coerce_connectome_matrix": 11,
     "src/scpn_phase_orchestrator/coupling/_spectral_validation.py::validate_spectral_backend_output": 11,
     "src/scpn_phase_orchestrator/coupling/attention_residuals.py::attnres_modulate": 16,

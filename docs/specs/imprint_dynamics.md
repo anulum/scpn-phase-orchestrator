@@ -17,12 +17,14 @@ Where `exposure_k` is the coherence (R) of the layer containing oscillator k.
 |-----------|------|------------|--------|
 | `decay_rate` | float | >= 0 | `binding_spec.imprint_model.decay_rate` |
 | `saturation` | float | > 0 | `binding_spec.imprint_model.saturation` |
+| `modulates` | list | `K`, `alpha`, `mu` | `binding_spec.imprint_model.modulates` |
 
 ## Modulation
 
-Imprint modulates the coupling matrix and phase lags before each UPDE step:
+Before each UPDE step the imprint modulates the channels that `modulates` names.
+Without the key all three are active; with an empty list none is.
 
-**Coupling modulation** — rows of K_nm scaled by accumulated exposure:
+**Coupling modulation** (`K`) — rows of K_nm scaled by accumulated exposure:
 
 ```text
 K'_nm = K_nm * (1 + m_n)
@@ -30,13 +32,19 @@ K'_nm = K_nm * (1 + m_n)
 
 Oscillators with higher imprint receive stronger coupling from all neighbours.
 
-**Lag modulation** — antisymmetric offset added to alpha:
+**Lag modulation** (`alpha`) — antisymmetric offset added to alpha:
 
 ```text
 alpha'_nm = alpha_nm + (m_n - m_m)
 ```
 
 Oscillators with asymmetric exposure histories develop phase lead/lag relative to each other.
+
+**Bifurcation modulation** (`mu`) — only with an `amplitude` section:
+
+```text
+mu'_n = mu_n * (1 + m_n)
+```
 
 ## State
 
@@ -74,11 +82,12 @@ dry runs, which is why it is documented here rather than embedded only in code c
 
 ## Integration Point
 
-When `binding_spec.imprint_model` is present, the CLI `run` loop:
+When `binding_spec.imprint_model` is present, `simulate` (and `spo run` with it) and the live
+server state:
 
-1. Initialises `ImprintModel` from spec parameters and `ImprintState(m_k=zeros)`.
-2. Before each UPDE step, applies `modulate_coupling` and `modulate_lag` to the effective K_nm and alpha.
-3. After computing layer states, updates imprint with per-oscillator exposure derived from layer R values.
+1. Initialise `ImprintModel` from the three spec parameters and `ImprintState(m_k=zeros)`.
+2. Before each UPDE step, apply `modulate_coupling`, `modulate_lag` and, in amplitude mode, `modulate_mu`.
+3. After computing layer states, update the imprint with per-oscillator exposure derived from layer R values.
 
 ## References
 

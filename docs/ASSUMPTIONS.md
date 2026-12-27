@@ -110,8 +110,8 @@ Recommended derivation order:
 
 | Constant | Value | Provenance | Used in |
 |----------|-------|------------|---------|
-| `decay_rate` | 0.01 (default) | Empirical. Exponential forgetting; analogous to Ebbinghaus decay but applied to coupling modulation. Original to SPO. | `imprint/update.py`, binding specs |
-| `saturation` | 2.0 (default) | Empirical. Caps imprint at 2× baseline, preventing runaway coupling amplification. | `imprint/update.py`, binding specs |
+| `decay_rate` | 0.01 (typical; a binding must set it) | Empirical. Exponential forgetting; analogous to Ebbinghaus decay but applied to coupling modulation. Original to SPO. | `imprint/update.py`, binding specs |
+| `saturation` | 2.0 (typical; a binding must set it) | Empirical. Caps the imprint at 2 and the coupling at 3× its base, preventing runaway coupling amplification. | `imprint/update.py`, binding specs |
 
 ## Evaluation Protocol
 

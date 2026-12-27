@@ -263,7 +263,11 @@ class ActuatorMapping:
 
 @dataclass(frozen=True)
 class ImprintSpec:
-    """Parameters for the L9 memory imprint model."""
+    """Parameters for the L9 memory imprint model.
+
+    ``modulates`` names the channels the imprint acts on: ``K``, ``alpha`` and
+    ``mu``. An empty list accumulates the imprint and changes no channel.
+    """
 
     decay_rate: float
     saturation: float

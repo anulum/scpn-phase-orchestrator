@@ -6,36 +6,36 @@
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 48,
-        "r_bad": 0.280208722,
-        "r_good": 0.822958068,
+        "r_bad": 0.277500034,
+        "r_good": 0.823280384,
         "regime": "nominal",
-        "separation": 0.542749347
+        "separation": 0.54578035
       },
       "open_loop": {
-        "r_bad": 0.303568382,
-        "r_good": 0.815749221,
+        "r_bad": 0.301169653,
+        "r_good": 0.815972898,
         "regime": "nominal",
-        "separation": 0.512180839
+        "separation": 0.514803245
       },
       "pack": "rotating_machinery",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.030568508,
+      "uplift": 0.030977105,
       "vertical": "industrial"
     },
     {
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 0,
-        "r_bad": 0.786566278,
-        "r_good": 0.903029537,
+        "r_bad": 0.795300557,
+        "r_good": 0.921008476,
         "regime": "nominal",
-        "separation": 0.116463259
+        "separation": 0.125707919
       },
       "open_loop": {
-        "r_bad": 0.786566278,
-        "r_good": 0.903029537,
+        "r_bad": 0.795300557,
+        "r_good": 0.921008476,
         "regime": "nominal",
-        "separation": 0.116463259
+        "separation": 0.125707919
       },
       "pack": "manufacturing_spc",
       "scenario_profile": "domainpack_demo_perturbations",
@@ -46,56 +46,56 @@
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 24,
-        "r_bad": 0.79856062,
-        "r_good": 0.46284787,
+        "r_bad": 0.856301531,
+        "r_good": 0.403297302,
         "regime": "nominal",
-        "separation": -0.33571275
+        "separation": -0.453004229
       },
       "open_loop": {
-        "r_bad": 0.981853201,
-        "r_good": 0.571586702,
+        "r_bad": 0.977888807,
+        "r_good": 0.595327335,
         "regime": "nominal",
-        "separation": -0.410266499
+        "separation": -0.382561472
       },
       "pack": "chemical_reactor",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.074553749,
+      "uplift": -0.070442757,
       "vertical": "industrial"
     },
     {
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 73,
-        "r_bad": 0.113714362,
-        "r_good": 0.086097675,
+        "r_bad": 0.100036579,
+        "r_good": 0.110571384,
         "regime": "nominal",
-        "separation": -0.027616687
+        "separation": 0.010534804
       },
       "open_loop": {
-        "r_bad": 0.180077126,
-        "r_good": 0.352607926,
+        "r_bad": 0.189827641,
+        "r_good": 0.372746174,
         "regime": "nominal",
-        "separation": 0.1725308
+        "separation": 0.182918532
       },
       "pack": "power_grid",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": -0.200147487,
+      "uplift": -0.172383728,
       "vertical": "infrastructure"
     },
     {
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 25,
-        "r_bad": 0.999994835,
-        "r_good": 0.999971584,
+        "r_bad": 0.999996003,
+        "r_good": 0.999979604,
         "regime": "nominal",
-        "separation": -2.3251e-05
+        "separation": -1.6398e-05
       },
       "open_loop": {
-        "r_bad": 0.999994835,
-        "r_good": 0.999971584,
+        "r_bad": 0.999996003,
+        "r_good": 0.999979604,
         "regime": "nominal",
-        "separation": -2.3251e-05
+        "separation": -1.6398e-05
       },
       "pack": "queuewaves",
       "scenario_profile": "domainpack_demo_perturbations",
@@ -106,20 +106,20 @@
       "amplitude_mode": true,
       "closed_loop": {
         "action_total": 73,
-        "r_bad": 0.978447126,
-        "r_good": 0.597732365,
+        "r_bad": 0.980447682,
+        "r_good": 0.623934159,
         "regime": "nominal",
-        "separation": -0.380714761
+        "separation": -0.356513523
       },
       "open_loop": {
-        "r_bad": 0.968007187,
-        "r_good": 0.417191201,
+        "r_bad": 0.971173769,
+        "r_good": 0.454450351,
         "regime": "nominal",
-        "separation": -0.550815986
+        "separation": -0.516723418
       },
       "pack": "cardiac_rhythm",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.170101225,
+      "uplift": 0.160209895,
       "vertical": "biosignal"
     },
     {

@@ -85,6 +85,20 @@ class TestCommittedSnapshot:
             _assert_bounded(record["open_loop"])
             _assert_bounded(record["closed_loop"])
 
+    def test_committed_json_is_what_the_code_measures(self) -> None:
+        path = Path("benchmarks/results/orchestration_uplift.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        measured = bench.run_benchmark(
+            steps=data["steps"], seed=data["seed"], domainpacks_root=DOMAINPACKS
+        )
+        for recorded, record in zip(data["packs"], measured["packs"], strict=True):
+            assert record["pack"] == recorded["pack"]
+            loops = ["open_loop"]
+            if record["pack"] not in bench.ROUNDING_SENSITIVE_PACKS:
+                loops.append("closed_loop")
+            for loop in loops:
+                assert record[loop] == pytest.approx(recorded[loop], abs=1e-6)
+
 
 class TestMain:
     def test_main_writes_json(self, tmp_path: Path) -> None:

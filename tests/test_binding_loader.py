@@ -84,7 +84,7 @@ def test_load_with_imprint_model(tmp_path: Path) -> None:
     assert spec.imprint_model is not None
     assert spec.imprint_model.decay_rate == 0.1
     assert spec.imprint_model.saturation == 0.9
-    assert spec.imprint_model.modulates == []
+    assert spec.imprint_model.modulates == ["K", "alpha", "mu"]
 
 
 def test_load_with_geometry_prior(tmp_path: Path) -> None:

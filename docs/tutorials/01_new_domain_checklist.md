@@ -137,7 +137,8 @@ imprint_model:
   modulates: ["K"]
 ```
 
-In run.py, integrate the ImprintModel:
+`modulates` names the channels the imprint acts on: `K`, `alpha` and, with an
+`amplitude` section, `mu`. In run.py, integrate the ImprintModel:
 
 ```python
 from scpn_phase_orchestrator.imprint.state import ImprintState
@@ -146,11 +147,13 @@ from scpn_phase_orchestrator.imprint.update import ImprintModel
 imprint_model = ImprintModel(
     decay_rate=spec.imprint_model.decay_rate,
     saturation=spec.imprint_model.saturation,
+    modulates=spec.imprint_model.modulates,
 )
 imprint_state = ImprintState(m_k=np.zeros(n_osc), last_update=0.0)
 
 # Before engine.step:
-coupling = imprint_model.modulate_coupling(coupling, imprint_state)
+knm = imprint_model.modulate_coupling(coupling.knm, imprint_state)
+alpha = imprint_model.modulate_lag(coupling.alpha, imprint_state)
 # After actions:
 exposure = np.abs(phases - np.mean(phases))
 imprint_state = imprint_model.update(imprint_state, exposure, dt)

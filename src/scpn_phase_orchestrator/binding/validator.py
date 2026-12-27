@@ -31,10 +31,12 @@ from scpn_phase_orchestrator.binding.types import (
     VALID_SEVERITIES,
     VALID_VALIDATION_TIERS,
     BindingSpec,
+    ImprintSpec,
     ProtocolNetSpec,
     is_valid_channel_id,
 )
 from scpn_phase_orchestrator.exceptions import PolicyError
+from scpn_phase_orchestrator.imprint.update import IMPRINT_TARGETS
 
 __all__ = ["validate_binding_spec", "validate_binding_spec_security"]
 
@@ -286,24 +288,7 @@ def validate_binding_spec(spec: BindingSpec) -> list[str]:
             )
     errors.extend(_actuator_knob_consistency_errors(spec))
     errors.extend(_protocol_net_errors(spec))
-
-    if spec.imprint_model is not None:
-        if (
-            not math.isfinite(spec.imprint_model.decay_rate)
-            or spec.imprint_model.decay_rate < 0.0
-        ):
-            errors.append(
-                "imprint_model.decay_rate must be finite and >= 0, "
-                f"got {spec.imprint_model.decay_rate}"
-            )
-        if (
-            not math.isfinite(spec.imprint_model.saturation)
-            or spec.imprint_model.saturation <= 0.0
-        ):
-            errors.append(
-                "imprint_model.saturation must be finite and > 0, "
-                f"got {spec.imprint_model.saturation}"
-            )
+    errors.extend(_imprint_errors(spec.imprint_model))
 
     if spec.amplitude is not None:
         if not math.isfinite(spec.amplitude.mu):
@@ -346,6 +331,29 @@ def _actuator_knob_consistency_errors(spec: BindingSpec) -> list[str]:
                 f"actuator {act.name!r}: knob {act.knob!r} rate_limit_per_step "
                 f"{rate!r} differs from actuator {seen_rate[0]!r} {seen_rate[1]!r}; "
                 "the runtime projector holds one rate limit per knob"
+            )
+    return errors
+
+
+def _imprint_errors(imprint: ImprintSpec | None) -> list[str]:
+    """Return what is wrong with the imprint of a binding."""
+    if imprint is None:
+        return []
+    errors: list[str] = []
+    if not math.isfinite(imprint.decay_rate) or imprint.decay_rate < 0.0:
+        errors.append(
+            "imprint_model.decay_rate must be finite and >= 0, "
+            f"got {imprint.decay_rate}"
+        )
+    if not math.isfinite(imprint.saturation) or imprint.saturation <= 0.0:
+        errors.append(
+            f"imprint_model.saturation must be finite and > 0, got {imprint.saturation}"
+        )
+    for channel in imprint.modulates:
+        if channel not in IMPRINT_TARGETS:
+            errors.append(
+                f"imprint_model.modulates: unknown channel {channel!r}; "
+                f"valid channels: {', '.join(IMPRINT_TARGETS)}"
             )
     return errors
 

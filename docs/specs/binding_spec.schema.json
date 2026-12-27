@@ -167,7 +167,8 @@
         "saturation": { "type": "number", "exclusiveMinimum": 0 },
         "modulates": {
           "type": "array",
-          "items": { "type": "string" }
+          "description": "Channels that the imprint acts on. All three without this key; none with an empty list.",
+          "items": { "enum": ["K", "alpha", "mu"] }
         }
       }
     },

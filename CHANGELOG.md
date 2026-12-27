@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — an imprint acts on the channels that its binding names
+
+- `imprint_model.modulates` was read and ignored: `simulate`, the live server and the runners of the domain packs always
+  modulated coupling, lag and bifurcation parameter. `ImprintModel` takes the list now. **Runs of a binding that names
+  fewer than all three channels give other numbers.** A binding without the key still modulates all three, and an
+  unknown name is refused.
+- The live server integrated amplitude mode without the `mu` channel, so its amplitudes differed from `spo run`.
+- `benchmarks/results/orchestration_uplift.json` holds the new measurement, and a test repeats it. The uplift of
+  `chemical_reactor` is negative now, and its closed loop depends on the rounding of the engine that runs it.
+- The imprint pages described an additive lag, negative exposure, `to_dict` and a parity test that do not exist. The
+  parity test between the Rust and the Python model exists now.
+
 ### Fixed — 2026-12-27 — a mesh node that reported a start without a thread
 
 - `GaianMeshNode.start` returned without an error on a node that had been stopped, and the second call reported it as

@@ -17,8 +17,11 @@ objective ``separation = R_good - R_bad``.
 The reported ``uplift`` is the measured closed-minus-open separation delta. It is
 not asserted to be positive: a domainpack whose policy is not tuned for the
 scenario schedule can show zero or negative uplift, and that is recorded
-honestly. The numbers are reproducible because ``simulate`` is deterministic
-for a fixed seed, step count, and scenario hook.
+honestly. ``simulate`` is deterministic for a fixed seed, step count, scenario
+hook and backend. The Rust and the Python engine agree to rounding, and in the
+closed loop of ``chemical_reactor`` rounding decides when an action starts: its
+numbers hold only for the backend that measured them. The committed record comes
+from the Rust engine.
 """
 
 from __future__ import annotations
@@ -39,8 +42,8 @@ from scpn_phase_orchestrator.runtime.simulation import (
 )
 
 # Order parameters are accurate well beyond this, but parallel float reductions
-# differ in the last ~1e-16 ULP between runs; rounding to 9 decimals makes the
-# committed JSON bit-reproducible while losing no meaningful precision.
+# differ in the last ~1e-16 ULP between runs; rounding to 9 decimals keeps that
+# out of the committed JSON while losing no meaningful precision.
 _DECIMALS = 9
 
 
@@ -60,6 +63,9 @@ BEACHHEAD_PACKS: tuple[tuple[str, str], ...] = (
     ("biosignal", "neuroscience_eeg"),
     ("biosignal", "sleep_architecture"),
 )
+
+#: Packs whose closed loop amplifies the rounding of the engine.
+ROUNDING_SENSITIVE_PACKS = frozenset({"chemical_reactor"})
 
 DEFAULT_STEPS = 250
 DEFAULT_SEED = 7
