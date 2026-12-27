@@ -23,7 +23,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@module-federation/vite": "1.26.2",
+    "@module-federation/vite": "1.26.3",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
