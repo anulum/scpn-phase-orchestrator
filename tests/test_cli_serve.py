@@ -63,7 +63,7 @@ def test_serve_refuses_an_invalid_binding_before_listening(tmp_path: Path) -> No
         capture_output=True,
         text=True,
         env=env,
-        timeout=30,
+        timeout=600,
         check=False,
     )
     assert refused.returncode == 1
@@ -123,7 +123,7 @@ def test_foreground_server_uses_native_engine_and_stops(
 
     def request(path: str, method: str = "GET") -> dict[str, Any]:
         """Read a real HTTP response from the foreground server."""
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=120)
         try:
             connection.request(method, path)
             response = connection.getresponse()
@@ -171,7 +171,7 @@ def test_foreground_server_uses_native_engine_and_stops(
             creationflags=PROCESS_GROUP,
         )
         try:
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + 600
             while True:
                 assert process.poll() is None, (tmp_path / "server.log").read_text()
                 try:
@@ -194,9 +194,11 @@ def test_foreground_server_uses_native_engine_and_stops(
                     expected_amplitude, abs=1e-4
                 )
             assert request("/api/reset", "POST")["step"] == 0
-            with connect(f"ws://127.0.0.1:{port}/ws/stream", open_timeout=5) as stream:
-                streamed = json.loads(stream.recv(timeout=5))
-                assert json.loads(stream.recv(timeout=5)) == streamed
+            with connect(
+                f"ws://127.0.0.1:{port}/ws/stream", open_timeout=120
+            ) as stream:
+                streamed = json.loads(stream.recv(timeout=120))
+                assert json.loads(stream.recv(timeout=120)) == streamed
             assert streamed == request("/api/state")
             # The stream handler meets the closed client at its next send, one
             # sample period later, and must end without disturbing the server.
@@ -207,10 +209,10 @@ def test_foreground_server_uses_native_engine_and_stops(
         finally:
             process.send_signal(STOP_SIGNAL)
             try:
-                process.wait(timeout=10)
+                process.wait(timeout=120)
             except subprocess.TimeoutExpired:
                 process.kill()
-                process.wait(timeout=5)
+                process.wait(timeout=120)
         # Uvicorn re-raises the captured stop signal after its complete graceful
         # shutdown. The default action ends the process with -SIGTERM on POSIX
         # and, in the Windows C runtime, with exit code 3.

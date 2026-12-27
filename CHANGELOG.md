@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — samples and requests that were counted wrongly
+
+- A bucket of the rate limiter took the refill back when the clock was set back, and the next step forward refilled it a
+  second time. It keeps the latest time it has seen now, and without a timestamp it reads the monotonic clock.
+- `SampleBuffer.get_recent` returned a view for some positions of its ring, so that later samples changed an answer that
+  the caller already had. It always returns a copy.
+- `SimulatedBoardAdapter` answered before `start` and after `stop`, and reading one channel moved the time of all others.
+  It answers between `start` and `stop` only, as the real board does, and each channel continues where it ended.
+- One sample too large to have a finite deviation from its mean made `GridModalStreamMonitor` refuse every later sample
+  until it had left the window. That sample is refused itself now.
+- A gossip node identifier with a space or a line break around it was accepted and stripped. It is refused.
+
 ### Fixed — 2026-12-27 — an imprint acts on the channels that its binding names
 
 - `imprint_model.modulates` was read and ignored: `simulate`, the live server and the runners of the domain packs always

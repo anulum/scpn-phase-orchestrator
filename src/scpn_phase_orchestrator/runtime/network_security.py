@@ -112,6 +112,9 @@ class TokenBucketRateLimiter:
     Buckets are kept per identity; once more than ``_MAX_TRACKED_IDENTITIES``
     are tracked, the ones that have refilled to capacity are dropped, so a
     stream of distinct identities cannot grow the table without bound.
+
+    Time only moves forward: a bucket refills from the latest timestamp it has
+    seen. An earlier one neither refills it nor takes the refill back.
     """
 
     def __init__(
@@ -148,7 +151,8 @@ class TokenBucketRateLimiter:
         identity : str
             Caller identity for rate limiting.
         now : float | None
-            Current time in seconds, or ``None``.
+            Current time in seconds of any clock that the caller keeps to, or
+            ``None`` for the monotonic clock of the system.
 
         Returns
         -------
@@ -162,7 +166,7 @@ class TokenBucketRateLimiter:
         """
         key = _validated_identifier(identity, "identity")
         if now is None:
-            timestamp = time.time()
+            timestamp = time.monotonic()
         else:
             if (
                 not isinstance(now, Real)
@@ -176,6 +180,7 @@ class TokenBucketRateLimiter:
                 key, (float(self._capacity), timestamp)
             )
             elapsed = _elapsed_time(timestamp, updated_at)
+            timestamp = max(timestamp, updated_at)
             tokens = min(
                 float(self._capacity), tokens + elapsed * self._refill_per_second
             )

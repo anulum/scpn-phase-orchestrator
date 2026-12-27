@@ -432,7 +432,12 @@ class TestSimulatedBoardAdapter:
             np.sin(2.0 * np.pi * adapter._freqs[0] * expected_t),
             atol=1e-12,
         )
-        assert adapter._t == pytest.approx(100 / adapter.sample_rate)
+        again = adapter.get_channel_data(0, n_samples=100)
+        np.testing.assert_allclose(
+            again,
+            np.sin(2.0 * np.pi * adapter._freqs[0] * (expected_t + 100 / 256)),
+            atol=1e-12,
+        )
 
     def test_get_all_eeg(self) -> None:
         from scpn_phase_orchestrator.adapters.hardware_io import SimulatedBoardAdapter
@@ -446,7 +451,10 @@ class TestSimulatedBoardAdapter:
             [np.sin(2.0 * np.pi * freq * expected_t) for freq in adapter._freqs]
         )
         np.testing.assert_allclose(data, expected, atol=1e-12)
-        assert adapter._t == pytest.approx(100 / adapter.sample_rate)
+        later = adapter.get_channel_data(3, n_samples=1)
+        np.testing.assert_allclose(
+            later, np.sin(2.0 * np.pi * adapter._freqs[3] * 100 / 256), atol=1e-12
+        )
 
     def test_custom_frequencies(self) -> None:
         from scpn_phase_orchestrator.adapters.hardware_io import SimulatedBoardAdapter

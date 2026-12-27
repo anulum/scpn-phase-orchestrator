@@ -210,6 +210,12 @@ def _validate_sample(value: object) -> FloatArray:
     values = np.asarray(raw, dtype=np.float64).copy()
     if values.ndim != 1 or values.size == 0 or not np.all(np.isfinite(values)):
         raise ValueError("sample must be a non-empty finite real bus vector")
+    # Every window with this sample is scored on its deviation from the mean, so a
+    # sample without one is refused here and not by each of those windows.
+    with np.errstate(over="ignore", invalid="ignore"):
+        spread = float(np.abs(values - values.mean()).sum())
+    if not np.isfinite(spread):
+        raise ValueError("sample must have a finite deviation from its mean")
     return np.ascontiguousarray(values)
 
 
@@ -529,7 +535,8 @@ class GridModalStreamMonitor:
         ------
         ValueError
             If ``sample`` is not a non-empty finite real one-dimensional bus vector,
-            contains coercive aliases, or changes the established bus count.
+            contains coercive aliases, is too large to have a finite deviation from its
+            mean, or changes the established bus count.
         """
         values = _validate_sample(sample)
         if self._buffer and values.shape != self._buffer[0].shape:

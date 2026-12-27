@@ -703,7 +703,7 @@ def _positive_weight(value: float, label: str) -> None:
 def _node_id(value: str) -> str:
     """Return the validated node id, else raise."""
     text = _string(value, "node_id")
-    if not text.replace("_", "-").replace("-", "").isalnum():
+    if text != value or not text.replace("_", "-").replace("-", "").isalnum():
         raise ValueError("node_id must contain only letters, numbers, '-' or '_'")
     return text
 

@@ -187,7 +187,8 @@ class SampleBuffer:
         Returns
         -------
         FloatArray
-            The most recent ``n`` samples, shape ``(n_channels, n)``.
+            A copy of the most recent ``n`` samples, shape ``(n_channels, n)``;
+            fewer columns until that many were pushed.
         """
         n = _positive_int(n, field="n")
         n = min(n, self.count)
@@ -195,7 +196,7 @@ class SampleBuffer:
             return np.zeros((self.n_channels, 0))
         end = self.write_idx % self.capacity
         if end >= n:
-            return self.buffer[:, end - n : end]
+            return self.buffer[:, end - n : end].copy()
         return np.concatenate(
             [self.buffer[:, self.capacity - (n - end) :], self.buffer[:, :end]],
             axis=1,
@@ -400,7 +401,10 @@ class BrainFlowAdapter:
 class SimulatedBoardAdapter:
     """Generates synthetic sinusoidal signals for development without hardware.
 
-    Matches the BrainFlowAdapter interface.
+    It has the methods of :class:`BrainFlowAdapter`, and like the real board it
+    answers only between ``start`` and ``stop``. Its time does not run by itself:
+    each read of a channel continues where the last one of that channel ended, so
+    channels that are read one after another cover the same time.
     """
 
     def __init__(
@@ -412,7 +416,7 @@ class SimulatedBoardAdapter:
         self._n_channels = _positive_int(n_channels, field="n_channels")
         self._sample_rate = _positive_int(sample_rate, field="sample_rate")
         self._freqs = _validated_frequencies(frequencies, n_channels=self._n_channels)
-        self._t = 0.0
+        self._read = np.zeros(self._n_channels, dtype=np.int64)
         self._running = False
 
     @property
@@ -438,8 +442,10 @@ class SimulatedBoardAdapter:
         return self._n_channels
 
     def start(self) -> None:
-        """Reset time counter and begin generating data."""
-        self._t = 0.0
+        """Begin at time zero; a running board goes on."""
+        if self._running:
+            return
+        self._read[:] = 0
         self._running = True
 
     def stop(self) -> None:
@@ -459,13 +465,21 @@ class SimulatedBoardAdapter:
         Returns
         -------
         FloatArray
-            Synthetic samples for the channel, shape ``(n_samples,)``.
+            The next samples of the channel, shape ``(n_samples,)``.
+
+        Raises
+        ------
+        ValueError
+            If the board has no such channel or the number is not positive.
+        RuntimeError
+            If the board has not been started.
         """
         channel_idx = _channel_index(channel_idx, n_channels=self._n_channels)
         n_samples = _positive_int(n_samples, field="n_samples")
-        sr = self._sample_rate
-        t = np.arange(n_samples) / sr + self._t
-        self._t += n_samples / sr
+        self._require_running()
+        first = int(self._read[channel_idx])
+        self._read[channel_idx] = first + n_samples
+        t = np.arange(first, first + n_samples) / self._sample_rate
         return np.asarray(np.sin(2.0 * np.pi * self._freqs[channel_idx] * t))
 
     def get_all_eeg(self, n_samples: int = 256) -> FloatArray:
@@ -479,13 +493,27 @@ class SimulatedBoardAdapter:
         Returns
         -------
         FloatArray
-            Synthetic EEG data, shape ``(n_channels, n_samples)``.
+            The samples after the newest that any channel has returned, shape
+            ``(n_channels, n_samples)``.
+
+        Raises
+        ------
+        ValueError
+            If the number of samples is not positive.
+        RuntimeError
+            If the board has not been started.
         """
         n_samples = _positive_int(n_samples, field="n_samples")
-        sr = self._sample_rate
-        t = np.arange(n_samples) / sr + self._t
-        self._t += n_samples / sr
+        self._require_running()
+        first = int(self._read.max())
+        self._read[:] = first + n_samples
+        t = np.arange(first, first + n_samples) / self._sample_rate
         return np.array([np.sin(2.0 * np.pi * f * t) for f in self._freqs])
+
+    def _require_running(self) -> None:
+        """Refuse a read outside ``start`` and ``stop``."""
+        if not self._running:
+            raise RuntimeError("the board is not running; call start() first")
 
 
 class ModbusAdapter:

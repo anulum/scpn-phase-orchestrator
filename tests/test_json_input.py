@@ -438,6 +438,7 @@ OWN_TEXT = {
     "reactor_semantics/producer_registry.py:reactor_producer_registry_from_bytes": (
         "bytes equal to the package's own"
     ),
+    "runtime/audit_stream.py:with_text_keys": "just encoded here",
     "runtime/cli/quickstart.py:_run_evidence_quickstart": "record in the package",
     "runtime/cli/quickstart.py:_run_auditor_quickstart": "scores in the package",
     "studio/evidence_bundles.py:artifact": "canonical bytes it checked",
