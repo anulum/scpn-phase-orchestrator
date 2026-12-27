@@ -20,6 +20,7 @@ phase extraction; it does not infer anomalies or send alerts.
 from __future__ import annotations
 
 import logging
+import time
 from collections import deque
 from collections.abc import Iterable
 from math import isfinite
@@ -27,6 +28,8 @@ from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
+
+from scpn_phase_orchestrator.apps.queuewaves.config import MIN_SAMPLES
 
 __all__ = ["MetricBuffer", "PrometheusCollector"]
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -47,13 +50,18 @@ _ANSWER_ERRORS = (KeyError, TypeError, ValueError, OverflowError)
 
 
 class MetricBuffer:
-    """Fixed-size ring buffer of (timestamp, value) pairs for one service."""
+    """Fixed-size ring buffer of (timestamp, value) pairs for one service.
+
+    The buffers of all services advance together, one sample per scrape, so that
+    equal positions from the end mean the same moment.
+    """
 
     def __init__(self, maxlen: int = 64):
         if maxlen < 1:
             raise ValueError(f"maxlen must be >= 1, got {maxlen}")
         self._maxlen = maxlen
         self._buf: deque[tuple[float, float]] = deque(maxlen=maxlen)
+        self._missed = 0
 
     def push(self, timestamp: float, value: float) -> None:
         """Append a (timestamp, value) pair to the ring buffer.
@@ -66,17 +74,40 @@ class MetricBuffer:
             The value.
         """
         self._buf.append((timestamp, value))
+        self._missed = 0
+
+    def miss(self, timestamp: float) -> None:
+        """Advance over a scrape without a sample.
+
+        The last value is held, as Prometheus itself holds a sample that is not
+        renewed. After a quarter of the buffer without a sample the service has
+        no current signal: the buffer is emptied and begins again with the next
+        sample.
+
+        Parameters
+        ----------
+        timestamp : float
+            The time of the scrape.
+        """
+        if not self._buf:
+            return
+        self._missed += 1
+        if 4 * self._missed > self._maxlen:
+            self._buf.clear()
+            self._missed = 0
+        else:
+            self._buf.append((timestamp, self._buf[-1][1]))
 
     @property
     def ready(self) -> bool:
-        """True when at least 4 samples are buffered (minimum for phase extraction).
+        """True when the buffer holds enough samples for an analysis.
 
         Returns
         -------
         bool
-            True when at least 4 samples are buffered (minimum for phase extraction).
+            True when at least ``MIN_SAMPLES`` samples are buffered.
         """
-        return len(self._buf) >= 4
+        return len(self._buf) >= MIN_SAMPLES
 
     @property
     def full(self) -> bool:
@@ -150,13 +181,18 @@ class PrometheusCollector:
     async def scrape(self) -> dict[str, MetricBuffer]:
         """Fire one PromQL instant query per service, push results into buffers.
 
+        A service without a finite sample holds its last value, see
+        :meth:`MetricBuffer.miss`.
+
         Returns
         -------
         dict[str, MetricBuffer]
-            Fire one PromQL instant query per service, push results into buffers.
+            The per-service buffers, all one scrape further.
         """
+        now = time.time()
         client = await self._get_client()
         for name, promql in self._queries.items():
+            samples: list[tuple[float, float]] = []
             try:
                 resp = await client.get(
                     f"{self._base_url}/api/v1/query",
@@ -166,10 +202,12 @@ class PrometheusCollector:
                 data = resp.json()["data"]
                 result = data["result"]
                 if data.get("resultType") == "scalar":
-                    self._store(name, [result])
+                    samples = _finite_samples(name, [result])
                 else:
                     series = _only_series(result)
-                    self._store(name, [] if series is None else [series["value"]])
+                    samples = _finite_samples(
+                        name, [] if series is None else [series["value"]]
+                    )
             except _SCRAPE_ERRORS:
                 logger.warning("scrape failed for %s", name, exc_info=True)
             except _ANSWER_ERRORS:
@@ -179,6 +217,10 @@ class PrometheusCollector:
                 logger.warning(
                     "malformed Prometheus response for %s", name, exc_info=True
                 )
+            if samples:
+                self._buffers[name].push(*samples[0])
+            else:
+                self._buffers[name].miss(now)
         return self._buffers
 
     async def backfill(
@@ -189,7 +231,8 @@ class PrometheusCollector:
         A one-shot health check needs a phase history, not a single instant
         sample, so it asks Prometheus for the last ``samples`` points spaced
         ``step_s`` apart ending at ``end``. Failures are logged per service and
-        leave that buffer unfilled, as :meth:`scrape` does.
+        leave that buffer unfilled. A point without a finite value holds the one
+        before it, as a missed :meth:`scrape` does.
 
         Parameters
         ----------
@@ -229,7 +272,10 @@ class PrometheusCollector:
                 )
                 resp.raise_for_status()
                 series = _only_series(resp.json()["data"]["result"])
-                self._store(name, [] if series is None else series["values"])
+                values = _finite_samples(
+                    name, [] if series is None else series["values"]
+                )
+                self._fill(name, values, start, samples, step_s)
             except _SCRAPE_ERRORS:
                 logger.warning("range query failed for %s", name, exc_info=True)
             except _ANSWER_ERRORS:
@@ -238,34 +284,39 @@ class PrometheusCollector:
                 )
         return self._buffers
 
-    def _store(self, name: str, samples: Iterable[Any]) -> None:
-        """Push the finite samples of one answer and log how many had no value."""
-        parsed = [(float(ts), float(value)) for ts, value in samples]
-        finite = [pair for pair in parsed if all(map(isfinite, pair))]
-        for ts, value in finite:
-            self._buffers[name].push(ts, value)
-        if len(finite) < len(parsed):
-            logger.warning(
-                "%d samples without a finite value for %s",
-                len(parsed) - len(finite),
-                name,
-            )
+    def _fill(
+        self,
+        name: str,
+        values: list[tuple[float, float]],
+        start: float,
+        samples: int,
+        step_s: float,
+    ) -> None:
+        """Push one range answer point by point, holding over the points it lacks."""
+        by_point = {round((ts - start) / step_s): value for ts, value in values}
+        for point in range(samples):
+            at = start + point * step_s
+            if point in by_point:
+                self._buffers[name].push(at, by_point[point])
+            else:
+                self._buffers[name].miss(at)
 
     def scrape_sync(
         self,
         values: dict[str, tuple[float, float]],
     ) -> dict[str, MetricBuffer]:
-        """Push values synchronously for testing: {name: (timestamp, value)}.
+        """Take the values of one scrape from the caller: {name: (timestamp, value)}.
 
         Parameters
         ----------
         values : dict[str, tuple[float, float]]
-            The scalar values.
+            Timestamp and value by service. Unknown names are ignored; the
+            buffer of a service that is not named stays as it is.
 
         Returns
         -------
         dict[str, MetricBuffer]
-            Push values synchronously for testing: {name: (timestamp, value)}.
+            The per-service buffers.
         """
         for name, (ts, val) in values.items():
             if name in self._buffers:
@@ -283,6 +334,17 @@ class PrometheusCollector:
         return {
             name: buf.values_array() for name, buf in self._buffers.items() if buf.ready
         }
+
+
+def _finite_samples(name: str, samples: Iterable[Any]) -> list[tuple[float, float]]:
+    """Return the samples of one answer with a value and log how many had none."""
+    parsed = [(float(ts), float(value)) for ts, value in samples]
+    finite = [pair for pair in parsed if all(map(isfinite, pair))]
+    if len(finite) < len(parsed):
+        logger.warning(
+            "%d samples without a finite value for %s", len(parsed) - len(finite), name
+        )
+    return finite
 
 
 def _only_series(results: Any) -> Any:

@@ -7040,47 +7040,6 @@ thresholds:
         assert "[" in result.output
 
 
-def test_queuewaves_serve_delegates_to_server_runner(
-    runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    config_path = tmp_path / "queuewaves.yaml"
-    config_path.write_text(
-        """
-prometheus_url: "http://localhost:9090"
-services:
-  - name: svc-a
-    promql: "up"
-    layer: micro
-""",
-        encoding="utf-8",
-    )
-    calls: list[tuple[object, str, int]] = []
-
-    def fake_run_server(config_path_arg: object, *, host: str, port: int) -> None:
-        calls.append((config_path_arg, host, port))
-
-    from scpn_phase_orchestrator.apps.queuewaves import server as server_module
-
-    monkeypatch.setattr(server_module, "run_server", fake_run_server)
-
-    result = runner.invoke(
-        main,
-        [
-            "queuewaves",
-            "serve",
-            "--config",
-            str(config_path),
-            "--host",
-            "0.0.0.0",
-            "--port",
-            "9099",
-        ],
-    )
-
-    assert result.exit_code == 0
-    assert calls == [(str(config_path), "0.0.0.0", 9099)]
-
-
 def test_nonexistent_spec_errors(runner: CliRunner, tmp_path: Path) -> None:
     """Pointing to a non-existent file must fail with clear error."""
     result = runner.invoke(main, ["validate", str(tmp_path / "nope.yaml")])

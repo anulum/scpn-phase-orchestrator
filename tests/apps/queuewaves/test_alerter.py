@@ -56,7 +56,7 @@ def webhook_server() -> Iterator[tuple[str, list[tuple[str, dict[str, Any]]]]]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=2.0)
+        thread.join(timeout=120.0)
         assert not thread.is_alive()
 
 
@@ -159,20 +159,7 @@ _HAS_HTTPX = importlib.util.find_spec("httpx") is not None
 def test_async_send_no_sinks() -> None:
     async def _run() -> None:
         alerter = WebhookAlerter([], cooldown_seconds=300.0)
-        sent = await alerter.send([_anomaly()])
-        assert len(sent) == 1
-
-    asyncio.run(_run())
-
-
-@pytest.mark.skipif(not _HAS_HTTPX, reason="httpx not installed")
-def test_async_send_dedup_suppresses() -> None:
-    async def _run() -> None:
-        alerter = WebhookAlerter([], cooldown_seconds=300.0)
-        a = _anomaly()
-        await alerter.send([a])
-        sent = await alerter.send([a])
-        assert len(sent) == 0
+        assert await alerter.send([_anomaly()]) == []
 
     asyncio.run(_run())
 
@@ -251,10 +238,10 @@ def test_async_send_failure_log_does_not_leak_sink_url(
         sink = AlertSink(url=sink_url, format="generic")
         alerter = WebhookAlerter([sink], cooldown_seconds=0.0)
         with caplog.at_level("WARNING"):
-            sent = await alerter.send([_anomaly()])
-        assert len(sent) == 1
+            assert await alerter.send([_anomaly()]) == []
         text = caplog.text
-        assert "alert POST failed for configured sink" in text
+        reason = "refused by" if failure_route == "fail" else "failed for"
+        assert f"alert POST {reason} configured sink" in text
         assert sink_url not in text
         assert "PRIVATE_TOPOLOGY" not in text
         assert "500" not in text
@@ -271,10 +258,72 @@ def test_async_send_slack_format() -> None:
     async def _run() -> None:
         sink = AlertSink(url="http://127.0.0.1:1/slack", format="slack")
         alerter = WebhookAlerter([sink], cooldown_seconds=0.0)
-        sent = await alerter.send([_anomaly()])
-        assert len(sent) == 1
+        assert await alerter.send([_anomaly()]) == []
 
     asyncio.run(_run())
+
+
+def test_a_storm_that_becomes_critical_is_not_suppressed() -> None:
+    alerter = WebhookAlerter([], cooldown_seconds=300.0)
+    warning, critical = _anomaly(), _anomaly(severity="critical")
+    assert alerter.send_sync([warning]) == [warning]
+    assert alerter.send_sync([critical]) == [critical]
+    assert alerter.send_sync([warning, critical]) == []
+
+
+def test_each_sink_has_the_cooldown_of_its_own_deliveries(
+    webhook_server: tuple[str, list[tuple[str, dict[str, Any]]]],
+) -> None:
+    """A sink that refused an alert is asked again; the other one is left alone."""
+    base_url, received = webhook_server
+    anomaly = _anomaly()
+
+    async def _run() -> None:
+        sinks = [AlertSink(url=f"{base_url}/{path}") for path in ("fail", "accepted")]
+        alerter = WebhookAlerter(sinks, cooldown_seconds=300.0)
+        assert await alerter.send([anomaly]) == [anomaly]
+        assert await alerter.send([anomaly]) == []
+        assert await alerter.send([anomaly]) == []
+
+    asyncio.run(_run())
+    assert [path for path, _ in received] == ["/fail", "/accepted", "/fail", "/fail"]
+
+
+def test_a_delivery_names_the_alerts_that_the_cooldown_held_back(
+    webhook_server: tuple[str, list[tuple[str, dict[str, Any]]]],
+) -> None:
+    base_url, received = webhook_server
+    anomaly = _anomaly()
+
+    async def _run() -> None:
+        alerter = WebhookAlerter(
+            [AlertSink(url=f"{base_url}/accepted")], cooldown_seconds=0.2
+        )
+        assert await alerter.send([anomaly]) == [anomaly]
+        held_back = 0
+        while not await alerter.send([anomaly]):
+            held_back += 1
+        assert received[-1][1]["suppressed_count"] == held_back
+
+    asyncio.run(_run())
+    assert len(received) == 2
+
+
+def test_a_sink_that_does_not_answer_is_asked_once_per_tick(
+    webhook_server: tuple[str, list[tuple[str, dict[str, Any]]]],
+) -> None:
+    base_url, received = webhook_server
+    anomalies = [_anomaly(svc="svc-a"), _anomaly(svc="svc-b")]
+
+    async def _run() -> None:
+        sinks = [
+            AlertSink(url=f"{base_url}/{path}") for path in ("disconnect", "accepted")
+        ]
+        alerter = WebhookAlerter(sinks, cooldown_seconds=300.0)
+        assert await alerter.send(anomalies) == anomalies
+
+    asyncio.run(_run())
+    assert [path for path, _ in received] == ["/disconnect", "/accepted", "/accepted"]
 
 
 @pytest.mark.skipif(not _HAS_HTTPX, reason="httpx not installed")

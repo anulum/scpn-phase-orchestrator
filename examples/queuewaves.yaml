@@ -7,24 +7,27 @@
 # SCPN Phase Orchestrator — QueueWaves Example Configuration
 #
 # Monitors 6 microservices across 3 hierarchy layers.
-# micro-layer sync = bad (retry storms), macro-layer sync = good (coordinated throughput).
+# Errors that rise and fall together in the micro layer are a retry storm; the meso and
+# macro layers follow the common load, which is no failure.
 
 prometheus_url: "http://prometheus:9090"
 scrape_interval_s: 15
 buffer_length: 64
 
 services:
-  # micro layer — individual retry-prone services
+  # micro layer: the share of failed requests per service, zero without a failure.
+  # Request rates would follow the common load and look like a storm. Use at least
+  # three services: the agreement of two is hard to tell from chance.
   - name: payment-svc
-    promql: 'sum(rate(http_requests_total{service="payment"}[1m]))'
+    promql: '(sum(rate(http_requests_total{service="payment",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="payment"}[1m])), 1)'
     layer: micro
     channel: P
   - name: inventory-svc
-    promql: 'sum(rate(http_requests_total{service="inventory"}[1m]))'
+    promql: '(sum(rate(http_requests_total{service="inventory",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="inventory"}[1m])), 1)'
     layer: micro
     channel: P
   - name: notification-svc
-    promql: 'sum(rate(http_requests_total{service="notification"}[1m]))'
+    promql: '(sum(rate(http_requests_total{service="notification",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="notification"}[1m])), 1)'
     layer: micro
     channel: P
 
@@ -49,6 +52,7 @@ thresholds:
   r_bad_critical: 0.70
   plv_cascade: 0.85
   imprint_chronic: 1.5
+  chance_sigma: 2.4
   cooldown_seconds: 300
 
 coupling:
@@ -60,5 +64,5 @@ alert_sinks:
     format: slack
 
 server:
-  host: "0.0.0.0"  # bind all interfaces (for Docker); use 127.0.0.1 for local dev
+  host: "127.0.0.1"  # 0.0.0.0 opens it to the network: set security.mode to production
   port: 8080

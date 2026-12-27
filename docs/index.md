@@ -256,7 +256,7 @@ binding_spec.yaml   3-channel          Kuramoto, Stuart-Landau,     Policy DSL  
 
     ---
 
-    Real-time cascade failure detector for microservice architectures. Scrapes queue depths, extracts phases, detects desynchronization before cascading failures propagate.
+    Research monitor for microservices. Scrapes failure metrics from Prometheus, measures how far services fail together, and sends alerts for retry storms.
 
     [:octicons-arrow-right-24: QueueWaves Guide](guide/queuewaves.md)
 

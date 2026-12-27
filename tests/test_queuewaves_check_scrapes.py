@@ -110,13 +110,15 @@ def _server_client(tmp_path: Path, url: str) -> TestClient:
 def test_server_check_refuses_a_partial_scrape(tmp_path: Path) -> None:
     with prometheus_range_server(empty_queries=frozenset({"rate_b"})) as url:
         client = _server_client(tmp_path, url)
-        statuses = [client.post("/api/v1/check").status_code for _ in range(5)]
-    # svc-a has 5 instant samples (ready after 4); svc-b has none: never healthy
-    assert statuses == [503] * 5
+        assert client.post("/api/v1/check").status_code == 503
 
 
-def test_server_check_analyses_once_every_service_is_ready(tmp_path: Path) -> None:
+def test_server_check_answers_as_the_command_does(tmp_path: Path) -> None:
+    """The first call already has the whole window, as ``check`` has."""
     with prometheus_range_server() as url:
-        client = _server_client(tmp_path, url)
-        statuses = [client.post("/api/v1/check").status_code for _ in range(4)]
-    assert statuses == [503, 503, 503, 200]
+        answer = _server_client(tmp_path, url).post("/api/v1/check")
+        code, output = _check(_config(tmp_path, url, thresholds=_PERMISSIVE))
+    assert answer.status_code == 200
+    body = answer.json()
+    assert code == 0
+    assert f"R_good={body['r_good']:.4f}  R_bad={body['r_bad']:.4f}" in output

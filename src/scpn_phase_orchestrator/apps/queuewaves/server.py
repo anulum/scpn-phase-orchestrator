@@ -24,13 +24,17 @@ from collections import deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.apps.queuewaves.alerter import WebhookAlerter
 from scpn_phase_orchestrator.apps.queuewaves.collector import PrometheusCollector
 from scpn_phase_orchestrator.apps.queuewaves.config import QueueWavesConfig, load_config
 from scpn_phase_orchestrator.apps.queuewaves.detector import AnomalyDetector
+from scpn_phase_orchestrator.apps.queuewaves.oneshot import (
+    MissingDataError,
+    check_once,
+)
 from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     PhaseComputePipeline,
     PipelineSnapshot,
@@ -38,7 +42,7 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
 from scpn_phase_orchestrator.runtime.network_security import FixedWindowRateLimiter
 
 if TYPE_CHECKING:
-    from fastapi import WebSocket
+    from fastapi import FastAPI, WebSocket
 
 _HTTPError: type[Exception]
 try:
@@ -168,12 +172,6 @@ def create_app(cfg: QueueWavesConfig) -> object:
             anomalies = detector.detect(snap)
             active_anomalies = anomalies
 
-            if anomalies:
-                try:
-                    await alerter.send(anomalies)
-                except _IO_ERRORS:
-                    logger.warning("alert send failed", exc_info=True)
-
             tick_msg = {"type": "tick", "data": snap.to_dict()}
             _broadcast(tick_msg)
 
@@ -191,6 +189,12 @@ def create_app(cfg: QueueWavesConfig) -> object:
                         },
                     }
                 )
+
+            if anomalies:
+                try:
+                    await alerter.send(anomalies)
+                except _IO_ERRORS:
+                    logger.warning("alert send failed", exc_info=True)
 
             await asyncio.sleep(cfg.scrape_interval_s)
 
@@ -266,6 +270,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
                 "phase": s.phase,
                 "omega": s.omega,
                 "imprint": s.imprint,
+                "coherence": s.coherence,
             }
             for s in snap.services
         ]
@@ -287,6 +292,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
             snap = history[-1]
             lines.append(f"queuewaves_r_good {snap.r_good:.6f}")
             lines.append(f"queuewaves_r_bad {snap.r_bad:.6f}")
+            lines.append(f"queuewaves_r_bad_limit {snap.r_bad_limit:.6f}")
             lines.append(f'queuewaves_regime{{name="{snap.regime}"}} 1')
             lines.append(f"queuewaves_tick {snap.tick}")
             for svc in snap.services:
@@ -300,22 +306,19 @@ def create_app(cfg: QueueWavesConfig) -> object:
 
     @app.post("/api/v1/check", dependencies=[Depends(_require_network_access)])
     async def check() -> Any:
-        """One-shot: scrape, analyze, return result."""
-        await collector.scrape()
-        signals = collector.get_signal_arrays()
-        # Every service must have data: the pipeline skips a missing one and
-        # keeps its last phase, so a partial scrape would read as healthy.
-        if any(svc.name not in signals for svc in cfg.services):
+        """Handle POST /api/v1/check — analyse one window apart from the watch."""
+        try:
+            result = await check_once(cfg)
+        except MissingDataError:
             return JSONResponse({"error": "not enough data"}, status_code=503)
-        snap = pipeline.tick(signals)
-        anoms = detector.detect(snap)
+        snap = result.snapshot
         return {
             "r_good": snap.r_good,
             "r_bad": snap.r_bad,
             "regime": snap.regime,
             "anomalies": [
                 {"type": a.type, "severity": a.severity, "message": a.message}
-                for a in anoms
+                for a in result.anomalies
             ],
         }
 
@@ -444,11 +447,29 @@ def _is_keepalive_message(msg: str) -> bool:
     return isinstance(msg_type, str) and msg_type in _KEEPALIVE_TYPES
 
 
-def run_server(config_path: str, host: str = "127.0.0.1", port: int = 8080) -> None:
-    """Entry point for CLI: load config, create app, run uvicorn."""
+def run_server(
+    config_path: str, host: str | None = None, port: int | None = None
+) -> None:
+    """Load a configuration and serve it until the process is stopped.
+
+    Parameters
+    ----------
+    config_path : str
+        Filesystem path to the configuration file.
+    host : str | None
+        Host interface to bind instead of ``server.host`` of the file.
+    port : int | None
+        Port to bind instead of ``server.port`` of the file.
+    """
     import uvicorn
 
     cfg = load_config(Path(config_path))
     app = create_app(cfg)
-    # type ignore: uvicorn's app parameter typing is narrower than FastAPI instances.
-    uvicorn.run(app, host=host, port=port, log_level="info")  # type: ignore[arg-type]
+    # With uvloop 0.24.0 a client that reads slowly received cut messages.
+    uvicorn.run(
+        cast("FastAPI", app),
+        host=cfg.server.host if host is None else host,
+        port=cfg.server.port if port is None else port,
+        log_level="info",
+        loop="asyncio",
+    )

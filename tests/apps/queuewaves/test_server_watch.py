@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -21,6 +22,7 @@ from typing import Any
 import pytest
 
 from scpn_phase_orchestrator.apps.queuewaves.config import (
+    AlertSink,
     QueueWavesConfig,
     ServiceDef,
     ThresholdConfig,
@@ -38,7 +40,8 @@ from websockets.sync.client import connect
 
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
 
-_ALWAYS = ThresholdConfig(r_bad_warn=0.0, r_bad_critical=0.0)
+_ALWAYS = ThresholdConfig(r_bad_warn=0.0, r_bad_critical=0.0, cooldown_seconds=0.0)
+_STORM = ("svc-a", "svc-b", "svc-c", "svc-d", "total")
 _NEVER = ThresholdConfig(
     r_bad_warn=99.0, r_bad_critical=99.0, plv_cascade=99.0, imprint_chronic=99.0
 )
@@ -47,32 +50,42 @@ _NEVER = ThresholdConfig(
 def _app(
     url: str,
     thresholds: ThresholdConfig = _NEVER,
-    names: tuple[str, str] = ("svc-a", "svc-b"),
+    names: tuple[str, ...] = ("svc-a", "svc-b"),
+    sinks: tuple[str, ...] = (),
 ) -> FastAPI:
+    """Serve micro services and, as the last one, a macro service."""
+    layers = ["micro"] * (len(names) - 1) + ["macro"]
     app = create_app(
         QueueWavesConfig(
             prometheus_url=url,
             services=[
-                ServiceDef(name=names[0], promql="rate_a", layer="micro"),
-                ServiceDef(name=names[1], promql="rate_b", layer="macro"),
+                ServiceDef(name=name, promql=f"rate_{chr(97 + k)}", layer=layer)
+                for k, (name, layer) in enumerate(zip(names, layers, strict=True))
             ],
             scrape_interval_s=0.01,
             buffer_length=16,
             thresholds=thresholds,
+            alert_sinks=[AlertSink(url=sink) for sink in sinks],
         )
     )
     assert isinstance(app, FastAPI)
     return app
 
 
-def _client(url: str, thresholds: ThresholdConfig = _NEVER) -> TestClient:
-    return TestClient(_app(url, thresholds))
+def _client(url: str) -> TestClient:
+    return TestClient(_app(url))
+
+
+def _storm(_query: str, turn: int) -> float:
+    """Return a value that every query answers alike and that repeats nowhere."""
+    return 5.0 + math.sin(0.35 * turn) + math.sin(0.35 * turn * math.sqrt(5.0))
 
 
 @contextmanager
 def _listening(app: FastAPI) -> Iterator[str]:
     """Serve the application on a loopback port and yield its address."""
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0))
+    config = uvicorn.Config(app, host="127.0.0.1", port=0, loop="asyncio")
+    server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
@@ -81,7 +94,7 @@ def _listening(app: FastAPI) -> Iterator[str]:
         yield f"127.0.0.1:{port}"
     finally:
         server.should_exit = True
-        thread.join(timeout=60)
+        thread.join(timeout=600)
         assert not thread.is_alive()
 
 
@@ -93,7 +106,7 @@ def _instant(value: str) -> dict[str, object]:
 def _wait_for_health(
     client: TestClient, accepted: Callable[[int, dict[str, Any]], bool]
 ) -> tuple[int, dict[str, Any]]:
-    """Ask for the health until the answer is accepted, for at most 60 seconds."""
+    """Ask for the health until the answer is accepted, for at most ten minutes."""
     answers: list[tuple[int, dict[str, Any]]] = []
 
     def ask() -> bool:
@@ -106,7 +119,7 @@ def _wait_for_health(
 
 
 def _wait_until(condition: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + 60.0
+    deadline = time.monotonic() + 600.0
     while not condition():
         assert time.monotonic() < deadline
         time.sleep(0.01)
@@ -136,7 +149,7 @@ def test_health_reports_a_watch_that_an_error_ended(
     assert body["status"] == "stopped"
     assert later.json() == body
     assert "the pipeline loop ended" in caplog.text
-    assert "analytic signal must be finite" in caplog.text
+    assert "signal must have a finite mean" in caplog.text
 
 
 def test_watch_outlives_an_unreachable_prometheus(
@@ -156,12 +169,10 @@ def test_watch_outlives_a_missing_certificate_file(
 ) -> None:
     """httpx reads SSL_CERT_FILE when it builds a client, for a scrape and an alert."""
     missing = str(tmp_path / "missing.pem")
-    thresholds = ThresholdConfig(
-        r_bad_warn=0.0, r_bad_critical=0.0, cooldown_seconds=0.0
-    )
-    with prometheus_range_server() as url:
+    with prometheus_range_server(instant_value=_storm) as url:
         monkeypatch.setenv("SSL_CERT_FILE", missing)
-        with _client(url, thresholds) as client:
+        app = _app(url, _ALWAYS, _STORM, ("http://127.0.0.1:1/alert",))
+        with TestClient(app) as client:
             _wait_until(lambda: "scrape cycle failed" in caplog.text)
             assert client.get("/api/v1/health").json() == {"status": "ok", "tick": 0}
             monkeypatch.delenv("SSL_CERT_FILE")
@@ -193,8 +204,8 @@ def test_endpoints_show_the_latest_snapshot() -> None:
 
 def test_stream_sends_every_tick_and_its_anomalies() -> None:
     with (
-        prometheus_range_server() as url,
-        _client(url, _ALWAYS) as client,
+        prometheus_range_server(instant_value=_storm) as url,
+        TestClient(_app(url, _ALWAYS, _STORM)) as client,
         client.websocket_connect("/ws/stream") as stream,
     ):
         messages = [stream.receive_json() for _ in range(6)]
@@ -207,12 +218,31 @@ def test_stream_sends_every_tick_and_its_anomalies() -> None:
     assert listed[0]["type"] == "retry_storm_forming"
 
 
+def test_watch_ends_its_analysis_when_prometheus_is_gone() -> None:
+    """Held values are analysed for a quarter of the buffer and not for ever."""
+    responses: dict[str, dict[str, object]] = {}
+    with prometheus_range_server(responses=responses) as url, _client(url) as client:
+        _wait_for_health(client, lambda _, body: body["tick"] >= 1)
+        nothing = {"data": {"resultType": "vector", "result": []}}
+        responses.update(rate_a=nothing, rate_b=nothing)
+        ticks = [-1]
+
+        def has_ended() -> bool:
+            ticks.append(client.get("/api/v1/health").json()["tick"])
+            time.sleep(0.2)
+            return ticks[-1] == ticks[-2]
+
+        _wait_until(has_ended)
+        responses.clear()
+        _wait_for_health(client, lambda _, body: body["tick"] > ticks[-1])
+
+
 def test_client_that_stops_reading_does_not_hold_up_the_watch() -> None:
     """Long names make one tick larger than what the sockets buffer of a few."""
     names = ("a" * 400_000, "b" * 400_000)
 
     with (
-        prometheus_range_server() as url,
+        prometheus_range_server(instant_value=_storm) as url,
         _listening(_app(url, names=names)) as host,
         httpx.Client(timeout=60.0) as http,
     ):

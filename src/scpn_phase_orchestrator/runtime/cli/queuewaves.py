@@ -35,19 +35,19 @@ main.add_command(queuewaves)
 
 @queuewaves.command()
 @click.option("--config", "config_path", required=True, type=click.Path(exists=True))
-@click.option("--host", default="127.0.0.1")
-@click.option("--port", default=8080, type=int)
-def serve(config_path: str, host: str, port: int) -> None:
+@click.option("--host", help="Default: server.host of the configuration.")
+@click.option("--port", type=int, help="Default: server.port of the configuration.")
+def serve(config_path: str, host: str | None, port: int | None) -> None:
     """Start QueueWaves server.
 
     Parameters
     ----------
     config_path : str
         Filesystem path to the configuration file.
-    host : str
-        Host interface to bind.
-    port : int
-        Port to bind.
+    host : str | None
+        Host interface to bind instead of the configured one.
+    port : int | None
+        Port to bind instead of the configured one.
     """
     from scpn_phase_orchestrator.apps.queuewaves.server import run_server
 
@@ -78,52 +78,30 @@ def check(config_path: str) -> None:
         If the optional ``httpx`` dependency is not installed.
     """
     import asyncio
-    import time
     from pathlib import Path as _Path
 
-    from scpn_phase_orchestrator.apps.queuewaves.collector import PrometheusCollector
     from scpn_phase_orchestrator.apps.queuewaves.config import load_config
-    from scpn_phase_orchestrator.apps.queuewaves.detector import AnomalyDetector
-    from scpn_phase_orchestrator.apps.queuewaves.pipeline import PhaseComputePipeline
-
-    cfg = load_config(_Path(config_path))
-    collector = PrometheusCollector(
-        cfg.prometheus_url,
-        {svc.name: svc.promql for svc in cfg.services},
-        cfg.buffer_length,
+    from scpn_phase_orchestrator.apps.queuewaves.oneshot import (
+        MissingDataError,
+        check_once,
     )
 
-    async def collect() -> None:
-        """Backfill the collector buffers once, then close its HTTP client."""
-        try:
-            await collector.backfill(
-                end=time.time(),
-                samples=cfg.buffer_length,
-                step_s=cfg.scrape_interval_s,
-            )
-        finally:
-            await collector.close()
-
+    cfg = load_config(_Path(config_path))
     try:
-        asyncio.run(collect())
+        result = asyncio.run(check_once(cfg))
     except ImportError as exc:
         raise click.ClickException(
             "queuewaves check needs httpx: pip install scpn-phase-orchestrator"
             "[queuewaves]"
         ) from exc
-    signals = collector.get_signal_arrays()
-    missing = [svc.name for svc in cfg.services if svc.name not in signals]
-    if missing:
+    except MissingDataError as exc:
         click.echo(
             "UNKNOWN: not enough Prometheus data for "
-            f"{', '.join(missing)} at {cfg.prometheus_url}; nothing was analysed",
+            f"{', '.join(exc.services)} at {cfg.prometheus_url}; nothing was analysed",
             err=True,
         )
-        raise SystemExit(2)
-    pipeline = PhaseComputePipeline(cfg)
-    snap = pipeline.tick(signals)
-    detector = AnomalyDetector(cfg.thresholds)
-    anomalies = detector.detect(snap)
+        raise SystemExit(2) from None
+    snap, anomalies = result.snapshot, result.anomalies
     click.echo(
         f"R_good={snap.r_good:.4f}  R_bad={snap.r_bad:.4f}  regime={snap.regime}"
     )

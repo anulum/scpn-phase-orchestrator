@@ -69,10 +69,10 @@ integrity — a single tampered byte breaks the chain.
 
 ## What is QueueWaves?
 
-A research cascade-monitoring application that maps microservice queue depth
-and latency metrics onto Kuramoto oscillators. It emits a phase-coherence alert
-when configured metrics cross their thresholds. The repository does not yet
-establish prospective lead time or superiority over ordinary service alerts.
+A research application that watches failure metrics of microservices and sends an
+alert when several services fail together, measured as the coherence of their
+phases. The repository does not yet establish prospective lead time or superiority
+over ordinary service alerts.
 See the
 [QueueWaves guide](guide/queuewaves.md).
 

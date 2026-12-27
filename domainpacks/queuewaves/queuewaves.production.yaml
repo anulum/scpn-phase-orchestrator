@@ -11,12 +11,19 @@ scrape_interval_s: 15.0
 buffer_length: 64
 
 services:
+  # micro layer: the share of failed requests per service, zero without a failure.
+  # Request rates would follow the common load and look like a storm. Use at least
+  # three services: the agreement of two is hard to tell from chance.
   - name: order-api-errors
-    promql: "sum(rate(http_requests_total{service='order-api',code=~'5..'}[1m]))"
+    promql: "(sum(rate(http_requests_total{service='order-api',code=~'5..'}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service='order-api'}[1m])), 1)"
     layer: micro
     channel: P
   - name: payment-errors
-    promql: "sum(rate(http_requests_total{service='payment-svc',code=~'5..'}[1m]))"
+    promql: "(sum(rate(http_requests_total{service='payment-svc',code=~'5..'}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service='payment-svc'}[1m])), 1)"
+    layer: micro
+    channel: P
+  - name: inventory-errors
+    promql: "(sum(rate(http_requests_total{service='inventory',code=~'5..'}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service='inventory'}[1m])), 1)"
     layer: micro
     channel: P
   - name: gateway-p99
@@ -33,6 +40,7 @@ thresholds:
   r_bad_critical: 0.70
   plv_cascade: 0.85
   imprint_chronic: 1.5
+  chance_sigma: 2.4
   cooldown_seconds: 300.0
 
 coupling:

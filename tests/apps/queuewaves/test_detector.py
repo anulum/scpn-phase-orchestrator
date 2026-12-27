@@ -44,6 +44,7 @@ def _snap(
         layer_states=[{"R": 0.5, "psi": 0.0}],
         boundary_violations=[],
         actions=[],
+        watched_layers=[0],
     )
 
 
@@ -75,6 +76,12 @@ def test_cascade_propagation() -> None:
     cascade = [a for a in anomalies if a.type == "cascade_propagation"]
     assert len(cascade) == 1
     assert cascade[0].value == 0.90
+
+
+def test_layers_that_are_not_watched_may_follow_one_load() -> None:
+    det = AnomalyDetector(ThresholdConfig(plv_cascade=0.80))
+    plv = [[0.0, 0.10, 0.90], [0.10, 0.0, 0.95], [0.90, 0.95, 0.0]]
+    assert [a.service for a in det.detect(_snap(plv=plv))] == ["layer_0_to_2"]
 
 
 def test_chronic_degradation() -> None:

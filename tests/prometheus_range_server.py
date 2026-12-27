@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import math
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -44,6 +44,8 @@ class _Handler(BaseHTTPRequestHandler):
     instant_calls: int = 0
     response_overrides: dict[str, dict[str, object]] = {}
     requests: list[tuple[str, dict[str, str]]] = []
+    instant_value: Callable[[str, int], float] | None = None
+    asked: dict[str, int] = {}
 
     def do_GET(self) -> None:
         """Record a query request and return its configured Prometheus payload."""
@@ -87,14 +89,17 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _instant(self, query: str) -> None:
         type(self).instant_calls += 1
+        value = 1.0 + 0.1 * type(self).instant_calls
+        if type(self).instant_value is not None:
+            turn = self.asked[query] = self.asked.get(query, -1) + 1
+            value = type(self).instant_value(query, turn)
         result = (
             []
             if query in self.empty_queries
             else [
                 {
                     "metric": {"__name__": query},
-                    "value": _series(query, 0.0, 0.0, 1.0)[0][:1]
-                    + [f"{1.0 + 0.1 * type(self).instant_calls:.6f}"],
+                    "value": _series(query, 0.0, 0.0, 1.0)[0][:1] + [f"{value:.6f}"],
                 }
             ]
         )
@@ -120,6 +125,7 @@ def prometheus_range_server(
     *,
     responses: dict[str, dict[str, object]] | None = None,
     requests: list[tuple[str, dict[str, str]]] | None = None,
+    instant_value: Callable[[str, int], float] | None = None,
 ) -> Iterator[str]:
     """Serve Prometheus query contracts over a loopback HTTP socket.
 
@@ -131,6 +137,9 @@ def prometheus_range_server(
         Mutable per-query payload overrides for refusal and recovery tests.
     requests : list[tuple[str, dict[str, str]]], optional
         Destination for actual request paths and decoded query parameters.
+    instant_value : Callable[[str, int], float], optional
+        Value of an instant query and of how often it was asked before. Without
+        it every answer is 0.1 above the last one of any query.
 
     Yields
     ------
@@ -145,6 +154,10 @@ def prometheus_range_server(
             "instant_calls": 0,
             "response_overrides": responses if responses is not None else {},
             "requests": requests if requests is not None else [],
+            "instant_value": (
+                None if instant_value is None else staticmethod(instant_value)
+            ),
+            "asked": {},
         },
     )
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -155,5 +168,5 @@ def prometheus_range_server(
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=120)
         assert not thread.is_alive()

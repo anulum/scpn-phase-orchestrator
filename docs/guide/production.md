@@ -111,15 +111,14 @@ Run behind uvicorn with a reverse proxy:
 spo queuewaves serve --config /etc/queuewaves/config.yaml --host 127.0.0.1 --port 8080
 ```
 
-Or directly with uvicorn for more control:
+For other server settings, write a module with
+`app = create_app(load_config(Path("config.yaml")))` and start it with
+`uvicorn module:app --workers 1 --loop asyncio`. With uvloop 0.24.0 clients that
+read the stream slowly received cut messages; both `spo` commands use the standard
+event loop.
 
-```bash
-uvicorn scpn_phase_orchestrator.apps.queuewaves.server:create_app \
-    --factory --host 127.0.0.1 --port 8080 --workers 1 --log-level info
-```
-
-QueueWaves is single-process (shared pipeline state). Do not use multiple
-workers. Place behind nginx or Traefik for TLS, rate limiting, and static file
+QueueWaves runs in one process, which holds the memory of the watch. Do not use
+several workers. Place behind nginx or Traefik for TLS, rate limiting, and static file
 serving.
 
 Example nginx config:
@@ -209,6 +208,7 @@ format:
 ```text
 queuewaves_r_good 0.123456
 queuewaves_r_bad 0.654321
+queuewaves_r_bad_limit 0.512000
 queuewaves_regime{name="degraded"} 1
 queuewaves_tick 42
 queuewaves_phase{service="order-api"} 3.141592
@@ -216,8 +216,9 @@ queuewaves_imprint{service="order-api"} 0.523000
 ```
 
 Add this endpoint as a Prometheus scrape target. Build Grafana dashboards from
-`queuewaves_r_good`, `queuewaves_r_bad`, and per-service `queuewaves_phase`
-/ `queuewaves_imprint` series.
+`queuewaves_r_good`, `queuewaves_r_bad` against `queuewaves_r_bad_limit` (what
+independent services reach by chance), and the per-service `queuewaves_phase` and
+`queuewaves_imprint` series.
 
 ## Audit Logging
 
@@ -368,8 +369,9 @@ The pure-Python fallback wheel is published separately to PyPI.
   variable substitution or a secrets manager.
 - **Audit log integrity**: the SHA-256 hash chain detects tampering. Store
   logs on append-only storage for compliance workloads.
-- **WebSocket**: QueueWaves WebSocket has no built-in authentication. Add
-  auth at the reverse proxy layer.
+- **WebSocket**: with `security.mode: production` the QueueWaves stream asks for
+  the `X-API-Key` header. A browser cannot send it with a WebSocket, so let the
+  reverse proxy add it after its own login. Development mode asks for nothing.
 
 For hardening adapter traffic, deploy sane environment defaults:
 

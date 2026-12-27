@@ -13,7 +13,7 @@ import textwrap
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import pytest
 
@@ -245,6 +245,21 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert cfg.security.rate_limit_per_minute == 120
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "domainpacks/queuewaves/queuewaves.production.yaml",
+        "examples/queuewaves.yaml",
+    ],
+)
+def test_templates_watch_the_failed_share_of_enough_services(path: str) -> None:
+    cfg = load_config(Path(path))
+    watched = [svc.promql for svc in cfg.services if svc.layer == "micro"]
+    assert len(watched) >= 3
+    assert all("5.." in q and "or vector(0)" in q and "clamp_min" in q for q in watched)
+    assert cfg.thresholds == ThresholdConfig()
+
+
 def test_production_template_requires_auth_and_rate_limit() -> None:
     template = Path("domainpacks/queuewaves/queuewaves.production.yaml")
 
@@ -262,13 +277,14 @@ def test_load_config_normalises_numeric_scalars(tmp_path: Path) -> None:
     yaml_text = textwrap.dedent("""\
         prometheus_url: "http://prom:9090"
         scrape_interval_s: "2.5"
-        buffer_length: "8"
+        buffer_length: "32"
         services:
           - name: s1
             promql: up
         thresholds:
           r_bad_warn: "0.1"
           r_bad_critical: "0.2"
+          chance_sigma: "3"
         server:
           port: "9091"
         security:
@@ -280,15 +296,43 @@ def test_load_config_normalises_numeric_scalars(tmp_path: Path) -> None:
     cfg = load_config(f)
 
     assert cfg.scrape_interval_s == 2.5
-    assert cfg.buffer_length == 8
+    assert cfg.buffer_length == 32
     assert cfg.thresholds.r_bad_warn == 0.1
     assert cfg.thresholds.r_bad_critical == 0.2
+    assert cfg.thresholds.chance_sigma == 3.0
     assert cfg.server.port == 9091
     assert cfg.security.rate_limit_per_minute == 30
     assert isinstance(cfg.scrape_interval_s, float)
     assert isinstance(cfg.buffer_length, int)
     assert isinstance(cfg.server.port, int)
     assert isinstance(cfg.security.rate_limit_per_minute, int)
+
+
+def test_a_buffer_too_short_for_an_analysis_is_refused() -> None:
+    services = [ServiceDef(name="s", promql="up", layer="micro")]
+    with pytest.raises(ValueError, match="buffer_length must be >= 16"):
+        QueueWavesConfig("http://prom:9090", services, buffer_length=15)
+
+
+@pytest.mark.parametrize("sigma", [-0.1, float("nan"), "many"])
+def test_chance_sigma_must_be_finite_and_non_negative(sigma: Any) -> None:
+    with pytest.raises(ValueError, match="thresholds.chance_sigma must be finite"):
+        ThresholdConfig(chance_sigma=sigma)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://hooks.example/a\nb",
+        "http://hooks.example/a\tb",
+        "http://hooks.example/a b",
+        " http://hooks.example",
+        "http://hooks.example/\x7f",
+    ],
+)
+def test_an_address_that_the_client_would_refuse_is_refused_at_once(url: str) -> None:
+    with pytest.raises(ValueError, match="must be an http"):
+        AlertSink(url=url)
 
 
 def test_load_config_rejects_non_list_services(tmp_path: Path) -> None:

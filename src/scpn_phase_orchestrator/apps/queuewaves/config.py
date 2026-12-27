@@ -40,6 +40,7 @@ from scpn_phase_orchestrator.binding.types import (
 )
 
 __all__ = [
+    "MIN_SAMPLES",
     "ServiceDef",
     "ThresholdConfig",
     "AlertSink",
@@ -47,6 +48,9 @@ __all__ = [
     "QueueWavesConfig",
     "ConfigCompiler",
 ]
+
+MIN_SAMPLES = 16
+"""Fewest samples of a service in which agreement can be told from chance."""
 
 _LAYER_ORDER = {"micro": 0, "meso": 1, "macro": 2}
 _STANDARD_CHANNEL_EXTRACTORS = {"P": "hilbert", "I": "event", "S": "ring"}
@@ -96,6 +100,9 @@ def _require_http_url(value: str, field_name: str) -> str:
     """Return ``value`` as a validated HTTP URL, else raise."""
     parsed_value = _require_non_empty(value, field_name)
     refusal = f"{field_name} must be an http(s) URL with a host and a valid port"
+    # ``urlparse`` drops line breaks and tabs; the HTTP client refuses them later.
+    if any(char.isspace() or not char.isprintable() for char in value):
+        raise ValueError(refusal)
     try:
         parsed = urlparse(value)
         # ``port`` parses the digits only when it is read.
@@ -142,13 +149,19 @@ class ServiceDef:
 
 @dataclass(frozen=True)
 class ThresholdConfig:
-    """Anomaly detection thresholds for R_bad, PLV cascade, and chronic imprint."""
+    """Anomaly detection thresholds for R_bad, PLV cascade, and chronic imprint.
+
+    A coherence counts only when it also exceeds what independent services with
+    the same memory reach by chance: ``chance_sigma`` standard deviations. Zero
+    turns that comparison off.
+    """
 
     r_bad_warn: float = 0.50
     r_bad_critical: float = 0.70
     plv_cascade: float = 0.85
     imprint_chronic: float = 1.5
     cooldown_seconds: float = 300.0
+    chance_sigma: float = 2.4
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -181,6 +194,11 @@ class ThresholdConfig:
             _require_finite_non_negative(
                 self.cooldown_seconds, "thresholds.cooldown_seconds"
             ),
+        )
+        object.__setattr__(
+            self,
+            "chance_sigma",
+            _require_finite_non_negative(self.chance_sigma, "thresholds.chance_sigma"),
         )
         if self.r_bad_warn > self.r_bad_critical:
             raise ValueError("thresholds.r_bad_warn must be <= r_bad_critical")
@@ -281,7 +299,9 @@ class QueueWavesConfig:
         )
         if self.scrape_interval_s <= 0.0:
             raise ValueError("scrape_interval_s must be > 0")
-        self.buffer_length = _require_int_range(self.buffer_length, "buffer_length", 4)
+        self.buffer_length = _require_int_range(
+            self.buffer_length, "buffer_length", MIN_SAMPLES
+        )
 
 
 def load_config(path: Path) -> QueueWavesConfig:
@@ -313,6 +333,7 @@ def load_config(path: Path) -> QueueWavesConfig:
         plv_cascade=thresh_raw.get("plv_cascade", 0.85),
         imprint_chronic=thresh_raw.get("imprint_chronic", 1.5),
         cooldown_seconds=thresh_raw.get("cooldown_seconds", 300.0),
+        chance_sigma=thresh_raw.get("chance_sigma", 2.4),
     )
     coup_raw = raw.get("coupling", {})
     coupling_cfg = CouplingConfig(

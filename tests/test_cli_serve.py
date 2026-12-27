@@ -29,6 +29,7 @@ from websockets.sync.client import connect
 
 from scpn_phase_orchestrator.binding.loader import load_binding_spec
 from scpn_phase_orchestrator.runtime.server import SimulationState
+from tests.event_loop_in_use import loads_uvloop
 
 pytestmark = pytest.mark.native_runtime
 if sys.platform == "win32":
@@ -186,6 +187,7 @@ def test_foreground_server_uses_native_engine_and_stops(
             assert config["kernel"]["version"] == version("spo-kernel")
             assert len(config["kernel"]["sha256"]) == 64
             assert request("/api/state")["step"] == 0
+            assert not loads_uvloop(process.pid)
             stepped = request("/api/step", "POST")
             assert stepped["step"] == 1
             assert stepped["R_global"] == pytest.approx(expected_r, abs=1e-4)

@@ -75,10 +75,10 @@ async def test_check_analyses_scraped_data_async(
         assert isinstance(app, FastAPI)
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            answers = [await client.post("/api/v1/check") for _ in range(4)]
-    assert [r.status_code for r in answers] == [503, 503, 503, 200]
-    assert "r_good" in answers[-1].json()
-    assert "regime" in answers[-1].json()
+            answer = await client.post("/api/v1/check")
+    assert answer.status_code == 200
+    assert "r_good" in answer.json()
+    assert "regime" in answer.json()
 
 
 async def test_prom_metrics_content_type_async(async_client: AsyncClient) -> None:

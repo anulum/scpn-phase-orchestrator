@@ -56,4 +56,5 @@ def serve(spec_path: Path, host: str, port: int, require_kernel: bool) -> None:
         app = create_app(spec_path, require_kernel=require_kernel)
     except (ImportError, RuntimeError, ValueError, AssertionError) as exc:
         raise click.ClickException(str(exc)) from exc
-    uvicorn.run(app, host=host, port=port, access_log=True)
+    # With uvloop 0.24.0 a client that reads slowly received cut messages.
+    uvicorn.run(app, host=host, port=port, access_log=True, loop="asyncio")

@@ -9,10 +9,10 @@
 """Webhook alert dispatch with cooldown-based anomaly deduplication.
 
 The alerter formats QueueWaves anomalies for generic JSON or Slack-style sinks,
-tracks per-anomaly cooldown state, and reports only anomalies that pass
-deduplication. HTTP delivery is best-effort and logs configured sink failures
-without raising control-plane exceptions; the synchronous path exercises the
-same cooldown bookkeeping without network I/O for tests and dry runs.
+and keeps one cooldown for each sink and each anomaly type, service and severity.
+A cooldown begins with a delivery: an alert that a sink refused is offered again
+at the next tick, and a storm that becomes critical is reported at once. HTTP
+failures are logged and never raised.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import logging
 import time
 from math import isfinite
 from numbers import Real
-from typing import Any
+from typing import Any, TypeAlias
 
 from scpn_phase_orchestrator.apps.queuewaves.config import AlertSink
 from scpn_phase_orchestrator.apps.queuewaves.detector import Anomaly
@@ -30,16 +30,19 @@ __all__ = ["WebhookAlerter"]
 
 logger = logging.getLogger(__name__)
 
-_HTTPError: type[Exception]
+_SEND_ERRORS: tuple[type[BaseException], ...] = (OSError, RuntimeError)
 try:
-    from httpx import HTTPError as _HTTPXError
+    from httpx import HTTPError, InvalidURL
 except ImportError:  # pragma: no cover
-    # httpx is optional; without it a base I/O error stands in for its HTTPError.
-    _HTTPError = OSError
+    # httpx is optional; without it no alert is sent and none of its errors occur.
+    pass
 else:
-    _HTTPError = _HTTPXError
+    _SEND_ERRORS += (HTTPError, InvalidURL)
 
-_SEND_ERRORS: tuple[type[BaseException], ...] = (OSError, RuntimeError, _HTTPError)
+_Key: TypeAlias = tuple[int, str, str, str]
+
+_NO_SINK = -1
+"""Sink number of the dry run."""
 
 _SEVERITY_COLORS = {"critical": "#FF0000", "warning": "#FFA500"}
 _SEVERITY_EMOJI = {"critical": ":rotating_light:", "warning": ":warning:"}
@@ -103,11 +106,11 @@ class WebhookAlerter:
         cooldown = _require_cooldown_seconds(cooldown_seconds)
         self._sinks = sinks
         self._cooldown = cooldown
-        self._last_fired: dict[str, float] = {}
-        self._suppressed_count: dict[str, int] = {}
+        self._delivered_at: dict[_Key, float] = {}
+        self._suppressed: dict[_Key, int] = {}
 
     async def send(self, anomalies: list[Anomaly]) -> list[Anomaly]:
-        """Post anomalies to all sinks. Returns the list of actually sent anomalies.
+        """Post the anomalies whose cooldown is over to every sink.
 
         Parameters
         ----------
@@ -117,42 +120,44 @@ class WebhookAlerter:
         Returns
         -------
         list[Anomaly]
-            Post anomalies to all sinks. Returns the list of actually sent anomalies.
+            The anomalies that at least one sink accepted.
         """
         import httpx
 
-        now = time.time()
-        to_send: list[tuple[Anomaly, int]] = []
-
-        for a in anomalies:
-            key = f"{a.type}:{a.service}"
-            last = self._last_fired.get(key, 0.0)
-            if now - last < self._cooldown:
-                self._suppressed_count[key] = self._suppressed_count.get(key, 0) + 1
-                continue
-            suppressed = self._suppressed_count.pop(key, 0)
-            self._last_fired[key] = now
-            to_send.append((a, suppressed))
-
-        if not to_send:
+        now = time.monotonic()
+        due = [
+            (index, anomaly)
+            for index in range(len(self._sinks))
+            for anomaly in anomalies
+            if self._is_due(index, anomaly, now)
+        ]
+        if not due:
             return []
-
+        accepted: set[Anomaly] = set()
+        unreachable: set[int] = set()
         async with httpx.AsyncClient(timeout=10.0) as client:
-            for sink in self._sinks:
-                for anomaly, suppressed in to_send:
-                    if sink.format == "slack":
-                        payload = _format_slack(anomaly, suppressed)
-                    else:
-                        payload = _format_generic(anomaly, suppressed)
-                    try:
-                        resp = await client.post(sink.url, json=payload)
-                        resp.raise_for_status()
-                    except _SEND_ERRORS:
-                        logger.warning("alert POST failed for configured sink")
-        return [a for a, _ in to_send]
+            for index, anomaly in due:
+                if index in unreachable:
+                    continue
+                sink = self._sinks[index]
+                form = _format_slack if sink.format == "slack" else _format_generic
+                waiting = self._suppressed.get(_key(index, anomaly), 0)
+                try:
+                    resp = await client.post(sink.url, json=form(anomaly, waiting))
+                except _SEND_ERRORS:
+                    # One wait per tick is enough for a sink that does not answer.
+                    unreachable.add(index)
+                    logger.warning("alert POST failed for configured sink")
+                    continue
+                if resp.is_success:
+                    self._begin_cooldown(index, anomaly, now)
+                    accepted.add(anomaly)
+                else:
+                    logger.warning("alert POST refused by configured sink")
+        return [anomaly for anomaly in anomalies if anomaly in accepted]
 
     def send_sync(self, anomalies: list[Anomaly]) -> list[Anomaly]:
-        """Run the synchronous dedup-only path for testing (no HTTP).
+        """Return the anomalies that a sink without a network would receive.
 
         Parameters
         ----------
@@ -162,17 +167,30 @@ class WebhookAlerter:
         Returns
         -------
         list[Anomaly]
-            The synchronous dedup-only path for testing (no HTTP).
+            The anomalies whose cooldown is over; it begins again for them.
         """
-        now = time.time()
-        sent: list[Anomaly] = []
-        for a in anomalies:
-            key = f"{a.type}:{a.service}"
-            last = self._last_fired.get(key, 0.0)
-            if now - last < self._cooldown:
-                self._suppressed_count[key] = self._suppressed_count.get(key, 0) + 1
-                continue
-            self._suppressed_count.pop(key, 0)
-            self._last_fired[key] = now
-            sent.append(a)
-        return sent
+        now = time.monotonic()
+        due = [a for a in anomalies if self._is_due(_NO_SINK, a, now)]
+        for anomaly in due:
+            self._begin_cooldown(_NO_SINK, anomaly, now)
+        return due
+
+    def _is_due(self, sink: int, anomaly: Anomaly, now: float) -> bool:
+        """Return whether a sink may receive the anomaly, and count it if not."""
+        key = _key(sink, anomaly)
+        last = self._delivered_at.get(key)
+        if last is None or now - last >= self._cooldown:
+            return True
+        self._suppressed[key] = self._suppressed.get(key, 0) + 1
+        return False
+
+    def _begin_cooldown(self, sink: int, anomaly: Anomaly, now: float) -> None:
+        """Note a delivery and start to count the suppressed ones again."""
+        key = _key(sink, anomaly)
+        self._delivered_at[key] = now
+        self._suppressed.pop(key, None)
+
+
+def _key(sink: int, anomaly: Anomaly) -> _Key:
+    """Return what one cooldown belongs to."""
+    return sink, anomaly.type, anomaly.service, anomaly.severity

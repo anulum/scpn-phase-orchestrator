@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — QueueWaves reported failures of healthy services
+
+- A watch over independent services raised a cascade alarm at every tick, called a cluster without any agreement critical
+  and proposed to couple it more tightly. The pipeline measures the phases of the scraped signals themselves now, over
+  the whole window, takes high coherence of the watched layer as harmful, and compares it with what independent services
+  reach by chance (`thresholds.chance_sigma`, `r_bad_limit`). **Values and alarms of an existing deployment change.**
+- A cascade needs a watched layer. Layers that only follow the same load are not reported.
+- A window needs at least 16 samples. A missed scrape keeps the samples of all services aligned, a query that returns
+  several series is refused, and a service without data is named in `missing`.
+- `/api/v1/check` and `spo queuewaves check` analyse a window of their own. The endpoint used to add samples to the
+  running watch and move its regime.
+- An alert that no sink accepted began its cooldown, and a storm that turned critical was held back by its own warning.
+  The cooldown counts per sink, service and severity from a delivery on.
+- `spo queuewaves serve` ignored `server.host` and `server.port` of the file. `--host` and `--port` override them.
+- `spo queuewaves serve` and `spo serve` use the event loop of the standard library. With uvloop 0.24.0 a client that
+  read the stream slowly received cut messages.
+- The templates watch the share of failed requests of three services. The guide described alerts, sinks and a simulation
+  that do not exist; it says what is measured now, and `examples/prometheus_queuewaves.py` uses the real pipeline.
+
 ### Fixed — 2026-12-27 — samples and requests that were counted wrongly
 
 - A bucket of the rate limiter took the refill back when the clock was set back, and the next step forward refilled it a

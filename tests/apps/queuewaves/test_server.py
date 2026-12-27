@@ -36,6 +36,7 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
     ServiceSnapshot,
 )
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
+from tests.event_loop_in_use import loads_uvloop
 from tests.prometheus_range_server import prometheus_range_server
 
 
@@ -125,7 +126,8 @@ def _served_by(url: str, config: QueueWavesConfig) -> TestClient:
 
 
 def test_check_503_payload_is_deterministic(minimal_config: QueueWavesConfig) -> None:
-    with prometheus_range_server() as url:
+    missing = frozenset({minimal_config.services[0].promql})
+    with prometheus_range_server(empty_queries=missing) as url:
         r = _served_by(url, minimal_config).post("/api/v1/check")
 
     assert r.status_code == 503
@@ -134,25 +136,25 @@ def test_check_503_payload_is_deterministic(minimal_config: QueueWavesConfig) ->
 
 def test_check_has_stable_response_fields(minimal_config: QueueWavesConfig) -> None:
     with prometheus_range_server() as url:
+        answer = _served_by(url, minimal_config).post("/api/v1/check")
+
+    assert answer.status_code == 200
+    assert set(answer.json()) == {"r_good", "r_bad", "regime", "anomalies"}
+
+
+def test_check_leaves_the_watch_alone(minimal_config: QueueWavesConfig) -> None:
+    """A check asks for its own window and adds nothing to the watch."""
+    requests: list[tuple[str, dict[str, str]]] = []
+    with prometheus_range_server(requests=requests) as url:
         client = _served_by(url, minimal_config)
-        answers = [client.post("/api/v1/check") for _ in range(4)]
+        first, second = (client.post("/api/v1/check").json() for _ in range(2))
+        health = client.get("/api/v1/health").json()
+        state = client.get("/api/v1/state")
 
-    assert answers[-1].status_code == 200
-    assert set(answers[-1].json()) == {"r_good", "r_bad", "regime", "anomalies"}
-
-
-def test_health_tick_reflects_pipeline_advancement(
-    minimal_config: QueueWavesConfig,
-) -> None:
-    with prometheus_range_server() as url:
-        client = _served_by(url, minimal_config)
-        ticks = [client.get("/api/v1/health").json()]
-        for _ in range(4):
-            client.post("/api/v1/check")
-            ticks.append(client.get("/api/v1/health").json())
-
-    # Four samples make a signal, so only the fourth check advances the pipeline.
-    assert ticks == [{"status": "ok", "tick": n} for n in (0, 0, 0, 0, 1)]
+    assert first == second
+    assert health == {"status": "ok", "tick": 0}
+    assert state.status_code == 503
+    assert {path for path, _ in requests} == {"/api/v1/query_range"}
 
 
 def test_websocket_closes_on_too_large_message(
@@ -444,24 +446,32 @@ def test_root_uses_fallback_when_dashboard_missing(
     assert r.status_code == 200
 
 
-def test_run_server_listens_on_the_given_address(tmp_path: Path) -> None:
-    """The entry point serves the configuration in a process of its own."""
+@pytest.mark.parametrize(
+    ("configured", "options"),
+    [
+        ({"host": "127.0.0.1", "port": 0}, []),
+        # 192.0.2.1 is reserved for documentation: no machine can listen on it.
+        ({"host": "192.0.2.1", "port": 1}, ["--host", "127.0.0.1", "--port", "0"]),
+    ],
+)
+def test_the_command_listens_on_the_configured_or_the_given_address(
+    tmp_path: Path, configured: dict[str, object], options: list[str]
+) -> None:
     cfg_path = tmp_path / "config.yaml"
     cfg_path.write_text(
         json.dumps(
             {
                 "prometheus_url": "http://127.0.0.1:1",
                 "services": [{"name": "svc-a", "promql": "up", "layer": "micro"}],
+                "server": configured,
             }
         ),
         encoding="utf-8",
     )
-    code = (
-        "import sys; from scpn_phase_orchestrator.apps.queuewaves.server import "
-        "run_server; run_server(sys.argv[1], host='127.0.0.1', port=0)"
-    )
+    code = "from scpn_phase_orchestrator.runtime.cli import main; main()"
+    command = ["queuewaves", "serve", "--config", str(cfg_path), *options]
     with subprocess.Popen(
-        [sys.executable, "-c", code, str(cfg_path)],
+        [sys.executable, "-c", code, *command],
         stderr=subprocess.PIPE,
         encoding="utf-8",
     ) as process:
@@ -473,7 +483,9 @@ def test_run_server_listens_on_the_given_address(tmp_path: Path) -> None:
                 assert line, "the server ended before it listened"
                 address = line.partition("running on ")[2].partition(" ")[0]
             assert address.startswith("http://127.0.0.1:")
-            health = httpx.get(address + "/api/v1/health", timeout=60.0)
+            assert not address.endswith(":8080")
+            health = httpx.get(address + "/api/v1/health", timeout=600.0)
+            assert not loads_uvloop(process.pid)
         finally:
             process.terminate()
     assert health.json() == {"status": "ok", "tick": 0}

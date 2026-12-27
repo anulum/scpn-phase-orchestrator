@@ -775,8 +775,8 @@ spo queuewaves serve [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--config PATH` | None | QueueWaves YAML configuration file |
-| `--host HOST` | `0.0.0.0` | Bind address |
-| `--port PORT` | `8080` | Bind port |
+| `--host HOST` | `server.host` of the file, `127.0.0.1` | Bind address |
+| `--port PORT` | `server.port` of the file, `8080` | Bind port |
 
 **Example:**
 

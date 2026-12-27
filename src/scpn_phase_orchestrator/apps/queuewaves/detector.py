@@ -69,8 +69,10 @@ class AnomalyDetector:
         return anomalies
 
     def _check_retry_storm(self, snap: PipelineSnapshot) -> list[Anomaly]:
-        """Return whether a retry storm is detected."""
+        """Return the retry storm that the watched coherence shows, if any."""
         r_bad = snap.r_bad
+        if r_bad <= snap.r_bad_limit:
+            return []
         if r_bad > self._t.r_bad_critical:
             return [
                 Anomaly(
@@ -102,12 +104,17 @@ class AnomalyDetector:
         return []
 
     def _check_cascade(self, snap: PipelineSnapshot) -> list[Anomaly]:
-        """Return whether a cascade failure is detected."""
+        """Return the layers that are locked with a watched one.
+
+        Layers that are not watched may follow one load together without a failure.
+        """
         anomalies: list[Anomaly] = []
         plv = snap.plv_matrix
         n = len(plv)
         for i in range(n):
             for j in range(i + 1, n):
+                if not {i, j} & set(snap.watched_layers):
+                    continue
                 val = plv[i][j]
                 if val > self._t.plv_cascade:
                     msg = f"PLV(L{i},L{j})={val:.3f} > {self._t.plv_cascade} — cascade"
