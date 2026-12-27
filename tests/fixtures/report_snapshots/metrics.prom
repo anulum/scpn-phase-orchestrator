@@ -1,0 +1,20 @@
+# HELP spo_r_global Global Kuramoto order parameter R
+# TYPE spo_r_global gauge
+spo_r_global{regime="degraded \"B\""} 0.500000
+# HELP spo_stability_proxy Mean R across layers
+# TYPE spo_stability_proxy gauge
+spo_stability_proxy{regime="degraded \"B\""} 0.500000
+# HELP spo_pac_max Maximum phase-amplitude coupling
+# TYPE spo_pac_max gauge
+spo_pac_max{regime="degraded \"B\""} 0.125000
+# HELP spo_latency_ms UPDE step latency in milliseconds
+# TYPE spo_latency_ms gauge
+spo_latency_ms{regime="degraded \"B\""} 1.500
+# HELP spo_layer_count Number of active UPDE layers
+# TYPE spo_layer_count gauge
+spo_layer_count 2
+# HELP spo_step Current runtime step index
+# TYPE spo_step gauge
+spo_step 7
+spo_layer_r{layer="0",regime="degraded \"B\""} 0.750000
+spo_layer_r{layer="1",regime="degraded \"B\""} 0.250000

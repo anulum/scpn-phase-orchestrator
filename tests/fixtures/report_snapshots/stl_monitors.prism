@@ -1,0 +1,20 @@
+mdp
+
+// Generated from SCPN policy STL monitors for PRISM model checking.
+// Signal constants represent one sampled trace point or scenario bound.
+// STL signal constants:
+//   R_bad -> R_bad
+//   R_good -> R_good
+const double R_bad;
+const double R_good;
+
+module spo_stl
+  state : [0..0] init 0;
+endmodule
+
+// STL 'keep sync': always monitor, severity=soft
+label "stl_keep_sync_satisfied" = R_good >= 0.59999999999999998;
+label "stl_keep_sync_violated" = !(R_good >= 0.59999999999999998);
+// STL 'recover': eventually monitor, severity=hard
+label "stl_recover_satisfied" = R_bad <= 0.29999999999999999;
+label "stl_recover_violated" = !(R_bad <= 0.29999999999999999);

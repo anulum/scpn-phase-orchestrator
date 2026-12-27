@@ -1,0 +1,69 @@
+# Conformity Evidence Report — Grid Supervisor
+
+| Field | Value |
+| --- | --- |
+| Report schema | scpn_conformity_report_v1 |
+| Bundle schema | scpn_assurance_case_bundle_v1 |
+| Bundle version | 1.0.0 |
+| Bundle hash | `0d73b3b813f0e9f3d8dc265a50ab7c8fe78e86ec7b6ebc95b34e0cf54e32131d` |
+| Standards covered | ANSI/UL 4600, EU AI Act 2024/1689, ISO/IEC 42001:2023 |
+| Actuation permitted | No (review-only) |
+
+> This assurance-case bundle is a technical evidence-mapping artifact. It links SPO runtime evidence to published clause identifiers to support review; it does not constitute legal advice, a conformity assessment, or a certification of compliance. Clause text must be confirmed against the official standard, and conformance determined by a qualified assessor.
+
+## Coverage summary
+
+| Standard | Addressed | Partially addressed | Not addressed | Total |
+| --- | --- | --- | --- | --- |
+| ANSI/UL 4600 | 2 | 1 | 3 | 6 |
+| EU AI Act 2024/1689 | 3 | 1 | 5 | 9 |
+| ISO/IEC 42001:2023 | 1 | 2 | 5 | 8 |
+
+## ANSI/UL 4600
+
+| Clause | Title | Status | Evidence | Rationale |
+| --- | --- | --- | --- | --- |
+| autonomy-validation | Autonomy validation | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| data-integrity | Data integrity | Addressed | audit-chain-integrity | Append-only chained log with payload digests evidences data integrity. |
+| metrics-conformance | Metrics and conformance | Addressed | twin-divergence | Confidence scores are conformance metrics for operation. |
+| risk-analysis | Risk analysis | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| safety-case | Safety case construction | Partially addressed | audit-chain-integrity | Audit trail forms part of the supporting evidence body. |
+| tool-qualification | Tool qualification | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+
+## EU AI Act 2024/1689
+
+| Clause | Title | Status | Evidence | Rationale |
+| --- | --- | --- | --- | --- |
+| Article 10 | Data and Data Governance | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Article 11 | Technical Documentation | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Article 12 | Record-Keeping | Addressed | audit-chain-integrity | Hash-chained, optionally HMAC-signed audit log captures events over the system lifetime. |
+| Article 13 | Transparency and Provision of Information to Deployers | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Article 14 | Human Oversight | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Article 15 | Accuracy, Robustness and Cybersecurity | Partially addressed | audit-chain-integrity, twin-divergence | Tamper-evident hash chain and signing support the integrity facet of robustness and cybersecurity. Divergence bands monitor robustness against the digital twin. |
+| Article 17 | Quality Management System | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Article 72 | Post-Market Monitoring by Providers | Addressed | twin-divergence | Online drift monitoring supports post-market monitoring duties. |
+| Article 9 | Risk Management System | Addressed | twin-divergence | Continuous twin divergence scoring against a calibrated baseline is a live risk-management control. |
+
+## ISO/IEC 42001:2023
+
+| Clause | Title | Status | Evidence | Rationale |
+| --- | --- | --- | --- | --- |
+| A.5 | Assessing Impacts of AI Systems | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| A.6 | AI System Life Cycle | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| A.7 | Data for AI Systems | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| A.8 | Information for Interested Parties of AI Systems | Partially addressed | twin-divergence | Confidence summaries inform interested parties of operating state. |
+| Clause 10 | Improvement | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Clause 6 | Planning | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
+| Clause 8 | Operation | Partially addressed | audit-chain-integrity | Operational records of controlled execution. |
+| Clause 9 | Performance evaluation | Addressed | twin-divergence | Quantitative confidence metrics drive performance evaluation. |
+
+## Evidence inventory
+
+| Evidence ID | Category | Summary | Content hash |
+| --- | --- | --- | --- |
+| audit-chain-integrity | audit_logging | Audit chain of run-a \| run-b | `f6fa5e3a1d79025b4b76759f579fae577c63127dc959e3ce36b1423f98bd523d` |
+| twin-divergence | twin_confidence | Divergence of the twin within its calibrated band | `5607811953315d32f2f9f4e7193746474a6003398bc25db424e1e2cd3fd26026` |
+
+---
+
+Review-only conformity evidence report. This document is a technical evidence aid, not a conformity assessment or certification of compliance. Traceability anchor: bundle hash `0d73b3b813f0e9f3d8dc265a50ab7c8fe78e86ec7b6ebc95b34e0cf54e32131d`.

@@ -1,0 +1,31 @@
+mdp
+
+// Generated from SCPN PolicyEngine rules for PRISM model checking.
+// Regime constants:
+//   CRITICAL -> 0
+//   DEGRADED -> 1
+const int regime; // 0..1
+// Policy metric constants:
+//   R_bad.0 -> R_bad_0
+//   R_good.0 -> R_good_0
+//   stability_proxy -> stability_proxy
+const double R_bad_0;
+const double R_good_0;
+const double stability_proxy;
+
+module spo_policy
+  boost_K_fires : [0..2] init 0;
+  damp_bad_fires : [0..1] init 0;
+
+  [boost_K] (regime = 1 | regime = 0) & R_good_0 < 0.59999999999999998 & boost_K_fires < 2 -> (boost_K_fires'=boost_K_fires+1);
+  [damp_bad] (regime = 0) & (R_bad_0 > 0.40000000000000002 | stability_proxy <= 0.5) & damp_bad_fires < 1 -> (damp_bad_fires'=damp_bad_fires+1);
+endmodule
+
+label "fires_boost_K" = boost_K_fires > 0;
+label "emits_boost_K_K_global_0" = boost_K_fires > 0;
+//   boost_K_K_global_0: knob='K', scope='global', value=0.050000000000000003, ttl_s=10
+label "emits_boost_K_zeta_layer_1_1" = boost_K_fires > 0;
+//   boost_K_zeta_layer_1_1: knob='zeta', scope='layer_1', value=-0.10000000000000001, ttl_s=5
+label "fires_damp_bad" = damp_bad_fires > 0;
+label "emits_damp_bad_K_layer_0_0" = damp_bad_fires > 0;
+//   damp_bad_K_layer_0_0: knob='K', scope='layer_0', value=-0.20000000000000001, ttl_s=3

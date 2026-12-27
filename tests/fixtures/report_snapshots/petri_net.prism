@@ -1,0 +1,31 @@
+mdp
+
+// Generated from SCPN PetriNet for PRISM model checking.
+// Place identifiers:
+//   cool-down -> cool_down
+//   done -> done
+//   nominal -> nominal
+//   warmup -> warmup
+// Guard metric constants:
+//   R_bad.0 -> R_bad_0
+//   stability.proxy -> stability_proxy
+const double R_bad_0;
+const double stability_proxy;
+
+module spo_petri
+  cool_down : [0..2] init 0;
+  done : [0..2] init 0;
+  nominal : [0..2] init 0;
+  warmup : [0..2] init 1;
+
+  [start] stability_proxy > 0.59999999999999998 & warmup >= 1 & nominal <= 0 -> (cool_down'=cool_down) & (done'=done) & (nominal'=nominal+2) & (warmup'=warmup-1);
+  [wind_down] R_bad_0 <= 0.29999999999999999 & nominal >= 2 & cool_down <= 1 -> (cool_down'=cool_down+1) & (done'=done) & (nominal'=nominal-2) & (warmup'=warmup);
+  [finish] cool_down >= 1 & done <= 1 -> (cool_down'=cool_down-1) & (done'=done+1) & (nominal'=nominal) & (warmup'=warmup);
+endmodule
+
+label "token_bound_blocks" = (stability_proxy > 0.59999999999999998 & warmup >= 1 & !(nominal <= 0)) | (R_bad_0 <= 0.29999999999999999 & nominal >= 2 & !(cool_down <= 1)) | (cool_down >= 1 & !(done <= 1));
+label "active_cool_down" = cool_down > 0;
+// active_cool_down maps original place 'cool-down'
+label "active_done" = done > 0;
+label "active_nominal" = nominal > 0;
+label "active_warmup" = warmup > 0;

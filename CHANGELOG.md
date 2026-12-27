@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-27 — tests of whole reports and exports
+
+- `tests/test_report_snapshots.py` compares the complete output of ten reports and formal exports with reviewed files. The
+  former tests looked for fragments and passed when a line was lost or doubled.
+
 ### Added — 2026-12-27 — CI compares the public interface with the last release
 
 - `tools/check_api_compatibility.py` names each public Python object that was removed or that callers can no longer use in

@@ -1,0 +1,26 @@
+# SCPN Phase Orchestrator Explainability Report
+
+## Summary
+- Steps analysed: 2
+- Layers: 2
+- Final regime: CRITICAL
+- Final stability proxy: 0.2100
+- Hash chain: OK (0 records verified)
+
+## Metric Evidence
+- Layer 0: mean R=0.580, final R=0.340, min R=0.340, max R=0.820
+- Layer 1: mean R=0.545, final R=0.910, min R=0.180, max R=0.910
+- Stability proxy: mean=0.560, final=0.210, min=0.210, max=0.910
+
+## Regime Distribution
+- CRITICAL: 1 steps (50.0%)
+- NOMINAL: 1 steps (50.0%)
+
+## Regime Transitions
+- Step 1: NOMINAL -> CRITICAL
+
+## Control Action Explanations
+- Step 1: K=-0.1000 (global, ttl=3.0s) in CRITICAL. Reason: R_bad above its limit. Evidence: mean layer R=0.625; stability proxy=0.210; L0 R=0.340; L1 R=0.910.
+
+## Events
+- Step 1: boundary_violation — {'boundary': 'r_bad_critical'}
