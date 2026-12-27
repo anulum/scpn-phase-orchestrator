@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-27 — time limits of the web tests only end a test that hangs
+
+- A test of `studio-web` may take five minutes instead of the 5 seconds that Vitest sets by default. The limit ends a
+  test that hangs; on a busy machine the old one could end a sound test.
+
 ### Added — 2026-12-27 — a weekly report of unused code
 
 - The workflow `Unused code report` lists what vulture 2.16 sees nobody use, beside the verdicts in

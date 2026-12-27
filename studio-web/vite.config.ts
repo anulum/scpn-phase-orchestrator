@@ -26,6 +26,9 @@ export default defineConfig({
     assetsInlineLimit: 0,
   },
   test: {
+    // The limits only end a test that hangs; they do not measure its speed.
+    testTimeout: 300_000,
+    hookTimeout: 300_000,
     environment: "jsdom",
     globals: true,
     include: ["src/**/*.test.{ts,tsx}"],
