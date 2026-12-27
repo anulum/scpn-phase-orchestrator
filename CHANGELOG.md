@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-27 — a weekly run against the newest dependencies
+
+- The workflow `Latest dependency canary` resolves the development lock anew every Monday, installs the newest admitted
+  versions with their hashes and runs the type check and the tests of the main shards. It changes no lock and holds no
+  secret. `requirements/lock-tools.txt` pins the `uv` that it uses.
+
 ### Fixed — 2026-12-27 — a wheel that depended on the umask of the checkout
 
 - `tools/build_reproducible_release.py` kept the permission bits that package data had in the checkout, so two builds of one

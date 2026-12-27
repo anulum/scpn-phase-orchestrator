@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — latest dependency canary
+
+# Every gate installs from the committed locks, so none of them sees a release
+# that breaks the package for a user who installs it today. Once a week this job
+# resolves the newest versions that pyproject.toml admits, installs them with
+# their hashes and runs the type check and the tests of the main shards. It adds
+# signal only: it commits nothing and no other workflow depends on it.
+
+name: Latest dependency canary
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latest-dependency-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the resolver (lockfile)
+        run: pip install --require-hashes --no-deps -r requirements/lock-tools.txt
+      - name: Resolve the newest versions
+        run: python tools/refresh_dependency_locks.py --upgrade --only dev-lock.txt
+      - name: Record what differs from the committed lock
+        run: |
+          {
+            echo "## Changes to requirements/dev-lock.txt"
+            echo ""
+            echo '```diff'
+            git diff --unified=0 -- requirements/dev-lock.txt | sed -n '/^[-+][a-z0-9].*==/s/ \\$//p'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install them with their hashes
+        id: install
+        run: pip install --require-hashes --no-deps -r requirements/dev-lock.txt && pip install --no-deps -e .
+      - name: Put the committed lock back
+        # Tests compare the committed locks with each other and with other files.
+        run: git checkout -- requirements/dev-lock.txt
+      - name: Type check
+        run: mypy --strict --explicit-package-bases src/scpn_phase_orchestrator/ tools/
+      - name: Tests of the main shards
+        # They also run when the type check fails; each finding counts.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          python -m pytest tests \
+            --ignore tests/test_kuramoto_layer.py --ignore tests/test_stuart_landau_nn.py \
+            --ignore tests/test_bold.py --ignore tests/test_reservoir.py \
+            --ignore tests/test_ude_kuramoto.py --ignore tests/test_inverse.py \
+            --ignore tests/test_oim.py --ignore tests/test_quantum_bridge_live.py \
+            --ignore tests/test_geometry_walk.py \
+            --ignore-glob 'tests/test_nn_physics_validation*.py' \
+            -m "not slow and not performance and not native_runtime" \
+            -k "not performance"

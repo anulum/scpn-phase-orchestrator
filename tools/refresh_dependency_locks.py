@@ -329,6 +329,7 @@ LOCKS: tuple[LockSpec, ...] = (
         allow_unsafe=True,
     ),
     _input_lock("requirements/release-tools.txt", "requirements/release-tools.in"),
+    _input_lock("requirements/lock-tools.txt", "requirements/lock-tools.in"),
 )
 """Every generated lock, in dependency order.
 

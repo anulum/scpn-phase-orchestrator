@@ -60,6 +60,8 @@ All lockfiles are hash-pinned and committed under `requirements/`:
 - `workflow-lint-tools.txt` / `dependency-check-tools.txt` /
   `import-contract-tools.txt` — one checker each for the static CI jobs, from
   the matching `requirements/*.in` inputs.
+- `lock-tools.txt` — `uv`, which runs the lock refresh in the weekly canary
+  below; generated from `lock-tools.in`.
 - `ci-tools.txt` / `docs-tools.txt` — hand-maintained hash-pinned lists without
   a generator header; `make lock-refresh` does not rewrite them.
 
@@ -144,6 +146,23 @@ target by default; call a generator by hand only when debugging resolver drift.
 - Any dependency change in `pyproject.toml` or lock-input extras must be
   accompanied by regenerated lockfiles in the same PR.
 - CI matrix profiles must keep their matching lockfiles in sync.
+
+## Weekly canary for newer releases
+
+The gates install the versions in the locks. A user who installs the package gets
+the newest versions that `pyproject.toml` admits, which may be newer. Every Monday
+at 04:41 UTC, and on demand, the workflow `Latest dependency canary`
+(`.github/workflows/latest-dependency-canary.yml`):
+
+1. resolves `dev-lock.txt` anew with `--upgrade`;
+2. writes the versions that changed to the job summary;
+3. installs the new lock with `--require-hashes` and puts the committed lock back;
+4. runs the type check and the tests of the main shards.
+
+It holds no secret and changes no lock. A red canary with green gates means that a
+newer release breaks the package, its tests or its type check: find the release in
+the job summary, then repair the code or exclude that release in `pyproject.toml`,
+and refresh the locks.
 
 ## Why `pip-tools` over `uv` for this repository
 

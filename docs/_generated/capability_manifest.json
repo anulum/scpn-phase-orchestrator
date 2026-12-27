@@ -3,7 +3,7 @@
   "counts": {
     "core_engine_modules": 370,
     "domainpacks": 36,
-    "github_workflows": 26,
+    "github_workflows": 27,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
@@ -12,7 +12,7 @@
     "research_experimental_modules": 205,
     "runtime_serving_modules": 162,
     "rust_kernel_files": 135,
-    "test_files": 1231
+    "test_files": 1232
   },
   "documentation": {
     "public_pages": [
@@ -1993,6 +1993,7 @@
       ".github/workflows/docs.yml",
       ".github/workflows/formal-model-checkers.yml",
       ".github/workflows/kani.yml",
+      ".github/workflows/latest-dependency-canary.yml",
       ".github/workflows/lean.yml",
       ".github/workflows/osv-scan.yml",
       ".github/workflows/pre-commit.yml",
@@ -2603,6 +2604,7 @@
       "tests/test_language_editions.py",
       "tests/test_laser_array_domainpack.py",
       "tests/test_laser_icf_fast_or_shock_ignition_physical_evidence_request.py",
+      "tests/test_latest_dependency_canary.py",
       "tests/test_licence_metadata.py",
       "tests/test_lif_step_model.py",
       "tests/test_loader_errors.py",
