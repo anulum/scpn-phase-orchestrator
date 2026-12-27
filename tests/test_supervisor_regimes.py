@@ -276,11 +276,11 @@ class TestRegimesPipelineEndToEnd:
         rm = RegimeManager(cooldown_steps=0)
         s = _state(0.5)
         rm.evaluate(s, _NO_VIOLATIONS)
-        t0 = time.perf_counter()
+        t0 = time.thread_time()
         for _ in range(10000):
             regime = rm.evaluate(s, _NO_VIOLATIONS)
             rm.transition(regime)
-        elapsed = (time.perf_counter() - t0) / 10000
+        elapsed = (time.thread_time() - t0) / 10000
         budget = 3e-5 if sys.platform == "win32" else 1e-5
         assert elapsed < budget, f"evaluate+transition took {elapsed * 1e6:.1f}μs"
 

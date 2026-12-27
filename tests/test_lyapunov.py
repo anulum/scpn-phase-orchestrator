@@ -260,10 +260,10 @@ class TestLyapunovPipelineWiring:
         # Warm up
         guard.evaluate(phases, knm)
 
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(100):
             guard.evaluate(phases, knm)
-        elapsed = (time.perf_counter() - t0) / 100
+        elapsed = (time.process_time() - t0) / 100
         limit = 0.005
         assert elapsed < limit, (
             f"evaluate(64) took {elapsed * 1000:.2f}ms, limit {limit * 1000:.1f}ms"

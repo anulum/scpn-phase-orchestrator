@@ -516,10 +516,10 @@ class TestSplittingPipelineEndToEnd:
         knm = _coupled_knm(n)
         alpha = np.zeros((n, n))
         eng.step(phases, omegas, knm, 0.0, 0.0, alpha)  # warm-up
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         for _ in range(500):
             eng.step(phases, omegas, knm, 0.0, 0.0, alpha)
-        elapsed = (time.perf_counter() - t0) / 500
+        elapsed = (time.process_time() - t0) / 500
         assert elapsed < 3e-3, f"split.step(64) took {elapsed * 1e3:.2f}ms"
 
 

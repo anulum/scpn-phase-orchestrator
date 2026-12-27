@@ -7,10 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed — 2026-12-27 — time limits of the web tests only end a test that hangs
+### Changed — 2026-12-27 — a busy machine no longer fails a sound test
 
 - A test of `studio-web` may take five minutes instead of the 5 seconds that Vitest sets by default. The limit ends a
   test that hangs; on a busy machine the old one could end a sound test.
+- Four budget tests (binding loader, regime manager, Lyapunov guard, splitting step) measure processor time instead of
+  time on the wall, so other work on the machine no longer counts against them. The budgets are the same.
 
 ### Added — 2026-12-27 — a weekly report of unused code
 
