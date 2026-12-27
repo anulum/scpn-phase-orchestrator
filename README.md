@@ -47,10 +47,10 @@ word for it. The whole honesty loop is four `spo quickstart` targets in about fi
 minutes: simulate (`power`/`eeg`), re-verify real `evidence`, and `auditor`
 a detector against a null. See the [Quickstart](docs/getting-started/quickstart.md).
 
-> **Release candidate v1.7.1** — The core UPDE engine, 3-channel oscillator extraction (P/I/S), supervisor with regime management, Rust FFI acceleration, and review-only reactor-semantic decoders are guarded by local and CI verification gates. Public artifact availability is reported by the PyPI badge and immutable exact-tag release receipts; a source-tree version alone is not publication evidence. Public capability counts are generated from the manifest below rather than maintained by hand. The public Python API — the symbols exported from `scpn_phase_orchestrator.__all__` — is covered by semantic-versioning guarantees; backward-incompatible changes to it will bump the major version. Internal modules outside that surface may still evolve.
+> **v1.7.1** — The core UPDE engine, 3-channel oscillator extraction (P/I/S), supervisor with regime management, Rust FFI acceleration, and review-only reactor-semantic decoders are guarded by local and CI verification gates. Public artifact availability is reported by the PyPI badge and immutable exact-tag release receipts; a source-tree version alone is not publication evidence. Public capability counts are generated from the manifest below rather than maintained by hand. The public Python API — the symbols exported from `scpn_phase_orchestrator.__all__` — is covered by semantic-versioning guarantees; backward-incompatible changes to it will bump the major version. Internal modules outside that surface may still evolve.
 
 **Version:** 1.7.1
-**Status:** release candidate; public availability requires the green exact-tag workflows, PyPI publication, and an immutable release receipt; public API under semantic versioning; public inventory is generated below.
+**Status:** the PyPI badge and the immutable exact-tag release receipt state what is published, the version of a source tree does not; public API under semantic versioning; public inventory is generated below.
 **Supported Python:** Python 3.11–3.13.
 
 [![CI](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/ci.yml)
@@ -280,9 +280,9 @@ SPO is one of four projects in **SCPN Systems Integration and Control**:
 
 | Project | Function | Status |
 |---------|----------|--------|
-| SCPN Phase Orchestrator (this repository) | Phase and synchronisation analysis with sealed, replayable evidence | PyPI 1.5.0 |
-| [SCPN Control](https://github.com/anulum/scpn-control) | Fusion plasma control loops built on SPO, with physics and hardware-in-the-loop evidence gates | PyPI 0.24.0, alpha; requires SPO >=1.4.3,<1.5 |
-| SCPN Studio Platform | Shared SDK and evidence standard for scientific studios | PyPI 0.11.3; source not public |
+| SCPN Phase Orchestrator (this repository) | Phase and synchronisation analysis with sealed, replayable evidence | PyPI 1.7.1 |
+| [SCPN Control](https://github.com/anulum/scpn-control) | Fusion plasma control loops built on SPO, with physics and hardware-in-the-loop evidence gates | PyPI 0.25.0, alpha; requires SPO >=1.4.3,<1.5 |
+| SCPN Studio Platform | Shared SDK and evidence standard for scientific studios | PyPI 0.11.4; source not public |
 | SCPN Studio Hub | Federating Hub that audits and renders studio evidence | In development; not publicly released |
 
 The [group map](docs/group_map.md) shows the declared package relationships

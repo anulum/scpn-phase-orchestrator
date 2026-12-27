@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-27 — the pages name the published versions
+
+- The README, the group map and the ecosystem page name SPO 1.7.1, SCPN Control 0.25.0 and SCPN Studio Platform 0.11.4. Two
+  declared ranges, one package name and the version of `spo-kernel` were corrected against the published packages.
+- The README and the front page called the published 1.7.1 a release candidate.
+- The reference of the Studio manifest says that no panel is served at `STUDIO_REMOTE_ENTRY` yet.
+
 ### Changed — 2026-12-27 — the `cardiac` extra admits WFDB 7
 
 - `wfdb>=6.0,<8`; the lock of the bench readers takes 7.0.0. A record of the AFDB corpus gives the same bytes with 6.3.0 and

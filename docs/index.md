@@ -122,9 +122,9 @@ review record.
 
 ## Current Release Boundary
 
-Version `1.7.1` is the current release candidate. Public availability must be
-verified through PyPI and an immutable exact-tag release receipt; a source-tree
-version alone is not publication evidence. Version `1.0.0` established the
+The version of this source tree is `1.7.1`. PyPI and the immutable exact-tag
+release receipt state what is published; a source-tree version alone is not
+publication evidence. Version `1.0.0` established the
 stable API baseline: the public names exported from
 `scpn_phase_orchestrator.__all__` are covered by semantic-versioning guarantees.
 This release consolidates the operator, evaluation, assurance, native-kernel,

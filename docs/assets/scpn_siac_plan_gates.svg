@@ -5,7 +5,7 @@
 <!-- SCPN Systems Integration and Control — development plan with gates -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1028" viewBox="0 0 1600 1028" role="img" aria-labelledby="title desc">
   <title id="title">Development plan of SCPN Systems Integration and Control with its gates</title>
-  <desc id="desc">Eight planned steps, each with the gate that admits it: one native backend for SCPN Control without advisory exceptions; SCPN Control 0.25 with deprecated surfaces removed; coverage and native parity guarded in CI; flight-simulator campaigns on a qualified equilibrium; SPO binary wheels checked on every platform; the first Studio Hub release; the first discovery experiment qualified; SCPN Control 1.0 with a stable API. These are targets without dates.</desc>
+  <desc id="desc">Eight planned steps, each with the gate that admits it: one native backend for SCPN Control without advisory exceptions; an SCPN Control release without the deprecated surfaces that 0.25.0 still carries; coverage and native parity guarded in CI; flight-simulator campaigns on a qualified equilibrium; SPO binary wheels checked on every platform; the first Studio Hub release; the first discovery experiment qualified; SCPN Control 1.0 with a stable API. These are targets without dates.</desc>
   <defs>
     <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
@@ -46,7 +46,7 @@
   <text x="84" y="212" class="gate">Gate: Rust audit clean with no advisory exception; native parity and benchmarks rerun</text>
   <line x1="800" y1="234" x2="800" y2="254" class="req" marker-end="url(#solid)"/>
   <rect x="60" y="256" width="1480" height="82" rx="14" class="box"/>
-  <text x="84" y="290" class="name">2. SCPN Control 0.25: deprecated surfaces removed</text>
+  <text x="84" y="290" class="name">2. SCPN Control: deprecated surfaces of 0.25.0 removed</text>
   <text x="84" y="318" class="gate">Gate: Removal of the facades announced for 0.25; contract and API tests green</text>
   <line x1="800" y1="340" x2="800" y2="360" class="req" marker-end="url(#solid)"/>
   <rect x="60" y="362" width="1480" height="82" rx="14" class="box"/>

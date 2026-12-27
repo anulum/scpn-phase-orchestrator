@@ -49,19 +49,19 @@
   <text x="542" y="285" class="role">Capability manifest: content-addressed, per-era</text>
   <text x="542" y="308" class="role">Verification paths and the federation gate</text>
   <text x="542" y="331" class="role">Frozen contract units checked by a verifier</text>
-  <text x="542" y="432" class="status">Released on PyPI 0.11.3 · source not public</text>
+  <text x="542" y="432" class="status">Released on PyPI 0.11.4 · source not public</text>
   <rect x="520" y="500" width="262" height="190" rx="16" class="box"/>
   <text x="542" y="536" class="name">SPO</text>
   <text x="542" y="566" class="role">SCPN Phase Orchestrator</text>
   <text x="542" y="589" class="role">Phase-analysis interfaces</text>
   <text x="542" y="612" class="role">Sealed replayable records</text>
-  <text x="542" y="672" class="status">PyPI 1.5.0</text>
+  <text x="542" y="672" class="status">PyPI 1.7.1</text>
   <rect x="818" y="500" width="262" height="190" rx="16" class="box"/>
   <text x="840" y="536" class="name">SCPN Control</text>
   <text x="840" y="566" class="role">Control loops and</text>
   <text x="840" y="589" class="role">fail-closed admission gates</text>
   <text x="840" y="612" class="role">Recorded benchmark runs</text>
-  <text x="840" y="672" class="status">PyPI 0.24.0, alpha</text>
+  <text x="840" y="672" class="status">PyPI 0.25.0, alpha</text>
   <rect x="520" y="740" width="560" height="150" rx="16" class="hub"/>
   <text x="542" y="776" class="name">SCPN Studio Hub</text>
   <text x="542" y="806" class="role">Federates the studios, audits evidence across them,</text>

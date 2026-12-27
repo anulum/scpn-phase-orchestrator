@@ -254,6 +254,12 @@ safety tier is `research`. Requires the `studio` optional extra. The manifest's
 `ui_module` names the federated remote built in `studio-web/`
 (`STUDIO_FEDERATION_NAME`, `STUDIO_EXPOSED_MODULE`, `STUDIO_REMOTE_ENTRY`).
 
+`STUDIO_REMOTE_ENTRY` is the address that the panel will have once it is
+deployed. Nothing is served there today (404), so a host that loads the manifest
+has to expect a missing panel. `pnpm build` in `studio-web/` writes the same
+remote into `dist/`, for a server that has it under
+`/studios/scpn-phase-orchestrator/`.
+
 ::: scpn_phase_orchestrator.studio.federation_manifest
 
 ---

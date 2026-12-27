@@ -40,7 +40,7 @@
   <text x="90" y="266" class="role">out of synchrony, and seals the evidence for replay.</text>
   <text x="90" y="290" class="role">Python library and CLI with a Rust kernel (spo-kernel) and</text>
   <text x="90" y="314" class="role">optional Go, Julia and Mojo backends.</text>
-  <text x="90" y="356" class="status">Released on PyPI: 1.5.0 · public repository</text>
+  <text x="90" y="356" class="status">Released on PyPI: 1.7.1 · public repository</text>
 
   <!-- CONTROL -->
   <rect x="920" y="160" width="620" height="230" rx="18" class="box"/>
@@ -49,7 +49,7 @@
   <text x="950" y="266" class="role">control loops: stochastic Petri-net controllers with</text>
   <text x="950" y="290" class="role">runtime contracts and equilibrium, transport, disruption</text>
   <text x="950" y="314" class="role">and hardware-in-the-loop evidence gates.</text>
-  <text x="950" y="356" class="status">Released on PyPI: 0.24.0 (alpha) · public repository</text>
+  <text x="950" y="356" class="status">Released on PyPI: 0.25.0 (alpha) · public repository</text>
 
   <!-- PLATFORM -->
   <rect x="60" y="640" width="620" height="230" rx="18" class="sdk"/>
@@ -57,7 +57,7 @@
   <text x="90" y="722" class="role">Domain-neutral SDK for standalone scientific studios:</text>
   <text x="90" y="746" class="role">capability manifests, evidence bundles, claim boundaries</text>
   <text x="90" y="770" class="role">and the federation gate. Every studio builds on it.</text>
-  <text x="90" y="812" class="status">Released on PyPI: 0.11.3 · source not public</text>
+  <text x="90" y="812" class="status">Released on PyPI: 0.11.4 · source not public</text>
 
   <!-- HUB -->
   <rect x="920" y="640" width="620" height="230" rx="18" class="hub"/>

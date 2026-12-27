@@ -8,10 +8,11 @@
 # SPO studio remote (`studio-web/`)
 
 The SCPN Phase Orchestrator studio as a **Module Federation remote**: the UI
-panel the [SCPN Studio](../../SCPN-STUDIO/docs/studio-hosting.md) Hub loads at
-runtime from this repository's published `remoteEntry.js`. It is served under
-`https://www.anulum.org/studios/scpn-phase-orchestrator/` and inherits the
-portal's session — it builds no login, account, or billing of its own.
+panel that the SCPN Studio Hub will load at runtime from a published
+`remoteEntry.js`. The panel is built and tested here and not deployed yet. Its
+address will be `https://www.anulum.org/studios/scpn-phase-orchestrator/`. There
+it will use the portal's session — it builds no login, account, or billing of its
+own.
 
 ## What the panel shows
 
