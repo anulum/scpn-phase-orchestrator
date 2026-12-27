@@ -94,6 +94,7 @@ class RegimeManager:
             name="hysteresis_hold_steps",
         )
         self._downward_streak = 0
+        self._held_proposal: Regime | None = None
         self.transition_history: deque[tuple[int, Regime, Regime]] = deque(maxlen=100)
 
     @property
@@ -166,27 +167,32 @@ class RegimeManager:
         Returns
         -------
         Regime
-            The committed regime after cooldown/hysteresis.
+            The committed regime after cooldown/hysteresis. ``NOMINAL``
+            proposed in ``CRITICAL`` commits ``RECOVERY``.
         """
         proposed = _validate_regime(proposed)
         self._step_counter += 1
 
         if proposed == self._current:
-            self._downward_streak = 0
+            self._release_hold()
             return self._current
 
-        # Soft downward transitions (non-critical) require N consecutive steps
+        # Soft downward transitions (non-critical) require the same proposal in
+        # N consecutive steps
         is_downward = self._regime_rank(proposed) > self._regime_rank(self._current)
         if (
             is_downward
             and proposed != Regime.CRITICAL
             and self._hysteresis_hold_steps > 0
         ):
+            if proposed != self._held_proposal:
+                self._release_hold()
+            self._held_proposal = proposed
             self._downward_streak += 1
             if self._downward_streak < self._hysteresis_hold_steps:
                 return self._current
         else:
-            self._downward_streak = 0
+            self._release_hold()
 
         in_cooldown = (
             self._step_counter - self._last_transition_step
@@ -194,13 +200,7 @@ class RegimeManager:
         if in_cooldown and proposed != Regime.CRITICAL:
             return self._current
 
-        prev = self._current
-        self._last_transition_step = self._step_counter
-        self._current = proposed
-        self._downward_streak = 0
-        self.transition_history.append((self._step_counter, prev, proposed))
-        self._emit_transition(prev, proposed)
-        return proposed
+        return self._commit(proposed)
 
     def force_transition(self, regime: Regime) -> Regime:
         """Bypass cooldown and hysteresis hold.
@@ -208,21 +208,38 @@ class RegimeManager:
         Parameters
         ----------
         regime : Regime
-            The current control regime.
+            The regime to enter at once.
 
         Returns
         -------
         Regime
-            The regime after a forced transition.
+            The regime after the forced transition. ``NOMINAL`` forced in
+            ``CRITICAL`` enters ``RECOVERY``; a second call leaves it.
         """
         regime = _validate_regime(regime)
         self._step_counter += 1
+        if regime == self._current:
+            self._release_hold()
+            return regime
+        return self._commit(regime)
+
+    def _release_hold(self) -> None:
+        """Forget the downward proposal that was being held."""
+        self._held_proposal = None
+        self._downward_streak = 0
+
+    def _commit(self, regime: Regime) -> Regime:
+        """Enter a regime and record it; ``CRITICAL`` is left through ``RECOVERY``.
+
+        ``evaluate`` never proposes ``NOMINAL`` in ``CRITICAL``. A Petri net or
+        an operator can, and the interlocks must not end at once for them either.
+        """
         prev = self._current
-        if regime == prev:
-            return prev
+        if prev == Regime.CRITICAL and regime == Regime.NOMINAL:
+            regime = Regime.RECOVERY
         self._last_transition_step = self._step_counter
         self._current = regime
-        self._downward_streak = 0
+        self._release_hold()
         self.transition_history.append((self._step_counter, prev, regime))
         self._emit_transition(prev, regime)
         return regime

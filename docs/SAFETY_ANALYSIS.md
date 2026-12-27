@@ -111,8 +111,11 @@ The path must pass through Recovery:
 Critical -> Recovery -> Nominal
 ```
 
-This prevents abrupt removal of safety interlocks. Kani proof:
-`critical_never_evaluates_directly_to_nominal`.
+This prevents abrupt removal of safety interlocks. The rule covers the
+classification from coherence and a regime that a protocol net or an operator
+asks for (`transition`, `force_transition`). Kani proof of the classification:
+`critical_never_evaluates_directly_to_nominal`. Random sequences of calls:
+`tests/test_supervisor_stateful.py`.
 
 **Status: Verified by crate-owned Kani harness** (unit tests pass; CI fails on proof failure)
 

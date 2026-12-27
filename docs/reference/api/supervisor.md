@@ -58,7 +58,9 @@ cooldown, and event logging.
 
 CRITICAL **must** pass through RECOVERY before reaching NOMINAL.
 Direct CRITICAL → NOMINAL is forbidden. This prevents premature
-resumption of normal operation after a synchronisation failure.
+resumption of normal operation after a synchronisation failure. The rule
+holds for every source of a proposal: `transition` and `force_transition`
+commit RECOVERY when NOMINAL is asked for in CRITICAL.
 
 ### Constructor
 
@@ -77,26 +79,27 @@ RegimeManager(
 |--------|-----------|-------------|
 | `evaluate` | `(UPDEState, BoundaryState) → Regime` | Proposes regime from metrics |
 | `transition` | `(Regime) → Regime` | Applies FSM rules, returns actual |
-| `force_transition` | `(Regime) → Regime` | Bypasses cooldown |
+| `force_transition` | `(Regime) → Regime` | Bypasses cooldown and hold |
 
 ### Hysteresis
 
 To prevent oscillation between regimes when R is near a threshold,
-the manager applies a hysteresis band:
+the way up needs more than the way down:
 
 ```text
-NOMINAL → DEGRADED: requires R < threshold - hysteresis
-DEGRADED → NOMINAL: requires R > threshold + hysteresis
+NOMINAL → DEGRADED:            R < 0.6
+DEGRADED, RECOVERY → NOMINAL:  R ≥ 0.6 + hysteresis
 ```
 
-`hysteresis_hold_steps` adds an additional guard: the proposed regime
-must be proposed for N consecutive steps before the transition fires.
+`hysteresis_hold_steps` adds a further guard to the way down: the same
+regime must be proposed in N consecutive steps before the transition fires.
 CRITICAL always bypasses this hold (safety override).
 
 ### Cooldown
 
-After a transition, subsequent non-CRITICAL transitions are blocked
-for `cooldown_steps` evaluations. CRITICAL always bypasses cooldown.
+Two transitions are at least `cooldown_steps` calls apart, so the
+`cooldown_steps - 1` calls after a transition keep the regime. CRITICAL
+always bypasses cooldown.
 
 ### Transition history
 
@@ -1089,6 +1092,8 @@ PetriNetAdapter(
 
 `adapter.step(ctx)` evaluates the Petri net with the given context and
 returns the current `Regime` based on which place holds the token.
+`SupervisorPolicy` takes this regime unless a hard boundary is violated;
+then it is CRITICAL and the net keeps its sequence.
 
 ::: scpn_phase_orchestrator.supervisor.petri_adapter
 
@@ -1102,8 +1107,8 @@ Publish-subscribe system for supervisor events.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `kind` | `str` | `"regime_transition"` or `"boundary_violation"` |
-| `step` | `int` | Step number when event occurred |
+| `kind` | `str` | `"boundary_breach"`, `"regime_transition"`, `"petri_transition"`, `"r_threshold"` or `"manual"` |
+| `step` | `int` | Step counted by the object that posts the event |
 | `detail` | `str` | Human-readable description |
 
 ### EventBus
@@ -1112,12 +1117,17 @@ Publish-subscribe system for supervisor events.
 bus = EventBus(maxlen=200)
 bus.subscribe(callback)
 bus.post(RegimeEvent(kind="regime_transition", step=42, detail="nominal->degraded"))
-bus.history  # list of all events
-bus.count    # total events posted
+bus.history  # list of the latest events, at most maxlen
+bus.count    # number of events in the history
 ```
 
-Events are stored in a bounded deque (default 200). Subscribers are
-called synchronously on `post()`.
+Events are stored in a bounded deque (default 200); subscribe to see every
+event. Subscribers are called synchronously on `post()`. One that raises is
+logged, and neither the other subscribers nor the supervisor notice it.
+
+A boundary observer counts the step it is given, a regime manager its calls
+and a Petri adapter its own steps. The audit log of `simulate` holds every
+event of a run under the step of the run.
 
 ::: scpn_phase_orchestrator.supervisor.events
 

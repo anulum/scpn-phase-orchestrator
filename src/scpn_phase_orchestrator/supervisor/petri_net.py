@@ -174,9 +174,9 @@ class Marking:
     tokens: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        initial = dict(self.tokens)
-        self.tokens.clear()
-        for place, count in initial.items():
+        given = self.tokens
+        self.tokens = {}
+        for place, count in given.items():
             self[place] = count
 
     def __getitem__(self, place: str) -> int:
@@ -208,7 +208,7 @@ class Marking:
         Marking
             Return a shallow copy of this marking.
         """
-        return Marking(tokens=dict(self.tokens))
+        return Marking(tokens=self.tokens)
 
 
 def parse_guard(text: str) -> Guard:
@@ -235,7 +235,7 @@ class PetriNet:
         transitions: list[Transition],
     ) -> None:
         self._place_names = frozenset(p.name for p in places)
-        self._transitions = transitions
+        self._transitions = tuple(transitions)
         self._guard_metrics = frozenset(
             t.guard.metric for t in transitions if t.guard is not None
         )
@@ -398,4 +398,4 @@ def petri_net_from_protocol(protocol: ProtocolNetSpec) -> tuple[PetriNet, Markin
                 guard=guard,
             )
         )
-    return PetriNet(places, transitions), Marking(tokens=dict(protocol.initial))
+    return PetriNet(places, transitions), Marking(tokens=protocol.initial)

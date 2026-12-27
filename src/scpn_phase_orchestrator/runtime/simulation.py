@@ -68,7 +68,7 @@ from scpn_phase_orchestrator.monitor.twin_confidence import TwinConfidenceScore
 from scpn_phase_orchestrator.monitor.twin_conformal_gate import (
     confidence_nonconformity,
 )
-from scpn_phase_orchestrator.supervisor.events import EventBus
+from scpn_phase_orchestrator.supervisor.events import EventBus, RegimeEvent
 from scpn_phase_orchestrator.supervisor.petri_adapter import PetriNetAdapter
 from scpn_phase_orchestrator.supervisor.petri_net import petri_net_from_protocol
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
@@ -526,7 +526,12 @@ def simulate(
         )
         integrator = UPDEEngine(n_osc, dt=spec.sample_period_s)
 
+    # The bus keeps its latest events only and each source counts its own steps;
+    # the audit needs every event at the step of the run.
+    step_idx = 0
+    run_events: list[tuple[int, RegimeEvent]] = []
     event_bus = EventBus()
+    event_bus.subscribe(lambda event: run_events.append((step_idx, event)))
     boundary_observer = BoundaryObserver(spec.boundaries)
     boundary_observer.set_event_bus(event_bus)
     regime_manager = RegimeManager(event_bus=event_bus)
@@ -774,7 +779,9 @@ def simulate(
         actions: list[Any] = []
         if policy_enabled and step_idx % control_interval == 0:
             actions = supervisor.decide(
-                upde_state, boundary_state, petri_ctx=obs_values
+                upde_state,
+                boundary_state,
+                petri_ctx={**obs_values, "stability_proxy": upde_state.stability_proxy},
             )
             if policy_engine is not None:
                 actions.extend(
@@ -896,8 +903,8 @@ def simulate(
                 "conformal_admission",
                 {"step": step_idx, "decision": decision.to_audit_record()},
             )
-        for evt in event_bus.history:
-            audit_logger.log_event(evt.kind, {"step": evt.step, "detail": evt.detail})
+        for step_idx, evt in run_events:
+            audit_logger.log_event(evt.kind, {"step": step_idx, "detail": evt.detail})
         audit_event_stream_integrity = audit_logger.verify_event_stream_integrity()
         if (
             strict_audit_integrity

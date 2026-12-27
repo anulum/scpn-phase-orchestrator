@@ -151,6 +151,8 @@ with a cooldown fires once and not again.
 The binding spec supports an optional `protocol_net:` key for Petri net
 regime sequencing.  When present, `SupervisorPolicy.decide()` delegates
 regime evaluation to `PetriNetAdapter` instead of `RegimeManager.evaluate()`.
+A hard boundary violation still forces CRITICAL, whatever place is marked,
+and CRITICAL is still left through RECOVERY.
 
 ```yaml
 protocol_net:

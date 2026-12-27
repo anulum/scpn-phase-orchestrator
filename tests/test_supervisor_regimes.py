@@ -182,13 +182,11 @@ class TestFSMTransitions:
     def test_no_direct_critical_to_nominal(self) -> None:
         """Safety requirement SR-3: CRITICAL must pass through RECOVERY."""
         rm = RegimeManager(cooldown_steps=0)
-        rm.transition(Regime.CRITICAL)
-        # Even with high R, transition from CRITICAL should be RECOVERY
-        proposed = rm.evaluate(_state(0.9), _NO_VIOLATIONS)
-        # Must be either RECOVERY or NOMINAL depending on implementation,
-        # but the FSM should not skip RECOVERY
-        result = rm.transition(proposed)
-        assert result != Regime.NOMINAL or rm._current != Regime.CRITICAL
+        for enter in (rm.transition, rm.force_transition):
+            rm.transition(Regime.CRITICAL)
+            assert rm.evaluate(_state(0.9), _NO_VIOLATIONS) == Regime.RECOVERY
+            assert enter(Regime.NOMINAL) == Regime.RECOVERY
+            assert enter(Regime.NOMINAL) == Regime.NOMINAL
 
     def test_transition_history_bounded(self) -> None:
         """Transition log must not grow unboundedly."""

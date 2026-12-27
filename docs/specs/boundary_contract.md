@@ -198,9 +198,11 @@ RegimeEvent(
 )
 ```
 
-The `RegimeManager` subscribes to these events. Its `evaluate()` method
-checks `boundary_state.hard_violations` first — any hard violation
-forces CRITICAL regardless of R values or other metrics.
+The events are for observers and for the audit log. The regime follows the
+returned state: `RegimeManager.evaluate()` checks
+`boundary_state.hard_violations` first, and `SupervisorPolicy` does the same
+when a protocol net leads the regimes. Any hard violation forces CRITICAL
+regardless of R values, other metrics or the marking of the net.
 
 ## Integration with RegimeManager
 
@@ -210,8 +212,8 @@ The regime escalation path:
 2. **Soft violations only** — logged in audit trace. If R is also low,
    the combination may push the system from NOMINAL to DEGRADED.
 3. **Hard violations** — CRITICAL forced immediately. The supervisor
-   reduces coupling (`zeta` is lowered, coupling matrix scaled down)
-   and waits for the violation to clear before allowing recovery.
+   raises the damping `zeta`, lowers the coupling of the least coherent
+   layer, and waits for the violation to clear before allowing recovery.
 
 The exact R thresholds and regime transition rules are defined in
 [regime_manager.md](regime_manager.md).

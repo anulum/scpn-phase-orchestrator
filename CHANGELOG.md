@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — safety promises that a protocol net could bypass
+
+- With a `protocol_net`, a hard boundary violation did not force CRITICAL: the marking of the net alone set the regime.
+  `SupervisorPolicy` now proposes CRITICAL for every hard violation; the net keeps its sequence.
+- CRITICAL could go straight to NOMINAL when a net or an operator asked for it. `transition` and `force_transition`
+  enter RECOVERY first, as the safety analysis states.
+- A guard on `stability_proxy` never fired in `simulate`, because the run did not supply the documented metric.
+- The audit log of a run held only the last 200 events, and each source counted its own steps. It now holds every event
+  under the step of the run.
+- `hysteresis_hold_steps` counted different proposals together and went on counting after a forced transition.
+- One failing subscriber of the `EventBus` kept the event from the others and broke the decision; it is logged instead.
+- `Marking`, `PetriNet` and `PetriNetAdapter` copy what they are given; a refused marking emptied the caller's dictionary.
+
 ### Fixed — 2026-12-27 — an honest audit log could fail its own verification
 
 - A record that a signed log refused (a value that is not finite JSON) still used up a sequence number, so everything

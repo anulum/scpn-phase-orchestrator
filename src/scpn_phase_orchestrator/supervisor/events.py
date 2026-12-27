@@ -11,18 +11,22 @@
 ``RegimeEvent`` restricts event kinds and step/detail fields before publication,
 and ``EventBus`` records a bounded chronological history while notifying
 callable subscribers synchronously. The bus is process-local and passive: it
-does not spawn threads, persist logs, retry subscriber failures, or emit network
-traffic.
+does not spawn threads, persist events, retry a subscriber that raised, or emit
+network traffic. A subscriber observes; its exception is logged and reaches
+neither the other subscribers nor the supervisor that posted the event.
 """
 
 from __future__ import annotations
 
+import logging
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from numbers import Integral
 
 __all__ = ["RegimeEvent", "EventBus"]
+
+logger = logging.getLogger(__name__)
 
 VALID_EVENT_KINDS = frozenset(
     {
@@ -51,7 +55,12 @@ def _validate_positive_int(value: object, *, name: str) -> int:
 
 @dataclass(frozen=True)
 class RegimeEvent:
-    """Immutable event emitted on regime transitions or boundary breaches."""
+    """Immutable event emitted on regime transitions or boundary breaches.
+
+    ``step`` is counted by the object that posts the event: the step given to
+    ``BoundaryObserver.observe``, the number of ``RegimeManager`` transitions
+    asked for, or the number of ``PetriNetAdapter`` steps.
+    """
 
     kind: str
     step: int
@@ -106,6 +115,9 @@ class EventBus:
     def post(self, event: RegimeEvent) -> None:
         """Record *event* in history and notify all subscribers.
 
+        A subscriber that raises is logged with its traceback; the others are
+        still notified and the caller continues.
+
         Parameters
         ----------
         event : RegimeEvent
@@ -120,16 +132,20 @@ class EventBus:
             raise ValueError(f"event must be a RegimeEvent, got {event!r}")
         self._history.append(event)
         for cb in tuple(self._subscribers):
-            cb(event)
+            try:
+                cb(event)
+            except Exception:
+                logger.exception("subscriber %r failed on %s", cb, event)
 
     @property
     def history(self) -> list[RegimeEvent]:
-        """Chronological list of all posted events.
+        """The latest events in the order they were posted.
 
         Returns
         -------
         list[RegimeEvent]
-            Chronological list of all posted events.
+            At most ``maxlen`` events; older ones are gone. Subscribe to see
+            every event.
         """
         return list(self._history)
 

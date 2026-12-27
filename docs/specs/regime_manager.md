@@ -33,7 +33,7 @@ _R_DEGRADED = 0.6
 
 `RegimeManager(hysteresis=0.05, cooldown_steps=10)`.
 
-- **hysteresis:** Not currently used for threshold offset; reserved for future refinement.
+- **hysteresis:** DEGRADED and RECOVERY end at `avg_R >= 0.6 + hysteresis`, not at 0.6.
 - **cooldown_steps:** Minimum steps between regime transitions. Prevents oscillation between adjacent regimes.
 
 Exception: escalation to CRITICAL always bypasses cooldown.
@@ -50,10 +50,11 @@ regime   = transition(current, proposed)
 1. If `proposed == current`, no change.
 2. If `steps_since_last_transition < cooldown_steps` AND `proposed != CRITICAL`, reject transition.
 3. Otherwise, accept transition and reset counter.
+4. NOMINAL accepted in CRITICAL enters RECOVERY; the next accepted proposal can leave it.
 
 ## Supervisor Integration
 
-`SupervisorPolicy.decide()` calls `RegimeManager.evaluate()` and `transition()` internally, then selects control actions based on the resulting regime:
+`SupervisorPolicy.decide()` calls `RegimeManager.evaluate()` and `transition()` internally, then selects control actions based on the resulting regime. With a protocol net the net proposes the regime, except that a hard boundary violation always proposes CRITICAL.
 
 | Regime | Action |
 |--------|--------|

@@ -91,7 +91,7 @@ class PetriNetAdapter:
         if event_bus is not None and not isinstance(event_bus, EventBus):
             raise PolicyError(f"event_bus must be an EventBus, got {event_bus!r}")
         self._net = net
-        self._marking = initial_marking
+        self._marking = initial_marking.copy()
         self._place_to_regime: dict[str, Regime] = {}
         for place, regime_str in place_to_regime.items():
             if not isinstance(place, str) or not place.strip():
@@ -120,9 +120,9 @@ class PetriNetAdapter:
         Returns
         -------
         Marking
-            Current Petri net marking (token distribution).
+            A copy; changing it does not move the net.
         """
-        return self._marking
+        return self._marking.copy()
 
     @property
     def net(self) -> PetriNet:

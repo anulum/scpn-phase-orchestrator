@@ -59,7 +59,8 @@ class SupervisorPolicy:
     """Decide control actions based on regime and system state.
 
     When *petri_adapter* is provided, regime is derived from the Petri net
-    marking instead of RegimeManager.evaluate().
+    marking instead of RegimeManager.evaluate(). A hard boundary violation
+    proposes CRITICAL in both cases.
     """
 
     def __init__(
@@ -196,11 +197,13 @@ class SupervisorPolicy:
         """Return the regime proposed for the current state."""
         if self._petri_adapter is not None and petri_ctx is not None:
             try:
-                return self._petri_adapter.step(petri_ctx)
+                regime = self._petri_adapter.step(petri_ctx)
             except Exception:
                 # Fault-injection hardening: supervisor remains operational if
                 # Petri stepping fails and falls back to direct regime logic.
                 return self._regime_manager.evaluate(upde_state, boundary_state)
+            # The net keeps its sequence; it has no say over a hard violation.
+            return Regime.CRITICAL if boundary_state.hard_violations else regime
         return self._regime_manager.evaluate(upde_state, boundary_state)
 
     def _worst_layer(self, upde_state: UPDEState) -> int | None:
