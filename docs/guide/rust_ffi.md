@@ -469,6 +469,16 @@ cargo clippy --workspace -- -D warnings
 cargo test --workspace
 ```
 
+After a change of a feature, or of the bindings, also run the two feature checks
+of CI. The second one compiles the form that the wheels have: a function of
+CPython outside the stable ABI compiles in the first check and fails there.
+
+```bash
+cargo install cargo-hack --version 0.6.48 --locked
+cargo hack check --workspace --feature-powerset
+cargo check -p spo-ffi --features pyo3/abi3-py311
+```
+
 The CI pipeline runs:
 
 | Job | Matrix | What |
@@ -478,7 +488,8 @@ The CI pipeline runs:
 | `cargo-audit` | Linux | `cargo audit` for known vulnerabilities |
 | `cargo-deny` | Linux | RustSec advisories, banned wildcard dependencies, and source registry policy |
 | `rust-miri` | Linux nightly | Miri smoke tests for pure-Rust type/supervisor crates |
-| `rust-msrv` | Linux | Verify builds on Rust 1.89.0 |
+| `rust-careful` | Linux, dated nightly | Tests of every crate except the bindings with `cargo careful`: the standard library checks its own preconditions, so undefined behaviour in the engine or in the crates below it ends the test |
+| `rust-msrv` | Linux | Verify builds on Rust 1.89.0, with every combination of features of every crate, and the bindings also in the stable-ABI form (`abi3-py311`) of the published wheels |
 
 ## Numerical Parity
 

@@ -259,6 +259,47 @@ jobs:
         run: |
           cargo miri test -p spo-types --lib
           cargo miri test -p spo-supervisor --lib
+  rust-careful:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: spo-kernel
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A dated nightly, because a release of cargo-careful supports the
+      # nightlies of about three months. Move both together.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # master
+        with:
+          toolchain: nightly-2026-12-25
+          components: rust-src
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-careful
+            ~/.cache/cargo-careful
+            spo-kernel/target
+          key: cargo-careful-0.4.10-nightly-2026-12-25-${{ hashFiles('spo-kernel/Cargo.lock') }}
+          restore-keys: |
+            cargo-careful-0.4.10-nightly-2026-12-25-
+      - name: Install cargo-careful
+        # The tool does not print its version; the key of the cache names it.
+        run: |
+          if [ ! -x ~/.cargo/bin/cargo-careful ]; then
+            cargo install cargo-careful --version 0.4.10 --locked
+          fi
+      - name: Run the tests with the checks for undefined behaviour
+        # The crates deny unsafe code, but nalgebra and rayon below them use it.
+        run: cargo careful test --workspace --exclude spo-ffi --lib --tests
   rust-msrv:
     runs-on: ubuntu-24.04
     defaults:
@@ -277,12 +318,26 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # master
         with:
           toolchain: 1.89.0
+      # The build script of PyO3 asks an interpreter for its settings.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
+            ~/.cargo/bin/cargo-hack
             spo-kernel/target
-          key: cargo-msrv-${{ hashFiles('spo-kernel/Cargo.lock') }}
-          restore-keys: cargo-msrv-
+          key: cargo-msrv-hack-0.6.48-${{ hashFiles('spo-kernel/Cargo.lock') }}
+          restore-keys: cargo-msrv-hack-0.6.48-
       - run: cargo check --workspace --lib --exclude spo-ffi
+      - name: Install cargo-hack
+        run: |
+          if ! cargo hack --version | grep -q '0\.6\.48'; then
+            cargo install cargo-hack --version 0.6.48 --locked --force
+          fi
+      - name: Check every combination of features of every crate
+        run: cargo hack check --workspace --feature-powerset
+      - name: Check the bindings in the stable-ABI form of the wheels
+        run: cargo check -p spo-ffi --features pyo3/abi3-py311

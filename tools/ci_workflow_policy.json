@@ -110,6 +110,7 @@
         "cargo-audit",
         "cargo-deny",
         "rust-miri",
+        "rust-careful",
         "rust-msrv"
       ]
     },
@@ -171,6 +172,7 @@
     "cargo-audit",
     "cargo-deny",
     "rust-miri",
+    "rust-careful",
     "rust-msrv",
     "benchmark",
     "studio-web",

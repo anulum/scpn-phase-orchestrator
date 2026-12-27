@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-27 — CI compiles every feature combination of the Rust kernel and watches its tests
+
+- The job `rust-msrv` checked the default features and left out the bindings. It compiles every combination of features
+  of all six crates now, and the bindings in the stable-ABI form of the published wheels.
+- The new job `rust-careful` runs the kernel's tests with cargo-careful 0.4.10, which lets the standard library check its
+  own preconditions. The bindings are not part of it.
+
 ### Fixed — 2026-12-27 — the Rust kernel follows the rules of the Python supervisor (`spo-kernel` 0.5.13)
 
 - `PyRegimeManager` went from CRITICAL straight to NOMINAL when a caller proposed or forced it. It enters RECOVERY now.

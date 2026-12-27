@@ -31,7 +31,8 @@ All gates must pass before `ci-gate` allows merge.
 | rust-check | `cargo fmt/clippy/doc/test` (3 OS) | Formatting, lints, docs, correctness |
 | ffi-test | `maturin build` once per lane, `pytest` in four duration-balanced shards, then the native-only checks (3 OS × 2 Python) | Rust↔Python binding correctness |
 | cargo-audit | `cargo audit` | Rust dependency CVEs |
-| rust-msrv | Rust 1.89.0 build | Minimum supported Rust version |
+| rust-careful | `cargo careful test` | Undefined behaviour that the checks of the standard library detect in the numerical crates |
+| rust-msrv | Rust 1.89.0 build, `cargo hack` | Minimum supported Rust version; every combination of features compiles, also in the stable-ABI form of the wheels |
 | benchmark | `bench/run_benchmarks.py` → `bench/compare_baseline.py` | ≤20% regression vs baseline |
 
 ## Phase Dynamics Correctness
