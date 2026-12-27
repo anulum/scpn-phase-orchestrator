@@ -12,7 +12,7 @@
     "research_experimental_modules": 205,
     "runtime_serving_modules": 162,
     "rust_kernel_files": 135,
-    "test_files": 1230
+    "test_files": 1231
   },
   "documentation": {
     "public_pages": [
@@ -2975,6 +2975,7 @@
       "tests/test_semantic_retrieval.py",
       "tests/test_semantic_review_audit_schema.py",
       "tests/test_server.py",
+      "tests/test_server_boundary_parity.py",
       "tests/test_server_grpc.py",
       "tests/test_server_logging.py",
       "tests/test_server_simulation_drive_parity.py",

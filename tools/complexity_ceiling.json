@@ -115,7 +115,7 @@
     "src/scpn_phase_orchestrator/runtime/deterministic.py::run_deterministic_loop": 11,
     "src/scpn_phase_orchestrator/runtime/replay.py::_verify_hmac_signature": 14,
     "src/scpn_phase_orchestrator/runtime/server.py::create_app": 23,
-    "src/scpn_phase_orchestrator/runtime/simulation.py::simulate": 57,
+    "src/scpn_phase_orchestrator/runtime/simulation.py::simulate": 44,
     "src/scpn_phase_orchestrator/studio/ui_helpers/charts.py::_normalise_integrated_information_records": 11,
     "src/scpn_phase_orchestrator/studio/ui_helpers/panel_hybrid_order.py::_normalise_hybrid_order_scenarios": 14,
     "src/scpn_phase_orchestrator/studio/ui_helpers/panel_information_geometry.py::_normalise_information_geometry_records": 13,

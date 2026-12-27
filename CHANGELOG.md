@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — boundaries of a binding act in the live server
+
+- A boundary on `mean_amplitude`, `pac_max` or `subcritical_fraction` acted in `spo run` and never in the live server
+  (HTTP, gRPC, Studio replay). Both measure a step with the same code now, and `docs/specs/boundary_contract.md` lists the
+  variables of a run. **The live server can report other regimes than before:** `R` of a boundary and of the regime is the
+  mean of the layer coherences there too, after the delay and confidence policies of the channels, and no longer the order
+  parameter over all oscillators. `R_global` in its answers is unchanged. A step costs more there, as it measures the
+  coupling and the alignment of the layers too.
+- `spo_pac_max` of `/api/metrics` was always 0. It holds the measured value.
+- `POST /api/reset` empties the event history. The events of the former run stayed in it.
+
 ### Security — 2026-12-27 — API keys are compared by their bytes, and a new gRPC connection brings no new allowance
 
 - The gRPC rate limit counted a caller without a key by host and port, so each new connection over IPv4 or IPv6 had a full

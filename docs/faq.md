@@ -47,8 +47,10 @@ minimising `R_bad`.
 
 The Petri net is a formal finite-state machine for multi-phase protocols. Each
 Place corresponds to a regime (e.g., BASELINE, ENTRAINMENT, RECOVERY). Guard
-expressions on transitions evaluate phase metrics (R_global, boundary
-violations) to decide when regime changes fire. `PetriNetAdapter` wraps
+expressions on transitions compare a variable of the run with a number, such as
+`R > 0.6`, to decide when regime changes fire. The
+[boundary contract](specs/boundary_contract.md) lists the variables;
+`stability_proxy` is another name of `R` in a guard. `PetriNetAdapter` wraps
 `RegimeManager` with this FSM layer.
 
 ## What is Stuart-Landau mode?

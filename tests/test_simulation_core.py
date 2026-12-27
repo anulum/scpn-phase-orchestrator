@@ -38,6 +38,7 @@ from scpn_phase_orchestrator.runtime.simulation import (
     SimulationTwinConfidenceContext,
     simulate,
 )
+from scpn_phase_orchestrator.supervisor.regimes import Regime
 
 _R_CALL = TypeVar("_R_CALL")
 
@@ -356,6 +357,52 @@ class TestConformalAdmission:
         )
         assert isinstance(contexts[0].model_phases, np.ndarray)
         assert contexts[0].proposed_action_count >= 0
+
+    def test_the_gate_is_asked_with_the_regimes_of_the_supervisor(self) -> None:
+        """A calibration takes effect under the name of a supervisor regime only."""
+        gate = TwinConformalGate()
+        scores = list(np.linspace(0.0, 1.0, 100))
+        for regime in ("sync", "nominal", "default"):
+            gate.calibrate(scores, regime=regime)
+        asked: list[str] = []
+
+        def source(context: SimulationTwinConfidenceContext) -> TwinConfidenceScore:
+            asked.append(context.regime)
+            return _twin_score(0.0)
+
+        simulate(
+            _spec(ACTING_SPEC),
+            steps=120,
+            seed=7,
+            conformal_gate=gate,
+            twin_confidence_source=source,
+        )
+
+        assert asked
+        assert set(asked) <= {regime.value for regime in Regime}
+        regimes = gate.to_audit_record()["regimes"]
+        assert isinstance(regimes, dict)
+        ticks = {name: regimes[name]["ticks"] for name in regimes}
+        nominal = asked.count("nominal")
+        assert ticks == {
+            "sync": 0,
+            "nominal": nominal,
+            "default": len(asked) - nominal,
+        }
+
+    def test_a_regime_without_any_calibration_ends_the_run(self) -> None:
+        gate = TwinConformalGate()
+        for regime in ("sync", "chimera", "chaotic"):
+            gate.calibrate(list(np.linspace(0.0, 1.0, 100)), regime=regime)
+
+        with pytest.raises(ValueError, match="calibrat"):
+            simulate(
+                _spec(ACTING_SPEC),
+                steps=120,
+                seed=7,
+                conformal_gate=gate,
+                twin_confidence_source=lambda _context: _twin_score(0.0),
+            )
 
     def test_twin_confidence_source_must_return_confidence_score(self) -> None:
         gate = TwinConformalGate()

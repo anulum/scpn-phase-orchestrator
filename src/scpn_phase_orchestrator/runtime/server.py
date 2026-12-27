@@ -65,7 +65,11 @@ from scpn_phase_orchestrator.runtime.observability import (
     RuntimeMetricSnapshot,
     RuntimeObservability,
 )
-from scpn_phase_orchestrator.runtime.simulation import _driver_psi, _spec_drive
+from scpn_phase_orchestrator.runtime.simulation import (
+    _driver_psi,
+    _spec_drive,
+    _StepObserver,
+)
 from scpn_phase_orchestrator.studio.live_feed import build_studio_control_feed
 from scpn_phase_orchestrator.supervisor.events import EventBus
 from scpn_phase_orchestrator.supervisor.regimes import RegimeManager
@@ -130,6 +134,10 @@ class SimulationState:
         self.event_bus = EventBus()
         self.boundary_observer = BoundaryObserver(spec.boundaries)
         self.boundary_observer.set_event_bus(self.event_bus)
+        # Measures each step as simulate() does, so a boundary of the spec
+        # names the same variables with the same values as in ``spo run``.
+        self._step_observer = _StepObserver(spec, self.boundary_observer)
+        self.pac_max = 0.0
         self.regime_manager = RegimeManager(event_bus=self.event_bus)
         self.step_count = 0
         # The spec's drive, resolved exactly as simulate() does, so this live
@@ -238,18 +246,21 @@ class SimulationState:
             )
         self.step_count += 1
 
-        layer_states = []
-        idx = 0
-        for layer in self.spec.layers:
-            n = len(layer.oscillator_ids)
-            r, psi = compute_order_parameter(self.phases[idx : idx + n])
-            layer_states.append(LayerState(R=r, psi=psi))
-            idx += n
+        observation = self._step_observer.observe(
+            self.phases,
+            None if self.sl_state is None else self.sl_state[self.n_osc :],
+            step=self.step_count,
+            regime_id=self.regime_manager.current_regime.value,
+            imprint=self.imprint_state,
+        )
+        self.pac_max = observation.upde_state.pac_max
         if self.imprint_model is not None and self.imprint_state is not None:
             exposure = np.array(
                 [
-                    layer_states[i].R
-                    for i, layer in enumerate(self.spec.layers)
+                    layer_state.R
+                    for layer_state, layer in zip(
+                        observation.raw_layers, self.spec.layers, strict=True
+                    )
                     for _ in layer.oscillator_ids
                 ]
             )
@@ -257,20 +268,9 @@ class SimulationState:
                 self.imprint_state, exposure, self.spec.sample_period_s
             )
 
-        r_global, _ = compute_order_parameter(self.phases)
-        upde_state = UPDEState(
-            layers=layer_states,
-            cross_layer_alignment=np.eye(len(self.spec.layers)),
-            stability_proxy=r_global,
-            regime_id=self.regime_manager.current_regime.value,
+        proposed = self.regime_manager.evaluate(
+            observation.upde_state, observation.boundary_state
         )
-        obs_values: dict[str, float] = {"R": r_global}
-        for i, ls in enumerate(layer_states):
-            obs_values[f"R_{i}"] = ls.R
-        boundary_state = self.boundary_observer.observe(
-            obs_values, step=self.step_count
-        )
-        proposed = self.regime_manager.evaluate(upde_state, boundary_state)
         self.regime_manager.transition(proposed)
 
         return self.snapshot()
@@ -348,6 +348,9 @@ class SimulationState:
                 ]
             )
         self.step_count = 0
+        self.event_bus.clear()
+        self._step_observer = _StepObserver(self.spec, self.boundary_observer)
+        self.pac_max = 0.0
         self.regime_manager = RegimeManager(event_bus=self.event_bus)
         if self.imprint_model is not None:
             self.imprint_state = ImprintState(m_k=np.zeros(self.n_osc), last_update=0.0)
@@ -646,6 +649,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
 
         with sim._lock:
             snap = sim.snapshot()
+            pac_max = sim.pac_max
         upde_state = UPDEState(
             layers=[
                 LayerState(R=ly["R"], psi=ly.get("psi", 0.0)) for ly in snap["layers"]
@@ -653,6 +657,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
             cross_layer_alignment=np.eye(len(snap["layers"])),
             stability_proxy=snap["R_global"],
             regime_id=snap["regime"],
+            pac_max=pac_max,
         )
         observability = RuntimeObservability()
         text = observability.prometheus_text(

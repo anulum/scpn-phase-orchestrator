@@ -37,6 +37,7 @@ predictor, plant model, and evidence boundaries are explicit.
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from numbers import Real
@@ -47,6 +48,7 @@ from numpy.typing import NDArray
 
 from scpn_phase_orchestrator.actuation.constraints import ActionProjector
 from scpn_phase_orchestrator.binding import (
+    ChannelRuntimeExecution,
     ChannelRuntimeExecutor,
     resolved_binding_config,
 )
@@ -63,7 +65,10 @@ from scpn_phase_orchestrator.drivers.psi_symbolic import SymbolicDriver
 from scpn_phase_orchestrator.exceptions import AuditError
 from scpn_phase_orchestrator.imprint.state import ImprintState
 from scpn_phase_orchestrator.imprint.update import ImprintModel
-from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
+from scpn_phase_orchestrator.monitor.boundaries import (
+    BoundaryObserver,
+    BoundaryState,
+)
 from scpn_phase_orchestrator.monitor.twin_confidence import TwinConfidenceScore
 from scpn_phase_orchestrator.monitor.twin_conformal_gate import (
     confidence_nonconformity,
@@ -339,6 +344,155 @@ def _ttl_steps(ttl_s: float, sample_period_s: float) -> int:
     return max(0, math.ceil(ttl_s / sample_period_s - 1e-9))
 
 
+#: Steps over which ``pac_max`` is taken; it reads 0 until that many were made.
+_PAC_WINDOW_STEPS = 20
+
+#: Amplitude below which an oscillator counts as subcritical.
+_SUBCRITICAL_AMPLITUDE = 0.1
+
+
+@dataclass(frozen=True)
+class _StepObservation:
+    """What one integrated step means for the boundaries and the supervisor.
+
+    ``raw_layers`` are the measured layer states. ``upde_state`` and ``metrics``
+    hold them after the delay and confidence policies of their channels, which
+    ``channel_runtime`` records.
+    """
+
+    raw_layers: list[LayerState]
+    channel_runtime: ChannelRuntimeExecution
+    metrics: dict[str, float]
+    boundary_state: BoundaryState
+    upde_state: UPDEState
+
+
+class _StepObserver:
+    """Measure integrated steps and check them against the declared boundaries.
+
+    Shared by :func:`simulate` and the live ``runtime.server.SimulationState``,
+    so a boundary names the same variables with the same values in both. It
+    remembers the last steps for ``pac_max`` and the held layers of delayed
+    channels: a run that starts again needs a new observer.
+    """
+
+    def __init__(self, spec: BindingSpec, boundary_observer: BoundaryObserver) -> None:
+        self._boundary_observer = boundary_observer
+        self._channel_runtime = ChannelRuntimeExecutor.from_spec(spec)
+        self._members: list[list[int]] = []
+        first = 0
+        for layer in spec.layers:
+            last = first + len(layer.oscillator_ids)
+            self._members.append(list(range(first, last)))
+            first = last
+        self._recent_phases: deque[FloatArray] = deque(maxlen=_PAC_WINDOW_STEPS)
+        self._recent_amplitudes: deque[FloatArray] = deque(maxlen=_PAC_WINDOW_STEPS)
+
+    def observe(
+        self,
+        phases: FloatArray,
+        amplitudes: FloatArray | None,
+        *,
+        step: int,
+        regime_id: str,
+        imprint: ImprintState | None,
+    ) -> _StepObservation:
+        """Return the observation of one integrated step.
+
+        ``amplitudes`` is ``None`` for a phase-only run, which has no amplitude
+        metrics. ``step`` goes into the event of a violated boundary.
+        """
+        raw_layers = [
+            self._layer_state(phases, amplitudes, ids) for ids in self._members
+        ]
+        channel_runtime = self._channel_runtime.execute(raw_layers)
+        layers = list(channel_runtime.layers)
+        mean_r = float(np.mean([layer.R for layer in layers])) if layers else 0.0
+        metrics = {"R": mean_r}
+        if amplitudes is not None:
+            metrics.update(self._amplitude_metrics(phases, amplitudes))
+        for index, layer in enumerate(layers):
+            metrics[f"R_{index}"] = layer.R
+        boundary_state = self._boundary_observer.observe(metrics, step=step)
+        upde_state = UPDEState(
+            layers=layers,
+            cross_layer_alignment=self._layer_alignment(phases),
+            stability_proxy=mean_r,
+            regime_id=regime_id,
+            mean_amplitude=metrics.get("mean_amplitude", 0.0),
+            pac_max=metrics.get("pac_max", 0.0),
+            subcritical_fraction=metrics.get("subcritical_fraction", 0.0),
+            boundary_violation_count=len(boundary_state.violations),
+            imprint_mean=0.0 if imprint is None else float(np.mean(imprint.m_k)),
+        )
+        return _StepObservation(
+            raw_layers=raw_layers,
+            channel_runtime=channel_runtime,
+            metrics=metrics,
+            boundary_state=boundary_state,
+            upde_state=upde_state,
+        )
+
+    @staticmethod
+    def _layer_state(
+        phases: FloatArray, amplitudes: FloatArray | None, ids: list[int]
+    ) -> LayerState:
+        """Return the coherence and the amplitude statistics of one layer."""
+        if not ids:
+            return LayerState(R=0.0, psi=0.0)
+        r, psi = compute_order_parameter(phases[ids])
+        if amplitudes is None:
+            return LayerState(R=r, psi=psi)
+        mean = float(np.mean(amplitudes[ids]))
+        return LayerState(
+            R=r,
+            psi=psi,
+            mean_amplitude=mean,
+            amplitude_spread=(
+                float(np.std(amplitudes[ids]) / mean) if mean > 0 else 0.0
+            ),
+        )
+
+    def _amplitude_metrics(
+        self, phases: FloatArray, amplitudes: FloatArray
+    ) -> dict[str, float]:
+        """Return the metrics of an amplitude run and remember its step."""
+        self._recent_phases.append(phases.copy())
+        self._recent_amplitudes.append(amplitudes.copy())
+        pac_max = 0.0
+        if len(self._recent_phases) == _PAC_WINDOW_STEPS:
+            recent_phases = np.array(self._recent_phases)
+            recent_amplitudes = np.array(self._recent_amplitudes)
+            pac_max = float(
+                max(
+                    modulation_index(recent_phases[:, i], recent_amplitudes[:, i])
+                    for i in range(amplitudes.size)
+                )
+            )
+        return {
+            "mean_amplitude": float(np.mean(amplitudes)),
+            "pac_max": pac_max,
+            "subcritical_fraction": (
+                int(np.sum(amplitudes < _SUBCRITICAL_AMPLITUDE)) / amplitudes.size
+            ),
+        }
+
+    def _layer_alignment(self, phases: FloatArray) -> FloatArray:
+        """Return the phase-locking value of every pair of layers."""
+        n_layers = len(self._members)
+        alignment = np.zeros((n_layers, n_layers))
+        for i in range(n_layers):
+            for j in range(i + 1, n_layers):
+                size = min(len(self._members[i]), len(self._members[j]))
+                if size:
+                    plv = compute_plv(
+                        phases[self._members[i][:size]],
+                        phases[self._members[j][:size]],
+                    )
+                    alignment[i, j] = alignment[j, i] = plv
+        return alignment
+
+
 def _scale_layer_coupling(
     knm: FloatArray,
     scope: str,
@@ -465,7 +619,9 @@ def simulate(
     conformal_gate : TwinConformalGate | None
         Optional calibrated conformal twin-confidence gate. When supplied with
         ``twin_confidence_source``, the gate scores every live policy tick before
-        actions are applied.
+        actions are applied. It is asked with the regime of the supervisor
+        (``nominal``, ``degraded``, ``critical`` or ``recovery``): calibrate it
+        under these names, under ``default`` for the others, or both.
     twin_confidence_source : TwinConfidenceSource | None
         Callable that returns a twin-confidence score for the current policy tick.
         It must be supplied together with ``conformal_gate``.
@@ -479,8 +635,9 @@ def simulate(
     ------
     ValueError
         If the spec declares no oscillators, an unsupported control mode, an
-        incomplete conformal-admission configuration, or a scenario hook leaves
-        an amplitude-mode run with a coupling that has no amplitude matrix.
+        incomplete conformal-admission configuration, a regime for which the
+        gate holds neither a calibration nor a ``default`` one, or a scenario hook
+        leaves an amplitude-mode run with a coupling that has no amplitude matrix.
     AuditError
         If ``strict_audit_integrity`` and the audit event-stream integrity check
         fails at close time (the recorded run cannot be trusted).
@@ -534,8 +691,8 @@ def simulate(
     event_bus.subscribe(lambda event: run_events.append((step_idx, event)))
     boundary_observer = BoundaryObserver(spec.boundaries)
     boundary_observer.set_event_bus(event_bus)
+    step_observer = _StepObserver(spec, boundary_observer)
     regime_manager = RegimeManager(event_bus=event_bus)
-    channel_runtime = ChannelRuntimeExecutor.from_spec(spec)
 
     petri_adapter: PetriNetAdapter | None = None
     if spec.protocol_net is not None:
@@ -584,8 +741,6 @@ def simulate(
     amplitudes = np.array([], dtype=np.float64)
     input_amplitudes = np.array([], dtype=np.float64)
     sl_state = np.array([], dtype=np.float64)
-    phases_history: list[FloatArray] = []
-    amps_history: list[FloatArray] = []
     if isinstance(integrator, _AmplitudeIntegrator):
         r_init = np.sqrt(np.maximum(integrator.mu, 0.0))
         sl_state = np.concatenate([phases, r_init])
@@ -695,95 +850,31 @@ def simulate(
             )
             phases = sl_state[:n_osc]
             amplitudes = sl_state[n_osc:]
-            phases_history.append(phases.copy())
-            amps_history.append(amplitudes.copy())
         else:
             phases = integrator.step(
                 phases, omegas, eff_knm, zeta, psi_target, eff_alpha
             )
 
-        layer_states = []
-        for layer in spec.layers:
-            osc_ids = layer_osc_ranges[layer.index]
-            if osc_ids:
-                r, psi_l = compute_order_parameter(phases[osc_ids])
-            else:
-                r, psi_l = 0.0, 0.0
-            ls_kwargs: dict[str, Any] = {"R": r, "psi": psi_l}
-            if amplitude_mode:
-                layer_r = amplitudes[osc_ids] if osc_ids else np.array([])
-                if layer_r.size > 0:
-                    ls_kwargs["mean_amplitude"] = float(np.mean(layer_r))
-                    mean_r = float(np.mean(layer_r))
-                    if mean_r > 0:
-                        ls_kwargs["amplitude_spread"] = float(np.std(layer_r) / mean_r)
-            layer_states.append(LayerState(**ls_kwargs))
-
-        n_layers = len(spec.layers)
-        cla = np.zeros((n_layers, n_layers))
-        for li in range(n_layers):
-            for lj in range(li + 1, n_layers):
-                ids_i = layer_osc_ranges[spec.layers[li].index]
-                ids_j = layer_osc_ranges[spec.layers[lj].index]
-                if ids_i and ids_j:
-                    pi, pj = phases[ids_i], phases[ids_j]
-                    min_len = min(len(pi), len(pj))
-                    plv = compute_plv(pi[:min_len], pj[:min_len])
-                    cla[li, lj] = plv
-                    cla[lj, li] = plv
-
-        runtime_execution = channel_runtime.execute(layer_states)
-        executed_layer_states = list(runtime_execution.layers)
-
-        mean_r_val = (
-            float(np.mean([ls.R for ls in executed_layer_states]))
-            if executed_layer_states
-            else 0.0
+        observation = step_observer.observe(
+            phases,
+            amplitudes if amplitude_mode else None,
+            step=step_idx,
+            regime_id=regime_manager.current_regime.value,
+            imprint=imprint_state,
         )
-        state_kwargs: dict[str, Any] = {
-            "layers": executed_layer_states,
-            "cross_layer_alignment": cla,
-            "stability_proxy": mean_r_val,
-            "regime_id": regime_manager.current_regime.value,
-        }
-        if amplitude_mode:
-            state_kwargs["mean_amplitude"] = float(np.mean(amplitudes))
-            sub_count = int(np.sum(amplitudes < 0.1))
-            state_kwargs["subcritical_fraction"] = (
-                sub_count / n_osc if n_osc > 0 else 0.0
-            )
-            if len(phases_history) >= 20:
-                recent_ph = np.array(phases_history[-20:])
-                recent_am = np.array(amps_history[-20:])
-                pac_vals = [
-                    modulation_index(recent_ph[:, i], recent_am[:, i])
-                    for i in range(n_osc)
-                ]
-                state_kwargs["pac_max"] = float(max(pac_vals))
-
-        if imprint_state is not None:
-            state_kwargs["imprint_mean"] = float(np.mean(imprint_state.m_k))
-
-        obs_values: dict[str, float] = {"R": state_kwargs["stability_proxy"]}
-        if amplitude_mode:
-            obs_values["mean_amplitude"] = state_kwargs.get("mean_amplitude", 0.0)
-            obs_values["pac_max"] = state_kwargs.get("pac_max", 0.0)
-            obs_values["subcritical_fraction"] = state_kwargs.get(
-                "subcritical_fraction", 0.0
-            )
-        for i, ls in enumerate(executed_layer_states):
-            obs_values[f"R_{i}"] = ls.R
-        boundary_state = boundary_observer.observe(obs_values, step=step_idx)
-        state_kwargs["boundary_violation_count"] = len(boundary_state.violations)
+        boundary_state = observation.boundary_state
+        upde_state = observation.upde_state
         boundary_violation_total += len(boundary_state.violations)
-        upde_state = UPDEState(**state_kwargs)
 
         actions: list[Any] = []
         if policy_enabled and step_idx % control_interval == 0:
             actions = supervisor.decide(
                 upde_state,
                 boundary_state,
-                petri_ctx={**obs_values, "stability_proxy": upde_state.stability_proxy},
+                petri_ctx={
+                    **observation.metrics,
+                    "stability_proxy": upde_state.stability_proxy,
+                },
             )
             if policy_engine is not None:
                 actions.extend(
@@ -818,7 +909,7 @@ def simulate(
                     boundary_violation_count=len(boundary_state.violations),
                     proposed_action_count=len(actions),
                     layer_order_parameters=tuple(
-                        float(layer_state.R) for layer_state in executed_layer_states
+                        float(layer_state.R) for layer_state in upde_state.layers
                     ),
                 )
                 confidence_score = twin_confidence_source(confidence_context)
@@ -865,8 +956,10 @@ def simulate(
         if imprint_model is not None and imprint_state is not None:
             exposure = np.array(
                 [
-                    layer_states[i].R
-                    for i, layer in enumerate(spec.layers)
+                    layer_state.R
+                    for layer_state, layer in zip(
+                        observation.raw_layers, spec.layers, strict=True
+                    )
                     for _ in layer.oscillator_ids
                 ]
             )
@@ -882,7 +975,7 @@ def simulate(
                 "alpha": eff_alpha,
                 "zeta": logged_zeta,
                 "psi_drive": logged_psi,
-                "channel_runtime": runtime_execution.to_audit_record(),
+                "channel_runtime": observation.channel_runtime.to_audit_record(),
                 "control_regime": regime_manager.current_regime.value,
             }
             if isinstance(integrator, _AmplitudeIntegrator):

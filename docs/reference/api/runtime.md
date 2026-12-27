@@ -13,6 +13,14 @@ one process. `POST /api/step` integrates one configured timestep; reset restores
 the binding's initial state. Observing state, health or the WebSocket stream
 does not advance the simulation.
 
+Each step checks the boundaries of the binding against the same variables as
+`spo run`; the [boundary contract](../../specs/boundary_contract.md) lists them. A
+violated `hard` boundary makes the regime `critical` in the same step. The server
+evaluates the regime at every step from the coherence and the boundaries, and
+applies no control action: the policy rules and the `protocol_net` of a binding act
+in `spo run` only. Reset also empties the event history and the window of the
+phase-amplitude coupling.
+
 ## Foreground startup
 
 From a source checkout:

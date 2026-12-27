@@ -145,8 +145,9 @@ timescales. For example:
 - Layer 6 (Planetary, τ=24h) phase → Layer 5 (Psychoemotional, τ=1s)
   amplitude: circadian modulation of emotional reactivity
 
-The `pac_max` metric (maximum PAC across all layer pairs) is consumed
-by `supervisor/policy_rules.py` for regime classification.
+The `pac_max` metric of a run is the largest coupling between the phase and the
+amplitude of one oscillator over the last 20 steps. Boundaries and policy rules
+can name it.
 
 ### 2.4 Comparison with Other Coupling Measures
 

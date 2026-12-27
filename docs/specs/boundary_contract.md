@@ -82,6 +82,27 @@ boundaries:
 | `upper` | `float` or `null` | Upper bound (inclusive). `null` = no upper check. |
 | `severity` | `str` | `"soft"` or `"hard"`. |
 
+### Variables of a Run
+
+`spo run`, `simulate()` and the live server (HTTP and gRPC) measure every step in
+the same way and check these variables:
+
+| Variable | Value |
+|----------|-------|
+| `R` | Mean of the layer coherences `R_0`, `R_1`, … |
+| `R_<n>` | Coherence of layer `n`, counted from 0 in the order of the binding, after the delay and confidence policies of its channel |
+| `mean_amplitude` | Mean amplitude of all oscillators; amplitude mode only |
+| `subcritical_fraction` | Share of the oscillators with an amplitude below 0.1; amplitude mode only |
+| `pac_max` | Largest phase-amplitude coupling of an oscillator over the last 20 steps, and 0 before the twentieth; amplitude mode only |
+
+`R` is not `R_global` of the live server, which is the order parameter over all
+oscillators at once: two coherent layers in antiphase have an `R` near 1 and an
+`R_global` near 0.
+
+A run has no other variables. A boundary on a measured quantity such as
+`queue_depth` or `core_temp_C` is not checked there. It acts where your own code
+passes the measurement to `BoundaryObserver.observe()`.
+
 ### Range Semantics
 
 - `lower: 10, upper: 90` — value must be in `[10, 90]`. Both bounds
@@ -151,7 +172,8 @@ state = observer.observe(values, step=42)
 
 The optional `step` parameter records the integration step at which the
 observation was made. This is included in the `RegimeEvent` posted to
-the event bus, enabling temporal correlation in the audit log.
+the event bus, enabling temporal correlation in the audit log. A call without a
+step reuses the step of the last call that was not refused.
 
 ## BoundaryState
 
