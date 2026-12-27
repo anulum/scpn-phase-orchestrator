@@ -171,6 +171,18 @@ def test_phase_gossip_observe_local_rejects_bad_phase_arrays(
         node.observe_local(phases)
 
 
+def test_a_refused_message_uses_up_no_sequence_number() -> None:
+    """The number was counted before the timestamp was checked."""
+    node = PhaseGossipNode(DistributedSyncConfig(node_id="edge-a", n_oscillators=2))
+    phases = np.array([0.1, 0.2])
+
+    with pytest.raises(ValueError, match="wall_time_s must be finite"):
+        node.observe_local(phases, wall_time_s=float("nan"))
+
+    assert node.to_audit_record()["local_sequence"] == 0
+    assert node.observe_local(phases, wall_time_s=2.0).sequence == 1
+
+
 def test_phase_gossip_drops_expired_peers_from_sync() -> None:
     node = PhaseGossipNode(
         DistributedSyncConfig(

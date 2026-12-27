@@ -241,8 +241,16 @@ class PolicyEngine:
         -------
         list[ControlAction]
             The control actions triggered by the matching rules.
+
+        Raises
+        ------
+        ValueError
+            If a compound condition joins its parts with neither AND nor OR. An
+            evaluation that raises counts no firing: its actions reach nobody,
+            so every rule keeps its cooldown and its remaining firings.
         """
         actions: list[ControlAction] = []
+        fired: list[str] = []
         for rule in self._rules:
             if regime.value.upper() not in rule.regimes:
                 continue
@@ -257,8 +265,7 @@ class PolicyEngine:
             fires = self._fire_counts.get(rule.name, 0)
             if rule.max_fires > 0 and fires >= rule.max_fires:
                 continue
-            self._fire_counts[rule.name] = self._fire_counts.get(rule.name, 0) + 1
-            self._last_fire_t[rule.name] = self._clock
+            fired.append(rule.name)
             for pa in rule.actions:
                 actions.append(
                     ControlAction(
@@ -269,6 +276,9 @@ class PolicyEngine:
                         justification=f"policy rule: {rule.name}",
                     )
                 )
+        for name in fired:
+            self._fire_counts[name] = self._fire_counts.get(name, 0) + 1
+            self._last_fire_t[name] = self._clock
         return actions
 
     def _check_condition(

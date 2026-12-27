@@ -138,6 +138,21 @@ def test_step_rejects_non_finite_phase_values() -> None:
         CyberneticClosure(_carrier()).step(phases)
 
 
+def test_a_refused_cycle_is_not_counted() -> None:
+    """Phases far apart overflow the cost here, and phases together do not."""
+    closure = CyberneticClosure(
+        GeometryCarrier(3, z_dim=2, lr=1e-308, seed=1),
+        cost_weights=(1.7e308, 0.0, 1e308, 0.0),
+    )
+
+    with pytest.raises((TypeError, ValueError), match="finite"):
+        closure.step(np.array([0.0, 2.0944, 4.1888]))
+    with np.errstate(over="ignore"):  # in the reported norm of the gradient
+        _, state = closure.step(np.zeros(3))
+
+    assert state.ssgf_state_step == 1
+
+
 def test_run_rejects_non_ndarray_phase_vectors() -> None:
     """The run boundary requires a NumPy phase vector."""
     phases = [0.0, 0.1, 0.2, 0.3]

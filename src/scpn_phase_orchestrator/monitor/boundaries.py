@@ -136,7 +136,7 @@ class BoundaryObserver:
         step
             Optional supervisor step attached to any posted
             ``boundary_breach`` event. When omitted, the observer reuses
-            its previous step counter.
+            the step of the last call that it did not refuse.
 
         Returns
         -------
@@ -154,14 +154,15 @@ class BoundaryObserver:
         TypeError
             If ``values`` is not a metric mapping.
         ValueError
-            If a measurement is non-finite.
+            If a measurement is non-finite or the step is not a non-negative
+            integer. A refused call leaves the step counter as it was.
         """
         if not isinstance(values, dict):
             raise TypeError(f"values must be dict[str, float], got {values!r}")
-        if step is not None:
-            if isinstance(step, bool) or not isinstance(step, Integral) or step < 0:
-                raise ValueError(f"step must be a non-negative integer, got {step!r}")
-            self._step = int(step)
+        if step is not None and (
+            isinstance(step, bool) or not isinstance(step, Integral) or step < 0
+        ):
+            raise ValueError(f"step must be a non-negative integer, got {step!r}")
         state = BoundaryState()
         normalised_values: dict[str, float] = {}
         for name, value in values.items():
@@ -173,6 +174,8 @@ class BoundaryObserver:
                     f"values[{name!r}] must be finite float, got {value!r}"
                 )
             normalised_values[name] = normalised
+        if step is not None:
+            self._step = int(step)
         for bdef in self._defs:
             val = normalised_values.get(bdef.variable)
             if val is None:

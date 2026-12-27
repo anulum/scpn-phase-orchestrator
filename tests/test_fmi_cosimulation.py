@@ -662,6 +662,25 @@ def test_do_step_refuses_an_argument_that_is_not_a_real_number(
     assert slave.solves == 0
 
 
+@pytest.mark.parametrize("reference", [True, 1.0, "1", [1], None])
+def test_a_reference_that_is_no_integer_is_unknown(reference: object) -> None:
+    """``True`` set every state at once, and ``1.0`` failed after the first one."""
+    slave = _slave()
+    slave.set_float64([0, 1], [1.5, -2.5])
+    with pytest.raises(ValueError, match="unknown value reference"):
+        _call(slave.set_float64, [0, reference], [9.5, 7.0])
+    with pytest.raises(ValueError, match="unknown value reference"):
+        _call(slave.get_float64, [reference])
+    assert slave.get_float64([0, 1]) == [1.5, -2.5]
+
+
+def test_a_numpy_integer_is_a_reference() -> None:
+    slave = _slave()
+    references = np.array([0, 1])
+    _call(slave.set_float64, references, [1.5, -2.5])
+    assert _call(slave.get_float64, references) == [1.5, -2.5]
+
+
 def test_a_refused_set_changes_no_variable() -> None:
     slave = _slave()
     slave.set_float64([0, 1], [1.5, -2.5])

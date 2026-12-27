@@ -511,8 +511,8 @@ z-deviation such that nominal ticks stay inside the band with probability
 `1 − target_miscoverage`, then admits a tick only when its score is inside the
 band. The threshold adapts online by Adaptive Conformal Inference (Gibbs &
 Candès, 2021) so the long-run empirical miscoverage tracks the target under
-non-stationarity, and it can be regime-conditioned (a separate band per detected
-sync / chimera / chaotic regime). The band never extends past the largest
+non-stationarity, and it can be regime-conditioned (a separate band per regime
+name, see below). The band never extends past the largest
 nominal calibration score: when the calibration set is too small for the
 requested level, or a run of misses drives the adaptive miscoverage to zero,
 the gate uses that score instead of an infinite band, so a tick beyond every
@@ -523,6 +523,21 @@ generic simulation loop, callers can supply a calibrated gate and
 deployment-specific twin-confidence source; rejected conformal ticks suppress
 the current policy action set and are recorded in result/audit surfaces. The
 default CLI run has no observed-twin feed, so this admission gate is opt-in.
+
+The gate detects no regime itself. A regime is a name that the caller calibrates
+and asks with, and the two must be the same. `simulate()` asks with the regime of
+the supervisor: `nominal`, `degraded`, `critical` or `recovery`. A tick whose
+regime has no calibration is scored against `default`; without a `default`
+calibration it raises `ValueError`, which ends the run. A calibration under any
+other name is never used there.
+
+```python
+from scpn_phase_orchestrator.monitor.twin_conformal_gate import TwinConformalGate
+
+gate = TwinConformalGate()
+gate.calibrate(nominal_scores)                      # every regime without its own
+gate.calibrate(recovery_scores, regime="recovery")  # used while recovering
+```
 
 ::: scpn_phase_orchestrator.monitor.twin_conformal_gate
 

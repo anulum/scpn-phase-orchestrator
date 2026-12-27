@@ -205,6 +205,32 @@ def test_tolerance_profiles_resolve_reviewed_buffers() -> None:
     assert resolve_merge_window_tolerance_profile(custom) is custom
 
 
+def test_a_resolved_profile_refuses_another_baseline() -> None:
+    """The explicit tolerance was dropped without a word."""
+    profile = resolve_merge_window_tolerance_profile(
+        "buffer_3x", phase_baseline_rad=0.02, spatial_baseline_m=0.004
+    )
+    phases = np.array([0.0, 0.05])
+    positions = np.array([0.0, 0.01])
+
+    for accepted in ({}, {"phase_tol_rad": 0.02, "spatial_tol_m": 0.004}):
+        monitor = MergeWindowMonitor(tolerance_profile=profile, **accepted)
+        assert monitor.phase_tol_rad == pytest.approx(0.06)
+        assert monitor.spatial_tol_m == pytest.approx(0.012)
+        assert monitor.evaluate(phases, positions).phase_locked
+
+    with pytest.raises(ValueError, match="phase_baseline_rad contradicts"):
+        MergeWindowMonitor(tolerance_profile=profile, phase_tol_rad=0.001)
+    with pytest.raises(ValueError, match="spatial_baseline_m contradicts"):
+        MergeWindowMonitor(tolerance_profile=profile, spatial_tol_m=0.001)
+    with pytest.raises(ValueError, match="phase_baseline_rad contradicts"):
+        evaluate_merge_window(
+            phases, positions, tolerance_profile=profile, phase_tol_rad=0.001
+        )
+    with pytest.raises(ValueError, match="spatial_baseline_m must be non-negative"):
+        MergeWindowMonitor(tolerance_profile=profile, spatial_tol_m=-1.0)
+
+
 def test_tolerance_profile_controls_monitor_and_function() -> None:
     phases = np.array([0.0, 0.024], dtype=np.float64)
     positions = np.array([0.0, 0.0045], dtype=np.float64)

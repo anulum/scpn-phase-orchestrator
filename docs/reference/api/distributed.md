@@ -86,8 +86,8 @@ The wire flow is:
 
 1. A node calls `observe_local(phases, wall_time_s=...)`.
 2. The node validates the local phase vector length and finiteness.
-3. The node increments its local sequence number.
-4. The node constructs a `PhaseSyncMessage`.
+3. The node constructs a `PhaseSyncMessage` with its next sequence number.
+4. The node counts that number as used; a refused call uses up none.
 5. The message is converted to a canonical record with `to_record()`.
 6. The record receives a deterministic SHA-256 digest.
 7. The record is encoded with `to_wire()`.

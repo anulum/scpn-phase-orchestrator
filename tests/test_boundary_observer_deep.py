@@ -167,6 +167,20 @@ class TestStepTracking:
         obs.observe({})  # No step specified
         assert obs._step == 10
 
+    @pytest.mark.parametrize("values", [{"T": float("nan")}, {"": 1.0}])
+    def test_a_refused_call_does_not_move_the_step(
+        self, values: dict[str, float]
+    ) -> None:
+        """The next breach without a step carried the step of the refused call."""
+        obs = BoundaryObserver([_hard_def("T_cap", "T", upper=100.0)])
+        bus = EventBus()
+        obs.set_event_bus(bus)
+        obs.observe({"T": 50.0}, step=4)
+        with pytest.raises(ValueError, match="value"):
+            obs.observe(values, step=99)
+        obs.observe({"T": 200.0})
+        assert [event.step for event in bus.history] == [4]
+
 
 # ── Event bus integration ──────────────────────────────────────────────
 

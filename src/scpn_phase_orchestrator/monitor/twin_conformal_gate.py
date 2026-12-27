@@ -21,8 +21,11 @@ Adaptive Conformal Inference (Gibbs & Candès, 2021): the effective miscoverage
 ``alpha_t`` is nudged up when a tick is covered and down when it is missed, so
 the long-run empirical miscoverage tracks the target. The gate is optionally
 *regime conditioned* — it keeps a separate calibration set and ``alpha_t`` per
-detected regime (sync / chimera / chaotic), which SPO already classifies — so the
-band is appropriate to the current dynamical regime rather than a global average.
+regime name — so the band is appropriate to the current regime rather than a
+global average. The gate detects no regime: the names are whatever its caller
+calibrates and asks with. ``runtime.simulation.simulate`` asks with the regime of
+the supervisor: ``nominal``, ``degraded``, ``critical`` or ``recovery``. A name
+without a calibration of its own is scored against ``default``.
 
 The band never extends past the largest nominal calibration score. The split
 conformal rank ``ceil((1 - alpha_t)(n + 1))`` exceeds ``n`` when the calibration
@@ -245,7 +248,8 @@ class TwinConformalGate:
         nominal_scores : Sequence[float]
             Nonconformity scores gathered during trusted nominal operation.
         regime : str, optional
-            Regime key to calibrate (default ``"default"``).
+            Regime key to calibrate (default ``"default"``). It takes effect only
+            for ticks that are scored with the same name.
 
         Raises
         ------
@@ -281,8 +285,8 @@ class TwinConformalGate:
         nonconformity_score : float
             The tick's nonconformity value (higher = more anomalous).
         regime : str or None, optional
-            Detected regime; used when the gate is regime conditioned and the
-            regime is calibrated, otherwise the ``"default"`` regime is used.
+            Name of the regime that the tick belongs to; used when that name is
+            calibrated, otherwise the ``"default"`` regime is used.
 
         Returns
         -------

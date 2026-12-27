@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — a refused call changes nothing
+
+- `BoundaryObserver.observe` keeps its step, `PolicyEngine.evaluate` uses up neither a cooldown nor a firing,
+  `PhaseGossipNode.observe_local` uses up no sequence number, and `CyberneticClosure.step` counts no cycle when they
+  refuse a call. Each of them had moved its counter before the check.
+- The co-simulation slave accepted `True` and `1.0` as value references: the first set every state at once, the second
+  failed after the values before it had been set. Both are unknown references.
+- `MergeWindowMonitor` and `resolve_merge_window_tolerance_profile` ignored a tolerance that was given together with a
+  resolved profile. **They refuse one that is neither the default nor the baseline of the profile.**
+- The guide said that the conformal gate is conditioned on sync, chimera and chaotic regimes. `simulate` asks it with the
+  regime of the supervisor: `nominal`, `degraded`, `critical` or `recovery`.
+
 ### Added — 2026-12-27 — CI compiles every feature combination of the Rust kernel and watches its tests
 
 - The job `rust-msrv` checked the default features and left out the bindings. It compiles every combination of features

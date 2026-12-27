@@ -403,16 +403,23 @@ class PhaseGossipNode:
         -------
         PhaseSyncMessage
             The next outbound phase-sync message.
+
+        Raises
+        ------
+        ValueError
+            If the phases or the timestamp are refused. A refused call uses up no
+            sequence number.
         """
         phase_array = _phase_array(phases, self.config.n_oscillators, "phases")
-        self._local_sequence += 1
-        return PhaseSyncMessage.from_phases(
+        message = PhaseSyncMessage.from_phases(
             node_id=self.config.node_id,
-            sequence=self._local_sequence,
+            sequence=self._local_sequence + 1,
             phases=phase_array,
             wall_time_s=wall_time_s,
             protocol_version=self.config.protocol_version,
         )
+        self._local_sequence = message.sequence
+        return message
 
     def ingest(self, payload: bytes | str | Mapping[str, Any]) -> GossipIngestResult:
         """Validate and retain a peer phase-sync message.

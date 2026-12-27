@@ -110,7 +110,9 @@ and returns a `TwinConfidenceScore`; the gate scores that value through
 `confidence_nonconformity`. A rejected conformal decision fails closed for that
 tick by suppressing all proposed policy actions, and the result records the
 admission count, rejection count, and last decision. Audit-enabled runs emit a
-`conformal_admission` event for every scored policy tick. The default CLI run
+`conformal_admission` event for every scored policy tick. The gate is asked with
+the regime of the supervisor (`nominal`, `degraded`, `critical` or `recovery`), so
+calibrate it under these names or under `default`. The default CLI run
 does not synthesize an observed twin feed, so the gate is opt-in rather than
 implicitly active for every binding spec.
 

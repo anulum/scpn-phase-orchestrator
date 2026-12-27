@@ -77,8 +77,10 @@ monitor = MergeWindowMonitor(tolerance_profile="buffer_3x")
 ```
 
 The default baseline is `0.01` rad and `0.002` m. Passing explicit
-`phase_tol_rad` or `spatial_tol_m` with a profile treats those values as the
-baseline before applying the multiplier.
+`phase_tol_rad` or `spatial_tol_m` with the name of a profile treats those values
+as the baseline before applying the multiplier. A resolved
+`MergeWindowToleranceProfile` brings its own baseline: a value that is neither
+that baseline nor the default is refused with `ValueError`.
 
 ## Polyglot surfaces
 

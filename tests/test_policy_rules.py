@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from typing import TypeVar
+from typing import Any, TypeVar
 
 import numpy as np
 import pytest
@@ -971,6 +972,25 @@ def test_max_fires_cap() -> None:
     assert len(engine.evaluate(Regime.NOMINAL, s, [0], [])) == 1
     assert len(engine.evaluate(Regime.NOMINAL, s, [0], [])) == 1
     assert engine.evaluate(Regime.NOMINAL, s, [0], []) == []
+
+
+@pytest.mark.parametrize("limits", [{"max_fires": 1}, {"cooldown_s": 10.0}])
+def test_an_evaluation_that_raises_counts_no_firing(limits: dict[str, Any]) -> None:
+    """The first rule used up its firing for actions that nobody received."""
+    condition = PolicyCondition(metric="R", layer=0, op=">", threshold=0.0)
+    limited = replace(_rule("limited", regimes=["NOMINAL", "DEGRADED"]), **limits)
+    broken = replace(
+        _rule("broken"), condition=CompoundCondition([condition], logic="XOR")
+    )
+    state = _state([0.9])
+    engine = PolicyEngine([limited, broken])
+
+    with pytest.raises(ValueError, match="AND or OR"):
+        engine.evaluate(Regime.NOMINAL, state, [0], [])
+
+    # The broken rule is out of its regime here; the limit of the other one holds.
+    assert len(engine.evaluate(Regime.DEGRADED, state, [0], [])) == 1
+    assert engine.evaluate(Regime.DEGRADED, state, [0], []) == []
 
 
 # ── v0.2 YAML compound loading ───────────────────────────────────────

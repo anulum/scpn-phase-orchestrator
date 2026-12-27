@@ -298,6 +298,20 @@ def _spatial_dispersion_m(positions: FloatArray, reference_point: float) -> floa
     return float(np.max(np.abs(positions - reference_point)))
 
 
+def _require_profile_baseline(
+    value: object, *, name: str, default: float, baseline: float
+) -> None:
+    """Refuse a tolerance that contradicts the baseline of a resolved profile.
+
+    A value that equals the default cannot be told from one that was not given.
+    """
+    parsed = _validate_tolerance(value, name=name)
+    if parsed not in (default, baseline):
+        raise ValueError(
+            f"{name} contradicts the baseline of the resolved tolerance profile"
+        )
+
+
 def resolve_merge_window_tolerance_profile(
     tolerance_profile: object,
     *,
@@ -309,7 +323,8 @@ def resolve_merge_window_tolerance_profile(
     Parameters
     ----------
     tolerance_profile : object
-        Named tolerance profile, or ``None`` for the baseline.
+        Name of a tolerance profile, or a profile that is resolved already and
+        is returned as it is.
     phase_baseline_rad : object
         Baseline phase tolerance in radians.
     spatial_baseline_m : object
@@ -319,8 +334,27 @@ def resolve_merge_window_tolerance_profile(
     -------
     MergeWindowToleranceProfile
         The resolved numeric tolerance profile.
+
+    Raises
+    ------
+    ValueError
+        If the profile has an unknown name, a baseline is not a non-negative
+        finite real, or a baseline other than the default contradicts the one
+        of a resolved profile.
     """
     if isinstance(tolerance_profile, MergeWindowToleranceProfile):
+        _require_profile_baseline(
+            phase_baseline_rad,
+            name="phase_baseline_rad",
+            default=DEFAULT_PHASE_TOL_RAD,
+            baseline=tolerance_profile.baseline_phase_tol_rad,
+        )
+        _require_profile_baseline(
+            spatial_baseline_m,
+            name="spatial_baseline_m",
+            default=DEFAULT_SPATIAL_TOL_M,
+            baseline=tolerance_profile.baseline_spatial_tol_m,
+        )
         return tolerance_profile
     name = _validate_profile_name(tolerance_profile)
     phase_baseline = _validate_tolerance(

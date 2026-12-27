@@ -310,9 +310,17 @@ class CoSimulationSlave:
         )
         self._control = np.asarray(decision.proposed_input, dtype=np.float64)
 
-    def _lookup(self, reference: int) -> FMIVariable:
-        """Return the value reference for a named FMI variable, else raise."""
-        variable = self._by_reference.get(reference)
+    def _lookup(self, reference: object) -> FMIVariable:
+        """Return the variable of a value reference, else raise.
+
+        ``True`` and ``1.0`` equal the reference 1 as keys of a dictionary, but
+        as an index the first selects the whole vector and the second none.
+        """
+        variable = (
+            self._by_reference.get(int(reference))
+            if isinstance(reference, Integral) and not isinstance(reference, bool)
+            else None
+        )
         if variable is None:
             raise ValueError(f"unknown value reference {reference}")
         return variable

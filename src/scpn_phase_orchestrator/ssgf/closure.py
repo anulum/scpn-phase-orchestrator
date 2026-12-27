@@ -139,7 +139,6 @@ class CyberneticClosure:
             )
         if not np.isfinite(phases).all():
             raise ValueError("phases must contain only finite values")
-        self._step += 1
         W_before = self._carrier.decode()
         costs_before = compute_ssgf_costs(W_before, phases, weights=self._weights)
 
@@ -148,6 +147,8 @@ class CyberneticClosure:
             return compute_ssgf_costs(W, phases, weights=self._weights).u_total
 
         self._carrier.update(cost=costs_before.u_total, cost_fn=cost_fn)
+        # Counted only now: a cost or gradient that overflows refuses the cycle.
+        self._step += 1
         W_after = self._carrier.decode()
         costs_after = compute_ssgf_costs(W_after, phases, weights=self._weights)
 
