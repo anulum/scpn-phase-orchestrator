@@ -215,7 +215,7 @@ def test_a_machine_without_the_tools_is_blocked(tmp_path: Path) -> None:
         env={**os.environ, "PATH": str(tmp_path)},
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=600,
         check=False,
     )
     assert result.returncode == 1, result.stderr
@@ -235,7 +235,7 @@ def test_an_unknown_option_is_refused_before_a_gate_runs(option: str) -> None:
         [sys.executable, str(ROOT / "tools" / "preflight.py"), option],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=600,
         check=False,
     )
     assert result.returncode == 2

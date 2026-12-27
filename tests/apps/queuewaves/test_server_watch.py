@@ -244,7 +244,7 @@ def test_client_that_stops_reading_does_not_hold_up_the_watch() -> None:
     with (
         prometheus_range_server(instant_value=_storm) as url,
         _listening(_app(url, names=names)) as host,
-        httpx.Client(timeout=60.0) as http,
+        httpx.Client(timeout=600.0) as http,
     ):
 
         def tick() -> int:

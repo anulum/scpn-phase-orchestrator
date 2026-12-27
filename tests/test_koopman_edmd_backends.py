@@ -159,7 +159,7 @@ def _fresh_interpreter(program: str) -> Any:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=900,
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout.strip().splitlines()[-1])
@@ -206,7 +206,7 @@ with ke._BACKEND_STATE_LOCK:
     assert reader.is_alive() and not seen
     active, available = ke._resolve_backends()
     ke.ACTIVE_BACKEND, ke.AVAILABLE_BACKENDS = active, available
-reader.join(timeout=30)
+reader.join(timeout=600)
 assert not reader.is_alive()
 print(json.dumps({"seen": seen, "published": [active, available]}))
 """

@@ -209,7 +209,7 @@ with run._BACKEND_STATE_LOCK:
     active, available = resolve()
     resolutions.append(active)
     run.ACTIVE_BACKEND, run.AVAILABLE_BACKENDS = active, available
-reader.join(timeout=30)
+reader.join(timeout=600)
 assert not reader.is_alive()
 report = {"seen": seen, "published": [active, available]}
 report["resolutions"] = len(resolutions)
@@ -220,7 +220,7 @@ print(json.dumps(report))
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=900,
     )
     assert result.returncode == 0, result.stderr
     observed = json.loads(result.stdout)

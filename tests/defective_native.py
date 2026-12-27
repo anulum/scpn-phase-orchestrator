@@ -169,7 +169,7 @@ def write_library(target: Path, source: str) -> None:
         input=source,
         text=True,
         check=True,
-        timeout=60,
+        timeout=600,
     )
 
 

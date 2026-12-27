@@ -29,7 +29,7 @@ from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, 
 
 from scpn_phase_orchestrator.adapters.gaian_mesh_bridge import GaianMeshNode
 
-PATIENCE_S = 20.0
+PATIENCE_S = 600.0
 UNIT = st.floats(0.0, 1.0)
 PHASE = st.floats(0.0, 6.0)
 

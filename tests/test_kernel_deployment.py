@@ -224,7 +224,7 @@ def test_real_python_only_profile_refuses_required_kernel(
             stderr=subprocess.STDOUT,
             creationflags=PROCESS_GROUP,
         )
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=HANGING)
         try:
             deadline = time.monotonic() + HANGING
             while True:
