@@ -57,7 +57,7 @@ use ethical_boundary::compute_ethical_cost_rust;
 use hodge_boundary::hodge_decomposition_rust;
 use hypergraph_boundary::{hypergraph_run_rust, PyHypergraphStepper};
 use inertial_boundary::{inertial_run_rust, inertial_step_rust};
-use measurement_types::{real_values, PlainI32, PlainI64, PlainReal, PlainUsize};
+use measurement_types::{real_values, PlainI32, PlainI64, PlainReal, PlainUsize, StepCount};
 use ordinal_entropy::{ordinal_pattern_sequence, transition_entropy};
 use phase_lag::PyLagModel;
 use phase_quality::PyPhaseQualityScorer;
@@ -216,12 +216,16 @@ struct PyRegimeManager {
 #[pymethods]
 impl PyRegimeManager {
     #[new]
-    #[pyo3(signature = (hysteresis = 0.05, cooldown_steps = 10, hysteresis_hold_steps = 0))]
-    fn new(hysteresis: f64, cooldown_steps: u64, hysteresis_hold_steps: u64) -> Self {
-        Self {
-            inner: RegimeManager::new(hysteresis, cooldown_steps)
-                .with_hold_steps(hysteresis_hold_steps),
-        }
+    #[pyo3(signature = (hysteresis = PlainReal(0.05), cooldown_steps = StepCount(10), hysteresis_hold_steps = StepCount(0)), text_signature = "(hysteresis=0.05, cooldown_steps=10, hysteresis_hold_steps=0)")]
+    fn new(
+        hysteresis: PlainReal,
+        cooldown_steps: StepCount,
+        hysteresis_hold_steps: StepCount,
+    ) -> PyResult<Self> {
+        let inner = RegimeManager::try_new(hysteresis.0, cooldown_steps.0)
+            .map_err(spo_err)?
+            .with_hold_steps(hysteresis_hold_steps.0);
+        Ok(Self { inner })
     }
 
     /// Evaluate regime from layer R values and boundary violations.
@@ -361,8 +365,10 @@ impl PyImprintModel {
         Ok(Self { inner })
     }
 
-    fn update(&mut self, exposure: Vec<f64>, dt: f64) {
-        self.inner.update(&exposure, dt);
+    /// Decay the imprint and add the exposure; a refused call leaves it unchanged.
+    fn update(&mut self, exposure: &Bound<'_, PyAny>, dt: PlainReal) -> PyResult<()> {
+        let exposure = real_values(exposure, "exposure")?;
+        self.inner.update(&exposure, dt.0).map_err(spo_err)
     }
 
     fn modulate_coupling(&self, mut knm: Vec<f64>) -> PyResult<Vec<f64>> {
@@ -459,11 +465,12 @@ struct PySupervisorPolicy {
 #[pymethods]
 impl PySupervisorPolicy {
     #[new]
-    #[pyo3(signature = (hysteresis = 0.05, cooldown_steps = 10))]
-    fn new(hysteresis: f64, cooldown_steps: u64) -> Self {
-        Self {
-            inner: SupervisorPolicy::new(RegimeManager::new(hysteresis, cooldown_steps)),
-        }
+    #[pyo3(signature = (hysteresis = PlainReal(0.05), cooldown_steps = StepCount(10)), text_signature = "(hysteresis=0.05, cooldown_steps=10)")]
+    fn new(hysteresis: PlainReal, cooldown_steps: StepCount) -> PyResult<Self> {
+        let manager = RegimeManager::try_new(hysteresis.0, cooldown_steps.0).map_err(spo_err)?;
+        Ok(Self {
+            inner: SupervisorPolicy::new(manager),
+        })
     }
 
     fn decide<'py>(

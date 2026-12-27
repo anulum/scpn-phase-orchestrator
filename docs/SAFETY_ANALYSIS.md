@@ -115,7 +115,8 @@ This prevents abrupt removal of safety interlocks. The rule covers the
 classification from coherence and a regime that a protocol net or an operator
 asks for (`transition`, `force_transition`). Kani proof of the classification:
 `critical_never_evaluates_directly_to_nominal`. Random sequences of calls:
-`tests/test_supervisor_stateful.py`.
+`tests/test_supervisor_stateful.py`, and `tests/test_regime_manager_parity.py`
+for the regime manager of the Rust kernel.
 
 **Status: Verified by crate-owned Kani harness** (unit tests pass; CI fails on proof failure)
 

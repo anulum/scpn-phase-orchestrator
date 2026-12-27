@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — the Rust kernel follows the rules of the Python supervisor (`spo-kernel` 0.5.13)
+
+- `PyRegimeManager` went from CRITICAL straight to NOMINAL when a caller proposed or forced it. It enters RECOVERY now.
+  The hold counts only consecutive proposals of the same regime, and forcing the current regime ends it.
+- `PySupervisorPolicy.decide` proposed nothing when an order parameter was not finite or above 1, even with a hard
+  violation. It proposes the actions of CRITICAL now, as the Python policy does.
+- `PyRegimeManager` and `PySupervisorPolicy` accepted a hysteresis that is negative or not finite, and booleans. They
+  raise `ValueError`, also for a negative step count, which raised `OverflowError`.
+- `==` in a guard of `PyPetriNet` and in a rule of `PyRuleEngine` held within 1e-12. It is exact.
+- `PyImprintModel.update` ignored an exposure of the wrong length and applied a negative one. It raises `ValueError` and
+  leaves the imprint unchanged. **In Rust, `ImprintModel::update` returns a `Result` now.**
+- The `rust` extra asks for `spo-kernel>=0.5.13`. The Rust guide lists the differences that remain.
+
 ### Fixed — 2026-12-27 — QueueWaves reported failures of healthy services
 
 - A watch over independent services raised a cascade alarm at every tick, called a cluster without any agreement critical

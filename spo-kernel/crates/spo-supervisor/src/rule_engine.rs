@@ -31,13 +31,7 @@ impl Condition {
         if !val.is_finite() {
             return false;
         }
-        match self.op {
-            GuardOp::Gt => val > self.threshold,
-            GuardOp::Ge => val >= self.threshold,
-            GuardOp::Lt => val < self.threshold,
-            GuardOp::Le => val <= self.threshold,
-            GuardOp::Eq => (val - self.threshold).abs() < 1e-12,
-        }
+        self.op.holds(val, self.threshold)
     }
 }
 

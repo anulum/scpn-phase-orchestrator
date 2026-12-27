@@ -133,7 +133,7 @@ fn bench_imprint_update(c: &mut Criterion) {
         let exposure: Vec<f64> = (0..n).map(|i| 0.5 + 0.01 * i as f64).collect();
         group.bench_with_input(BenchmarkId::from_parameter(n), &n, |b, _| {
             b.iter(|| {
-                model.update(&exposure, 0.01);
+                model.update(&exposure, 0.01).expect("valid exposure");
                 std::hint::black_box(&model.m);
             });
         });

@@ -48,20 +48,36 @@ impl ImprintModel {
     ///
     /// # Arguments
     ///
-    /// * `exposure` - Per-oscillator exposure intensities (length N).
-    /// * `dt` - Integration timestep in seconds.
-    pub fn update(&mut self, exposure: &[f64], dt: f64) {
-        if exposure.len() != self.m.len()
-            || !dt.is_finite()
-            || dt < 0.0
-            || exposure.iter().any(|v| !v.is_finite())
-        {
-            return;
+    /// * `exposure` - Per-oscillator exposure intensities (length N), finite and
+    ///   non-negative.
+    /// * `dt` - Integration timestep in seconds, finite and positive.
+    ///
+    /// # Errors
+    /// Returns `InvalidDimension` for an exposure of another length and
+    /// `InvalidConfig` for a value out of range. The imprint is unchanged then.
+    pub fn update(&mut self, exposure: &[f64], dt: f64) -> SpoResult<()> {
+        if !dt.is_finite() || dt <= 0.0 {
+            return Err(SpoError::InvalidConfig(format!(
+                "dt must be finite and positive, got {dt}"
+            )));
+        }
+        if exposure.len() != self.m.len() {
+            return Err(SpoError::InvalidDimension(format!(
+                "expected exposure of length {}, got {}",
+                self.m.len(),
+                exposure.len()
+            )));
+        }
+        if exposure.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(SpoError::InvalidConfig(
+                "exposure must be finite and non-negative".into(),
+            ));
         }
         let decay = (-self.decay_rate * dt).exp();
         for (m_k, &e_k) in self.m.iter_mut().zip(exposure.iter()) {
             *m_k = (*m_k * decay + e_k * dt).clamp(0.0, self.saturation);
         }
+        Ok(())
     }
 
     /// Scale Knm rows by (1 + m_k). `knm` is row-major N×N.
@@ -141,7 +157,7 @@ mod tests {
     #[test]
     fn accumulation() {
         let mut im = ImprintModel::new(2, 0.0, 10.0).unwrap();
-        im.update(&[1.0, 2.0], 1.0);
+        im.update(&[1.0, 2.0], 1.0).unwrap();
         assert!((im.m[0] - 1.0).abs() < 1e-12);
         assert!((im.m[1] - 2.0).abs() < 1e-12);
     }
@@ -149,7 +165,7 @@ mod tests {
     #[test]
     fn saturation_clamp() {
         let mut im = ImprintModel::new(1, 0.0, 0.5).unwrap();
-        im.update(&[10.0], 1.0);
+        im.update(&[10.0], 1.0).unwrap();
         assert_eq!(im.m[0], 0.5);
     }
 
@@ -157,7 +173,7 @@ mod tests {
     fn decay() {
         let mut im = ImprintModel::new(1, 1.0, 10.0).unwrap();
         im.m[0] = 1.0;
-        im.update(&[0.0], 1.0);
+        im.update(&[0.0], 1.0).unwrap();
         // m = 1.0 * exp(-1) ≈ 0.368
         assert!((im.m[0] - (-1.0_f64).exp()).abs() < 1e-6);
     }
@@ -183,7 +199,7 @@ mod tests {
     #[test]
     fn reset_clears() {
         let mut im = ImprintModel::new(2, 0.0, 10.0).unwrap();
-        im.update(&[1.0, 1.0], 1.0);
+        im.update(&[1.0, 1.0], 1.0).unwrap();
         im.reset();
         assert!(im.m.iter().all(|&v| v == 0.0));
     }
@@ -231,11 +247,32 @@ mod tests {
     }
 
     #[test]
-    fn update_ignores_non_finite_or_mismatched_exposure() {
-        let mut im = ImprintModel::new(2, 0.0, 10.0).unwrap();
-        im.update(&[1.0], 1.0);
-        assert_eq!(im.m, vec![0.0, 0.0]);
-        im.update(&[f64::NAN, 1.0], 1.0);
-        assert_eq!(im.m, vec![0.0, 0.0]);
+    fn update_refuses_an_exposure_of_another_length() {
+        let mut im = ImprintModel::new(2, 0.1, 10.0).unwrap();
+        im.update(&[1.0, 2.0], 1.0).unwrap();
+        for exposure in [&[][..], &[1.0], &[1.0; 3]] {
+            let refusal = im.update(exposure, 1.0);
+            assert!(matches!(refusal, Err(SpoError::InvalidDimension(_))));
+            assert_eq!(im.m, vec![1.0, 2.0]);
+        }
+    }
+
+    #[test]
+    fn update_refuses_values_out_of_range() {
+        let mut im = ImprintModel::new(2, 0.1, 10.0).unwrap();
+        im.update(&[1.0, 2.0], 1.0).unwrap();
+        for (value, dt) in [
+            (f64::NAN, 1.0),
+            (f64::INFINITY, 1.0),
+            (-0.5, 1.0),
+            (1.0, f64::NAN),
+            (1.0, f64::INFINITY),
+            (1.0, 0.0),
+            (1.0, -1.0),
+        ] {
+            let refusal = im.update(&[1.0, value], dt);
+            assert!(matches!(refusal, Err(SpoError::InvalidConfig(_))));
+            assert_eq!(im.m, vec![1.0, 2.0], "exposure {value}, dt {dt}");
+        }
     }
 }

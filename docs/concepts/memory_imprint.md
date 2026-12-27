@@ -214,15 +214,16 @@ class does not call it: both are implementations of the same update.
 
 ```rust
 let mut model = ImprintModel::new(n, decay_rate, saturation)?;
-model.update(&exposure, dt);
+model.update(&exposure, dt)?;
 model.modulate_coupling(&mut knm)?;
 model.modulate_lag(&mut alpha)?;
 ```
 
 `tests/test_spo_kernel_ffi_contracts.py` compares both over a random history
 of exposures. The Rust model has no `mu` channel and no target list: its caller
-calls the methods it needs. It leaves its state unchanged for an exposure that
-the Python version refuses with an error.
+calls the methods it needs. Both refuse the same exposures and time steps:
+`update` returns an error in Rust, raises `ValueError` through the wrapper, and
+leaves the imprint unchanged.
 
 ## Interaction with Plasticity
 

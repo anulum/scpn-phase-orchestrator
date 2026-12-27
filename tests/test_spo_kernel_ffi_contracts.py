@@ -15,6 +15,7 @@ required numerical, boundary, and supervisor behaviours.
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -288,6 +289,46 @@ class TestPyImprintModel:
             model.modulate_lag(alpha, state).ravel(),
             rtol=1e-12,
         )
+
+    @pytest.mark.parametrize(
+        ("exposure", "dt"),
+        [
+            ([], 1.0),
+            ([1.0], 1.0),
+            ([1.0, 1.0, 1.0], 1.0),
+            ([math.nan, 1.0], 1.0),
+            ([1.0, math.inf], 1.0),
+            ([-1.0, 1.0], 1.0),
+            ([True, 1.0], 1.0),
+            (["1.0", 1.0], 1.0),
+            ([1.0, 1.0], 0.0),
+            ([1.0, 1.0], -1.0),
+            ([1.0, 1.0], math.nan),
+            ([1.0, 1.0], math.inf),
+            ([1.0, 1.0], True),
+            ([1.0, 1.0], "1.0"),
+        ],
+    )
+    def test_both_languages_refuse_the_same_update(
+        self, exposure: Any, dt: Any
+    ) -> None:
+        kernel = spo.PyImprintModel(2, 0.1, 10.0)
+        kernel.update([1.0, 2.0], 1.0)
+        with pytest.raises(ValueError):
+            kernel.update(exposure, dt)
+        assert kernel.m == [1.0, 2.0]
+        state = ImprintState(m_k=np.array([1.0, 2.0]), last_update=1.0)
+        with pytest.raises(ValueError):
+            ImprintModel(0.1, 10.0).update(state, exposure, dt)
+
+    def test_an_update_after_a_refused_one_continues_the_history(self) -> None:
+        kernel, untouched = (spo.PyImprintModel(2, 0.1, 10.0) for _ in range(2))
+        for exposure in ([1.0, 2.0], [0.5, 0.0]):
+            with pytest.raises(ValueError, match="length 2, got 1"):
+                kernel.update([1.0], 0.5)
+            kernel.update(np.array(exposure), 0.5)
+            untouched.update(exposure, 0.5)
+        assert kernel.m == untouched.m
 
     def test_reset(self) -> None:
         im = spo.PyImprintModel(2, 0.0, 10.0)

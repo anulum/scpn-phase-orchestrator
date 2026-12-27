@@ -10,10 +10,12 @@
 
 from __future__ import annotations
 
+import math
 from importlib import import_module
 from types import ModuleType
 from typing import Any
 
+import numpy as np
 import pytest
 
 from scpn_phase_orchestrator._compat import HAS_RUST
@@ -157,6 +159,85 @@ def test_guard_parity(spo: ModuleType) -> None:
     rust_t, rust_f = rust_net.step({"a": 1}, {"x": 0.8})
     assert py_f is not None
     assert py_f.name == rust_f == "guarded"
+
+
+@pytest.mark.parametrize("op", [">", ">=", "<", "<=", "=="])
+def test_guards_compare_alike_around_their_threshold(spo: ModuleType, op: str) -> None:
+    rng = np.random.default_rng(11)
+    for threshold in [0.0, 0.5, *rng.uniform(-10.0, 10.0, 20).tolist()]:
+        guard = Guard("x", op, threshold)
+        net = spo.PyPetriNet(["a"], [("t", [], [("a", 1)], f"x {op} {threshold!r}")])
+        for value in (
+            threshold,
+            math.nextafter(threshold, math.inf),
+            math.nextafter(threshold, -math.inf),
+            threshold + 5e-13,
+            threshold - 5e-13,
+        ):
+            assert (net.enabled({}, {"x": value}) == ["t"]) == guard.evaluate(
+                {"x": value}
+            )
+
+
+def _random_net(
+    rng: np.random.Generator, spo: ModuleType
+) -> tuple[list[str], PetriNet, Any]:
+    """Return the places and the same random net in both languages."""
+    places = [f"p{index}" for index in range(5)]
+    transitions = []
+    for index in range(6):
+        inputs, outputs = (
+            [
+                (places[rng.integers(5)], int(rng.integers(1, 3)))
+                for _ in range(rng.integers(1, 4))
+            ]
+            for _ in range(2)
+        )
+        guard = None
+        if rng.random() < 0.6:
+            op = ["<", "<=", "==", ">=", ">"][rng.integers(5)]
+            guard = (["x", "y"][rng.integers(2)], op, float(rng.choice([0.25, 0.5])))
+        transitions.append((f"t{index}", inputs, outputs, guard))
+    python = PetriNet(
+        [Place(name) for name in places],
+        [
+            Transition(
+                name,
+                [Arc(*arc) for arc in inputs],
+                [Arc(*arc) for arc in outputs],
+                Guard(*guard) if guard else None,
+            )
+            for name, inputs, outputs, guard in transitions
+        ],
+    )
+    kernel = spo.PyPetriNet(
+        places,
+        [
+            (name, inputs, outputs, " ".join(map(str, guard)) if guard else None)
+            for name, inputs, outputs, guard in transitions
+        ],
+    )
+    return places, python, kernel
+
+
+def test_random_nets_fire_alike(spo: ModuleType) -> None:
+    rng = np.random.default_rng(5)
+    values = [0.25, 0.5, math.nextafter(0.25, 1.0), math.nextafter(0.5, 0.0), 0.4]
+    fired_guards = set()
+    for _ in range(60):
+        places, python, kernel = _random_net(rng, spo)
+        marking = Marking({name: int(rng.integers(4)) for name in places})
+        for _ in range(30):
+            ctx = {metric: float(rng.choice(values)) for metric in python.guard_metrics}
+            enabled = [t.name for t in python.enabled(marking, ctx)]
+            assert kernel.enabled(marking.tokens, ctx) == enabled
+            tokens, name = kernel.step(marking.tokens, ctx)
+            marking, fired = python.step(marking, ctx)
+            assert tokens == marking.tokens
+            assert name == (fired.name if fired else None)
+            if fired and fired.guard:
+                fired_guards.add(fired.guard.op)
+    assert fired_guards == {"<", "<=", "==", ">=", ">"}
 
 
 def test_enabled_parity(spo: ModuleType) -> None:

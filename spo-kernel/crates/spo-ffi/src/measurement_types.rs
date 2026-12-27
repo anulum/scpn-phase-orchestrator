@@ -128,3 +128,18 @@ impl<'a, 'py> FromPyObject<'a, 'py> for PlainU64 {
         value.extract::<u64>().map(Self)
     }
 }
+
+/// Number of supervisor steps; the Python supervisor refuses a negative one by value.
+pub(crate) struct StepCount(pub(crate) u64);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for StepCount {
+    type Error = PyErr;
+
+    fn extract(value: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        integer_source(&value)?;
+        if value.lt(0)? {
+            return Err(PyValueError::new_err("a step count must not be negative"));
+        }
+        value.extract::<u64>().map(Self)
+    }
+}

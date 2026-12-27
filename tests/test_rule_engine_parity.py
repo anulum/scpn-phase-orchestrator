@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from importlib import import_module
 from types import ModuleType
@@ -146,6 +147,22 @@ def test_condition_not_met(spo: ModuleType) -> None:
 
     assert py_actions == []
     assert rust_actions == []
+
+
+def test_an_equality_condition_is_exact_in_both(spo: ModuleType) -> None:
+    fired = []
+    for value in (0.5, math.nextafter(0.5, 1.0), math.nextafter(0.5, 0.0), 0.5 + 5e-13):
+        py_eng = PolicyEngine(
+            [_py_rule("exact", "DEGRADED", "stability_proxy", "==", 0.5)]
+        )
+        rust_eng = spo.PyRuleEngine(
+            [_rust_rule("exact", "DEGRADED", "stability_proxy", "==", 0.5)]
+        )
+        py_actions = py_eng.evaluate(Regime.DEGRADED, _make_upde_state(value), [], [])
+        rust_actions = rust_eng.evaluate("degraded", {"stability_proxy": value})
+        fired.append((len(py_actions), len(rust_actions)))
+
+    assert fired == [(1, 1), (0, 0), (0, 0), (0, 0)]
 
 
 def test_cooldown_parity(spo: ModuleType) -> None:

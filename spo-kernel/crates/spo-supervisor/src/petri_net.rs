@@ -36,6 +36,20 @@ pub enum GuardOp {
     Eq,
 }
 
+impl GuardOp {
+    /// Compare a finite value with a threshold; `==` is exact, as in Python.
+    #[must_use]
+    pub fn holds(self, value: f64, threshold: f64) -> bool {
+        match self {
+            Self::Gt => value > threshold,
+            Self::Ge => value >= threshold,
+            Self::Lt => value < threshold,
+            Self::Le => value <= threshold,
+            Self::Eq => value == threshold,
+        }
+    }
+}
+
 impl Guard {
     #[must_use]
     pub fn evaluate(&self, ctx: &HashMap<String, f64>) -> bool {
@@ -45,13 +59,7 @@ impl Guard {
         if !val.is_finite() || !self.threshold.is_finite() {
             return false;
         }
-        match self.op {
-            GuardOp::Gt => val > self.threshold,
-            GuardOp::Ge => val >= self.threshold,
-            GuardOp::Lt => val < self.threshold,
-            GuardOp::Le => val <= self.threshold,
-            GuardOp::Eq => (val - self.threshold).abs() < 1e-12,
-        }
+        self.op.holds(val, self.threshold)
     }
 }
 
@@ -365,6 +373,30 @@ mod tests {
         let (m2, fired) = net.step(&m, &ctx_high);
         assert_eq!(fired, Some(0));
         assert_eq!(m2.get("b"), 1);
+    }
+
+    #[test]
+    fn operators_compare_as_they_are_named() {
+        for (op, held) in [
+            (GuardOp::Gt, [false, false, true]),
+            (GuardOp::Ge, [false, true, true]),
+            (GuardOp::Lt, [true, false, false]),
+            (GuardOp::Le, [true, true, false]),
+            (GuardOp::Eq, [false, true, false]),
+        ] {
+            let around = [0.5_f64.next_down(), 0.5, 0.5_f64.next_up()];
+            assert_eq!(around.map(|value| op.holds(value, 0.5)), held, "{op:?}");
+        }
+    }
+
+    #[test]
+    fn equality_guard_is_exact() {
+        let guard = parse_guard("x == 0.5").expect("valid");
+        let holds = |value: f64| guard.evaluate(&[("x".into(), value)].into());
+        assert!(holds(0.5));
+        for value in [0.5_f64.next_up(), 0.5_f64.next_down(), 0.5 + 5e-13] {
+            assert!(!holds(value), "{value:?}");
+        }
     }
 
     #[test]

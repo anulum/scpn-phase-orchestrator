@@ -5597,7 +5597,7 @@ wheels = [
 
 [[package]]
 name = "spo-kernel"
-version = "0.5.12"
+version = "0.5.13"
 source = { directory = "spo-kernel/crates/spo-ffi" }
 
 [[package]]

@@ -163,7 +163,7 @@ See [geometry constraints](../specs/geometry_constraints.md) and
 | `modulation_index` | `pac_modulation_index` | single call |
 | `pac_matrix` | `pac_matrix_compute` | full NxN |
 | `CoherenceMonitor` | `PyCoherenceMonitor` | `compute_r_good()`, `compute_r_bad()`, `detect_phase_lock()` |
-| `RegimeManager` | `PyRegimeManager` | `evaluate()`, `transition()` |
+| `RegimeManager` | `PyRegimeManager` | `evaluate()`, `transition()`, `force_transition()` |
 | `ActionProjector` | `PyActionProjector` | `project()` |
 | `BoundaryObserver` | `PyBoundaryObserver` | `observe()` |
 | `SupervisorPolicy` | `PySupervisorPolicy` | `decide()` |
@@ -190,6 +190,33 @@ See [geometry constraints](../specs/geometry_constraints.md) and
 | `PhaseSINDy.fit` | `sindy_fit_rust` | STLSQ sparse regression |
 | `estimate_coupling` | (disabled) | normal equations (3x slower than LAPACK) |
 | `extract_phases` | (disabled) | naive DFT (60x slower than SciPy FFT) |
+
+### Supervisor boundary
+
+The Python supervisor does not call `PyRegimeManager`, `PySupervisorPolicy` or
+`PyPetriNet`; they are the same rules for a caller of the kernel. Regimes are
+passed as their names, for example `"critical"`. From `spo-kernel` 0.5.13 on:
+
+- CRITICAL is left through RECOVERY, by `transition()` and `force_transition()`;
+- the hold counts consecutive proposals of the same regime, and a forced
+  transition ends it;
+- a hysteresis or a step count that the Python class refuses raises `ValueError`;
+- `==` in a guard or in a policy rule is exact.
+
+Known differences from the Python classes:
+
+- In CRITICAL, `PySupervisorPolicy.decide()` lowers the coupling of the least
+  coherent layer whose order parameter is finite. The Python policy can name the
+  layer whose order parameter is not.
+- A guard of `PyPetriNet` does not hold for a metric that is not finite, and a
+  metric that no guard names is ignored. The Python net raises `PolicyError`.
+- The kernel adds the order parameters of the layers one after the other; Python
+  3.12 and later compensate the rounding errors of such a sum. A mean on a
+  threshold can fall on either side of it.
+- A step count is at most 2^64 - 1 and a token count at most 2^32 - 1.
+
+Run `tests/test_regime_manager_parity.py` and `tests/test_petri_net_parity.py`
+with the kernel installed.
 
 ### Connectome boundary
 

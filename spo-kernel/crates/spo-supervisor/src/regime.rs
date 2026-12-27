@@ -36,6 +36,7 @@ pub struct RegimeManager {
     step_counter: u64,
     last_transition: u64,
     downward_streak: u64,
+    held_proposal: Option<Regime>,
     pub transition_log: VecDeque<(u64, Regime, Regime)>,
     event_bus: Option<EventBus>,
 }
@@ -56,6 +57,7 @@ impl RegimeManager {
             step_counter: 0,
             last_transition: 0,
             downward_streak: 0,
+            held_proposal: None,
             transition_log: VecDeque::new(),
             event_bus: None,
         }
@@ -103,22 +105,30 @@ impl RegimeManager {
         )
     }
 
+    /// Apply cooldown and hold to a proposal and return the regime that is in force.
+    ///
+    /// `Nominal` proposed in `Critical` enters `Recovery`.
     pub fn transition(&mut self, proposed: Regime) -> Regime {
         self.step_counter += 1;
 
         if proposed == self.current {
-            self.downward_streak = 0;
+            self.release_hold();
             return self.current;
         }
 
+        // The way down, except to Critical, needs the same proposal in consecutive steps
         let is_downward = regime_rank(proposed) > regime_rank(self.current);
         if is_downward && proposed != Regime::Critical && self.hysteresis_hold_steps > 0 {
+            if self.held_proposal != Some(proposed) {
+                self.release_hold();
+            }
+            self.held_proposal = Some(proposed);
             self.downward_streak += 1;
             if self.downward_streak < self.hysteresis_hold_steps {
                 return self.current;
             }
         } else {
-            self.downward_streak = 0;
+            self.release_hold();
         }
 
         let in_cooldown = self.last_transition > 0
@@ -130,20 +140,38 @@ impl RegimeManager {
         self.commit_transition(proposed)
     }
 
-    /// Bypass cooldown and hysteresis — used by event-driven triggers.
+    /// Bypass cooldown and hold — used by event-driven triggers.
+    ///
+    /// `Nominal` forced in `Critical` enters `Recovery`; a second call leaves it.
     pub fn force_transition(&mut self, regime: Regime) -> Regime {
         self.step_counter += 1;
         if regime == self.current {
+            self.release_hold();
             return self.current;
         }
         self.commit_transition(regime)
     }
 
-    fn commit_transition(&mut self, new: Regime) -> Regime {
+    /// Forget the downward proposal that was being held.
+    fn release_hold(&mut self) {
+        self.held_proposal = None;
+        self.downward_streak = 0;
+    }
+
+    /// Enter a regime and record it; `Critical` is left through `Recovery`.
+    ///
+    /// `evaluate` never proposes `Nominal` in `Critical`. A Petri net or an operator
+    /// can, and the interlocks must not end at once for them either.
+    fn commit_transition(&mut self, asked: Regime) -> Regime {
         let prev = self.current;
+        let new = if prev == Regime::Critical && asked == Regime::Nominal {
+            Regime::Recovery
+        } else {
+            asked
+        };
         self.last_transition = self.step_counter;
         self.current = new;
-        self.downward_streak = 0;
+        self.release_hold();
         if self.transition_log.len() == MAX_LOG_LEN {
             self.transition_log.pop_front();
         }
@@ -413,6 +441,82 @@ mod tests {
         rm.transition(Regime::Nominal); // same as current → streak reset
         rm.transition(Regime::Degraded); // streak=1 again, blocked
         assert_eq!(rm.current, Regime::Nominal);
+    }
+
+    const ALL_REGIMES: [Regime; 4] = [
+        Regime::Nominal,
+        Regime::Degraded,
+        Regime::Critical,
+        Regime::Recovery,
+    ];
+
+    #[test]
+    fn critical_to_nominal_is_the_only_redirected_transition() {
+        for enter in [RegimeManager::transition, RegimeManager::force_transition] {
+            for from in ALL_REGIMES {
+                for asked in ALL_REGIMES {
+                    let mut rm = RegimeManager::new(0.05, 0);
+                    rm.current = from;
+                    let entered = if (from, asked) == (Regime::Critical, Regime::Nominal) {
+                        Regime::Recovery
+                    } else {
+                        asked
+                    };
+                    assert_eq!(enter(&mut rm, asked), entered, "{from:?} -> {asked:?}");
+                    assert_eq!(rm.current, entered);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn leaving_critical_records_the_regime_that_was_entered() {
+        let mut rm = RegimeManager::new(0.05, 0);
+        rm.set_event_bus(EventBus::default());
+        rm.transition(Regime::Critical);
+        rm.transition(Regime::Nominal);
+        rm.force_transition(Regime::Nominal);
+        assert_eq!(
+            rm.transition_log,
+            [
+                (1, Regime::Nominal, Regime::Critical),
+                (2, Regime::Critical, Regime::Recovery),
+                (3, Regime::Recovery, Regime::Nominal),
+            ]
+        );
+        let details: Vec<&str> = rm
+            .event_bus()
+            .expect("bus set")
+            .history()
+            .iter()
+            .map(|event| event.detail.as_str())
+            .collect();
+        assert_eq!(
+            details,
+            [
+                "Nominal->Critical",
+                "Critical->Recovery",
+                "Recovery->Nominal"
+            ]
+        );
+    }
+
+    #[test]
+    fn hold_counts_only_the_same_proposal() {
+        let mut rm = RegimeManager::new(0.05, 0).with_hold_steps(2);
+        for proposed in [Regime::Degraded, Regime::Recovery, Regime::Degraded] {
+            assert_eq!(rm.transition(proposed), Regime::Nominal);
+        }
+        assert_eq!(rm.transition(Regime::Degraded), Regime::Degraded);
+    }
+
+    #[test]
+    fn forcing_the_current_regime_releases_the_hold() {
+        let mut rm = RegimeManager::new(0.05, 0).with_hold_steps(2);
+        assert_eq!(rm.transition(Regime::Degraded), Regime::Nominal);
+        assert_eq!(rm.force_transition(Regime::Nominal), Regime::Nominal);
+        assert_eq!(rm.transition(Regime::Degraded), Regime::Nominal);
+        assert_eq!(rm.transition(Regime::Degraded), Regime::Degraded);
     }
 
     #[test]

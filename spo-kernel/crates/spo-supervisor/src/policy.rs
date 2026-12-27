@@ -26,14 +26,14 @@ impl SupervisorPolicy {
         Self { manager }
     }
 
+    /// Evaluate the regime and return the actions it asks for.
+    ///
+    /// A mean coherence that is not finite is `Critical`, as is any hard violation.
     pub fn decide(
         &mut self,
         upde_state: &UPDEState,
         boundary: &BoundaryState,
     ) -> Vec<ControlAction> {
-        if upde_state.validate().is_err() {
-            return vec![];
-        }
         let proposed = self.manager.evaluate(upde_state, boundary);
         let regime = self.manager.transition(proposed);
 
@@ -209,18 +209,21 @@ mod tests {
     }
 
     #[test]
-    fn invalid_state_fail_closes_without_actions() {
+    fn unreadable_coherence_is_critical() {
         let mut sp = SupervisorPolicy::new(RegimeManager::default());
-        let bad = UPDEState {
-            layers: vec![LayerState {
-                r: f64::NAN,
-                psi: 0.0,
-            }],
-            channel_metrics: vec![],
-            cross_layer_alignment: vec![],
-            stability_proxy: 0.0,
-            regime: Regime::Nominal,
-        };
-        assert!(sp.decide(&bad, &empty_boundary()).is_empty());
+        let actions = sp.decide(&make_state(f64::NAN), &empty_boundary());
+        assert_eq!(sp.manager.current, Regime::Critical);
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].knob, Knob::Zeta);
+    }
+
+    #[test]
+    fn a_hard_violation_is_critical_for_coherence_above_one() {
+        let mut sp = SupervisorPolicy::new(RegimeManager::default());
+        let mut boundary = empty_boundary();
+        boundary.hard_violations.push("limit".into());
+        let actions = sp.decide(&make_state(1.0_f64.next_up()), &boundary);
+        assert_eq!(sp.manager.current, Regime::Critical);
+        assert_eq!(actions[0].knob, Knob::Zeta);
     }
 }
