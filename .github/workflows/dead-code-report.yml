@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — unused code report
+
+# Names the code of the package that vulture sees nobody use, beside the verdicts of
+# tools/dead_code_triage.json. It asks for a review and never fails for a finding; it
+# fails when it could not read the sources. No other workflow depends on it.
+
+name: Unused code report
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dead-code-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Read the sources with vulture
+        # vulture ends with 0 without a finding and with 3 with findings.
+        # Every other status means that it did not read all sources.
+        run: |
+          pip install --require-hashes --no-deps -r requirements/dead-code-tools.txt
+          status=0
+          vulture src --min-confidence 60 > unused-code.txt || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then
+            cat unused-code.txt
+            exit "$status"
+          fi
+      - name: Set the findings beside their verdicts
+        run: |
+          set -o pipefail
+          python tools/check_dead_code_triage.py unused-code.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the full report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unused-code
+          path: unused-code.txt
+          if-no-files-found: error

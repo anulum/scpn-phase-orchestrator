@@ -61,6 +61,7 @@ make quickstart
 | Add or change a function in `src/` | the module it belongs to | `python tools/complexity_ratchet.py`: a new function stays at a complexity of 10 or less, and a recorded one does not grow; after a simplification run it with `--write` |
 | Add an import or a dependency | `pyproject.toml`, `[tool.deptry]` | `deptry src` from `requirements/dependency-check-tools.txt`, and `tests/test_dependency_check_lane.py` for an exception |
 | Add a package under `src/`, or an import between two of them | `tools/check_product_boundaries.py`, `[tool.importlinter]` | that tool, `lint-imports` from `requirements/import-contract-tools.txt`, and `tests/test_import_contracts.py` |
+| Judge a finding of the weekly report of unused code | the code that it names, and who reads it by name | the verdict and its reason in `tools/dead_code_triage.json`; `python tools/check_dead_code_triage.py REPORT` lists what is open, for a report of `vulture src --min-confidence 60` from `requirements/dead-code-tools.txt` |
 | Add a domainpack | `domainpacks/<name>/binding_spec.yaml` | `spo validate`, short `spo run`, README; a `run.py` must pass `mypy --strict domainpacks/` and `tests/test_domainpack_runners.py`, and takes natural frequencies from the spec's per-layer `omegas` |
 | Add a notebook | closest existing notebook | notebook matrix row and `nbconvert` when practical |
 | Add a CLI or demo path | `examples/`, `tools/`, or `cli.py` | documented command and smoke run |

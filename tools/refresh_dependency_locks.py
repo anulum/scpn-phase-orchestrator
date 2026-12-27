@@ -319,6 +319,7 @@ LOCKS: tuple[LockSpec, ...] = (
         "requirements/import-contract-tools.in",
     ),
     _input_lock("requirements/api-check-tools.txt", "requirements/api-check-tools.in"),
+    _input_lock("requirements/dead-code-tools.txt", "requirements/dead-code-tools.in"),
     _input_lock(
         "requirements/publish-tools.txt",
         "requirements/publish-tools.in",

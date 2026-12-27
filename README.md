@@ -373,9 +373,9 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Domainpack files | 36 |
 | Rust kernel files | 135 |
 | Optional extras | 27 |
-| Python test files | 1234 |
+| Python test files | 1235 |
 | Public documentation pages | 248 |
-| GitHub Actions workflows | 27 |
+| GitHub Actions workflows | 28 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artifacts.
 <!-- capability-snapshot:end -->

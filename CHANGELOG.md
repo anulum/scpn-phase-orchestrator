@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-27 — a weekly report of unused code
+
+- The workflow `Unused code report` lists what vulture 2.16 sees nobody use, beside the verdicts in
+  `tools/dead_code_triage.json`. It covers all 412 names found today. It asks for a review and fails for no finding.
+
 ### Removed — 2026-12-27 — private code that nothing used
 
 - Two private functions, two private type aliases and five attributes that were stored and never read are gone from nine

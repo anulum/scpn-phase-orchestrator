@@ -60,6 +60,8 @@ All lockfiles are hash-pinned and committed under `requirements/`:
 - `workflow-lint-tools.txt` / `dependency-check-tools.txt` /
   `import-contract-tools.txt` / `api-check-tools.txt` — one checker each for the
   static CI jobs, from the matching `requirements/*.in` inputs.
+- `dead-code-tools.txt` — `vulture`, which the weekly report of unused code
+  runs; generated from `dead-code-tools.in`.
 - `lock-tools.txt` — `uv`, which runs the lock refresh in the weekly canary
   below; generated from `lock-tools.in`.
 - `ci-tools.txt` / `docs-tools.txt` — hand-maintained hash-pinned lists without
