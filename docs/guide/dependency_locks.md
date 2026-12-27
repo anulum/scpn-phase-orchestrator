@@ -58,8 +58,8 @@ All lockfiles are hash-pinned and committed under `requirements/`:
   from the hashed lock because `build` and `twine` need their runtime
   dependency graphs during isolated artifact checks.
 - `workflow-lint-tools.txt` / `dependency-check-tools.txt` /
-  `import-contract-tools.txt` — one checker each for the static CI jobs, from
-  the matching `requirements/*.in` inputs.
+  `import-contract-tools.txt` / `api-check-tools.txt` — one checker each for the
+  static CI jobs, from the matching `requirements/*.in` inputs.
 - `lock-tools.txt` — `uv`, which runs the lock refresh in the weekly canary
   below; generated from `lock-tools.in`.
 - `ci-tools.txt` / `docs-tools.txt` — hand-maintained hash-pinned lists without

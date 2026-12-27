@@ -490,6 +490,7 @@ The CI pipeline runs:
 | `rust-miri` | Linux nightly | Miri smoke tests for pure-Rust type/supervisor crates |
 | `rust-careful` | Linux, dated nightly | Tests of every crate except the bindings with `cargo careful`: the standard library checks its own preconditions, so undefined behaviour in the engine or in the crates below it ends the test |
 | `rust-msrv` | Linux | Verify builds on Rust 1.89.0, with every combination of features of every crate, and the bindings also in the stable-ABI form (`abi3-py311`) of the published wheels |
+| `rust-semver` | Linux | `cargo semver-checks` of every crate except the bindings against the last release; each break is recorded in `tools/api_breaks.json` with its reason |
 
 ## Numerical Parity
 

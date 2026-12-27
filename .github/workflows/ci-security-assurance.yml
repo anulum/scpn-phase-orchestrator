@@ -341,3 +341,53 @@ jobs:
         run: cargo hack check --workspace --feature-powerset
       - name: Check the bindings in the stable-ABI form of the wheels
         run: cargo check -p spo-ffi --features pyo3/abi3-py311
+  rust-semver:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spo-kernel
+    steps:
+      - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        name: Harden the runner and record its egress
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # A named version, because a release of cargo-semver-checks reads the
+      # documentation format of certain toolchains only. Move both together.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # master
+        with:
+          toolchain: 1.99.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-semver-checks
+            spo-kernel/target
+          key: cargo-semver-checks-0.52.0-${{ hashFiles('spo-kernel/Cargo.lock') }}
+          restore-keys: |
+            cargo-semver-checks-0.52.0-
+      - name: Install cargo-semver-checks
+        run: |
+          if ! cargo semver-checks --version | grep -q '0\.52\.0'; then
+            cargo install cargo-semver-checks --version 0.52.0 --locked --force
+          fi
+      - name: Compare the crates with the last release
+        # Each crate is named, because --workspace leaves out the unpublished ones.
+        # An intended break is recorded in tools/api_breaks.json with its reason.
+        run: |
+          pip install --require-hashes --no-deps -r ../requirements/api-check-tools.txt
+          release="$(python ../tools/check_api_compatibility.py --print-release)"
+          status=0
+          mkdir -p target
+          cargo semver-checks --baseline-rev "$release" --release-type minor \
+            -p spo-engine -p spo-oscillators -p spo-supervisor -p spo-types -p spo-wasm \
+            > target/semver.txt || status=$?
+          cat target/semver.txt
+          python ../tools/check_api_compatibility.py --rust target/semver.txt --status "$status"

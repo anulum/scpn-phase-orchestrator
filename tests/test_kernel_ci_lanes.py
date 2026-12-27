@@ -98,3 +98,22 @@ def test_the_careful_lane_names_its_nightly_and_its_cache_after_the_tools() -> N
     assert cache["key"].startswith(prefix)
     assert "~/.cargo/bin/cargo-careful" in cache["path"].splitlines()
     assert {"toolchain": nightly, "components": "rust-src"} in settings
+
+
+def test_the_interface_lane_compares_every_crate_with_the_last_release() -> None:
+    """The program leaves out unpublished crates without a word unless named."""
+    text = " ".join(_commands("rust-semver")).replace(" \\ ", " ")
+    crates = {path.parent.name for path in (KERNEL / "crates").glob("*/Cargo.toml")}
+    assert re.findall(r" -p (spo-\S+)", text) == sorted(crates - {"spo-ffi"})
+    assert '--baseline-rev "$release" --release-type minor' in text
+    assert text.endswith('--rust target/semver.txt --status "$status"')
+    checkout = [step for step in _job("rust-semver")["steps"] if "uses" in step][1]
+    assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_the_interface_lane_names_its_tool_and_its_toolchain() -> None:
+    """The program reads the documentation format of certain toolchains only."""
+    _pinned_tool("rust-semver", "cargo-semver-checks")
+    settings = [step.get("with", {}) for step in _job("rust-semver")["steps"]]
+    (toolchain,) = [found["toolchain"] for found in settings if "toolchain" in found]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", toolchain)

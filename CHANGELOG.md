@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 2026-12-27 — CI compares the public interface with the last release
+
+- `tools/check_api_compatibility.py` names each public Python object that was removed or that callers can no longer use in
+  the same way, and the job `rust-semver` does it for five crates of the kernel. Such a change fails without an entry in
+  `tools/api_breaks.json`, and with one the next version has to be a new major one.
+- The same file lists five functions of the kernel with another return type and the changes of behaviour since 1.7.1, which
+  no program sees.
+
 ### Changed — 2026-12-27 — the pages name the published versions
 
 - The README, the group map and the ecosystem page name SPO 1.7.1, SCPN Control 0.25.0 and SCPN Studio Platform 0.11.4. Two

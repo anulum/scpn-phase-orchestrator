@@ -33,6 +33,7 @@ All gates must pass before `ci-gate` allows merge.
 | cargo-audit | `cargo audit` | Rust dependency CVEs |
 | rust-careful | `cargo careful test` | Undefined behaviour that the checks of the standard library detect in the numerical crates |
 | rust-msrv | Rust 1.89.0 build, `cargo hack` | Minimum supported Rust version; every combination of features compiles, also in the stable-ABI form of the wheels |
+| rust-semver | `cargo semver-checks` | Incompatible changes of the Rust crates since the last release have a recorded reason |
 | benchmark | `bench/run_benchmarks.py` → `bench/compare_baseline.py` | ≤20% regression vs baseline |
 
 ## Phase Dynamics Correctness

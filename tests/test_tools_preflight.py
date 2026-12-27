@@ -137,6 +137,7 @@ _PYTHON = [
     "ruff format",
     "version-sync",
     "kernel-version",
+    "api-compatibility",
     "mypy",
     "product-boundaries",
     "module-linkage",

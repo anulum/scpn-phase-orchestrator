@@ -111,7 +111,8 @@
         "cargo-deny",
         "rust-miri",
         "rust-careful",
-        "rust-msrv"
+        "rust-msrv",
+        "rust-semver"
       ]
     },
     {
@@ -174,6 +175,7 @@
     "rust-miri",
     "rust-careful",
     "rust-msrv",
+    "rust-semver",
     "benchmark",
     "studio-web",
     "studio-web-audit",

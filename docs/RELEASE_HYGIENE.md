@@ -25,6 +25,7 @@ Run:
 python tools/check_github_action_refs.py .github/workflows/publish.yml
 python tools/check_version_sync.py
 python tools/check_kernel_version.py
+python tools/check_api_compatibility.py
 GITHUB_REF_NAME=vX.Y.Z python tools/check_release_tag_version.py
 python tools/check_meta_distribution.py
 python tools/build_reproducible_release.py --outdir dist
@@ -85,6 +86,14 @@ version in `spo-kernel/crates/spo-ffi/pyproject.toml` with its first change afte
 a release, and ask for that version in the `rust` extra.
 `tools/check_kernel_version.py` compares the kernel with the first release tag of
 its version. It runs in CI and before every upload, and it needs the tags.
+
+`tools/check_api_compatibility.py` compares the public Python interface with the
+last release tag, and CI does the same for the Rust crates. `tools/api_breaks.json`
+holds every intended break since that tag, with the reason and what a caller does
+instead: read it when you write the upgrade notes. While it lists a break, the next
+version must be a new major one. Both comparisons see names and parameters only. A
+function that returns another type or behaves differently is added by hand, under
+`unchecked`.
 
 For Rust wheel builds in `publish.yml`, Linux manylinux jobs must pass an
 explicit CPython interpreter path such as

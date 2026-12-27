@@ -116,6 +116,11 @@ jobs:
           python-version: "3.12"
       - name: Compare the kernel with the release of its version
         run: python tools/check_kernel_version.py  # needs the tags fetched above
+      - name: Compare the Python interface with the last release (griffe)
+        # An intended break is recorded in tools/api_breaks.json with its reason.
+        run: |
+          pip install --require-hashes --no-deps -r requirements/api-check-tools.txt
+          python tools/check_api_compatibility.py
       - name: Verify commit authorship lines and subject form
         env:
           PUSH_BEFORE: ${{ github.event.before }}

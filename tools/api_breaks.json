@@ -1,0 +1,51 @@
+{
+  "v1.7.1": {
+    "unchecked": [
+      {
+        "reason": "The kernel refuses an exposure of another length or with a negative value. Handle the error of the Result.",
+        "breaks": [
+          "spo_engine::ImprintModel::update returns SpoResult<()>, before nothing"
+        ]
+      },
+      {
+        "reason": "The browser engine refuses an array of another length and an engine without oscillators. In JavaScript the calls throw an Error; in Rust handle the Result.",
+        "breaks": [
+          "spo_wasm::WasmEngine::new returns Result<WasmEngine, JsError>, before WasmEngine",
+          "spo_wasm::WasmEngine::run returns Result<f64, JsError>, before f64",
+          "spo_wasm::WasmEngine::set_phases returns Result<(), JsError>, before nothing",
+          "spo_wasm::WasmEngine::step returns Result<f64, JsError>, before f64"
+        ]
+      },
+      {
+        "reason": "The key `imprint_model.modulates` of a binding was read and ignored. Leave it out, or name all three channels, to keep the former numbers.",
+        "breaks": [
+          "scpn_phase_orchestrator.imprint.update.ImprintModel modulates the channels that the binding names, before always all three"
+        ]
+      },
+      {
+        "reason": "The live server measures a step as `spo run` does, so that the boundaries of a binding act there too. Compare the thresholds of a binding with the mean of the layer coherences.",
+        "breaks": [
+          "scpn_phase_orchestrator.runtime.server: `R` of a boundary and of the regime is the mean of the layer coherences, before the order parameter over all oscillators"
+        ]
+      },
+      {
+        "reason": "The former alarms reported failures of healthy services. Check the thresholds and the routing of the alerts after the upgrade.",
+        "breaks": [
+          "scpn_phase_orchestrator.apps.queuewaves measures the phases of the scraped signals over the whole window, before the phases of a coupled oscillator model that started from them"
+        ]
+      },
+      {
+        "reason": "A tolerance next to a resolved profile was ignored without a word. Give one of the two.",
+        "breaks": [
+          "scpn_phase_orchestrator.monitor.merge_window: a tolerance that contradicts the resolved profile raises ValueError, before it was ignored"
+        ]
+      },
+      {
+        "reason": "Each new connection had a full allowance. Raise the limit where several clients share one address.",
+        "breaks": [
+          "scpn_phase_orchestrator.runtime.server_grpc: a caller without a key is counted by host, before by host and port"
+        ]
+      }
+    ]
+  }
+}
