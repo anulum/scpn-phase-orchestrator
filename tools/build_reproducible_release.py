@@ -9,10 +9,12 @@
 
 """Build byte-reproducible Python wheel and source artifacts.
 
-Setuptools currently preserves wall-clock metadata in source distributions.
-This tool builds through the configured PEP 517 backend, then rewrites only the
-sdist container metadata to a canonical, path-safe tar+gzip representation.
-Package file bytes and names are not modified.
+Setuptools currently preserves wall-clock metadata in source distributions, and
+the permission bits of the checkout in wheels. This tool builds through the
+configured PEP 517 backend, then rewrites only container metadata: the sdist
+becomes a canonical, path-safe tar+gzip representation, and the wheel gets entry
+modes that do not depend on the umask of the checkout. Package file bytes and
+names are not modified.
 """
 
 from __future__ import annotations
@@ -22,10 +24,12 @@ import gzip
 import hashlib
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
+import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
@@ -78,10 +82,8 @@ def _safe_member_name(name: str) -> str:
     return canonical
 
 
-def _normalized_mode(member: tarfile.TarInfo) -> int:
-    if member.isdir():
-        return 0o755
-    return 0o755 if member.mode & 0o111 else 0o644
+def _normalized_mode(mode: int, *, directory: bool) -> int:
+    return 0o755 if directory or mode & 0o111 else 0o644
 
 
 def canonicalize_sdist(source: Path, destination: Path, *, epoch: int) -> None:
@@ -115,7 +117,9 @@ def canonicalize_sdist(source: Path, destination: Path, *, epoch: int) -> None:
                     canonical.type = (
                         tarfile.DIRTYPE if member.isdir() else tarfile.REGTYPE
                     )
-                    canonical.mode = _normalized_mode(member)
+                    canonical.mode = _normalized_mode(
+                        member.mode, directory=member.isdir()
+                    )
                     canonical.uid = 0
                     canonical.gid = 0
                     canonical.uname = ""
@@ -146,6 +150,60 @@ def canonicalize_sdist(source: Path, destination: Path, *, epoch: int) -> None:
         ):
             shutil.copyfileobj(raw_tar, compressed, length=_COPY_BUFFER_BYTES)
         staged_gzip.replace(destination)
+
+
+def canonicalize_wheel(source: Path, destination: Path) -> None:
+    """Rewrite one wheel with entry modes that do not depend on the umask.
+
+    The backend copies package data with the permission bits of the checkout,
+    and those follow the umask of the account that made it. Files become 0644,
+    or 0755 where any executable bit is set, and directories 0755. The order,
+    names, timestamps, compression and bytes of the entries stay as the backend
+    wrote them, so the hashes in ``RECORD`` remain valid.
+
+    Parameters
+    ----------
+    source : pathlib.Path
+        Wheel written by the build backend.
+    destination : pathlib.Path
+        Path of the rewritten wheel; it must not exist.
+
+    Raises
+    ------
+    FileExistsError
+        If ``destination`` exists already. It is left unchanged.
+    ValueError
+        If an entry is neither a regular file nor a directory.
+    """
+    if destination.exists():
+        raise FileExistsError(f"release artifact already exists: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="spo-canonical-wheel-",
+        dir=destination.parent,
+    ) as temporary:
+        staged = Path(temporary) / destination.name
+        with (
+            zipfile.ZipFile(source) as archive,
+            zipfile.ZipFile(staged, mode="w") as output,
+        ):
+            for member in archive.infolist():
+                mode = member.external_attr >> 16
+                # An archive made without Unix modes records no file type.
+                if stat.S_IFMT(mode) not in {0, stat.S_IFREG, stat.S_IFDIR}:
+                    raise ValueError(
+                        f"unsupported wheel member type: {member.filename!r}"
+                    )
+                directory = member.is_dir()
+                kind = stat.S_IFDIR if directory else stat.S_IFREG
+                canonical = zipfile.ZipInfo(member.filename, member.date_time)
+                canonical.compress_type = member.compress_type
+                canonical.create_system = 3  # Unix: the modes below are read
+                canonical.external_attr = (
+                    kind | _normalized_mode(mode, directory=directory)
+                ) << 16
+                output.writestr(canonical, archive.read(member))
+        staged.replace(destination)
 
 
 def _sha256(path: Path) -> str:
@@ -207,11 +265,7 @@ def build_release_artifacts(
             if artifact.name.endswith(".tar.gz"):
                 canonicalize_sdist(artifact, destination, epoch=epoch)
             else:
-                if destination.exists():
-                    raise FileExistsError(
-                        f"release artifact already exists: {destination}"
-                    )
-                shutil.copyfile(artifact, destination)
+                canonicalize_wheel(artifact, destination)
             destinations.append(destination)
     return tuple(sorted(destinations))
 

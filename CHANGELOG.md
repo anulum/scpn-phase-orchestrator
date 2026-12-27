@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-27 — a wheel that depended on the umask of the checkout
+
+- `tools/build_reproducible_release.py` kept the permission bits that package data had in the checkout, so two builds of one
+  commit differed between a umask of 002 and one of 022. Files in the wheel are 0644 now, or 0755 where they are executable.
+  The publishing workflow builds its second wheel from sources with other permissions.
+
 ### Fixed — 2026-12-27 — boundaries of a binding act in the live server
 
 - A boundary on `mean_amplitude`, `pac_max` or `subcritical_fraction` acted in `spo run` and never in the live server

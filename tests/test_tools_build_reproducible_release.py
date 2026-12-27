@@ -13,9 +13,11 @@ from __future__ import annotations
 import importlib.util
 import io
 import os
+import stat
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 from types import ModuleType
 
@@ -72,6 +74,106 @@ def _raw_sdist(
                     archive.addfile(info, io.BytesIO(payload))
                 else:
                     archive.addfile(info)
+
+
+def _raw_wheel(path: Path, *, umask: int = 0o002) -> None:
+    """Write the wheel that a backend makes from a checkout under ``umask``."""
+    created = {
+        "package/run.sh": stat.S_IFREG | 0o777,
+        "package/": stat.S_IFDIR | 0o777,
+        "package/module.py": stat.S_IFREG | 0o666,
+        "package-1.0.0.dist-info/RECORD": stat.S_IFREG | 0o666,
+    }
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, mode in created.items():
+            entry = zipfile.ZipInfo(name, (2001, 9, 9, 1, 46, 40))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.external_attr = (mode & ~umask) << 16
+            archive.writestr(entry, b"" if name.endswith("/") else name * 9)
+
+
+def test_canonical_wheel_does_not_depend_on_the_umask_of_the_checkout(
+    tmp_path: Path,
+) -> None:
+    raw = []
+    canonical = []
+    for umask in (0o002, 0o022, 0o077):
+        source = tmp_path / f"{umask:03o}.whl"
+        destination = tmp_path / "canonical" / source.name
+        _raw_wheel(source, umask=umask)
+        mod.canonicalize_wheel(source, destination)
+        raw.append(source.read_bytes())
+        canonical.append(destination.read_bytes())
+
+    assert len(set(raw)) == 3
+    assert len(set(canonical)) == 1
+    with zipfile.ZipFile(io.BytesIO(canonical[0])) as archive:
+        modes = {
+            item.filename: stat.filemode(item.external_attr >> 16)
+            for item in archive.infolist()
+        }
+    assert modes == {
+        "package/run.sh": "-rwxr-xr-x",
+        "package/": "drwxr-xr-x",
+        "package/module.py": "-rw-r--r--",
+        "package-1.0.0.dist-info/RECORD": "-rw-r--r--",
+    }
+
+
+def test_canonical_wheel_changes_nothing_but_the_modes(tmp_path: Path) -> None:
+    raw = tmp_path / "raw.whl"
+    destination = tmp_path / "canonical.whl"
+    _raw_wheel(raw)
+    mod.canonicalize_wheel(raw, destination)
+
+    with zipfile.ZipFile(raw) as before, zipfile.ZipFile(destination) as after:
+        for old, new in zip(before.infolist(), after.infolist(), strict=True):
+            assert new.filename == old.filename
+            assert new.date_time == old.date_time
+            assert new.compress_type == old.compress_type
+            assert after.read(new) == before.read(old)
+
+
+def test_canonical_wheel_refuses_links_and_existing_output(tmp_path: Path) -> None:
+    link = tmp_path / "link.whl"
+    entry = zipfile.ZipInfo("package/link")
+    entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+    with zipfile.ZipFile(link, "w") as archive:
+        archive.writestr(entry, "module.py")
+    refused = tmp_path / "refused" / "link.whl"
+    with pytest.raises(ValueError, match="unsupported wheel member type"):
+        mod.canonicalize_wheel(link, refused)
+    assert list(refused.parent.iterdir()) == []
+
+    raw = tmp_path / "raw.whl"
+    destination = tmp_path / "existing.whl"
+    _raw_wheel(raw)
+    destination.write_bytes(b"preserve")
+    with pytest.raises(FileExistsError, match="already exists"):
+        mod.canonicalize_wheel(raw, destination)
+    assert destination.read_bytes() == b"preserve"
+
+
+def test_canonical_wheel_gives_modes_to_an_archive_without_them(
+    tmp_path: Path,
+) -> None:
+    raw = tmp_path / "raw.whl"
+    entry = zipfile.ZipInfo("package/module.py")
+    entry.create_system = 0
+    entry.external_attr = 0
+    with zipfile.ZipFile(raw, "w") as archive:
+        archive.writestr(entry, "VALUE = 1\n")
+        archive.infolist()[0].external_attr = 0
+    destination = tmp_path / "canonical.whl"
+    mod.canonicalize_wheel(raw, destination)
+
+    with zipfile.ZipFile(raw) as archive:
+        assert archive.infolist()[0].external_attr == 0
+    with zipfile.ZipFile(destination) as archive:
+        (written,) = archive.infolist()
+        assert archive.read(written) == b"VALUE = 1\n"
+    assert written.create_system == 3
+    assert stat.filemode(written.external_attr >> 16) == "-rw-r--r--"
 
 
 def test_canonical_sdist_is_byte_reproducible_and_metadata_normalized(
@@ -236,7 +338,7 @@ def _fake_build_run(
     if "--sdist" in command:
         _raw_sdist(output / "package-1.0.0.tar.gz")
     if "--wheel" in command:
-        (output / "package-1.0.0-py3-none-any.whl").write_bytes(b"wheel")
+        _raw_wheel(output / "package-1.0.0-py3-none-any.whl")
     return subprocess.CompletedProcess(command, 0)
 
 
@@ -257,7 +359,9 @@ def test_build_release_artifacts_selects_and_canonicalizes_outputs(
         "package-1.0.0-py3-none-any.whl",
         "package-1.0.0.tar.gz",
     ]
-    assert artifacts[0].read_bytes() == b"wheel"
+    with zipfile.ZipFile(artifacts[0]) as wheel:
+        modes = {item.external_attr >> 16 & 0o777 for item in wheel.infolist()}
+    assert modes == {0o644, 0o755}
     with tarfile.open(artifacts[1], "r:gz") as archive:
         assert all(member.mtime == 123 for member in archive.getmembers())
 
@@ -330,6 +434,9 @@ def test_tag_workflows_use_the_canonical_builder_for_every_python_artifact() -> 
     assert "--wheel-only --outdir dist" in publish
     assert "cmp dist/*.tar.gz dist-recheck/*.tar.gz" in publish
     assert "cmp dist/*.whl dist-recheck/*.whl" in publish
+    # The second wheel is built from sources with other permissions.
+    second = "chmod -R g+w src\n          python tools/build_reproducible_release.py"
+    assert f"{second} --wheel-only --outdir dist-recheck\n" in publish
     assert "python -m build --sdist" not in publish
     assert "python -m build --wheel" not in publish
     assert release.count("tools/build_reproducible_release.py") == 2

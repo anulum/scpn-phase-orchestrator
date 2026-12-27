@@ -163,6 +163,8 @@ jobs:
       - run: python tools/build_reproducible_release.py --wheel-only --outdir dist
       - name: Rebuild and compare wheel bytes
         run: |
+          # Other permissions than the first time, as a checkout under another umask has.
+          chmod -R g+w src
           python tools/build_reproducible_release.py --wheel-only --outdir dist-recheck
           cmp dist/*.whl dist-recheck/*.whl
       - run: twine check dist/*
