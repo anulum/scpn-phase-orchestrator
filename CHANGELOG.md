@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - coverage 7.18.1, turbohtml 1.18.2, webcolors 26.12.0 and types-protobuf 7.37.0.20261227. The locks of the package itself
   and of the server name none of them.
 - FastAPI 0.169.0. Its new extra `mcp` is not installed.
+- Rust: syn 3.0.11, which only builds use.
 - `studio-web`: @module-federation/vite 1.26.3 for the build, lru-cache 11.6.8 for the tests.
 
 ### Changed — 2026-12-27 — a busy machine no longer fails a sound test
