@@ -285,14 +285,12 @@ class _CoalitionValuer:
         template: KnobPolicyCandidate,
         candidate_values: Mapping[str, float],
         baseline_values: Mapping[str, float],
-        active: Sequence[str],
         evaluate: CandidateEvaluator,
     ) -> None:
         """Initialise the memoised coalition scorer."""
         self._template = template
         self._candidate_values = candidate_values
         self._baseline_values = baseline_values
-        self._active = tuple(active)
         self._evaluate = evaluate
         self._cache: dict[frozenset[str], dict[str, float]] = {}
 
@@ -448,7 +446,6 @@ def attribute_knob_policy(
         template=candidate,
         candidate_values=candidate_values,
         baseline_values=baseline_values,
-        active=active,
         evaluate=evaluate,
     )
     component_keys = sorted(

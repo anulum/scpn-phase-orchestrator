@@ -625,7 +625,6 @@ class OTelExporter:
                 "service_name must start with a letter and contain only "
                 "letters, digits, underscore, dot, or hyphen"
             )
-        self._service_name = service_name
         self._enabled = _HAS_OTEL
         self._tracer: Any = None
         self._r_global_gauge: Any = None

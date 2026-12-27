@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed — 2026-12-27 — private code that nothing used
+
+- Two private functions, two private type aliases and five attributes that were stored and never read are gone from nine
+  modules. No public name and no result changes. Three tests of the two functions went with them.
+
 ### Added — 2026-12-27 — tests of whole reports and exports
 
 - `tests/test_report_snapshots.py` compares the complete output of ten reports and formal exports with reviewed files. The

@@ -182,18 +182,6 @@ def extract_initial_phases(
     return phases
 
 
-def _resolve_channel(
-    layer_family: str | None,
-    families: dict[str, OscillatorFamily],
-    osc_idx: int,
-) -> str:
-    """Resolve channel from explicit family binding or round-robin fallback."""
-    family = _resolve_family(layer_family, families, osc_idx)
-    if family is not None:
-        return family.channel
-    return "P"
-
-
 def _resolve_family(
     layer_family: str | None,
     families: dict[str, OscillatorFamily],

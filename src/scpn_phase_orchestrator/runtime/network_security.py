@@ -164,7 +164,6 @@ class TokenBucketRateLimiter:
             if burst_capacity > limit_per_minute:
                 raise ValueError("burst_capacity must be <= limit_per_minute")
             burst = burst_capacity
-        self._limit = limit_per_minute
         self._capacity = burst
         self._refill_per_second = limit_per_minute / 60.0
         self._lock = threading.Lock()

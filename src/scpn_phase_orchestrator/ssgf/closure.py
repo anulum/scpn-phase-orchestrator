@@ -90,7 +90,6 @@ class CyberneticClosure:
         self._weights = cost_weights
         self._max_steps = max_steps
         self._step = 0
-        self._prev_cost: float | None = None
 
     @property
     def carrier(self) -> GeometryCarrier:
@@ -153,7 +152,6 @@ class CyberneticClosure:
         costs_after = compute_ssgf_costs(W_after, phases, weights=self._weights)
 
         converging = costs_after.u_total <= costs_before.u_total + 1e-10
-        self._prev_cost = costs_after.u_total
 
         return W_after, ClosureState(
             ssgf_state_step=self._step,
@@ -208,6 +206,5 @@ class CyberneticClosure:
         return W, states
 
     def reset(self) -> None:
-        """Reset step counter and cached cost."""
+        """Reset the step counter."""
         self._step = 0
-        self._prev_cost = None

@@ -721,16 +721,6 @@ def test_inferred_channels_rotation_is_deterministic() -> None:
     )
 
 
-def test_families_for_channels_maps_unknown_channels_to_physical_extractor() -> None:
-    families = binding_proposal._families_for_channels(("P", "noise", "S", ""))
-    assert families == (
-        ("auto_p_0", "P", "physical"),
-        ("auto_noise_1", "noise", "physical"),
-        ("auto_s_2", "S", "ring"),
-        ("auto__3", "", "physical"),
-    )
-
-
 def test_resolve_sample_rate_hz_validates_explicit_rate_inputs() -> None:
     with pytest.raises(ValueError, match="sample_rate_hz must be positive"):
         binding_proposal._resolve_sample_rate_hz(

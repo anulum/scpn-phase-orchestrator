@@ -43,7 +43,6 @@ __all__ = [
 ]
 
 FloatArray: TypeAlias = NDArray[np.float64]
-OmegaSource: TypeAlias = FloatArray | Callable[[float], object]
 ACTIVE_BACKEND: str
 AVAILABLE_BACKENDS: list[str]
 

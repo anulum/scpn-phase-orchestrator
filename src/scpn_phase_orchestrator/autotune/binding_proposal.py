@@ -436,17 +436,6 @@ def _inferred_channels(count: int, *, prefer_event: bool) -> tuple[str, ...]:
     return tuple(order[index % len(order)] for index in range(count))
 
 
-def _families_for_channels(channels: Sequence[str]) -> tuple[tuple[str, str, str], ...]:
-    """Return the oscillator families for the channels."""
-    families = []
-    for index, channel in enumerate(channels):
-        extractor = {"P": "physical", "I": "event", "S": "ring"}.get(
-            channel, "physical"
-        )
-        families.append((f"auto_{channel.lower()}_{index}", channel, extractor))
-    return tuple(families)
-
-
 def _families_for_time_series(
     *,
     channels: Sequence[str],

@@ -30,7 +30,6 @@ from scpn_phase_orchestrator.binding.types import (
     OscillatorFamily,
 )
 from scpn_phase_orchestrator.oscillators.init_phases import (
-    _resolve_channel,
     extract_initial_phases,
 )
 from scpn_phase_orchestrator.oscillators.symbolic import SymbolicExtractor
@@ -303,14 +302,6 @@ def test_unknown_channel_and_extractor_falls_back_to_random_phase() -> None:
 
     assert phases.shape == (1,)
     assert 0.0 <= phases[0] < TWO_PI
-
-
-def test_resolve_channel_uses_explicit_family_binding() -> None:
-    families = {
-        "events": OscillatorFamily(channel="I", extractor_type="event", config={}),
-    }
-
-    assert _resolve_channel("events", families, osc_idx=0) == "I"
 
 
 def test_the_states_of_a_family_are_extracted_in_one_call() -> None:

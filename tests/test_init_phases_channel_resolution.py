@@ -78,10 +78,3 @@ class TestInitPhasesChannelResolution:
         phases = extract_initial_phases(spec, np.array([5.0, 5.0]))
         assert phases.shape == (2,)
         assert np.all(phases >= 0.0) and np.all(phases < 2 * np.pi)
-
-    def test_resolve_channel_empty_families_defaults_to_P(self) -> None:
-        """With no families defined, channel resolution must default to 'P'."""
-        from scpn_phase_orchestrator.oscillators.init_phases import _resolve_channel
-
-        assert _resolve_channel(None, {}, 0) == "P"
-        assert _resolve_channel(None, {}, 5) == "P"

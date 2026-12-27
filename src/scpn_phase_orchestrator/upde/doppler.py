@@ -42,7 +42,6 @@ __all__ = [
 ]
 
 FloatArray: TypeAlias = NDArray[np.float64]
-ArraySource: TypeAlias = FloatArray | Callable[[float], FloatArray]
 BackendFn: TypeAlias = Callable[..., FloatArray]
 
 _TWO_PI = 2.0 * np.pi

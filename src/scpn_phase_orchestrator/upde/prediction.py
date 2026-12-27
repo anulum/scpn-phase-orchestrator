@@ -366,7 +366,6 @@ class VariationalPredictor:
         # Under the FEP-Kuramoto correspondence, precision_ij ~ K_ij.
         self._precision = np.full(self._n, self._prior_precision, dtype=np.float64)
         self._mu = np.zeros(self._n, dtype=np.float64)
-        self._omegas: FloatArray | None = None
         self._recent_errors: deque[FloatArray] = deque(maxlen=_ERROR_WINDOW)
         # Exponential moving average decay for precision updates
         self._ema_alpha = 0.1
@@ -454,7 +453,6 @@ class VariationalPredictor:
         phases = _validate_vector("phases", phases, self._n)
         omegas = _validate_vector("omegas", omegas, self._n)
         dt = _validate_positive_float("dt", dt)
-        self._omegas = omegas
 
         # Forward model: f(mu) = mu + dt * omega (simplest generative model)
         predicted = wrap_phases(self._mu + dt * omegas)
@@ -516,5 +514,4 @@ class VariationalPredictor:
         """Reset precision to prior, zero sufficient statistics, clear history."""
         self._precision[:] = self._prior_precision
         self._mu[:] = 0.0
-        self._omegas = None
         self._recent_errors.clear()
