@@ -223,7 +223,7 @@ def test_watch_ends_its_analysis_when_prometheus_is_gone() -> None:
     responses: dict[str, dict[str, object]] = {}
     with prometheus_range_server(responses=responses) as url, _client(url) as client:
         _wait_for_health(client, lambda _, body: body["tick"] >= 1)
-        nothing = {"data": {"resultType": "vector", "result": []}}
+        nothing: dict[str, object] = {"data": {"resultType": "vector", "result": []}}
         responses.update(rate_a=nothing, rate_b=nothing)
         ticks = [-1]
 

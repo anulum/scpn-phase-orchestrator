@@ -90,9 +90,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _instant(self, query: str) -> None:
         type(self).instant_calls += 1
         value = 1.0 + 0.1 * type(self).instant_calls
-        if type(self).instant_value is not None:
+        given = type(self).instant_value
+        if given is not None:
             turn = self.asked[query] = self.asked.get(query, -1) + 1
-            value = type(self).instant_value(query, turn)
+            value = given(query, turn)
         result = (
             []
             if query in self.empty_queries
