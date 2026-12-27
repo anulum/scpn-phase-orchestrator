@@ -59,7 +59,17 @@ def _docker_commands(job: dict[str, Any], verb: str) -> list[str]:
     return commands
 
 
-RUN_FLAGS = {"--detach", "-d", "--rm", "--init", "--interactive", "-i", "--tty", "-t"}
+RUN_FLAGS = {
+    "--detach",
+    "-d",
+    "--init",
+    "--interactive",
+    "-i",
+    "--read-only",
+    "--rm",
+    "--tty",
+    "-t",
+}
 
 
 def _run_image(command: str) -> str:
