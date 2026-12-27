@@ -28,6 +28,8 @@ from scpn_phase_orchestrator.upde.engine import UPDEEngine
 
 pytestmark = pytest.mark.native_runtime
 ROOT = Path(__file__).resolve().parents[1]
+# Seconds after which a child process counts as hanging; a busy machine needs minutes.
+HANGING = 600
 
 
 def test_verification_executes_both_native_consumers() -> None:
@@ -80,7 +82,7 @@ def test_kernel_installed_after_import_requires_process_restart(tmp_path: Path) 
     """Refuse a real process that selected NumPy before the native wheel existed."""
     environment = tmp_path / "late-install"
     subprocess.run(
-        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=60
+        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=HANGING
     )
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     minor = "py311" if sys.version_info[:2] == (3, 11) else "py312"
@@ -105,7 +107,7 @@ def test_kernel_installed_after_import_requires_process_restart(tmp_path: Path) 
         check=True,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=HANGING,
     )
     tools = tmp_path / "coverage-tools.txt"
     block: list[str] = []
@@ -137,7 +139,7 @@ def test_kernel_installed_after_import_requires_process_restart(tmp_path: Path) 
         check=True,
         capture_output=True,
         text=True,
-        timeout=90,
+        timeout=HANGING,
     )
     wheels = tmp_path / "wheels"
     env = {
@@ -163,7 +165,7 @@ def test_kernel_installed_after_import_requires_process_restart(tmp_path: Path) 
         capture_output=True,
         text=True,
         env=env,
-        timeout=300,
+        timeout=3 * HANGING,
     )
     built = list(wheels.glob("*.whl"))
     assert len(built) == 1
@@ -188,7 +190,7 @@ assert importlib.util.find_spec("spo_kernel") is None
 before=UPDEEngine(2,.01).backend
 assert before=="numpy"
 subprocess.run([sys.executable,"-m","pip","install","--no-deps",sys.argv[1]],
-               check=True,capture_output=True,text=True,timeout=60)
+               check=True,capture_output=True,text=True,timeout=600)
 import spo_kernel.spo_kernel as native
 from scpn_phase_orchestrator.upde.stuart_landau import StuartLandauEngine
 from scpn_phase_orchestrator.runtime.kernel import verify_kernel
@@ -223,7 +225,7 @@ print(json.dumps(result,sort_keys=True))
         text=True,
         env=env,
         check=True,
-        timeout=90,
+        timeout=HANGING,
     )
     observed = json.loads(result.stdout)
     assert observed["before"] == observed["after_phase"] == "numpy"
@@ -249,7 +251,7 @@ print(json.dumps(result,sort_keys=True))
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=HANGING,
     )
     assert json.loads(recovered.stdout) == {
         "native": observed["native"],

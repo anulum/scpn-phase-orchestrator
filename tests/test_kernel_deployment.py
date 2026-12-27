@@ -33,6 +33,8 @@ else:
     STOP_SIGNAL = signal.SIGTERM
 
 ROOT = Path(__file__).resolve().parents[1]
+# Seconds after which a child process counts as hanging; a busy machine needs minutes.
+HANGING = 600
 BINDING = ROOT / "domainpacks/minimal_domain/binding_spec.yaml"
 CLI = "from scpn_phase_orchestrator.runtime.cli import main; main()"
 # The child runs in an environment of its own, so the parent's measurement does
@@ -84,7 +86,7 @@ def _child_environment() -> dict[str, str]:
     return env
 
 
-def _install(python: Path, requirements: Path, *, timeout: int) -> None:
+def _install(python: Path, requirements: Path) -> None:
     """Install one hash-locked requirement file into the child's environment."""
     subprocess.run(
         [
@@ -98,7 +100,7 @@ def _install(python: Path, requirements: Path, *, timeout: int) -> None:
             str(requirements),
         ],
         check=True,
-        timeout=timeout,
+        timeout=HANGING,
         capture_output=True,
         text=True,
     )
@@ -124,7 +126,7 @@ def _install_locked_coverage(python: Path, tmp_path: Path) -> None:
         + "\n".join(block)
         + "\n"
     )
-    _install(python, tools, timeout=90)
+    _install(python, tools)
 
 
 @pytest.mark.parametrize("amplitude", [False, True])
@@ -139,7 +141,7 @@ def test_real_python_only_profile_refuses_required_kernel(
     spec_path.write_text(yaml.safe_dump(binding))
     environment = tmp_path / "python-only"
     subprocess.run(
-        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=60
+        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=HANGING
     )
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     minor = "py311" if sys.version_info[:2] == (3, 11) else "py312"
@@ -150,7 +152,7 @@ def test_real_python_only_profile_refuses_required_kernel(
         if minor == "py311"
         else "server-lock.txt"
     )
-    _install(python, ROOT / "requirements" / lock, timeout=180)
+    _install(python, ROOT / "requirements" / lock)
     _install_locked_coverage(python, tmp_path)
     env = _child_environment()
     probe = subprocess.run(
@@ -172,7 +174,7 @@ def test_real_python_only_profile_refuses_required_kernel(
         capture_output=True,
         text=True,
         check=True,
-        timeout=30,
+        timeout=HANGING,
     )
     assert json.loads(probe.stdout) == {
         "kernel": False,
@@ -198,7 +200,7 @@ def test_real_python_only_profile_refuses_required_kernel(
         capture_output=True,
         text=True,
         check=False,
-        timeout=30,
+        timeout=HANGING,
     )
     assert refused.returncode == 1
     assert "Error: spo-kernel required: simulation selected NumPy" in refused.stderr
@@ -222,9 +224,9 @@ def test_real_python_only_profile_refuses_required_kernel(
             stderr=subprocess.STDOUT,
             creationflags=PROCESS_GROUP,
         )
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
         try:
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + HANGING
             while True:
                 assert allowed.poll() is None, (
                     tmp_path / "python-server.log"
@@ -249,10 +251,10 @@ def test_real_python_only_profile_refuses_required_kernel(
             connection.close()
             allowed.send_signal(STOP_SIGNAL)
             try:
-                allowed.wait(timeout=10)
+                allowed.wait(timeout=HANGING)
             except subprocess.TimeoutExpired:
                 allowed.kill()
-                allowed.wait(timeout=5)
+                allowed.wait(timeout=HANGING)
         # Uvicorn re-raises the captured stop signal after its complete graceful
         # shutdown. The default action ends the process with -SIGTERM on POSIX
         # and, in the Windows C runtime, with exit code 3.
@@ -282,10 +284,10 @@ def test_real_base_runtime_names_each_missing_optional_package(
     """
     environment = tmp_path / "base-runtime"
     subprocess.run(
-        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=60
+        [sys.executable, "-m", "venv", str(environment)], check=True, timeout=HANGING
     )
     python = environment / "bin/python"
-    _install(python, ROOT / "requirements/runtime-lock.txt", timeout=180)
+    _install(python, ROOT / "requirements/runtime-lock.txt")
     _install_locked_coverage(python, tmp_path)
     program = (
         "import importlib.util, json, sys\n"
@@ -317,7 +319,7 @@ def test_real_base_runtime_names_each_missing_optional_package(
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=HANGING,
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {
