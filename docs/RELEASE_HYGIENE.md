@@ -36,7 +36,7 @@ The reproducible builder derives `SOURCE_DATE_EPOCH` from the exact Git HEAD
 unless the caller supplies it explicitly. Wheels are built through the declared
 PEP 517 backend. Source distributions are then rewritten without changing
 package file names or bytes: member order, ownership, permissions, timestamps,
-PAX metadata, and the gzip header are canonicalized. In wheels only the
+PAX metadata, and the gzip header are canonicalised. In wheels only the
 permissions are rewritten, to 0644, or 0755 for executable files, because the
 backend copies package data with the permissions of the checkout, which follow
 its umask; the publishing workflow builds the wheel a second time from sources

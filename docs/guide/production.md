@@ -333,8 +333,14 @@ helm install coherence scpn-phase-orchestrator/deploy/helm
 ```
 
 The chart takes the image of its own release unless `image.tag` names another.
-Up to release 1.7.1 the chart names an image that was never published; add
-`--set image.tag=1.7.1` there.
+
+The chart in release 1.7.1 and before differs in three points:
+
+- It names an image that was never published; add `--set image.tag=1.7.1`.
+- `service.port` changes the port of the container too, while the image listens
+  on 8000; leave it at 8000.
+- It does not know `apiKeySecret`. Helm ignores the setting without a word, both
+  calls below stay open, and only the network can protect the Service.
 
 The container listens on port 8000; `service.port` changes only the Service. It
 runs as UID 1000 without capabilities and with a read-only root file system, and
