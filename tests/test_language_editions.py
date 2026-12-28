@@ -70,6 +70,8 @@ NON_SOURCE_SUFFIXES = frozenset(
         ".yml",
     }
 )
+# Expected outputs of the exporters, compared byte for byte; no build reads them.
+EXPECTED_OUTPUTS = Path("tests/fixtures/report_snapshots")
 PLAIN_NAMES = frozenset(
     {
         "CODEOWNERS",
@@ -102,7 +104,7 @@ def _read(*parts: str) -> str:
 
 
 def _tracked() -> list[Path]:
-    """Return every tracked file as a repository-relative path."""
+    """Return every tracked file but the expected outputs, relative to the root."""
     git = shutil.which("git")
     assert git is not None
     listing = subprocess.run(
@@ -112,7 +114,8 @@ def _tracked() -> list[Path]:
         text=True,
         timeout=60,
     ).stdout
-    return [Path(name) for name in listing.split("\0") if name]
+    paths = [Path(name) for name in listing.split("\0") if name]
+    return [path for path in paths if path.parent != EXPECTED_OUTPUTS]
 
 
 def _documented_languages() -> dict[str, str]:
@@ -158,6 +161,19 @@ def test_every_tracked_file_type_is_a_language_or_a_known_non_source_type() -> N
     )
     assert unknown == []
     assert {path.as_posix() for path in plain} >= HOOK_SCRIPTS
+
+
+def test_the_folder_left_out_holds_only_outputs_that_a_test_compares() -> None:
+    """No source file can hide among the expected outputs."""
+    comparison = _read("tests", "test_report_snapshots.py")
+    outputs = {
+        path.name
+        for path in (ROOT / EXPECTED_OUTPUTS).iterdir()
+        if path.suffix != ".license"
+    }
+    assert outputs != set()
+    assert {name for name in outputs if f'"{name}"' not in comparison} == set()
+    assert f"`{EXPECTED_OUTPUTS.as_posix()}`" in _read_document()
 
 
 def test_every_file_with_an_interpreter_line_is_a_listed_script() -> None:

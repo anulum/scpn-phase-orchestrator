@@ -11,7 +11,8 @@
 Every language with source files in this repository has its edition or version declared in one place. A build or a
 reader does not have to guess it from the code. `tests/test_language_editions.py` reads each declaration, and fails
 when a tracked file has a type that is neither listed here nor on the test's list of non-source types, or starts
-with an interpreter line without being listed.
+with an interpreter line without being listed. The folder `tests/fixtures/report_snapshots` holds expected outputs of
+the report and formal exporters, which a test compares byte for byte; they are no sources and are not listed.
 
 | Language | Files | Declared in | Declaration |
 |----------|-------|-------------|-------------|
