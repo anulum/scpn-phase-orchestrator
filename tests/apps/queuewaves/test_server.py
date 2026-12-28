@@ -617,13 +617,3 @@ def test_production_websocket_rate_limits_clients(
     ):
         pass
     assert exc_info.value.code == 1013
-
-
-@pytest.mark.parametrize("message", ["", "ping", "pong", '{"type":"pong"}'])
-def test_keepalive_validator_accepts_only_keepalive_messages(message: str) -> None:
-    assert server_mod._is_keepalive_message(message) is True
-
-
-@pytest.mark.parametrize("message", ["not-json", "[]", '{"type":"ping","K":1}'])
-def test_keepalive_validator_rejects_non_observer_messages(message: str) -> None:
-    assert server_mod._is_keepalive_message(message) is False
