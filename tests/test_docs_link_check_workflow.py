@@ -43,9 +43,9 @@ def test_lychee_binary_is_checked_against_the_published_digest() -> None:
     """The release archive is used only after a strict SHA-256 check."""
     install = _named("Install the verified lychee release")
     assert install["env"] == {
-        "LYCHEE_VERSION": "0.24.2",
+        "LYCHEE_VERSION": "0.25.0",
         "LYCHEE_SHA256": (
-            "1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
+            "740b9737c542a8fb3f78e1c56542b72963b510c7183c2af15730d6f050d6481f"
         ),
     }
     assert "sha256sum --check --strict" in install["run"]
