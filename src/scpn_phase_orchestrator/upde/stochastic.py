@@ -19,13 +19,14 @@ input arrays outside normal engine stepping.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite
+from math import isfinite, sqrt
 from numbers import Complex, Integral, Real
 from typing import TYPE_CHECKING, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.special import i0, i1
+from scipy.optimize import brentq
+from scipy.special import i0e, i1e
 
 from scpn_phase_orchestrator.upde._phase_wrap import wrap_phases
 from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
@@ -33,7 +34,13 @@ from scpn_phase_orchestrator.upde.order_params import compute_order_parameter
 if TYPE_CHECKING:
     from scpn_phase_orchestrator.upde.engine import UPDEEngine
 
-__all__ = ["StochasticInjector", "NoiseProfile", "find_optimal_noise"]
+__all__ = [
+    "StochasticInjector",
+    "NoiseProfile",
+    "find_optimal_noise",
+    "optimal_D",
+    "self_consistency_R",
+]
 
 FloatArray: TypeAlias = NDArray[np.float64]
 
@@ -223,32 +230,76 @@ class StochasticInjector:
         return wrap_phases(phases + np.sqrt(2.0 * self._D * dt) * noise)
 
 
-def _self_consistency_R(K: float, D: float) -> float:
-    """Solve R = I₁(KR/D) / I₀(KR/D) self-consistency for R.
+def self_consistency_R(K: float, D: float) -> float:
+    """Return the order parameter of the noisy all-to-all Kuramoto model.
 
-    Acebrón et al. 2005, Rev. Mod. Phys. 77(1):137-185, Eq. (12).
+    ``R`` solves ``R = I1(K R / D) / I0(K R / D)`` for identical oscillators
+    with coupling ``K`` and noise ``D`` (Acebrón et al. 2005, Rev. Mod. Phys.
+    77(1):137-185, Eq. (12)). Up to the critical noise ``D = K / 2`` the
+    equation has one positive solution; from there on only ``R = 0``.
+
+    Parameters
+    ----------
+    K : float
+        Finite non-negative coupling strength.
+    D : float
+        Finite non-negative noise intensity.
+
+    Returns
+    -------
+    float
+        The stable solution in ``[0, 1]``: 1 without noise, 0 at and above the
+        critical noise.
+
+    Raises
+    ------
+    ValueError
+        If ``K`` or ``D`` is not a finite non-negative real number.
     """
-    if D < 1e-15:
-        return 1.0 if K > 0 else 0.0
-    if K < 1e-15:
+    K = _validate_finite_non_negative(K, name="K")
+    D = _validate_finite_non_negative(D, name="D")
+    if K <= 2.0 * D:
         return 0.0
-    R = 0.5
-    for _ in range(100):
+    if D <= 1e-17 * K:  # the solution is about 1 - D/(2K), which rounds to 1
+        return 1.0
+
+    def excess(R: float) -> float:
         x = K * R / D
-        R_new = 1.0 - 0.5 / x if x > 500 else float(i1(x) / i0(x))
-        if abs(R_new - R) < 1e-10:
-            return R_new
-        R = 0.7 * R_new + 0.3 * R
-    return R
+        return float(i1e(x) / i0e(x)) - R
+
+    # I1(x)/I0(x) >= x/2 - x**3/16, so the root of the cubic lies below the solution.
+    below = sqrt(8.0 * (1.0 - 2.0 * D / K)) * D / K
+    if excess(below) <= 0.0:  # nearer to the critical noise than one rounding step
+        return below
+    return float(brentq(excess, below, 1.0, xtol=1e-14))
 
 
 def optimal_D(K: float, R_det: float) -> float:
-    """Estimate optimal noise for stochastic resonance.
+    """Estimate the noise at which stochastic resonance is strongest.
 
-    D* ≈ K·R_det/2 (common noise case).
-    Tselios et al. 2025.
+    ``D* = K R_det / 2`` for noise common to all oscillators (Tselios et al.
+    2025).
+
+    Parameters
+    ----------
+    K : float
+        Finite non-negative coupling strength.
+    R_det : float
+        Order parameter of the run without noise, in ``[0, 1]``.
+
+    Returns
+    -------
+    float
+        The estimated noise intensity.
+
+    Raises
+    ------
+    ValueError
+        If ``K`` is not a finite non-negative real number, or ``R_det`` is
+        outside ``[0, 1]``.
     """
-    return K * R_det / 2.0
+    K = _validate_finite_non_negative(K, name="K")
+    return K * _validate_unit_interval(R_det, name="R_det") / 2.0
 
 
 def _late_mean_order_parameter(

@@ -202,9 +202,7 @@
     "reason": "The documentation shows it, and tests use it.",
     "reviewed": "2026-12-27",
     "findings": [
-      "src/scpn_phase_orchestrator/upde/jax_engine.py: unused class 'JaxStuartLandauEngine'",
-      "src/scpn_phase_orchestrator/upde/stochastic.py: unused function '_self_consistency_R'",
-      "src/scpn_phase_orchestrator/upde/stochastic.py: unused function 'optimal_D'"
+      "src/scpn_phase_orchestrator/upde/jax_engine.py: unused class 'JaxStuartLandauEngine'"
     ]
   },
   {

@@ -19,9 +19,9 @@ from scpn_phase_orchestrator.upde.engine import UPDEEngine
 from scpn_phase_orchestrator.upde.stochastic import (
     NoiseProfile,
     StochasticInjector,
-    _self_consistency_R,
     find_optimal_noise,
     optimal_D,
+    self_consistency_R,
 )
 from tests.typing_contracts import assert_precise_ndarray_hint
 
@@ -214,17 +214,17 @@ class TestStochasticInjector:
 
 class TestSelfConsistency:
     def test_zero_K(self) -> None:
-        assert _self_consistency_R(0.0, 1.0) == 0.0
+        assert self_consistency_R(0.0, 1.0) == 0.0
 
     def test_zero_D(self) -> None:
-        assert _self_consistency_R(1.0, 0.0) == 1.0
+        assert self_consistency_R(1.0, 0.0) == 1.0
 
     def test_intermediate(self) -> None:
-        R = _self_consistency_R(2.0, 0.5)
+        R = self_consistency_R(2.0, 0.5)
         assert 0.0 < R < 1.0
 
     def test_large_K(self) -> None:
-        R = _self_consistency_R(100.0, 1.0)
+        R = self_consistency_R(100.0, 1.0)
         assert R > 0.9
 
 
@@ -444,7 +444,7 @@ class TestNoiseScaling:
         D = 0.5
         prev_r = 0.0
         for K in np.linspace(0, 10, 20):
-            r = _self_consistency_R(K, D)
+            r = self_consistency_R(K, D)
             assert r >= prev_r - 1e-12
             prev_r = r
 

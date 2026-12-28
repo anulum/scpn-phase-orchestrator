@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-28 — the order parameter of the noisy Kuramoto model near its critical noise
+
+- `upde.stochastic.self_consistency_R(K, D)` replaces the private `_self_consistency_R`, which the guide imported. The old
+  iteration stopped after 100 steps: at the critical noise (`K = 2`, `D = 1`) it returned 0.117 instead of 0, and 0.160
+  instead of 0.141 at `D = 0.99`. The new one brackets the root and returns 0 at and above the critical noise.
+- It and `optimal_D` are part of the module's interface now and refuse negative, infinite and non-numeric arguments.
+
 ### Changed — 2026-12-27 — the locks take the releases of this week
 
 - coverage 7.18.1, turbohtml 1.18.2, webcolors 26.12.0 and types-protobuf 7.37.0.20261227. The locks of the package itself

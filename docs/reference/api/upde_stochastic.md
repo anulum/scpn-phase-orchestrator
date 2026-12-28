@@ -313,13 +313,13 @@ print(f"R (optimal) = {profile.R_achieved:.4f}")
 ### 5.3 Analytical Self-Consistency
 
 ```python
-from scpn_phase_orchestrator.upde.stochastic import _self_consistency_R
+from scpn_phase_orchestrator.upde.stochastic import self_consistency_R
 
 K = 3.0
 for D in [0.0, 0.5, 1.0, 2.0, 5.0]:
-    R_theory = _self_consistency_R(K, D)
+    R_theory = self_consistency_R(K, D)
     print(f"D={D:.1f}: R_theory={R_theory:.4f}")
-# R decreases as D increases; R→0 when D > K/2
+# R decreases as D increases; R = 0 from D = K/2 on
 ```
 
 ### 5.4 Time-Varying Noise (Annealing)
@@ -357,13 +357,13 @@ for D in D_values:
 
 ```python
 from scpn_phase_orchestrator.upde.stochastic import (
-    _self_consistency_R, optimal_D,
+    self_consistency_R, optimal_D,
 )
 
 K = 3.0
 R_det = 0.85  # from deterministic simulation
 D_star = optimal_D(K, R_det)
-R_theory = _self_consistency_R(K, D_star)
+R_theory = self_consistency_R(K, D_star)
 print(f"D* = {D_star:.4f}")
 print(f"R at D* (theory) = {R_theory:.4f}")
 print(f"R without noise = {R_det:.4f}")
@@ -396,7 +396,7 @@ D_values = np.linspace(0, 2, 30)
 R_measured = []
 
 for D in D_values:
-    R_th = _self_consistency_R(K_test, D)
+    R_th = self_consistency_R(K_test, D)
     R_measured.append(R_th)
 
 # R should drop to 0 at D = K/2 = 1.0
@@ -499,7 +499,7 @@ without noise when the range does not contain zero.
 | Function | Time | Space |
 |----------|------|-------|
 | `inject()` | $O(N)$ | $O(N)$ noise array |
-| `_self_consistency_R()` | $O(1)$ (100 iter max) | $O(1)$ |
+| `self_consistency_R()` | $O(1)$ (bracketed root search) | $O(1)$ |
 | `find_optimal_noise()` | $O(|D| \cdot n \cdot N^2)$ | $O(N^2)$ per trial |
 
 ### 7.4 RNG Performance
