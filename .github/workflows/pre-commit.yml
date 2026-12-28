@@ -40,8 +40,8 @@ jobs:
         # The official release binary, verified against its published SHA-256
         # before the Dockerfile hook runs it.
         env:
-          HADOLINT_VERSION: "2.17.0"
-          HADOLINT_SHA256: "f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3"
+          HADOLINT_VERSION: "2.18.0"
+          HADOLINT_SHA256: "5b4c1223c8490760ac79cc6993233a265c6f939ebd76c6abe86b4780b4753c68"
         run: |
           mkdir -p "$RUNNER_TEMP/hadolint"
           curl -sSfL -o "$RUNNER_TEMP/hadolint/hadolint" \
