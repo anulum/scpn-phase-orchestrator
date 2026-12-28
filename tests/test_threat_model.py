@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator.apps.queuewaves.config import ServerConfig
 from scpn_phase_orchestrator.plugins.registry.policy import (
     PluginRuntimeExecutionPolicy,
     PluginRuntimeLoadPolicy,
@@ -315,12 +316,14 @@ def test_services_default_to_the_loopback_address() -> None:
     """T-7 claims the servers, the stream and the mesh node bind to loopback."""
     assert '"--host", default="127.0.0.1"' in _source("runtime/cli/serve.py")
     for module in (
-        "apps/queuewaves/server.py",
         "apps/queuewaves/config.py",
         "visualization/streamer.py",
         "adapters/gaian_mesh_bridge.py",
     ):
         assert 'host: str = "127.0.0.1"' in _source(module), module
+    assert ServerConfig().host == "127.0.0.1"
+    queuewaves = _source("apps/queuewaves/server.py")
+    assert "host=cfg.server.host if host is None else host," in queuewaves
 
 
 def test_the_container_images_listen_on_all_interfaces_as_disclosed() -> None:
@@ -343,11 +346,9 @@ def test_both_container_images_run_as_an_unprivileged_user() -> None:
 
 def test_production_authentication_covers_what_the_document_says() -> None:
     """T-6 and the residual risks state which routes carry the key check."""
-    for module in (
-        "runtime/server.py",
-        "apps/queuewaves/server.py",
-        "runtime/server_grpc.py",
-    ):
+    for module in ("runtime/server.py", "apps/queuewaves/server.py"):
+        assert "http_api_key_matches(" in _source(module), module
+    for module in ("runtime/network_security.py", "runtime/server_grpc.py"):
         assert "hmac.compare_digest(" in _source(module), module
     assert "def is_production_mode(" in _source("runtime/network_security.py")
 
