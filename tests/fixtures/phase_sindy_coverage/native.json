@@ -214,6 +214,17 @@
               4
             ],
             [
+              68,
+              20,
+              68,
+              26,
+              26,
+              21,
+              0,
+              0,
+              4
+            ],
+            [
               265,
               24,
               265,
@@ -242,17 +253,6 @@
               26,
               2,
               2,
-              0,
-              0,
-              4
-            ],
-            [
-              68,
-              20,
-              68,
-              26,
-              26,
-              21,
               0,
               0,
               4
@@ -7738,12 +7738,12 @@
   "version": "3.1.0",
   "measurement": {
     "source_sha256": "a5610d72cb3592ecc403619027b6a4307ceeaf9d9cbe96c94efb73d7f10c9d96",
-    "lock_sha256": "50d9b4c26901b281ffbaf37847dcb8e58daf52b8d0826779f30daaed0845f128",
+    "lock_sha256": "4523723ba0481e0121a6c844aa82f91bf313e49f49ec9b18cf4a7d037cd69de3",
     "compiler": "rustc 1.100.0-nightly (0fc141305 2026-09-11)",
     "command": "cargo +nightly-2026-09-12 llvm-cov test --locked --branch -p spo-engine --lib --json --output-path native.json sindy",
     "tests_passed": 11,
     "previous_raw_profiles_cleared_after_retention": true,
-    "raw_export_sha256": "a6d943074a60aff18cbbc712ff6a4c1fe8cc5871e31e9b1b4f069cfb5949263b",
+    "raw_export_sha256": "da2fa7d254a3b95871b0c2f3d07f89a8200bbdea362435db40dbe86cb46830ee",
     "scope": "All exact source-file vectors; only filename normalised; six same defensive gaps shifted by added remapping code"
   }
 }
