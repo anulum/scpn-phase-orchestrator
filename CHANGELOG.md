@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FastAPI 0.169.1 and annotated-types 0.9.0. FastAPI's new extra `mcp` is not installed.
 - Rust: tokio 1.55.1, thiserror 2.0.25, syn 3.0.12 and proc-macro2 1.0.113. Only builds use the last two.
 - The documentation workflow checks the links of the built site with lychee 0.25.0.
+- The fuzzing job builds on the image `base-builder-python` of 27 December.
 - `studio-web`: @module-federation/vite 1.26.3 for the build, lru-cache 11.6.8 for the tests.
 
 ### Changed — 2026-12-27 — a busy machine no longer fails a sound test
