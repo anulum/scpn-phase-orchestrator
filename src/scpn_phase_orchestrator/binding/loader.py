@@ -470,6 +470,7 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
                 severity=_require_str(
                     _require(b, "severity", "boundaries[]"), "boundaries[].severity"
                 ),
+                source=_require_str(b.get("source", "run"), "boundaries[].source"),
             )
         )
 

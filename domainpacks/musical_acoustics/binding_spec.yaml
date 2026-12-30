@@ -73,11 +73,13 @@ boundaries:
     lower: null
     upper: 0.8
     severity: soft
+    source: caller
   - name: amplitude_ceiling
     variable: spl_db
     lower: null
     upper: 95.0
     severity: hard
+    source: caller
 
 actuators:
   - name: coupling_global

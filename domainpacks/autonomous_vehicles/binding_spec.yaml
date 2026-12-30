@@ -67,16 +67,19 @@ boundaries:
     lower: 0.2
     upper: null
     severity: hard
+    source: caller
   - name: speed_delta_max
     variable: speed_delta
     lower: null
     upper: 0.5
     severity: soft
+    source: caller
   - name: brake_reaction_max
     variable: brake_reaction
     lower: null
     upper: 0.3
     severity: hard
+    source: caller
 
 actuators:
   - name: platoon_coupling

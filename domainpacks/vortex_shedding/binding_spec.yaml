@@ -74,11 +74,13 @@ boundaries:
     lower: 0.15
     upper: 0.25
     severity: soft
+    source: caller
   - name: amplitude_ceiling
     variable: lift_coefficient
     lower: null
     upper: 1.5
     severity: hard
+    source: caller
 
 actuators:
   - name: coupling_global

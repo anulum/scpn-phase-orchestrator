@@ -71,18 +71,21 @@ boundaries:
     lower: null
     upper: 100.0
     severity: hard
+    source: caller
   # ITU-T G.811: frequency drift < 10 ppm
   - name: freq_drift
     variable: freq_drift_ppm
     lower: null
     upper: 10.0
     severity: hard
+    source: caller
   # Holdover duration limit
   - name: holdover
     variable: holdover_s
     lower: null
     upper: 1000.0
     severity: soft
+    source: caller
 
 actuators:
   - name: loop_bandwidth

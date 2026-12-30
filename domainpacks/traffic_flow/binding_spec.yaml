@@ -154,18 +154,21 @@ boundaries:
     lower: null
     upper: 50.0
     severity: hard
+    source: caller
   # Travel time > 300 s (soft)
   - name: travel_time
     variable: travel_time_s
     lower: null
     upper: 300.0
     severity: soft
+    source: caller
   # Pedestrian wait > 120 s (soft, ADA compliance)
   - name: pedestrian_wait
     variable: ped_wait_s
     lower: null
     upper: 120.0
     severity: soft
+    source: caller
 
 actuators:
   - name: cycle_length

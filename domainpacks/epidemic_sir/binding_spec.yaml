@@ -70,18 +70,21 @@ boundaries:
     lower: null
     upper: 100.0
     severity: hard
+    source: caller
   # Hospital occupancy > 80% (hard)
   - name: hospital_occupancy
     variable: hospital_occ
     lower: null
     upper: 0.8
     severity: hard
+    source: caller
   # Rt > 1.5 (soft)
   - name: reproduction_number
     variable: rt
     lower: null
     upper: 1.5
     severity: soft
+    source: caller
 
 actuators:
   - name: social_measures

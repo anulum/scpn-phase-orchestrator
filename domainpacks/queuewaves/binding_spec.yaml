@@ -67,11 +67,13 @@ boundaries:
     lower: null
     upper: 10000
     severity: hard
+    source: caller
   - name: latency_warning
     variable: p99_latency_ms
     lower: null
     upper: 500
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

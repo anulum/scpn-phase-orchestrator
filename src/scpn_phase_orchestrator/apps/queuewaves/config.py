@@ -437,6 +437,7 @@ class ConfigCompiler:
                 lower=None,
                 upper=cfg.thresholds.r_bad_warn,
                 severity="soft",
+                source="caller",
             ),
             BoundaryDef(
                 name="r_bad_critical",
@@ -444,6 +445,7 @@ class ConfigCompiler:
                 lower=None,
                 upper=cfg.thresholds.r_bad_critical,
                 severity="hard",
+                source="caller",
             ),
         ]
         actuators = [

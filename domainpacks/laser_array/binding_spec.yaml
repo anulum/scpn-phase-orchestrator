@@ -71,16 +71,19 @@ boundaries:
     lower: null
     upper: 0.3
     severity: hard
+    source: caller
   - name: feedback_strength
     variable: feedback_frac
     lower: null
     upper: 0.5
     severity: hard
+    source: caller
   - name: power_imbalance
     variable: power_imbalance_pct
     lower: null
     upper: 20.0
     severity: soft
+    source: caller
 
 actuators:
   - name: injection_current

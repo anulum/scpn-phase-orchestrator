@@ -443,10 +443,9 @@ def main() -> None:
             regime_id=regime_manager.current_regime.value,
         )
 
-        obs_values = {"R": mean_r, "R_good": mean_r}
+        obs_values = {"R": mean_r}
         for i, ls in enumerate(layer_states):
             obs_values[f"R_{i}"] = ls.R
-            obs_values[f"layer_{i}_R"] = ls.R
         boundary_state = boundary_observer.observe(obs_values)
         actions = supervisor.decide(upde_state, boundary_state)
 

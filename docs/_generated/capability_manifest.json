@@ -1,18 +1,18 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "counts": {
-    "core_engine_modules": 371,
+    "core_engine_modules": 372,
     "domainpacks": 36,
     "github_workflows": 28,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 787,
+    "python_package_modules": 788,
     "research_experimental_modules": 205,
     "runtime_serving_modules": 164,
     "rust_kernel_files": 135,
-    "test_files": 1240
+    "test_files": 1241
   },
   "documentation": {
     "public_pages": [
@@ -409,6 +409,7 @@
       "src/scpn_phase_orchestrator/actuation/koopman_mpc.py",
       "src/scpn_phase_orchestrator/actuation/mapper.py",
       "src/scpn_phase_orchestrator/binding/__init__.py",
+      "src/scpn_phase_orchestrator/binding/boundary_sources.py",
       "src/scpn_phase_orchestrator/binding/channel_algebra.py",
       "src/scpn_phase_orchestrator/binding/channel_runtime.py",
       "src/scpn_phase_orchestrator/binding/digital_twin/__init__.py",
@@ -1295,6 +1296,7 @@
     "src/scpn_phase_orchestrator/autotune/sindy_options.py",
     "src/scpn_phase_orchestrator/autotune/supervisor_candidate.py",
     "src/scpn_phase_orchestrator/binding/__init__.py",
+    "src/scpn_phase_orchestrator/binding/boundary_sources.py",
     "src/scpn_phase_orchestrator/binding/channel_algebra.py",
     "src/scpn_phase_orchestrator/binding/channel_runtime.py",
     "src/scpn_phase_orchestrator/binding/digital_twin/__init__.py",
@@ -2168,6 +2170,7 @@
       "tests/test_boundary_observer.py",
       "tests/test_boundary_observer_deep.py",
       "tests/test_boundary_observer_validation.py",
+      "tests/test_boundary_sources.py",
       "tests/test_brainflow_adapter.py",
       "tests/test_branch_profile_provenance.py",
       "tests/test_branch_profile_residuals.py",

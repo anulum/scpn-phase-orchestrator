@@ -50,11 +50,13 @@ boundaries:
     lower: null
     upper: 10000
     severity: hard
+    source: caller
   - name: latency_warning
     variable: p99_latency_ms
     lower: null
     upper: 500
     severity: soft
+    source: caller
   - name: coherence_floor
     variable: R
     lower: 0.1
@@ -65,11 +67,13 @@ boundaries:
     lower: null
     upper: 50.0
     severity: hard
+    source: caller
   - name: temperature_range
     variable: core_temp_C
     lower: 10.0
     upper: 85.0
     severity: soft
+    source: caller
 ```
 
 ### Field Reference
@@ -81,6 +85,7 @@ boundaries:
 | `lower` | `float` or `null` | Lower bound (inclusive). `null` = no lower check. |
 | `upper` | `float` or `null` | Upper bound (inclusive). `null` = no upper check. |
 | `severity` | `str` | `"soft"` or `"hard"`. |
+| `source` | `str` | Who measures the variable: `"run"`, the default, or `"caller"`. |
 
 ### Variables of a Run
 
@@ -101,7 +106,12 @@ oscillators at once: two coherent layers in antiphase have an `R` near 1 and an
 
 A run has no other variables. A boundary on a measured quantity such as
 `queue_depth` or `core_temp_C` is not checked there. It acts where your own code
-passes the measurement to `BoundaryObserver.observe()`.
+passes the measurement to `BoundaryObserver.observe()`, and it says so with
+`source: caller`.
+
+`spo validate` and the start of a run name every boundary that the run does not
+check. A hard boundary on a variable that no run measures is refused unless it says
+`source: caller`, because it would look like a protection and never act.
 
 ### Range Semantics
 
@@ -267,11 +277,13 @@ boundaries:
     lower: null
     upper: 200.0
     severity: hard   # > 200 uV indicates artifact
+    source: caller
   - name: alpha_power_floor
     variable: alpha_band_power
     lower: 0.5
     upper: null
     severity: soft   # low alpha may indicate drowsiness
+    source: caller
 ```
 
 ### Industrial Control (Plasma Tokamak)
@@ -283,11 +295,13 @@ boundaries:
     lower: 0.5
     upper: 2.5
     severity: hard
+    source: caller
   - name: disruption_proximity
     variable: disruption_score
     lower: null
     upper: 0.8
     severity: hard
+    source: caller
 ```
 
 ### Financial Markets
@@ -299,11 +313,13 @@ boundaries:
     lower: -0.3
     upper: null
     severity: soft
+    source: caller
   - name: vol_spike
     variable: vix
     lower: null
     upper: 40.0
     severity: hard
+    source: caller
 ```
 
 ## Testing the Boundary Contract

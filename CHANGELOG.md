@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-30 — a hard boundary that no run checks is refused
+
+- 79 of the 86 boundaries of the shipped packs, 42 of them hard, named a variable that `spo run`, `simulate()` and the live
+  server do not measure, such as a temperature. They acted only in the runner of a pack that passes the value, and nothing
+  said so. A boundary has a `source` now: `run`, the default, or `caller` for a value that your code passes to
+  `BoundaryObserver`.
+- A hard boundary on a variable that no run measures is refused unless it says `source: caller`. `spo validate` and the log
+  at the start of a run name every boundary that the run does not check.
+- The packs say `source: caller` where it holds. Three boundaries of `identity_coherence` named `R_good`, `layer_2_R` and
+  `layer_3_R` for what a run calls `R`, `R_2` and `R_3`; now the run checks them too.
+
 ### Security — 2026-12-30 — the signatures of the federated transport need the key of a node
 
 - `envelope_signature` and `preflight_signature` were SHA-256 digests without a key, which anybody could compute. An

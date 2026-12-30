@@ -68,11 +68,13 @@ boundaries:
     lower: null
     upper: 180
     severity: hard
+    source: caller
   - name: cardiac_rate_low
     variable: heart_rate_bpm
     lower: 40
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

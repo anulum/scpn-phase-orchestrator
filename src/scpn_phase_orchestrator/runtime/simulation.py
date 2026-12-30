@@ -36,6 +36,7 @@ predictor, plant model, and evidence boundaries are explicit.
 
 from __future__ import annotations
 
+import logging
 import math
 from collections import deque
 from collections.abc import Callable
@@ -51,6 +52,10 @@ from scpn_phase_orchestrator.binding import (
     ChannelRuntimeExecution,
     ChannelRuntimeExecutor,
     resolved_binding_config,
+)
+from scpn_phase_orchestrator.binding.boundary_sources import (
+    boundary_source_errors,
+    unchecked_boundaries,
 )
 from scpn_phase_orchestrator.coupling.geometry_constraints import (
     GeometryConstraint,
@@ -103,6 +108,8 @@ if TYPE_CHECKING:
         AuditLogger,
         AuditStreamIntegrityResult,
     )
+
+logger = logging.getLogger(__name__)
 
 FloatArray = NDArray[np.float64]
 SimulationControlMode = Literal["supervisor_policy"]
@@ -374,9 +381,16 @@ class _StepObserver:
     so a boundary names the same variables with the same values in both. It
     remembers the last steps for ``pac_max`` and the held layers of delayed
     channels: a run that starts again needs a new observer.
+
+    A binding with a hard boundary that could never act is refused, and the log
+    names every other boundary that the run does not check.
     """
 
     def __init__(self, spec: BindingSpec, boundary_observer: BoundaryObserver) -> None:
+        if errors := boundary_source_errors(spec):
+            raise ValueError("; ".join(errors))
+        for notice in unchecked_boundaries(spec):
+            logger.warning("%s", notice)
         self._boundary_observer = boundary_observer
         self._channel_runtime = ChannelRuntimeExecutor.from_spec(spec)
         self._members: list[list[int]] = []

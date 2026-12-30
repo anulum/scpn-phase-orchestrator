@@ -87,17 +87,17 @@ objectives:
 
 boundaries:
   - name: identity_collapse
-    variable: R_good
+    variable: R
     lower: 0.1
     upper: null
     severity: hard
   - name: relationship_drift
-    variable: layer_2_R
+    variable: R_2
     lower: 0.3
     upper: null
     severity: soft
   - name: aesthetic_erosion
-    variable: layer_3_R
+    variable: R_3
     lower: 0.2
     upper: null
     severity: soft

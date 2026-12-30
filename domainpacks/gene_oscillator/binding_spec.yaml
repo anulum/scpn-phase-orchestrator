@@ -73,11 +73,13 @@ boundaries:
     lower: null
     upper: 0.95
     severity: soft
+    source: caller
   - name: quorum_threshold
     variable: ahl_concentration
     lower: 0.1
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

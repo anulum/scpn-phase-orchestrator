@@ -152,16 +152,19 @@ boundaries:
     lower: null
     upper: 2.0
     severity: hard
+    source: caller
   - name: collision_dist
     variable: min_dist_m
     lower: 0.5
     upper: null
     severity: hard
+    source: caller
   - name: heading_variance
     variable: heading_var_rad
     lower: null
     upper: 1.0
     severity: soft
+    source: caller
 
 actuators:
   - name: alignment_coupling

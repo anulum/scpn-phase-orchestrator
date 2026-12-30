@@ -347,9 +347,9 @@ def test_stuart_landau_subcritical_fade(
 
 
 def test_boundary_identity_collapse_fires(spec: BindingSpec, n_osc: int) -> None:
-    """R_good below 0.1 triggers hard boundary violation."""
+    """R below 0.1 triggers hard boundary violation."""
     observer = BoundaryObserver(spec.boundaries)
-    obs = {"R_good": 0.05, "layer_2_R": 0.5, "layer_3_R": 0.5}
+    obs = {"R": 0.05, "R_2": 0.5, "R_3": 0.5}
     state = observer.observe(obs)
     assert state.hard_violations
 
@@ -459,18 +459,18 @@ def test_stuart_landau_runs_end_to_end() -> None:
 
 
 def test_soft_boundary_relationship_drift(spec: BindingSpec) -> None:
-    """layer_2_R below 0.3 triggers relationship_drift soft violation."""
+    """R_2 below 0.3 triggers relationship_drift soft violation."""
     observer = BoundaryObserver(spec.boundaries)
-    obs = {"R_good": 0.9, "layer_2_R": 0.25, "layer_3_R": 0.5}
+    obs = {"R": 0.9, "R_2": 0.25, "R_3": 0.5}
     state = observer.observe(obs)
     assert state.soft_violations
     assert any("relationship_drift" in str(v) for v in state.soft_violations)
 
 
 def test_soft_boundary_aesthetic_erosion(spec: BindingSpec) -> None:
-    """layer_3_R below 0.2 triggers aesthetic_erosion soft violation."""
+    """R_3 below 0.2 triggers aesthetic_erosion soft violation."""
     observer = BoundaryObserver(spec.boundaries)
-    obs = {"R_good": 0.9, "layer_2_R": 0.5, "layer_3_R": 0.15}
+    obs = {"R": 0.9, "R_2": 0.5, "R_3": 0.15}
     state = observer.observe(obs)
     assert state.soft_violations
     assert any("aesthetic_erosion" in str(v) for v in state.soft_violations)

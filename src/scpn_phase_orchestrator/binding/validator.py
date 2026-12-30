@@ -23,8 +23,10 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 
+from scpn_phase_orchestrator.binding.boundary_sources import boundary_source_errors
 from scpn_phase_orchestrator.binding.types import (
     STANDARD_CHANNELS,
+    VALID_BOUNDARY_SOURCES,
     VALID_EXTRACTORS,
     VALID_KNOBS,
     VALID_SAFETY_TIERS,
@@ -62,6 +64,32 @@ _EXECUTABLE_CONFIG_MARKERS = (
     "getattr(",
     "setattr(",
 )
+
+
+def _boundary_errors(spec: BindingSpec) -> list[str]:
+    """Return what is wrong with the fields of the boundaries."""
+    errors: list[str] = []
+    for bdef in spec.boundaries:
+        if bdef.severity not in VALID_SEVERITIES:
+            errors.append(
+                f"boundary {bdef.name!r}: severity must be one of "
+                f"{VALID_SEVERITIES}, got {bdef.severity!r}"
+            )
+        if bdef.source not in VALID_BOUNDARY_SOURCES:
+            errors.append(
+                f"boundary {bdef.name!r}: source must be one of "
+                f"{sorted(VALID_BOUNDARY_SOURCES)}, got {bdef.source!r}"
+            )
+        if (
+            bdef.lower is not None
+            and bdef.upper is not None
+            and bdef.lower > bdef.upper
+        ):
+            errors.append(
+                f"boundary {bdef.name!r}: lower ({bdef.lower}) "
+                f"must be <= upper ({bdef.upper})"
+            )
+    return errors
 
 
 def validate_binding_spec(spec: BindingSpec) -> list[str]:
@@ -252,21 +280,8 @@ def validate_binding_spec(spec: BindingSpec) -> list[str]:
         if ref not in layer_indices:
             errors.append(f"objectives reference layer index {ref} not in layers")
 
-    for bdef in spec.boundaries:
-        if bdef.severity not in VALID_SEVERITIES:
-            errors.append(
-                f"boundary {bdef.name!r}: severity must be one of "
-                f"{VALID_SEVERITIES}, got {bdef.severity!r}"
-            )
-        if (
-            bdef.lower is not None
-            and bdef.upper is not None
-            and bdef.lower > bdef.upper
-        ):
-            errors.append(
-                f"boundary {bdef.name!r}: lower ({bdef.lower}) "
-                f"must be <= upper ({bdef.upper})"
-            )
+    errors += _boundary_errors(spec)
+    errors += boundary_source_errors(spec)
 
     valid_scopes = {"global"} | {f"layer_{lay.index}" for lay in spec.layers}
     for act in spec.actuators:

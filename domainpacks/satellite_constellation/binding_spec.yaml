@@ -66,16 +66,19 @@ boundaries:
     lower: null
     upper: 0.8
     severity: soft
+    source: caller
   - name: link_budget_min
     variable: link_budget
     lower: 0.3
     upper: null
     severity: hard
+    source: caller
   - name: handover_gap_max
     variable: handover_gap
     lower: null
     upper: 0.5
     severity: soft
+    source: caller
 
 actuators:
   - name: global_coupling

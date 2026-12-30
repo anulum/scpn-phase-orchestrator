@@ -73,18 +73,21 @@ boundaries:
     lower: null
     upper: 3.0
     severity: hard
+    source: caller
   # Cortisol acrophase shift >2 h (soft)
   - name: cortisol_acrophase
     variable: cortisol_acrophase_shift_h
     lower: null
     upper: 2.0
     severity: soft
+    source: caller
   # Temperature nadir shift >1 h (soft)
   - name: temperature_nadir
     variable: temp_nadir_shift_h
     lower: null
     upper: 1.0
     severity: soft
+    source: caller
 
 actuators:
   - name: light_exposure

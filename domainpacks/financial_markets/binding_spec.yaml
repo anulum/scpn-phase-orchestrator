@@ -75,11 +75,13 @@ boundaries:
     lower: null
     upper: 0.85
     severity: hard
+    source: caller
   - name: volatility_floor
     variable: implied_vol
     lower: 0.05
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

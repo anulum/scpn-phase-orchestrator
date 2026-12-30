@@ -82,11 +82,13 @@ boundaries:
     lower: null
     upper: 0.95
     severity: soft
+    source: caller
   - name: arousal_index
     variable: arousals_per_hour
     lower: null
     upper: 25.0
     severity: hard
+    source: caller
 
 actuators:
   - name: coupling_global

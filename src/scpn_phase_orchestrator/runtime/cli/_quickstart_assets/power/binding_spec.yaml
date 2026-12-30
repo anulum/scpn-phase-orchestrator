@@ -78,16 +78,19 @@ boundaries:
     lower: -0.5
     upper: 0.5
     severity: hard
+    source: caller
   - name: voltage_magnitude
     variable: voltage_pu
     lower: 0.95
     upper: 1.05
     severity: hard
+    source: caller
   - name: rotor_angle
     variable: rotor_angle_deg
     lower: null
     upper: 90.0
     severity: hard
+    source: caller
 
 actuators:
   - name: governor_droop

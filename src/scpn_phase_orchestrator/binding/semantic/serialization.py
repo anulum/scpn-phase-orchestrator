@@ -134,6 +134,7 @@ def _binding_spec_to_yaml(spec: BindingSpec) -> str:
                 "lower": boundary.lower,
                 "upper": boundary.upper,
                 "severity": boundary.severity,
+                "source": boundary.source,
             }
             for boundary in spec.boundaries
         ],

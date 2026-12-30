@@ -400,6 +400,16 @@ users see all problems at once.
 
 ::: scpn_phase_orchestrator.binding.validator
 
+## Sources of boundary values
+
+A boundary acts where somebody measures its variable. A run measures the variables
+that `run_variables()` returns; for every other one the binding says
+`source: caller`, and your code passes the value to `BoundaryObserver.observe()`.
+`boundary_source_errors()` names the hard boundaries that could never act, and
+`unchecked_boundaries()` those that a run does not check.
+
+::: scpn_phase_orchestrator.binding.boundary_sources
+
 ## Security
 
 The binding loader enforces security constraints:

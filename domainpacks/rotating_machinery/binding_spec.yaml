@@ -79,17 +79,20 @@ boundaries:
     lower: null
     upper: 7.1
     severity: hard
+    source: caller
   # API 670: radial shaft displacement
   - name: shaft_displacement
     variable: shaft_um
     lower: null
     upper: 100.0
     severity: soft
+    source: caller
   - name: bearing_temperature
     variable: bearing_degc
     lower: null
     upper: 105.0
     severity: hard
+    source: caller
 
 actuators:
   - name: speed_setpoint

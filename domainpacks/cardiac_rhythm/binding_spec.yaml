@@ -88,24 +88,28 @@ boundaries:
     lower: 40.0
     upper: 180.0
     severity: hard
+    source: caller
   # QT interval < 500 ms — Torsade de Pointes risk (Roden 2004)
   - name: qt_interval
     variable: qt_ms
     lower: null
     upper: 500.0
     severity: hard
+    source: caller
   # ST deviation ±0.2 mV
   - name: st_deviation
     variable: st_mv
     lower: -0.2
     upper: 0.3
     severity: soft
+    source: caller
   # PR interval < 200 ms (first-degree block)
   - name: pr_interval
     variable: pr_ms
     lower: null
     upper: 200.0
     severity: soft
+    source: caller
 
 actuators:
   - name: pacing_rate

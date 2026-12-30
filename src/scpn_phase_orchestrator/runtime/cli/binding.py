@@ -27,6 +27,7 @@ import click
 import numpy as np
 
 from scpn_phase_orchestrator.binding import (
+    BindingSpec,
     format_resolved_binding_config,
     load_binding_spec,
     resolved_binding_config,
@@ -34,9 +35,16 @@ from scpn_phase_orchestrator.binding import (
     validate_binding_spec,
     validate_binding_spec_security,
 )
+from scpn_phase_orchestrator.binding.boundary_sources import unchecked_boundaries
 from scpn_phase_orchestrator.runtime.cli._app import FloatArray, main
 from scpn_phase_orchestrator.studio.workflow import StudioProjectState
 from scpn_phase_orchestrator.supervisor.policy_rules import load_policy_rules
+
+
+def _echo_unchecked_boundaries(spec: BindingSpec) -> None:
+    """Name the boundaries that a run of the binding does not check."""
+    for notice in unchecked_boundaries(spec):
+        click.echo(f"NOTE: {notice}")
 
 
 @main.command()
@@ -96,6 +104,7 @@ def validate(binding_spec: str, security_checks: bool, hard_scan: bool) -> None:
             click.echo(f"ERROR: {e}", err=True)
         raise SystemExit(1)
     click.echo("Valid")
+    _echo_unchecked_boundaries(spec)
     if run_security:
         click.echo("Security checks passed")
     if hard_scan:

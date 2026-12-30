@@ -63,6 +63,7 @@ boundaries:
     lower: 0.5
     upper: null
     severity: hard
+    source: caller
 
 actuators:
   - name: coupling_global

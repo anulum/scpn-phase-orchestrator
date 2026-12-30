@@ -98,6 +98,7 @@ class BoundaryObserver:
                     lower=lower,
                     upper=upper,
                     severity=bdef.severity,
+                    source=bdef.source,
                 )
             )
         self._defs = tuple(normalised_defs)

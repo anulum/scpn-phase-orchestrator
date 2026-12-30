@@ -78,6 +78,7 @@ boundaries:
     variable: queue_depth
     upper: 10000
     severity: hard
+    source: caller
 ```
 
 ## 8. Map Actuators

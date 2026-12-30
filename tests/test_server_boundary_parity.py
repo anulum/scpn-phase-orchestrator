@@ -25,6 +25,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from scpn_phase_orchestrator.binding import load_binding_spec
+from scpn_phase_orchestrator.binding.boundary_sources import run_variables
 from scpn_phase_orchestrator.runtime.audit_logger import AuditLogger
 from scpn_phase_orchestrator.runtime.grpc_gen import StepRequest
 from scpn_phase_orchestrator.runtime.server import SimulationState, create_app
@@ -179,7 +180,9 @@ def test_the_server_measures_the_values_of_the_simulation_core(
     tmp_path: Path, pack: str, edit: _Edit | None
 ) -> None:
     """The text of a breach holds the measured values, so every one is compared."""
-    variables = ("R", "R_0", "R_1", "mean_amplitude", "pac_max", "subcritical_fraction")
+    variables = run_variables(
+        load_binding_spec(_binding(tmp_path, {}, pack=pack, edit=edit))
+    )
     path = _binding(
         tmp_path, dict.fromkeys(variables, _IMPOSSIBLE), pack=pack, edit=edit
     )
@@ -191,7 +194,11 @@ def test_the_server_measures_the_values_of_the_simulation_core(
         state.step()
 
     assert len(expected) == steps
-    assert ("mean_amplitude" in expected[0][1]) is state.amplitude_mode
+    assert ("mean_amplitude" in variables) is state.amplitude_mode
+    # Each variable that the binding may name is measured from the first step on.
+    assert [
+        part.split(": ")[1].split("=")[0] for part in expected[0][1].split("; ")
+    ] == [*variables]
     assert _live_breaches(state) == expected
 
 

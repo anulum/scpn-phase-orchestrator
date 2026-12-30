@@ -64,16 +64,19 @@ boundaries:
     lower: null
     upper: 85.0
     severity: hard
+    source: caller
   - name: pressure_low
     variable: pressure
     lower: 2.0
     upper: null
     severity: hard
+    source: caller
   - name: vibration_warning
     variable: vibration
     lower: null
     upper: 4.5
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

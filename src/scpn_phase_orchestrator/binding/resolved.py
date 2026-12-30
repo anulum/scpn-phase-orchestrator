@@ -200,6 +200,7 @@ def resolved_binding_config(spec: BindingSpec) -> dict[str, object]:
                 "name": boundary.name,
                 "variable": boundary.variable,
                 "severity": boundary.severity,
+                "source": boundary.source,
             }
             for boundary in sorted(spec.boundaries, key=lambda item: item.name)
         ],

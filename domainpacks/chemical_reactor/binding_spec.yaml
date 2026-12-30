@@ -77,22 +77,26 @@ boundaries:
     lower: null
     upper: 450.0
     severity: hard
+    source: caller
   # ASME Section VIII maximum allowable working pressure
   - name: pressure_limit
     variable: pressure_bar
     lower: null
     upper: 15.0
     severity: hard
+    source: caller
   - name: concentration_floor
     variable: concentration
     lower: 0.1
     upper: null
     severity: soft
+    source: caller
   - name: coolant_flow_min
     variable: coolant_lpm
     lower: 10.0
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coolant_flow

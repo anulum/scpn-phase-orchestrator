@@ -84,16 +84,19 @@ boundaries:
     lower: null
     upper: 0.9
     severity: hard
+    source: caller
   - name: dmn_suppression_floor
     variable: dmn_activation
     lower: 0.1
     upper: null
     severity: soft
+    source: caller
   - name: functional_connectivity
     variable: fc_magnitude
     lower: 0.05
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

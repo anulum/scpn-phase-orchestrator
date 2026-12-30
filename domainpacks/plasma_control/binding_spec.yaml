@@ -82,21 +82,25 @@ boundaries:
     lower: 1.0
     upper: null
     severity: hard
+    source: caller
   - name: beta_n_limit
     variable: beta_n
     lower: null
     upper: 2.8
     severity: hard
+    source: caller
   - name: greenwald_limit
     variable: greenwald
     lower: null
     upper: 1.2
     severity: hard
+    source: caller
   - name: lyapunov_floor
     variable: lyapunov_score
     lower: 0.3
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

@@ -89,6 +89,7 @@ def _traffic_grid_payload() -> dict[str, object]:
                 "lower": 0.0,
                 "upper": 1.0,
                 "severity": "hard",
+                "source": "caller",
             }
         ],
         "actuators": [

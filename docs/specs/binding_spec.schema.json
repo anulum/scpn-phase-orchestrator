@@ -131,6 +131,11 @@
           "severity": {
             "type": "string",
             "enum": ["soft", "hard"]
+          },
+          "source": {
+            "type": "string",
+            "enum": ["run", "caller"],
+            "default": "run"
           }
         }
       }

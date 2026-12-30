@@ -73,16 +73,19 @@ boundaries:
     lower: 1.0
     upper: null
     severity: hard
+    source: caller
   - name: beta_n_limit
     variable: beta_n
     lower: null
     upper: 2.8
     severity: hard
+    source: caller
   - name: tau_e_ratio
     variable: tau_e_ratio
     lower: 0.5
     upper: null
     severity: soft
+    source: caller
 
 actuators:
   - name: coupling_global

@@ -76,11 +76,13 @@ boundaries:
     lower: -2.0
     upper: 2.0
     severity: hard
+    source: caller
   - name: torque_ceiling
     variable: joint_torque_nm
     lower: null
     upper: 50.0
     severity: hard
+    source: caller
 
 actuators:
   - name: coupling_global

@@ -84,6 +84,12 @@
           "spo federated-transport-preflight needs SPO_NODE_KEYRING and SPO_AUDIT_KEY",
           "scpn_phase_orchestrator.supervisor.federated_transport: records of schema version 0.1.0 are refused, the current one is 0.2.0"
         ]
+      },
+      {
+        "reason": "Such a boundary looked like a protection and never acted. Name a variable that the run measures, or add `source: caller` and pass the value to BoundaryObserver.",
+        "breaks": [
+          "scpn_phase_orchestrator.binding.validate_binding_spec, simulate and the live server refuse a hard boundary on a variable that no run measures, before they ignored it"
+        ]
       }
     ],
     "python": [

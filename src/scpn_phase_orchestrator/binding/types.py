@@ -42,6 +42,7 @@ __all__ = [
     "AmplitudeSpec",
     "VALID_CHANNELS",
     "STANDARD_CHANNELS",
+    "VALID_BOUNDARY_SOURCES",
     "VALID_SEVERITIES",
     "VALID_KNOBS",
     "VALID_SAFETY_TIERS",
@@ -194,13 +195,18 @@ class ObjectivePartition:
 
 @dataclass(frozen=True)
 class BoundaryDef:
-    """Defines a soft or hard boundary on a monitored variable."""
+    """Defines a soft or hard boundary on a monitored variable.
+
+    ``source`` says who measures the variable: ``"run"``, or ``"caller"`` for a
+    value that only the code around a run can pass to ``BoundaryObserver``.
+    """
 
     name: str
     variable: str
     lower: float | None
     upper: float | None
     severity: str  # "soft" or "hard"
+    source: str = "run"  # or "caller"
 
     def __post_init__(self) -> None:
         if (
@@ -316,6 +322,7 @@ STANDARD_CHANNELS = frozenset({"P", "I", "S"})
 VALID_CHANNELS = STANDARD_CHANNELS
 _CHANNEL_ID_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 VALID_SEVERITIES = frozenset({"soft", "hard"})
+VALID_BOUNDARY_SOURCES = frozenset({"run", "caller"})
 VALID_KNOBS = frozenset({"K", "alpha", "zeta", "Psi"})
 VALID_SAFETY_TIERS = frozenset({"research", "clinical", "consumer", "production"})
 

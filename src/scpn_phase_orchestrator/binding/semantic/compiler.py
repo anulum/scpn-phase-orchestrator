@@ -280,7 +280,7 @@ class SemanticDomainCompiler:
             boundaries=[
                 BoundaryDef(
                     name="low_global_coherence",
-                    variable="R_good",
+                    variable="R",
                     lower=0.0,
                     upper=1.0,
                     severity="soft",
