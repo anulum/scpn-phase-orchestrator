@@ -44,7 +44,7 @@ Prepending, replacing, or deleting a header changes the downstream
   ],
   "metrics": {
     "mean_amplitude": 0.0,
-    "pac_max": 0.0,
+    "pac_max": null,
     "subcritical_fraction": 0.0,
     "boundary_violation_count": 0,
     "imprint_mean": 0.0,

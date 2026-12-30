@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-30 — the phase-amplitude coupling of a run is measured over whole turns
+
+- `pac_max` was taken from the last 20 steps. In that time a phase of most packs covers one or two of the 18 parts of its
+  circle, and the index read about 1 without any coupling. The rule `pac_gating_alert` of six packs and of the quickstart
+  raised `zeta` for no reason. `power_grid` reads 0.0007 now, and `neuroscience_eeg` 0.
+- Each oscillator is measured over a whole turn with a sample in every part, however many steps that takes. Before that,
+  and after a phase has stopped, `pac_max` is `None`: no rule about it fires, a boundary on it is not checked, the audit
+  log holds `null`, and `/api/metrics` shows no gauge.
+- With true values the threshold 0.5 of `pac_gating_alert` is hardly ever reached. The packs keep it until their domains
+  give a better one.
+
 ### Fixed — 2026-12-30 — a hard boundary that no run checks is refused
 
 - 79 of the 86 boundaries of the shipped packs, 42 of them hard, named a variable that `spo run`, `simulate()` and the live

@@ -650,7 +650,8 @@ def test_a_compound_rule_names_each_metric_the_log_lacks(tmp_path: Path) -> None
     command += ["--policy", str(policy)]
     text = CliRunner().invoke(main, command)
     assert text.exit_code == 0, text.output
-    assert "Not in the log, read as 0: imprint_mean, pac_max\n" in text.output
+    assert "Not in the log: imprint_mean, pac_max\n" in text.output
+    assert "pac_max as unknown" in text.output
     record = CliRunner().invoke(main, [*command, "--json-out"])
     assert json.loads(record.output)["unrecorded_metrics"] == [
         "imprint_mean",

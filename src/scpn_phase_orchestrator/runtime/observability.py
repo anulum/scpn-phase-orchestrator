@@ -340,7 +340,6 @@ class MetricsExporter:
             upde_state.stability_proxy,
             field="stability_proxy",
         )
-        pac_max = _validated_finite_metric(upde_state.pac_max, field="pac_max")
 
         lines.append(f"# HELP {p}_r_global Global Kuramoto order parameter R")
         lines.append(f"# TYPE {p}_r_global gauge")
@@ -352,9 +351,11 @@ class MetricsExporter:
             f'{p}_stability_proxy{{regime="{regime_label}"}} {stability_proxy:.6f}'
         )
 
-        lines.append(f"# HELP {p}_pac_max Maximum phase-amplitude coupling")
-        lines.append(f"# TYPE {p}_pac_max gauge")
-        lines.append(f'{p}_pac_max{{regime="{regime_label}"}} {pac_max:.6f}')
+        if upde_state.pac_max is not None:  # without a measurement no gauge
+            pac_max = _validated_finite_metric(upde_state.pac_max, field="pac_max")
+            lines.append(f"# HELP {p}_pac_max Maximum phase-amplitude coupling")
+            lines.append(f"# TYPE {p}_pac_max gauge")
+            lines.append(f'{p}_pac_max{{regime="{regime_label}"}} {pac_max:.6f}')
 
         lines.append(f"# HELP {p}_latency_ms UPDE step latency in milliseconds")
         lines.append(f"# TYPE {p}_latency_ms gauge")

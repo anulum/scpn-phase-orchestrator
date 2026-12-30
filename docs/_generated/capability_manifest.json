@@ -1,18 +1,18 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "counts": {
-    "core_engine_modules": 372,
+    "core_engine_modules": 373,
     "domainpacks": 36,
     "github_workflows": 28,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 788,
+    "python_package_modules": 789,
     "research_experimental_modules": 205,
     "runtime_serving_modules": 164,
     "rust_kernel_files": 135,
-    "test_files": 1241
+    "test_files": 1242
   },
   "documentation": {
     "public_pages": [
@@ -758,6 +758,7 @@
       "src/scpn_phase_orchestrator/upde/numerics.py",
       "src/scpn_phase_orchestrator/upde/order_params.py",
       "src/scpn_phase_orchestrator/upde/pac.py",
+      "src/scpn_phase_orchestrator/upde/pac_turns.py",
       "src/scpn_phase_orchestrator/upde/pha_c_acceptance.py",
       "src/scpn_phase_orchestrator/upde/pha_c_formal_obligation.py",
       "src/scpn_phase_orchestrator/upde/pha_c_handoff.py",
@@ -1966,6 +1967,7 @@
     "src/scpn_phase_orchestrator/upde/numerics.py",
     "src/scpn_phase_orchestrator/upde/order_params.py",
     "src/scpn_phase_orchestrator/upde/pac.py",
+    "src/scpn_phase_orchestrator/upde/pac_turns.py",
     "src/scpn_phase_orchestrator/upde/pha_c_acceptance.py",
     "src/scpn_phase_orchestrator/upde/pha_c_formal_obligation.py",
     "src/scpn_phase_orchestrator/upde/pha_c_handoff.py",
@@ -2747,6 +2749,7 @@
       "tests/test_pac_measurement_inputs.py",
       "tests/test_pac_parity.py",
       "tests/test_pac_stability.py",
+      "tests/test_pac_turns.py",
       "tests/test_package_fresh_imports.py",
       "tests/test_petri_adapter.py",
       "tests/test_petri_adapter_validation.py",

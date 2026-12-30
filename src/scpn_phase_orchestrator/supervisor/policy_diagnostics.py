@@ -120,7 +120,7 @@ def _state_from_entry(entry: dict[str, Any]) -> UPDEState:
         stability_proxy=float(entry.get("stability", 0.0)),
         regime_id=str(entry.get("regime", "nominal")),
         mean_amplitude=float(entry.get("mean_amplitude", 0.0)),
-        pac_max=float(entry.get("pac_max", 0.0)),
+        pac_max=None if entry.get("pac_max") is None else float(entry["pac_max"]),
         subcritical_fraction=float(entry.get("subcritical_fraction", 0.0)),
         boundary_violation_count=int(entry.get("boundary_violation_count", 0)),
         imprint_mean=float(entry.get("imprint_mean", 0.0)),

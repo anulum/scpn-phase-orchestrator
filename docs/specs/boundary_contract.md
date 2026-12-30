@@ -98,7 +98,7 @@ the same way and check these variables:
 | `R_<n>` | Coherence of layer `n`, counted from 0 in the order of the binding, after the delay and confidence policies of its channel |
 | `mean_amplitude` | Mean amplitude of all oscillators; amplitude mode only |
 | `subcritical_fraction` | Share of the oscillators with an amplitude below 0.1; amplitude mode only |
-| `pac_max` | Largest phase-amplitude coupling of an oscillator over the last 20 steps, and 0 before the twentieth; amplitude mode only |
+| `pac_max` | Largest phase-amplitude coupling of an oscillator over its last whole turn; not checked while no oscillator has a known one; amplitude mode only |
 
 `R` is not `R_global` of the live server, which is the order parameter over all
 oscillators at once: two coherent layers in antiphase have an `R` near 1 and an

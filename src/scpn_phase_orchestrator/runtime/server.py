@@ -142,7 +142,7 @@ class SimulationState:
         # Measures each step as simulate() does, so a boundary of the spec
         # names the same variables with the same values as in ``spo run``.
         self._step_observer = _StepObserver(spec, self.boundary_observer)
-        self.pac_max = 0.0
+        self.pac_max: float | None = None
         self.regime_manager = RegimeManager(event_bus=self.event_bus)
         self.step_count = 0
         # The spec's drive, resolved exactly as simulate() does, so this live
@@ -355,7 +355,7 @@ class SimulationState:
         self.step_count = 0
         self.event_bus.clear()
         self._step_observer = _StepObserver(self.spec, self.boundary_observer)
-        self.pac_max = 0.0
+        self.pac_max = None
         self.regime_manager = RegimeManager(event_bus=self.event_bus)
         if self.imprint_model is not None:
             self.imprint_state = ImprintState(m_k=np.zeros(self.n_osc), last_update=0.0)

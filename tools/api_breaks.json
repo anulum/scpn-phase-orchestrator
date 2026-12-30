@@ -90,6 +90,12 @@
         "breaks": [
           "scpn_phase_orchestrator.binding.validate_binding_spec, simulate and the live server refuse a hard boundary on a variable that no run measures, before they ignored it"
         ]
+      },
+      {
+        "reason": "The value came from 20 steps, in which a phase covers a small part of its circle, and read about 1 without any coupling. Expect None before the first whole turn, and look again at a threshold that was set for the former values.",
+        "breaks": [
+          "pac_max of simulate and of the live server is measured over a whole turn of each phase, before over the last 20 steps"
+        ]
       }
     ],
     "python": [
@@ -124,6 +130,12 @@
         "breaks": [
           "scpn_phase_orchestrator.supervisor.federated_transport_preflight.build_transport_deployment_preflight_manifest(signing_key): Parameter was added as required",
           "scpn_phase_orchestrator.supervisor.federated_transport_preflight.validate_transport_deployment_preflight_manifest(signing_key): Parameter was added as required"
+        ]
+      },
+      {
+        "reason": "0.0 looked like a measurement. The value is None as long as nothing measured it.",
+        "breaks": [
+          "scpn_phase_orchestrator.upde.metrics.UPDEState.__init__(pac_max): Parameter default was changed: `0.0` -> `None`"
         ]
       }
     ]

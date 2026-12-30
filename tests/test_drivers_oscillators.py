@@ -181,7 +181,7 @@ class TestMetricsDataclasses:
 
     def test_upde_state_defaults(self) -> None:
         state = _make_upde_state([0.5])
-        assert state.pac_max == 0.0
+        assert state.pac_max is None
         assert state.boundary_violation_count == 0
 
 

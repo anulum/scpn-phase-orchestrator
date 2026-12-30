@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import logging
 import math
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from numbers import Real
@@ -93,7 +92,7 @@ from scpn_phase_orchestrator.upde.order_params import (
     compute_order_parameter,
     compute_plv,
 )
-from scpn_phase_orchestrator.upde.pac import modulation_index
+from scpn_phase_orchestrator.upde.pac_turns import WholeTurnCoupling
 from scpn_phase_orchestrator.upde.stuart_landau import StuartLandauEngine
 
 if TYPE_CHECKING:
@@ -351,9 +350,6 @@ def _ttl_steps(ttl_s: float, sample_period_s: float) -> int:
     return max(0, math.ceil(ttl_s / sample_period_s - 1e-9))
 
 
-#: Steps over which ``pac_max`` is taken; it reads 0 until that many were made.
-_PAC_WINDOW_STEPS = 20
-
 #: Amplitude below which an oscillator counts as subcritical.
 _SUBCRITICAL_AMPLITUDE = 0.1
 
@@ -379,7 +375,7 @@ class _StepObserver:
 
     Shared by :func:`simulate` and the live ``runtime.server.SimulationState``,
     so a boundary names the same variables with the same values in both. It
-    remembers the last steps for ``pac_max`` and the held layers of delayed
+    remembers the turns of the phases for ``pac_max`` and the held layers of delayed
     channels: a run that starts again needs a new observer.
 
     A binding with a hard boundary that could never act is refused, and the log
@@ -399,8 +395,7 @@ class _StepObserver:
             last = first + len(layer.oscillator_ids)
             self._members.append(list(range(first, last)))
             first = last
-        self._recent_phases: deque[FloatArray] = deque(maxlen=_PAC_WINDOW_STEPS)
-        self._recent_amplitudes: deque[FloatArray] = deque(maxlen=_PAC_WINDOW_STEPS)
+        self._coupling: WholeTurnCoupling | None = None
 
     def observe(
         self,
@@ -434,7 +429,7 @@ class _StepObserver:
             stability_proxy=mean_r,
             regime_id=regime_id,
             mean_amplitude=metrics.get("mean_amplitude", 0.0),
-            pac_max=metrics.get("pac_max", 0.0),
+            pac_max=metrics.get("pac_max"),
             subcritical_fraction=metrics.get("subcritical_fraction", 0.0),
             boundary_violation_count=len(boundary_state.violations),
             imprint_mean=0.0 if imprint is None else float(np.mean(imprint.m_k)),
@@ -470,26 +465,22 @@ class _StepObserver:
     def _amplitude_metrics(
         self, phases: FloatArray, amplitudes: FloatArray
     ) -> dict[str, float]:
-        """Return the metrics of an amplitude run and remember its step."""
-        self._recent_phases.append(phases.copy())
-        self._recent_amplitudes.append(amplitudes.copy())
-        pac_max = 0.0
-        if len(self._recent_phases) == _PAC_WINDOW_STEPS:
-            recent_phases = np.array(self._recent_phases)
-            recent_amplitudes = np.array(self._recent_amplitudes)
-            pac_max = float(
-                max(
-                    modulation_index(recent_phases[:, i], recent_amplitudes[:, i])
-                    for i in range(amplitudes.size)
-                )
-            )
-        return {
+        """Return the metrics of an amplitude run and remember its step.
+
+        ``pac_max`` is missing until an oscillator went round its whole circle.
+        """
+        metrics = {
             "mean_amplitude": float(np.mean(amplitudes)),
-            "pac_max": pac_max,
             "subcritical_fraction": (
                 int(np.sum(amplitudes < _SUBCRITICAL_AMPLITUDE)) / amplitudes.size
             ),
         }
+        if self._coupling is None:
+            self._coupling = WholeTurnCoupling(phases.size)
+        pac_max = self._coupling.update(phases, amplitudes)
+        if pac_max is not None:
+            metrics["pac_max"] = pac_max
+        return metrics
 
     def _layer_alignment(self, phases: FloatArray) -> FloatArray:
         """Return the phase-locking value of every pair of layers."""

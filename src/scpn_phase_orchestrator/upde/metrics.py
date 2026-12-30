@@ -50,14 +50,18 @@ class LayerState:
 
 @dataclass(frozen=True)
 class UPDEState:
-    """Full UPDE diagnostic snapshot: per-layer states and aggregates."""
+    """Full UPDE diagnostic snapshot: per-layer states and aggregates.
+
+    ``pac_max`` is ``None`` as long as nothing measured it. A policy rule about it
+    does not fire then.
+    """
 
     layers: list[LayerState]
     cross_layer_alignment: FloatArray
     stability_proxy: float
     regime_id: str
     mean_amplitude: float = 0.0
-    pac_max: float = 0.0
+    pac_max: float | None = None
     subcritical_fraction: float = 0.0
     boundary_violation_count: int = 0
     imprint_mean: float = 0.0

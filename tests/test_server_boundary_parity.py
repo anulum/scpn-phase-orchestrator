@@ -37,7 +37,8 @@ from tests.phase_stream_server import phase_stream_server
 
 _PACKS = Path(__file__).resolve().parents[1] / "domainpacks"
 _IMPOSSIBLE = {"lower": 1e6}
-_WINDOW = 20
+#: Steps in which the phases of a coarse binding go round their circle.
+_TURN = 80
 
 _Edit = Callable[[dict[str, Any]], None]
 
@@ -51,6 +52,7 @@ def _binding(
 ) -> Path:
     """Write a shipped binding with hard boundaries on the given variables."""
     data = yaml.safe_load((_PACKS / pack / "binding_spec.yaml").read_text("utf-8"))
+    data["sample_period_s"] = data["control_period_s"] = 0.1
     data["boundaries"] = [
         {"name": f"limit_{name}", "variable": name, "severity": "hard", **limits}
         for name, limits in boundaries.items()
@@ -109,17 +111,21 @@ def _regimes(client: TestClient, steps: int) -> list[str]:
     [
         ("mean_amplitude", {"upper": 0.5}, 1),
         ("subcritical_fraction", {"lower": 0.5}, 1),
-        ("pac_max", {"upper": 0.0}, _WINDOW),
+        ("pac_max", _IMPOSSIBLE, None),
         ("R", _IMPOSSIBLE, 1),
         ("R_1", _IMPOSSIBLE, 1),
     ],
 )
 def test_a_hard_boundary_makes_the_regime_of_the_http_server_critical(
-    tmp_path: Path, variable: str, limits: dict[str, float], first: int
+    tmp_path: Path, variable: str, limits: dict[str, float], first: int | None
 ) -> None:
+    """``pac_max`` is known, and its boundary acts, after one turn of a phase."""
     path = _binding(tmp_path, {variable: limits})
-    steps = _WINDOW + 2
+    steps = _TURN
     expected = _breaches(_run_of_simulate(path, steps, tmp_path / "audit.jsonl"))
+    if first is None:
+        first = expected[0][0]
+        assert first > 20
     assert [step for step, _ in expected] == list(range(first, steps + 1))
 
     with TestClient(create_app(path)) as client:
@@ -186,7 +192,7 @@ def test_the_server_measures_the_values_of_the_simulation_core(
     path = _binding(
         tmp_path, dict.fromkeys(variables, _IMPOSSIBLE), pack=pack, edit=edit
     )
-    steps = _WINDOW + 5
+    steps = _TURN
     expected = _breaches(_run_of_simulate(path, steps, tmp_path / "audit.jsonl"))
     state = SimulationState(load_binding_spec(path))
 
@@ -195,10 +201,13 @@ def test_the_server_measures_the_values_of_the_simulation_core(
 
     assert len(expected) == steps
     assert ("mean_amplitude" in variables) is state.amplitude_mode
-    # Each variable that the binding may name is measured from the first step on.
-    assert [
-        part.split(": ")[1].split("=")[0] for part in expected[0][1].split("; ")
-    ] == [*variables]
+    # Each variable that the binding may name is measured, the coupling after a turn.
+    first, last = (
+        {part.split(": ")[1].split("=")[0] for part in expected[k][1].split("; ")}
+        for k in (0, -1)
+    )
+    assert first == set(variables) - {"pac_max"}
+    assert last == set(variables)
     assert _live_breaches(state) == expected
 
 
@@ -207,36 +216,34 @@ def test_the_metrics_endpoint_reports_the_phase_amplitude_coupling(
 ) -> None:
     """The gauge read 0 however strong the coupling was."""
     path = _binding(tmp_path, {})
-    records = _run_of_simulate(path, _WINDOW, tmp_path / "audit.jsonl")
-    (measured,) = (
-        record["metrics"]["pac_max"]
-        for record in records
-        if record.get("step") == _WINDOW - 1 and "metrics" in record
-    )
-    assert measured > 0.0
+    records = _run_of_simulate(path, _TURN, tmp_path / "audit.jsonl")
+    measured = [r["metrics"]["pac_max"] for r in records if "metrics" in r]
+    assert measured[0] is None
+    assert 0.0 <= measured[-1] < 0.1
 
-    def gauge(client: TestClient) -> float:
+    def gauge(client: TestClient) -> list[float]:
         lines = client.get("/api/metrics").text.splitlines()
-        (line,) = (line for line in lines if line.startswith("spo_pac_max{"))
-        return float(line.rpartition(" ")[2])
+        shown = [line for line in lines if line.startswith("spo_pac_max{")]
+        return [float(line.rpartition(" ")[2]) for line in shown]
 
     with TestClient(create_app(path)) as client:
-        assert gauge(client) == 0.0
-        _regimes(client, _WINDOW)
-        assert gauge(client) == pytest.approx(measured, abs=1e-6)
+        assert gauge(client) == []
+        _regimes(client, _TURN)
+        assert gauge(client) == [pytest.approx(measured[-1], abs=1e-6)]
         client.post("/api/reset")
-        assert gauge(client) == 0.0
+        assert gauge(client) == []
 
 
 def test_a_reset_run_repeats_the_first_one(tmp_path: Path) -> None:
-    """The window of the coupling and the held layers belong to one run."""
-    path = _binding(tmp_path, {"pac_max": {"upper": 0.0}}, edit=_delayed_and_uncertain)
+    """The turn of the coupling and the held layers belong to one run."""
+    path = _binding(tmp_path, {"pac_max": _IMPOSSIBLE}, edit=_delayed_and_uncertain)
     with TestClient(create_app(path)) as client:
-        first = _regimes(client, _WINDOW + 2)
+        first = _regimes(client, _TURN)
         client.post("/api/reset")
-        second = _regimes(client, _WINDOW + 2)
+        second = _regimes(client, _TURN)
 
-    assert first[_WINDOW - 2 :] == [first[0], "critical", "critical", "critical"]
+    assert first[0] != "critical"
+    assert first[-1] == "critical"
     assert second == first
 
 

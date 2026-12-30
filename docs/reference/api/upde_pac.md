@@ -146,8 +146,14 @@ timescales. For example:
   amplitude: circadian modulation of emotional reactivity
 
 The `pac_max` metric of a run is the largest coupling between the phase and the
-amplitude of one oscillator over the last 20 steps. Boundaries and policy rules
-can name it.
+amplitude of one oscillator. Each oscillator is measured over a whole turn of its
+phase with a sample in every one of 18 parts of the circle. Before the first turn,
+and when a phase has stopped, the value is unknown: a boundary on it is not checked,
+a policy rule about it does not fire, the audit log holds `null`, and the metrics
+endpoint shows no gauge. An index above 0.5 means that nearly all of the amplitude
+lies in a few of the 18 parts, which few signals reach.
+
+::: scpn_phase_orchestrator.upde.pac_turns
 
 ### 2.4 Comparison with Other Coupling Measures
 

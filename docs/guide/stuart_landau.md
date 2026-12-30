@@ -143,7 +143,7 @@ evaluation:
 
 | Metric | Source | Meaning |
 |--------|--------|---------|
-| `pac_max` | max MI across oscillators (last 20 steps) | Cross-frequency coupling strength |
+| `pac_max` | max MI across oscillators, each over its last whole turn; unknown before the first | Cross-frequency coupling strength |
 | `mean_amplitude` | `mean(r)` across all oscillators | System energy level |
 | `subcritical_fraction` | fraction of oscillators with `r < 0.1` | Death indicator |
 

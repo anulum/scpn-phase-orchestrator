@@ -492,7 +492,8 @@ def _echo_policy_report(report: PolicyDryRunReport) -> None:
         click.echo(f"  {rule}: {report.fire_counts.get(rule, 0)}")
     if report.unrecorded_metrics:
         click.echo()
-        click.echo("Not in the log, read as 0: " + ", ".join(report.unrecorded_metrics))
+        click.echo("Not in the log: " + ", ".join(report.unrecorded_metrics))
+        click.echo("They read as 0, and pac_max as unknown: no rule about it fires.")
     if report.unreachable_rules:
         click.echo()
         click.echo("Unreachable rules:")
