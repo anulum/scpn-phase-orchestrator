@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
@@ -16,6 +17,12 @@ import pytest
 
 from scpn_phase_orchestrator import __version__
 from scpn_phase_orchestrator.binding.loader import load_binding_spec
+from scpn_phase_orchestrator.binding.types import GeometrySpec
+from scpn_phase_orchestrator.coupling.geometry_constraints import (
+    GeometryConstraint,
+    NonNegativeConstraint,
+    SymmetryConstraint,
+)
 from scpn_phase_orchestrator.runtime.server import SimulationState
 
 DOMAINPACK_DIR = Path(__file__).parent.parent / "domainpacks"
@@ -99,6 +106,32 @@ class TestSimulationState:
         assert len(sim.geo_constraints) == 2
         sim.step()
         assert sim.step_count == 1
+
+    @pytest.mark.parametrize(
+        ("named", "constraint"),
+        [("symmetric", SymmetryConstraint), ("non_negative", NonNegativeConstraint)],
+    )
+    def test_a_prior_brings_only_the_constraint_that_it_names(
+        self, named: str, constraint: type[GeometryConstraint]
+    ) -> None:
+        """A binding that names one property does not get the other one too."""
+        spec = load_binding_spec(
+            DOMAINPACK_DIR / "neuroscience_eeg" / "binding_spec.yaml"
+        )
+        prior = GeometrySpec(constraint_type=named, params={})
+        sim = SimulationState(replace(spec, geometry_prior=prior))
+        assert [type(each) for each in sim.geo_constraints] == [constraint]
+        assert sim.step()["step"] == 1
+
+    def test_a_reset_without_amplitudes_repeats_the_run(self) -> None:
+        """A phase-only run holds no amplitudes to restore."""
+        spec = load_binding_spec(
+            DOMAINPACK_DIR / "neuroscience_eeg" / "binding_spec.yaml"
+        )
+        sim = SimulationState(replace(spec, amplitude=None))
+        first = [sim.step() for _ in range(5)]
+        assert sim.reset()["amplitude_mode"] is False
+        assert [sim.step() for _ in range(5)] == first
 
     def test_geometry_constraints_absent_when_no_prior(self) -> None:
         spec = load_binding_spec(

@@ -78,3 +78,19 @@ class TestInitPhasesChannelResolution:
         phases = extract_initial_phases(spec, np.array([5.0, 5.0]))
         assert phases.shape == (2,)
         assert np.all(phases >= 0.0) and np.all(phases < 2 * np.pi)
+
+    def test_a_binding_without_families_starts_as_a_physical_one(self) -> None:
+        """Oscillators without any family take the physical channel and its phases."""
+        from dataclasses import replace
+
+        from scpn_phase_orchestrator.oscillators.init_phases import (
+            extract_initial_phases,
+        )
+
+        physical = self._make_spec("P")
+        without = replace(physical, oscillator_families={})
+        omegas = np.array([5.0, 7.0])
+        np.testing.assert_array_equal(
+            extract_initial_phases(without, omegas),
+            extract_initial_phases(physical, omegas),
+        )
