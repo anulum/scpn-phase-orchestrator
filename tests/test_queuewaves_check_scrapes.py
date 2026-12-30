@@ -101,7 +101,8 @@ def test_backfill_fills_each_buffer_with_the_requested_history() -> None:
 
 
 def _server_client(tmp_path: Path, url: str) -> TestClient:
-    config = load_config(_config(tmp_path, url, thresholds=_PERMISSIVE))
+    local = {"mode": "development"}
+    config = load_config(_config(tmp_path, url, thresholds=_PERMISSIVE, security=local))
     app = create_app(config)
     assert isinstance(app, FastAPI)
     return TestClient(app)

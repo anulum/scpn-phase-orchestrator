@@ -118,6 +118,17 @@ class HttpAccess:
         """Return whose allowance the request uses, or ``None`` to refuse it.
 
         A header with a wrong key is refused, also beside a valid session.
+
+        Parameters
+        ----------
+        connection : HTTPConnection
+            The request, or the handshake of a websocket.
+
+        Returns
+        -------
+        str or None
+            What the rate limit counts the request under: the key, or the address of
+            the caller where no key is configured.
         """
         if self._api_key is None:
             return connection.client.host if connection.client is not None else "local"
@@ -127,7 +138,18 @@ class HttpAccess:
         return self._api_key if self.holds_key(connection) else None
 
     def holds_key(self, connection: HTTPConnection) -> bool:
-        """Return whether the request itself carries the configured key."""
+        """Return whether the request itself carries the configured key.
+
+        Parameters
+        ----------
+        connection : HTTPConnection
+            The request, or the handshake of a websocket.
+
+        Returns
+        -------
+        bool
+            ``False`` also where no key is configured.
+        """
         return self._api_key is not None and http_api_key_matches(
             connection.headers.get("x-api-key"), self._api_key
         )
@@ -136,7 +158,15 @@ class HttpAccess:
     async def stream(self, websocket: WebSocket) -> AsyncIterator[bool]:
         """Accept a stream and count it while the block runs.
 
-        The value is ``False`` for a stream that was refused.
+        Parameters
+        ----------
+        websocket : WebSocket
+            The stream that asks to be accepted.
+
+        Returns
+        -------
+        AsyncIterator[bool]
+            Whether the stream was accepted. A refused one is closed already.
         """
         if self.identity(websocket) is None:
             await websocket.close(code=1008, reason=_REFUSAL)
@@ -154,7 +184,13 @@ class HttpAccess:
             self._streams -= 1
 
     def open_session(self) -> str:
-        """Return the token of a new session and forget the ended ones."""
+        """Open a session and forget the ended ones.
+
+        Returns
+        -------
+        str
+            The token that the cookie of the browser holds.
+        """
         now = time.monotonic()
         live = {token: end for token, end in self._sessions.items() if end > now}
         while len(live) >= MAX_SESSIONS:
@@ -165,7 +201,13 @@ class HttpAccess:
         return token
 
     def close_session(self, connection: HTTPConnection) -> None:
-        """End the session of the request, if it has one."""
+        """End the session of the request, if it has one.
+
+        Parameters
+        ----------
+        connection : HTTPConnection
+            The request, or the handshake of a websocket.
+        """
         self._sessions.pop(connection.cookies.get(self.cookie, ""), None)
 
     def _signed_in(self, connection: HTTPConnection) -> bool:
@@ -197,6 +239,12 @@ def add_access(
     Callable[[HTTPConnection], Awaitable[str]]
         The dependency of every address that needs the key. It returns whose
         allowance the request uses, and answers 401 to a request without access.
+
+    Raises
+    ------
+    HTTPException
+        From the dependency and the added addresses, with status 401, for a request
+        without access.
     """
 
     async def require_access(connection: HTTPConnection) -> str:
