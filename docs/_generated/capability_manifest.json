@@ -8,11 +8,11 @@
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 783,
+    "python_package_modules": 786,
     "research_experimental_modules": 205,
-    "runtime_serving_modules": 163,
+    "runtime_serving_modules": 164,
     "rust_kernel_files": 135,
-    "test_files": 1239
+    "test_files": 1240
   },
   "documentation": {
     "public_pages": [
@@ -1102,6 +1102,7 @@
       "src/scpn_phase_orchestrator/runtime/cli/diagnostics.py",
       "src/scpn_phase_orchestrator/runtime/cli/digital_twin.py",
       "src/scpn_phase_orchestrator/runtime/cli/evaluation.py",
+      "src/scpn_phase_orchestrator/runtime/cli/evidence.py",
       "src/scpn_phase_orchestrator/runtime/cli/evolutionary_grammar.py",
       "src/scpn_phase_orchestrator/runtime/cli/federated_dp_noise_service.py",
       "src/scpn_phase_orchestrator/runtime/cli/federated_secure_aggregation.py",
@@ -1194,7 +1195,9 @@
   "python_package_modules": [
     "src/scpn_phase_orchestrator/__init__.py",
     "src/scpn_phase_orchestrator/_array_types.py",
+    "src/scpn_phase_orchestrator/_audit_keys.py",
     "src/scpn_phase_orchestrator/_compat.py",
+    "src/scpn_phase_orchestrator/_deployment.py",
     "src/scpn_phase_orchestrator/_http.py",
     "src/scpn_phase_orchestrator/_json_input.py",
     "src/scpn_phase_orchestrator/_validation.py",
@@ -1740,6 +1743,7 @@
     "src/scpn_phase_orchestrator/runtime/cli/diagnostics.py",
     "src/scpn_phase_orchestrator/runtime/cli/digital_twin.py",
     "src/scpn_phase_orchestrator/runtime/cli/evaluation.py",
+    "src/scpn_phase_orchestrator/runtime/cli/evidence.py",
     "src/scpn_phase_orchestrator/runtime/cli/evolutionary_grammar.py",
     "src/scpn_phase_orchestrator/runtime/cli/federated_dp_noise_service.py",
     "src/scpn_phase_orchestrator/runtime/cli/federated_secure_aggregation.py",
@@ -2969,6 +2973,7 @@
       "tests/test_scaffold_valid.py",
       "tests/test_scpn_control_bridge.py",
       "tests/test_scpn_physics_knm.py",
+      "tests/test_sealed_evidence_signature.py",
       "tests/test_security_insights.py",
       "tests/test_security_scan.py",
       "tests/test_seizure_detector.py",

@@ -249,7 +249,7 @@ The audit log is a JSONL file containing:
 - Header record (oscillator count, dt, seed, amplitude mode)
 - Per-step records (phases, omegas, knm, alpha, zeta, psi, state, actions)
 - Event records (regime transitions, boundary violations)
-- SHA-256 hash chain for tamper detection
+- SHA-256 hash chain that shows changed records, and HMAC signatures with `SPO_AUDIT_KEY`
 
 Verify integrity and determinism:
 
@@ -405,8 +405,13 @@ The pure-Python fallback wheel is published separately to PyPI.
 - **No secrets in binding specs**: binding YAML files are checked into
   version control. Prometheus URLs with auth tokens should use environment
   variable substitution or a secrets manager.
-- **Audit log integrity**: the SHA-256 hash chain detects tampering. Store
-  logs on append-only storage for compliance workloads.
+- **Audit log integrity**: the SHA-256 hash chain shows a changed record. Whoever
+  can write the whole log can compute a new chain, so production needs
+  `SPO_AUDIT_KEY`, which signs every record. Store logs on append-only storage for
+  compliance workloads.
+- **Evidence files**: in production a monitor takes its operating point only from a
+  file that `SPO_AUDIT_KEY` signed; see
+  [Signed evidence](../reference/api/monitor_grid_modal_stream.md#signed-evidence).
 - **WebSocket**: in production mode, the default, the QueueWaves stream asks for
   the `X-API-Key` header. A browser cannot send it with a WebSocket, so let the
   reverse proxy add it after its own login. Development mode asks for nothing.

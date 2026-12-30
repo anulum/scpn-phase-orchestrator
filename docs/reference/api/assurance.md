@@ -59,7 +59,7 @@ divergences, and content hash of the scored tick.
 
 With `--audit-log`, `--sign-envelope` additionally writes `signed_envelope.json` —
 a deterministic binding of the package hash to the run's audit-chain tip, so the
-package is anchored to a specific, tamper-evident, replayable execution.
+package is anchored to a specific, hash-chained, replayable execution.
 `--signing-seed-file` supplies an ML-DSA seed (FIPS 204) and adds a post-quantum
 seal over that tip to the envelope, making the binding publicly verifiable
 (it implies `--sign-envelope`). The ML-DSA seal needs the `pqc` extra and an
@@ -162,8 +162,8 @@ assurance case.
 `scpn_phase_orchestrator.assurance.envelope` binds a certification package to the
 run that produced it. A `SignedCertificationEnvelope` commits, in one deterministic
 record, to the package hash, the run's audit-chain tip (the SHA-256 commitment to
-the whole audit log, so the package is anchored to a specific, replayable, tamper-
-evident execution), and an optional post-quantum seal over that tip
+the whole audit log, so the package is anchored to a specific, replayable,
+hash-chained execution), and an optional post-quantum seal over that tip
 (`scpn_phase_orchestrator.runtime.audit_pqc.AuditChainSeal`, ML-DSA / FIPS 204). It
 reuses the audit seal verbatim and performs no signing or log reading itself — the
 CLI layer reads the tip and produces the seal — so the assurance leaf only validates

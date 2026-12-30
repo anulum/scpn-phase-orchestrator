@@ -67,7 +67,8 @@ oscillation death).
 line's hash plus the current payload. `ReplayEngine` rebuilds the full engine
 from the header record, re-runs every step, and compares state vectors within
 tolerance (atol=1e-6 by default). The hash chain independently validates log
-integrity — a single tampered byte breaks the chain.
+integrity: a single changed byte breaks it. Signed records (`SPO_AUDIT_KEY`) also
+show a chain that somebody computed anew.
 
 ## What is QueueWaves?
 

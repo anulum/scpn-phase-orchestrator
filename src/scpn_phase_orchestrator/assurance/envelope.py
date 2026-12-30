@@ -18,7 +18,7 @@ A :class:`SignedCertificationEnvelope` commits, in one deterministic record, to:
 * the package's ``package_hash`` (which run-evidence the package describes);
 * the **audit-chain tip** of the run — the SHA-256 commitment to the whole audit
   log (``_hash`` of the last record), so the envelope is anchored to a specific,
-  tamper-evident execution that can be replayed and re-verified; and
+  hash-chained execution that can be replayed and re-verified; and
 * an optional **post-quantum seal** over that tip
   (:class:`~scpn_phase_orchestrator.runtime.audit_pqc.AuditChainSeal`, ML-DSA /
   FIPS 204), making the binding publicly verifiable long after the run.

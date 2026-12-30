@@ -30,7 +30,7 @@ Phase Dynamics Equation, UPDE — a Kuramoto/Sakaguchi family with extensions),
 observes the resulting dynamics through a large array of monitors, and proposes
 bounded, audited control actions through a supervisory layer. The design
 posture is **review-only by default**: the core produces control *proposals* and
-a tamper-evident audit trail; it does not actuate hardware itself.
+a hash-chained audit trail that can be signed; it does not actuate hardware itself.
 
 The package separates *topology* (the coupling structure and hierarchy declared
 per domain) from *physics* (the integrator and observers), so the same engine

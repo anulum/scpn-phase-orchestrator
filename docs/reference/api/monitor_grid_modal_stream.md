@@ -43,13 +43,32 @@ is measured and sealed in `examples/real_data/psml_modal_growth/`.
 
 ::: scpn_phase_orchestrator.monitor.grid_modal_stream
 
+## Signed evidence
+
+The `content_hash` of an artefact finds damage and careless edits. Whoever edits an
+artefact on purpose can compute it anew. A process with `SPO_AUDIT_KEY` or
+`SPO_AUDIT_KEYRING`, and every process in production (`SPO_ENV=production`),
+therefore also asks for a signature by one of these keys before an artefact
+configures a monitor or a sentinel. The shipped artefacts are not signed: review the
+one that you use and sign a copy.
+
+```bash
+export SPO_AUDIT_KEY="$(openssl rand -hex 32)"
+spo evidence sign examples/real_data/psml_modal_growth/grid_modal_head_to_head.json \
+  --output operating_point.signed.json
+spo evidence verify operating_point.signed.json
+```
+
+After a change of the key put the former one into `SPO_AUDIT_KEYRING`, and files that
+it signed stay valid.
+
 ## Modal Sentinel
 
 `ModalSentinel` is the bridge-agnostic live wiring for the stream monitor: any
 runtime bridge that yields one mapping of channel name to a real reading per
 frame plugs in, the operating point is read only from a sealed evidence
-artefact (verified before any value is trusted; a tampered artefact is
-rejected), and every alarm is sealed into a hash-addressed, review-only record
+artefact (verified before any value is trusted; an artefact that does not
+verify is rejected), and every alarm is sealed into a hash-addressed, review-only record
 carrying the operating-point provenance. Frames are fail-closed: a missing
 channel, an unknown channel, or a non-finite reading rejects the frame
 explicitly rather than silently degrading the monitored vector.

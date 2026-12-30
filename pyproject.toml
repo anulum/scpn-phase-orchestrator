@@ -530,7 +530,9 @@ name = "The core stands without the runtime and the integrations"
 type = "forbidden"
 source_modules = [
     "scpn_phase_orchestrator._array_types",
+    "scpn_phase_orchestrator._audit_keys",
     "scpn_phase_orchestrator._compat",
+    "scpn_phase_orchestrator._deployment",
     "scpn_phase_orchestrator._http",
     "scpn_phase_orchestrator._json_input",
     "scpn_phase_orchestrator._validation",
@@ -592,7 +594,9 @@ name = "Of the experimental parts both use the accelerators at most"
 type = "forbidden"
 source_modules = [
     "scpn_phase_orchestrator._array_types",
+    "scpn_phase_orchestrator._audit_keys",
     "scpn_phase_orchestrator._compat",
+    "scpn_phase_orchestrator._deployment",
     "scpn_phase_orchestrator._http",
     "scpn_phase_orchestrator._json_input",
     "scpn_phase_orchestrator._validation",

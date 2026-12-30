@@ -399,8 +399,8 @@ stale neural barrier. Each call returns a
 `GovernorDecision` recording the admitted action, the status
 (`admitted` / `constrained` / `rejected`), the ordered envelope stages that
 touched the proposal, the violations, the barrier value, and a canonical-JSON
-SHA-256 seal — the same hashing the assurance bundle uses, so the governance
-record is tamper-evident.
+SHA-256 seal — the same hashing the assurance bundle uses. A changed record
+no longer matches its seal.
 
 The governor competes on *governance, not prediction*: it never forecasts, and it
 is review-only — it returns a safe action and a decision, it never actuates a

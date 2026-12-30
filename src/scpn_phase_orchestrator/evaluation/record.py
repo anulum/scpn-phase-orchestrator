@@ -6,18 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — hash-sealed early-warning audit record
 
-"""Seal a detector audit into a tamper-evident, hash-addressed record.
+"""Seal a detector audit into a hash-addressed record that can be signed.
 
 :func:`seal_detector_audit` binds a
 :class:`~scpn_phase_orchestrator.evaluation.auditor.DetectorAudit` to the
 provenance of the corpus it was measured on — an identifier and a
 caller-supplied capture timestamp — and stamps the whole with a SHA-256 over its
-canonical JSON. Recomputing the hash from the recorded fields detects any later
-edit, so a published audit verdict cannot be quietly altered. The record makes no
-claim beyond the supplied corpus and detector; the disclaimer says so.
+canonical JSON. Recomputing the hash from the recorded fields finds damage and an
+edit that left the hash as it was. The record makes no claim beyond the supplied
+corpus and detector; the disclaimer says so.
 
-The bare SHA-256 seal is tamper-*evident* but not tamper-*resistant*: anyone who
-can edit the record can recompute the hash. Pass a signing ``key`` (or call
+The bare SHA-256 seal does not stop a deliberate change: anyone who can edit the
+record can recompute the hash. Pass a signing ``key`` (or call
 :meth:`AuditRecord.sign`) to add an HMAC-SHA256 signature over the content hash,
 reusing the same key discovery as the audit log
 (:mod:`~scpn_phase_orchestrator.runtime.audit_signing`); a verifier without the
@@ -170,7 +170,8 @@ class AuditRecord:
         -------
         bool
             ``True`` when recomputing the content hash from the current fields
-            reproduces the stored ``content_hash``; ``False`` after any tampering.
+            reproduces the stored ``content_hash``; ``False`` when a field was
+            changed and the hash was not.
         """
         return self.content_hash == canonical_record_hash(self._canonical_payload())
 

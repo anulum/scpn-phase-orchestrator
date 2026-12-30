@@ -656,7 +656,7 @@ payload = emit_qpu_data_artifact(
 validate_qpu_data_artifact(payload)
 ```
 
-A tampered file is rejected when `artifact_sha256` no longer matches the payload.
+A changed file is rejected when `artifact_sha256` no longer matches the payload.
 The correct fix is to regenerate the artifact from reviewed inputs, not to edit
 the digest by hand.
 

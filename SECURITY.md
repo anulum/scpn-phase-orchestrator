@@ -63,7 +63,8 @@ and the residual risks. The sections below give the operational detail:
 ### Audit Integrity
 
 - **SHA256 hash chain**: each audit record includes the hash of the
-  previous record. Tampering with any record breaks the chain.
+  previous record, so a record that is changed later breaks the chain. Whoever can
+  write the whole log can compute a new chain; only a signature shows that.
 - **HMAC record signing**: each record is HMAC-signed when `SPO_AUDIT_KEY`
   is configured (symmetric; verifier needs the shared key).
 - **Post-quantum chain seal**: `runtime.audit_pqc` signs the chain tip with
@@ -71,8 +72,11 @@ and the residual risks. The sections below give the operational detail:
   the whole log. `verify_audit_log_seal` rejects it if the log changed after
   sealing. Needs the `pqc` extra and an OpenSSL 3.5+ backend (not bundled by
   every platform wheel).
+- **Signed evidence files**: a process with an audit key, and every process in
+  production, takes the operating point of a monitor only from a sealed file with a
+  valid HMAC signature (`spo evidence sign`).
 - **Replay verification**: deterministic replay detects divergences
-  from the audit trail, catching both tampering and non-determinism.
+  from the audit trail, whether by a changed record or by non-determinism.
 
 #### Signing key management
 

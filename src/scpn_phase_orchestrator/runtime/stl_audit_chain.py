@@ -14,7 +14,7 @@ through :class:`~scpn_phase_orchestrator.runtime.audit_stream.EventStreamWriter`
 so each STL verdict becomes a hash-chained, optionally HMAC-signed audit event,
 and reconstructs the original :class:`STLTraceResult` objects from the sealed
 stream after verifying its integrity. This is the "replay" path: the STL
-evidence a run emitted can be recovered, byte-for-byte, from a tamper-evident
+evidence a run emitted can be recovered, byte-for-byte, from a verified
 log rather than trusted in memory.
 
 A bounded STL operator over a window past the trace end yields a vacuous
@@ -172,7 +172,7 @@ def read_stl_results(path: str | Path) -> list[STLTraceResult]:
 
     The stream's payload digests, sequence continuity, hash chain, and (when an
     audit key is configured) signatures are verified before any record is
-    reconstructed, so a tampered stream is rejected rather than replayed.
+    reconstructed, so a stream that fails its check is rejected rather than replayed.
 
     Parameters
     ----------

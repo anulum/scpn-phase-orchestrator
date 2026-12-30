@@ -128,7 +128,7 @@ class TestLoadVerifiedEvidence:
 
     def test_rejects_tampered_record(self, tmp_path: Path) -> None:
         path = _sealed_evidence(tmp_path / "tampered.json", tamper=True)
-        with pytest.raises(ValueError, match="tampered"):
+        with pytest.raises(ValueError, match="changed after it was sealed"):
             load_verified_evidence(path)
 
 

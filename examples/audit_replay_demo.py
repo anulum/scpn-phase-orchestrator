@@ -7,7 +7,7 @@
 #
 # Every step is logged with a SHA-256 hash chain. The simulation
 # can be replayed exactly from the log — proving determinism and
-# detecting any tampering.
+# finding every changed record.
 #
 # Usage: python examples/audit_replay_demo.py
 # Requires: pip install scpn-phase-orchestrator
@@ -100,7 +100,7 @@ def main() -> None:
     print(f"  Chain integrity: {'PASSED' if chain_ok else 'FAILED'}")
 
     print("\nThis is why SPO is regulatory-ready: every decision is")
-    print("auditable, reproducible, and tamper-evident.")
+    print("auditable and reproducible, and a changed record breaks their chain.")
 
 
 if __name__ == "__main__":

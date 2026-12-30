@@ -28,7 +28,6 @@ import pytest
 
 from bench.pmu_stream_replay import (
     StreamReplayResult,
-    load_sealed_evidence,
     monitor_from_e2g,
     replay,
     replay_case,
@@ -134,23 +133,6 @@ def _sealed_evidence(
         record.pop("content_hash")
     path.write_text(json.dumps(record), encoding="utf-8")
     return path
-
-
-class TestLoadSealedEvidence:
-    def test_verifies_and_returns_payload(self, tmp_path: Path) -> None:
-        path = _sealed_evidence(tmp_path / "evidence.json")
-        payload = load_sealed_evidence(path)
-        assert payload["benchmark"] == "iso_ne_modal_growth_cross_dataset"
-
-    def test_rejects_missing_hash(self, tmp_path: Path) -> None:
-        path = _sealed_evidence(tmp_path / "nohash.json", drop_hash=True)
-        with pytest.raises(ValueError, match="no content_hash"):
-            load_sealed_evidence(path)
-
-    def test_rejects_tampered_record(self, tmp_path: Path) -> None:
-        path = _sealed_evidence(tmp_path / "tampered.json", tamper=True)
-        with pytest.raises(ValueError, match="tampered"):
-            load_sealed_evidence(path)
 
 
 class TestMonitorFromE2g:

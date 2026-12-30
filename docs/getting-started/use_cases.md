@@ -135,7 +135,7 @@ boundaries, and validation evidence.
 | Oscillator extraction | [Oscillators API](../reference/api/oscillators.md) | maps physical, informational, and symbolic data to phase |
 | UPDE engines | [UPDE API](../reference/api/upde.md) | runs Kuramoto, Stuart-Landau, delay, stochastic, and higher-order dynamics |
 | Supervisor | [Supervisor API](../reference/api/supervisor.md) | classifies regimes and proposes bounded actions |
-| Audit replay | [Audit API](../reference/api/audit.md) | makes runs reproducible and tamper-evident |
+| Audit replay | [Audit API](../reference/api/audit.md) | makes runs reproducible and shows changed records |
 | Differentiable dynamics | [Differentiable Kuramoto](../guide/differentiable_kuramoto.md) | supports gradient-based topology and coupling optimisation |
 | Autotune | [Autotune API](../reference/api/autotune.md) | extracts phases, identifies frequencies, infers coupling, and proposes replay-only policies |
 | Hardware adapters | [Adapter Bridges](../guide/adapters.md) | keeps optional integrations explicit and safety-bounded |

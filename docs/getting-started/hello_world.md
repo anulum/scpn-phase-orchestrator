@@ -167,7 +167,8 @@ Each step record includes:
 }
 ```
 
-Every record is SHA256-chained to the previous one. Tampering with any record breaks the chain.
+Every record is SHA256-chained to the previous one. A record that is changed later breaks the chain. Set
+`SPO_AUDIT_KEY` to sign the records too: then nobody without the key can write a new chain.
 
 ## 7. Replay and Verify
 

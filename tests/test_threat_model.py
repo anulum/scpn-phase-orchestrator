@@ -355,7 +355,7 @@ def test_production_authentication_covers_what_the_document_says() -> None:
         assert "http_api_key_matches(" in _source(module), module
     for module in ("runtime/network_security.py", "runtime/server_grpc.py"):
         assert "hmac.compare_digest(" in _source(module), module
-    assert "def is_production_mode(" in _source("runtime/network_security.py")
+    assert "def is_production_mode(" in _source("_deployment.py")
 
     server = _source("runtime/server.py")
     routes = re.findall(r"@app\.(get|post|websocket)\((.+)\)\n", server)

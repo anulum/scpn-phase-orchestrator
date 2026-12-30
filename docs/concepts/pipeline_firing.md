@@ -175,7 +175,8 @@ Every step can append a JSONL record:
 }
 ```
 
-The hash chain makes the trace tamper-evident. Replay consumes the audit log
+The hash chain shows a changed record; signed records also show a chain that
+somebody computed anew. Replay consumes the audit log
 to verify deterministic state progression, and reports consume the same log to
 explain regimes, actions, and boundary events.
 

@@ -240,6 +240,36 @@ See the [auditor API](api/evaluation.md) for the underlying package.
 
 ---
 
+## `spo evidence sign`
+
+Sign a copy of a sealed evidence file with `SPO_AUDIT_KEY` after you have reviewed
+it. A process with an audit key, and every process in production, takes the operating
+point of a monitor only from a signed file; see
+[Signed evidence](api/monitor_grid_modal_stream.md#signed-evidence).
+
+```text
+spo evidence sign SOURCE --output FILE
+```
+
+| Argument or option | Description |
+|--------------------|-------------|
+| `SOURCE` | Sealed JSON file whose `content_hash` recomputes |
+| `--output FILE` | New file for the signed copy; an existing file is not replaced |
+
+---
+
+## `spo evidence verify`
+
+Check the hash and the signature of a sealed file with the keys in `SPO_AUDIT_KEY`
+and `SPO_AUDIT_KEYRING`. The command exits with status 1 if the file does not verify
+or no key is configured.
+
+```text
+spo evidence verify SOURCE
+```
+
+---
+
 ## `spo federated-transport-preflight`
 
 Build review-only federated transport evidence from node update audit records.

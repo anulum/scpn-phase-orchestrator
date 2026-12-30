@@ -12,7 +12,8 @@ An early-warning detector is only useful if it fires on genuine pre-transition
 segments more often than its own false-alarm rate on transition-free nulls. This
 package makes that honest comparison for *any* detector — the SCPN suite, an
 AR(1)/Kendall-τ baseline, or a black-box deep classifier — from the per-segment
-scores each emits, and seals the verdict into a tamper-evident record.
+scores each emits, and seals the verdict into a hash-addressed record that can be
+signed.
 
 * :func:`audit_detector` / :func:`audit_scoring_detector` — audit event-vs-null
   skill at a matched false-alarm rate with a label-permutation p-value.

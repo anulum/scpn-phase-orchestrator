@@ -25,7 +25,7 @@ The verdict carries a ``beats_chance`` boolean only as a convenience at a caller
 chosen ``alpha``; the honest quantity is the p-value itself, always reported. An
 audit is a statement about the supplied corpus and detector, not a certification
 of field performance — seal it with :mod:`~scpn_phase_orchestrator.evaluation.record`
-to make the corpus, scores, and verdict tamper-evident.
+to bind the corpus, scores, and verdict together, and sign it there.
 """
 
 from __future__ import annotations

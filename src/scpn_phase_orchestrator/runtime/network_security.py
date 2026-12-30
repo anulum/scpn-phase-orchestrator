@@ -24,6 +24,8 @@ import time
 from math import ceil, isfinite
 from numbers import Real
 
+from scpn_phase_orchestrator._deployment import is_production_mode
+
 __all__ = [
     "FixedWindowRateLimiter",
     "TokenBucketRateLimiter",
@@ -38,26 +40,6 @@ def _validated_identifier(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be a non-empty string")
     return value
-
-
-def is_production_mode(prefix: str) -> bool:
-    """Return True when a service-specific or generic env profile is production.
-
-    Parameters
-    ----------
-    prefix : str
-        Service-specific environment-variable prefix.
-
-    Returns
-    -------
-    bool
-        ``True`` when the environment profile is production.
-    """
-    prefix = _validated_identifier(prefix, "prefix")
-    for key in (f"{prefix}_ENV", f"{prefix}_PROFILE", "SPO_ENV", "SPO_PROFILE"):
-        if os.environ.get(key, "").strip().lower() == "production":
-            return True
-    return False
 
 
 def env_int(name: str, default: int) -> int:

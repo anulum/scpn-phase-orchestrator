@@ -71,6 +71,12 @@
           "scpn_phase_orchestrator.runtime.server with SPO_API_KEY: /docs, /redoc and /openapi.json are not served",
           "scpn_phase_orchestrator.runtime.server opens at most SPO_MAX_STREAMS streams at once, 32 by default"
         ]
+      },
+      {
+        "reason": "Whoever edited an evidence file on purpose could compute its hash anew. Review the file and sign a copy with `spo evidence sign`.",
+        "breaks": [
+          "scpn_phase_orchestrator.monitor.grid_modal_stream.GridModalStreamMonitor.from_evidence, from_stream_evidence and scpn_phase_orchestrator.runtime.modal_sentinel refuse unsigned evidence when the process has an audit key, and in production, before they checked the hash only"
+        ]
       }
     ],
     "python": [

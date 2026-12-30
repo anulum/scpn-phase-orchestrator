@@ -71,6 +71,8 @@ keeps the callable entry points visible to mkdocstrings.
 
 ::: scpn_phase_orchestrator.runtime.cli
 
+::: scpn_phase_orchestrator.runtime.cli.evidence
+
 ::: scpn_phase_orchestrator.runtime.cli.evolutionary_grammar
 
 ::: scpn_phase_orchestrator.runtime.cli.federated_dp_noise_service
@@ -242,7 +244,7 @@ SPO follows a fail-fast strategy at system boundaries:
 - **Input validation:** `ValueError` for invalid shapes, NaN, etc.
 - **Engine divergence:** `EngineError` with step number and divergence magnitude
 - **Binding errors:** `BindingError` with field path and expected type
-- **Audit tampering:** `AuditError` with chain break location
+- **Changed audit record:** `AuditError` with chain break location
 
 Internal code trusts validated data — no redundant checks on hot paths.
 This keeps engine step latency under 1 ms for N ≤ 64.

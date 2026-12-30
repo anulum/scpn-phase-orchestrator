@@ -54,7 +54,7 @@ def _write(tmp_path: Path, payload: dict[str, Any], *, reseal: bool) -> Path:
 def test_edited_head_to_head_threshold_is_refused(tmp_path: Path) -> None:
     payload = _load(_HEAD_TO_HEAD)
     payload["modal"]["score_threshold"] = 1e9
-    with pytest.raises(ValueError, match="tampered"):
+    with pytest.raises(ValueError, match="changed after it was sealed"):
         GridModalStreamMonitor.from_evidence(
             _write(tmp_path, payload, reseal=False), rate=238.095
         )
@@ -64,7 +64,7 @@ def test_edited_stream_search_is_refused(tmp_path: Path) -> None:
     payload = _load(_STREAM)
     for row in payload["search"]:
         row["threshold"] = 1e9
-    with pytest.raises(ValueError, match="tampered"):
+    with pytest.raises(ValueError, match="changed after it was sealed"):
         GridModalStreamMonitor.from_stream_evidence(
             _write(tmp_path, payload, reseal=False), rate=238.0
         )

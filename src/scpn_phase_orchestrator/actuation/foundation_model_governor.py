@@ -27,9 +27,9 @@ it through the trust stack SPO already owns —
    check, an operating-envelope rule, …) rejects it.
 
 Every decision is sealed into a content-addressed :class:`GovernorDecision` (the
-same canonical-JSON SHA-256 the assurance bundle uses), so the governance record
-is tamper-evident and the chain of which envelope stages touched the proposal is
-explicit. The governor competes on *governance, not prediction*: it never
+same canonical-JSON SHA-256 the assurance bundle uses), so a changed record no
+longer matches its hash and the chain of which envelope stages touched the
+proposal is explicit. The governor competes on *governance, not prediction*: it never
 forecasts and it is **review-only** — it returns a safe action and a decision; it
 never actuates a plant.
 

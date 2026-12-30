@@ -17,8 +17,8 @@ the honest confidence verdict that says how much weight the structure carries.
 The recovered equations are never shown without their posture. A skipped or
 weak fit still produces a record, but its confidence marks it ``refused`` or
 ``insufficient_evidence`` so the equations cannot be mistaken for a validated
-model. Every record carries a canonical-JSON SHA-256 content hash for a
-tamper-evident provenance trail.
+model. Every record carries a canonical-JSON SHA-256 content hash, which
+no longer matches when the record is changed.
 """
 
 from __future__ import annotations

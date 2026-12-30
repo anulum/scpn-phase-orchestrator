@@ -21,7 +21,7 @@
           "clause_id": "Article 15",
           "title": "Accuracy, Robustness and Cybersecurity",
           "status": "partially_addressed",
-          "rationale": "Tamper-evident hash chain and signing support the integrity facet of robustness and cybersecurity."
+          "rationale": "The audit hash chain and its signatures support the integrity facet of robustness and cybersecurity."
         },
         {
           "standard": "ISO/IEC 42001:2023",

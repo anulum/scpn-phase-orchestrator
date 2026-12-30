@@ -604,7 +604,7 @@ def simulate(
         Fail closed on a broken audit chain. When ``True`` (default) and the audit
         logger owns a protobuf event stream whose close-time integrity check fails,
         the run raises :class:`~scpn_phase_orchestrator.exceptions.AuditError`
-        instead of returning a result with a tamper-evident but unenforced
+        instead of returning a result with a computed but unenforced
         ``audit_event_stream_integrity`` field. Set ``False`` to attach the failed
         result for inspection without failing the run.
     binding_spec_path : Path | None

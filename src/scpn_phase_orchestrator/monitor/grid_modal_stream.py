@@ -330,8 +330,9 @@ class GridModalStreamMonitor:
         Raises
         ------
         ValueError
-            If the artefact's ``content_hash`` does not verify, it carries no
-            ``modal`` block, or a certified value is not of the expected type.
+            If the artefact's ``content_hash`` or its required signature does not
+            verify, it carries no ``modal`` block, or a certified value is not of
+            the expected type.
         """
         payload = load_sealed_json(evidence_path)
         modal = payload.get("modal")
@@ -394,9 +395,9 @@ class GridModalStreamMonitor:
         Raises
         ------
         ValueError
-            If the artefact's ``content_hash`` does not verify, ``target_false_alarm``
-            differs from the sealed target, or the winning row's values are not of
-            the expected types.
+            If the artefact's ``content_hash`` or its required signature does not
+            verify, ``target_false_alarm`` differs from the sealed target, or the
+            winning row's values are not of the expected types.
         """
         payload = load_sealed_json(evidence_path)
         sealed_target = payload.get("target_stream_false_alarm")

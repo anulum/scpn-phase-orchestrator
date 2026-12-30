@@ -11,7 +11,7 @@
 SHA256-chained audit logging, protobuf event streaming, and deterministic
 replay for regulatory compliance, debugging, and formal verification. Every
 supervisor decision, regime transition, and actuation command can be recorded
-with tamper-evident JSONL records and a parallel event-sourced protobuf stream.
+with hash-chained JSONL records and a parallel event-sourced protobuf stream.
 
 ## Motivation
 
@@ -27,6 +27,11 @@ control, medical devices). These domains require:
 
 The audit subsystem provides all three via hash-chained logging,
 event-sourced streaming, and deterministic replay.
+
+The chain alone finds damage and a change of single records. Whoever can write
+the whole log can compute a new chain, so evidence against a deliberate change
+needs signed records (`SPO_AUDIT_KEY`) or a seal of the chain tip that is kept
+elsewhere.
 
 ## Hash Chain Structure
 
@@ -90,7 +95,7 @@ When `simulate()` receives an `AuditLogger` with a protobuf event stream, it
 flushes the stream after the final event and stores the whole-stream integrity
 summary on `SimulationResult.audit_event_stream_integrity`. This is a run-end
 integrity check, not a per-step action gate; append-time hash chaining remains
-the live tamper-evidence during the run.
+the live integrity check during the run.
 
 Unsigned logs and streams are allowed only when no audit key is configured.
 They are marked explicitly as `unsigned-development` and still carry

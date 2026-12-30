@@ -12,7 +12,7 @@ The demo of record: a real recorded oscillation event is replayed sample by
 sample — optionally paced at wall-clock speed — through the certified
 :class:`~scpn_phase_orchestrator.monitor.grid_modal_stream.GridModalStreamMonitor`,
 whose operating point is read from a SEALED evidence artefact, never hand-set.
-The seal is verified before any value is trusted; a tampered artefact is
+The seal is verified before any value is trusted; a changed artefact is
 rejected, not partially honoured. Every replay produces a sealed record of its
 own: the operating-point provenance (including the calibration's disclosed
 null-window count and p-value), the alarms with their live scores, and the
@@ -26,7 +26,6 @@ frequency channels — the same disclosed mapping the cross-dataset evaluation s
 
 from __future__ import annotations
 
-import copy
 import json
 import time
 from dataclasses import dataclass
@@ -36,7 +35,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from bench.early_warning_leadtime_isone import estimate_onset, frequency_matrix
-from scpn_phase_orchestrator.assurance._hashing import canonical_record_hash
+from scpn_phase_orchestrator.assurance._hashing import (
+    canonical_record_hash,
+    load_sealed_json,
+)
 from scpn_phase_orchestrator.monitor.grid_modal_growth import FloatArray
 from scpn_phase_orchestrator.monitor.grid_modal_stream import (
     GridModalStreamMonitor,
@@ -48,7 +50,6 @@ if TYPE_CHECKING:  # pragma: no cover - import only for static typing
 
 __all__ = [
     "StreamReplayResult",
-    "load_sealed_evidence",
     "monitor_from_e2g",
     "replay",
     "replay_case",
@@ -57,39 +58,6 @@ __all__ = [
 
 #: Consecutive above-threshold re-scorings before the live alarm fires.
 DEFAULT_PERSISTENCE = 1
-
-
-def load_sealed_evidence(evidence_path: str | Path) -> dict[str, object]:
-    """Load a sealed evidence payload and verify its content hash, fail-closed.
-
-    Parameters
-    ----------
-    evidence_path : str | Path
-        Path to a sealed JSON artefact carrying a ``content_hash`` field.
-
-    Returns
-    -------
-    dict[str, object]
-        The verified payload.
-
-    Raises
-    ------
-    ValueError
-        If the payload carries no ``content_hash`` or the hash does not
-        recompute from the record — a tampered or hand-edited artefact must
-        never configure a live monitor.
-    """
-    payload = json.loads(Path(evidence_path).read_text(encoding="utf-8"))
-    record = copy.deepcopy(payload)
-    sealed = record.pop("content_hash", None)
-    if not isinstance(sealed, str):
-        raise ValueError("evidence carries no content_hash; refusing to trust it")
-    if canonical_record_hash(record) != sealed:
-        raise ValueError(
-            "evidence content_hash does not recompute from the record; "
-            "refusing to configure a live monitor from a tampered artefact"
-        )
-    return payload  # type: ignore[no-any-return]
 
 
 def _case_entry(payload: dict[str, object], case_id: str) -> dict[str, object]:
@@ -160,7 +128,7 @@ def monitor_from_e2g(
         evidence record, or the
         case is not in its sealed corpus.
     """
-    payload = load_sealed_evidence(evidence_path)
+    payload = load_sealed_json(evidence_path)
     entry = _case_entry(payload, case_id)
     detector = payload.get("detector")
     calibration = payload.get("local_calibration")
@@ -350,7 +318,7 @@ def sealed_replay_record(
         If the evidence seal fails to verify or the payload carries no
         calibration/significance blocks.
     """
-    payload = load_sealed_evidence(evidence_path)
+    payload = load_sealed_json(evidence_path)
     calibration = payload.get("local_calibration")
     if not isinstance(calibration, dict):
         raise ValueError("evidence carries no local_calibration block")

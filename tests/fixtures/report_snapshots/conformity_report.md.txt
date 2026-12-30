@@ -5,7 +5,7 @@
 | Report schema | scpn_conformity_report_v1 |
 | Bundle schema | scpn_assurance_case_bundle_v1 |
 | Bundle version | 1.0.0 |
-| Bundle hash | `0d73b3b813f0e9f3d8dc265a50ab7c8fe78e86ec7b6ebc95b34e0cf54e32131d` |
+| Bundle hash | `3e9b04a4efbdc220b1b5234145cd560f1806a7e238f69d22b9dc274c71ce5935` |
 | Standards covered | ANSI/UL 4600, EU AI Act 2024/1689, ISO/IEC 42001:2023 |
 | Actuation permitted | No (review-only) |
 
@@ -39,7 +39,7 @@
 | Article 12 | Record-Keeping | Addressed | audit-chain-integrity | Hash-chained, optionally HMAC-signed audit log captures events over the system lifetime. |
 | Article 13 | Transparency and Provision of Information to Deployers | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
 | Article 14 | Human Oversight | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
-| Article 15 | Accuracy, Robustness and Cybersecurity | Partially addressed | audit-chain-integrity, twin-divergence | Tamper-evident hash chain and signing support the integrity facet of robustness and cybersecurity. Divergence bands monitor robustness against the digital twin. |
+| Article 15 | Accuracy, Robustness and Cybersecurity | Partially addressed | audit-chain-integrity, twin-divergence | The audit hash chain and its signatures support the integrity facet of robustness and cybersecurity. Divergence bands monitor robustness against the digital twin. |
 | Article 17 | Quality Management System | Not addressed | — | No technical evidence in this bundle addresses this clause; organisational or process evidence is required. |
 | Article 72 | Post-Market Monitoring by Providers | Addressed | twin-divergence | Online drift monitoring supports post-market monitoring duties. |
 | Article 9 | Risk Management System | Addressed | twin-divergence | Continuous twin divergence scoring against a calibrated baseline is a live risk-management control. |
@@ -66,4 +66,4 @@
 
 ---
 
-Review-only conformity evidence report. This document is a technical evidence aid, not a conformity assessment or certification of compliance. Traceability anchor: bundle hash `0d73b3b813f0e9f3d8dc265a50ab7c8fe78e86ec7b6ebc95b34e0cf54e32131d`.
+Review-only conformity evidence report. This document is a technical evidence aid, not a conformity assessment or certification of compliance. Traceability anchor: bundle hash `3e9b04a4efbdc220b1b5234145cd560f1806a7e238f69d22b9dc274c71ce5935`.

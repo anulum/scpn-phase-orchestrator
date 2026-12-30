@@ -185,7 +185,7 @@ invariants. 350+ hypothesis tests across 14 files prove:
 | Dockerfile HEALTHCHECK | /api/health endpoint | Functional, not import-only |
 | CI hash pinning | --require-hashes | All tool installs hash-verified |
 | Container scanning | Trivy CRITICAL/HIGH | Blocks publish on vulnerabilities |
-| Audit chain | SHA256 JSONL | Tamper detection + deterministic replay |
+| Audit chain | SHA256 JSONL | Detection of changed records + deterministic replay |
 | 33/33 domainpack snapshot | Load + simulate | All produce valid R ∈ [0,1] |
 
 ## 9. Known Limitations

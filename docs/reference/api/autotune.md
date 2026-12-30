@@ -132,8 +132,8 @@ policy that decides how strong a fit must be before it is called `discovered`.
 The discovered-dynamics module presents the recovered equations and per-node
 coupling edges paired — inseparably — with the confidence verdict, so a skipped
 or weak fit still produces a record but is never mistaken for a validated model.
-Every record carries a canonical-JSON SHA-256 content hash for a tamper-evident
-provenance trail.
+Every record carries a canonical-JSON SHA-256 content hash, which no longer
+matches when the record is changed.
 
 ::: scpn_phase_orchestrator.autotune.discovered_dynamics
 

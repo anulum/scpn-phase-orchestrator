@@ -49,7 +49,10 @@ __all__ = ["ModalSentinel", "load_verified_evidence"]
 
 
 def load_verified_evidence(evidence_path: str | Path) -> dict[str, object]:
-    """Load a sealed evidence payload and verify its content hash, fail-closed.
+    """Load a sealed evidence payload and verify it, fail-closed.
+
+    The signature is required when this process has an audit key, and in
+    production.
 
     Parameters
     ----------
@@ -64,9 +67,9 @@ def load_verified_evidence(evidence_path: str | Path) -> dict[str, object]:
     Raises
     ------
     ValueError
-        If the payload is not a JSON object, carries no ``content_hash``, or
-        the hash does not recompute from the record — a tampered artefact
-        must never configure a live sentinel.
+        If the payload is not a JSON object, carries no ``content_hash``, the
+        hash does not recompute from the record, or a required signature is
+        missing or wrong: such an artefact must never configure a live sentinel.
     """
     return load_sealed_json(evidence_path)
 

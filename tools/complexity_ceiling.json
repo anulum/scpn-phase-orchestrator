@@ -96,7 +96,6 @@
     "src/scpn_phase_orchestrator/reactor_semantics/regime_ontology.py::ReactorRegimeModeOntologyRegistry.__post_init__": 13,
     "src/scpn_phase_orchestrator/runtime/audit_logger.py::AuditLogger.log_header": 16,
     "src/scpn_phase_orchestrator/runtime/audit_logger.py::AuditLogger.log_step": 19,
-    "src/scpn_phase_orchestrator/runtime/audit_signing.py::audit_verification_keys": 12,
     "src/scpn_phase_orchestrator/runtime/audit_stream.py::AuditStreamEvent.__post_init__": 23,
     "src/scpn_phase_orchestrator/runtime/cli/_payloads/lifecycle.py::_load_lifecycle_multistore_drilldown_payload": 11,
     "src/scpn_phase_orchestrator/runtime/cli/_payloads/plan.py::_load_plan_from_payload": 15,

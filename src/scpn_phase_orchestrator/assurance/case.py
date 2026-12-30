@@ -75,7 +75,7 @@ DEFAULT_EVIDENCE_CLAUSE_MAP: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             _k(_EU, "Article 15"),
             PARTIALLY_ADDRESSED,
-            "Tamper-evident hash chain and signing support the integrity facet of "
+            "The audit hash chain and its signatures support the integrity facet of "
             "robustness and cybersecurity.",
         ),
         (

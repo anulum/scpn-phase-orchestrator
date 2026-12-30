@@ -1,6 +1,6 @@
 # Subsystem: `runtime` / `actuation` / `assurance` / `audit` / `meta` / `artifacts` — trust & execution spine
 
-The concrete execution loop and the tamper-evidence layer. `runtime` 56 files
+The concrete execution loop and the integrity layer. `runtime` 56 files
 (~17.4k LOC), `actuation` 9, `assurance` 6, `audit` 2 (protobuf schema only),
 `meta` 2, `artifacts` 2.
 
@@ -56,7 +56,7 @@ build bundles, and run replay.
 
 ## Scope boundaries (verified by execution)
 
-- **Per-step tamper evidence is append-time hash chaining.** `simulate()` does
+- **The integrity check of each step is append-time hash chaining.** `simulate()` does
   not rescan the full stream before each action; a protobuf audit stream is
   verified once at run end and surfaced on `SimulationResult`.
 - **Audit signing is environment-gated** (`SPO_AUDIT_KEY`), not structural;

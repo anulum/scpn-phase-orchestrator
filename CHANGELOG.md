@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — evidence that configures a monitor can be signed, and has to be in production
+
+- A sealed evidence file carried a SHA-256 hash only, which whoever edits the file can compute anew. A process with
+  `SPO_AUDIT_KEY` or `SPO_AUDIT_KEYRING`, and every process in production, now takes the operating point of a monitor or
+  of the modal sentinel only from a file with a valid HMAC-SHA256 signature by one of these keys.
+- `spo evidence sign` signs a copy of a file that you have reviewed, and `spo evidence verify` checks one. The shipped
+  files are not signed. Without a key outside production the hash is enough, as before.
+- Pages, docstrings and notebooks said that a hash or a hash chain makes a record tamper-evident. They now say what it
+  finds, a changed record, and that only a signature shows a chain or a hash that somebody computed anew.
+
 ### Security — 2026-12-30 — the simulation server asks for the key at every address except its health
 
 - With `SPO_API_KEY` set, which production requires, only `POST /api/step` and `POST /api/reset` asked for the key.

@@ -100,6 +100,8 @@ numerical verification to the loaded native library.
     options:
       skip_local_inventory: true
 
+::: scpn_phase_orchestrator.runtime.http_access
+
 ## Command module
 
 `spo serve` is implemented in `scpn_phase_orchestrator.runtime.cli.serve`.
