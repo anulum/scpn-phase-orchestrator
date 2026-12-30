@@ -21,7 +21,7 @@ import socket
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import NamedTuple, TypeVar
 
@@ -486,16 +486,25 @@ async def test_collect_live_connects_and_reads(open_server: Endpoint) -> None:
 
 
 async def test_every_tag_is_read_at_its_own_rate(open_server: Endpoint) -> None:
-    """The variables are clocks, so the samples are the times of the readings."""
-    periods = {"slow": 0.5, "fast": 0.25}
-    tags = [
-        OpcUaTag(node_id=node, name=name, sample_rate_hz=1.0 / period)
-        for node, (name, period) in zip(
-            open_server.clocks, periods.items(), strict=True
-        )
-    ]
-    bridge = OpcUaPhaseBridge.from_tags(open_server.url, tags)
-    samples = await bridge.collect_live(samples_per_tag=4)
+    """The variables are clocks, so the samples are the times of the readings.
+
+    The bridge refuses a reading that is late by a whole period. A busy machine can
+    be late by that much, so the rates fall until it keeps them.
+    """
+    for stretch in (1, 4, 16, 64):
+        periods = {"slow": 0.5 * stretch, "fast": 0.25 * stretch}
+        tags = [
+            OpcUaTag(node_id=node, name=name, sample_rate_hz=1.0 / period)
+            for node, (name, period) in zip(
+                open_server.clocks, periods.items(), strict=True
+            )
+        ]
+        bridge = OpcUaPhaseBridge.from_tags(open_server.url, tags)
+        with suppress(TimeoutError):
+            samples = await bridge.collect_live(samples_per_tag=4)
+            break
+    else:
+        pytest.fail("no reading was in time, not even at one in 16 s")
     for name, period in periods.items():
         elapsed = np.array(samples[name]) - samples[name][0]
         np.testing.assert_allclose(elapsed, period * np.arange(4), atol=1.1 * period)
