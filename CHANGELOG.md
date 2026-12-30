@@ -12,8 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package installs on Python 3.14, and the hosted test matrix has a lane for it with its own lock,
   `requirements/dev-lock-py314.txt`. It holds the versions of the 3.13 lock.
 - The extra `eeg` needs a C compiler there, because pyEDFlib 0.1.42 has no ready package for 3.14.
-- `pyproject.toml` and `requirements-dev.txt` named the `types-jsonschema` stubs of 2026-12-24 while the locks held those of
-  2026-12-30. All name the later one, and a test compares each exact pin with every lock.
+- The locks held the `types-jsonschema` stubs of 2026-12-30 while `pyproject.toml` and `requirements-dev.txt` named those of
+  2026-12-24. All hold the earlier ones, because the index of the vulnerability scan does not know the later ones yet. A test
+  compares each exact pin with every lock.
 
 ### Fixed — 2026-12-30 — the bounds on actions in a binding act in every run
 

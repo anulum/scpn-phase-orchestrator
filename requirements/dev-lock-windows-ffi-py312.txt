@@ -4126,9 +4126,9 @@ types-defusedxml==0.7.0.20261226 \
     --hash=sha256:c08b7a1da8ba7ad404b78dfbd70a13cf110d8a28341f03423573d61d238bff43 \
     --hash=sha256:c383af62864f9d1e54855cf7ed6257df639d756e00e3732202ea492e505cec5a
     # via scpn-phase-orchestrator (pyproject.toml)
-types-jsonschema==4.26.0.20261230 \
-    --hash=sha256:7e2ba816c3fea7a131ba818d7768c75c6bd347969a1acba9e4d9d81ac15d6eb1 \
-    --hash=sha256:d0ad70345499692a1a427645e64616dd83af1c44ea4a7b51ba92f71b35ca1ae8
+types-jsonschema==4.26.0.20261224 \
+    --hash=sha256:321740e318035b9321dd2eeff88e4314c1c8ccedcc7f339f6012394eefe5462f \
+    --hash=sha256:faaa88682c9d07540199c5b20f1ebeab11e826e3aa4448c8963c3b386929947a
     # via scpn-phase-orchestrator (pyproject.toml)
 types-protobuf==7.37.0.20261227 \
     --hash=sha256:1ee0f0ff11c320ee7427c581fd06fed15f88068518e6ec247f74524e47f36fb6 \

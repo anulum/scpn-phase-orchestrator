@@ -22,7 +22,7 @@ brainflow>=5.21,<6.0; python_version >= '3.12'
 pylsl>=1.18,<2.0
 redis>=5.0,<9.0
 types-defusedxml>=0.7.0.20260504,<0.8
-types-jsonschema==4.26.0.20261230
+types-jsonschema==4.26.0.20261224
 types-protobuf>=7.35,<8.0
 types-PyYAML>=6.0,<7.0
 bandit==1.9.4
