@@ -227,7 +227,7 @@ class TestPythonCheck:
         check = doctor._check_python()
         assert check.available is False
         assert check.detail == (
-            "Python 3.11.4 is outside the supported window >=3.11.5,<3.14"
+            "Python 3.11.4 is outside the supported window >=3.11.5,<3.15"
         )
 
     def test_at_micro_floor_included(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -236,11 +236,11 @@ class TestPythonCheck:
         )
         check = doctor._check_python()
         assert check.available is True
-        assert check.detail == "Python 3.11.5 satisfies >=3.11.5,<3.14"
+        assert check.detail == "Python 3.11.5 satisfies >=3.11.5,<3.15"
 
     def test_at_upper_bound_excluded(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
-            sys, "version_info", SimpleNamespace(major=3, minor=14, micro=0)
+            sys, "version_info", SimpleNamespace(major=3, minor=15, micro=0)
         )
         check = doctor._check_python()
         assert check.available is False
@@ -251,8 +251,8 @@ class TestPythonCheck:
                 encoding="utf-8"
             )
         )
-        assert pyproject["project"]["requires-python"] == ">=3.11.5,<3.14"
-        assert REQUIRED_PYTHON == ((3, 11, 5), (3, 14, 0))
+        assert pyproject["project"]["requires-python"] == ">=3.11.5,<3.15"
+        assert REQUIRED_PYTHON == ((3, 11, 5), (3, 15, 0))
 
 
 class TestGoProbe:

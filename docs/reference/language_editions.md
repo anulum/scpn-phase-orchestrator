@@ -16,7 +16,7 @@ the report and formal exporters, which a test compares byte for byte; they are n
 
 | Language | Files | Declared in | Declaration |
 |----------|-------|-------------|-------------|
-| Python | `*.py`, `*.pyi` | `pyproject.toml` | `requires-python = ">=3.11.5,<3.14"` |
+| Python | `*.py`, `*.pyi` | `pyproject.toml` | `requires-python = ">=3.11.5,<3.15"` |
 | Rust | `*.rs` | `spo-kernel/Cargo.toml` | `edition = "2021"`, `rust-version = "1.89.0"`; every crate, also the test fixture crate outside the workspace, inherits them or states its own |
 | Julia | `*.jl` | `src/scpn_phase_orchestrator/juliapkg.json` | `"julia": "^1.10.3"` |
 | Go | `*.go` | `go/go.mod` | `go 1.25.9`; built with `toolchain go1.27.5` |

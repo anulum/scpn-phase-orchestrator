@@ -56,13 +56,13 @@ __all__ = [
     "run_environment_diagnostics",
 ]
 
-# Mirrors ``requires-python = ">=3.11.5,<3.14"`` in ``pyproject.toml``. Kept as a
+# Mirrors ``requires-python = ">=3.11.5,<3.15"`` in ``pyproject.toml``. Kept as a
 # pair of (major, minor, micro) bounds so the check stays exact without parsing
 # the packaging metadata at runtime. The floor is 3.11.5 because no patched
 # release of the transitive ``soupsieve`` supports an older 3.11 interpreter.
 REQUIRED_PYTHON: tuple[tuple[int, int, int], tuple[int, int, int]] = (
     (3, 11, 5),
-    (3, 14, 0),
+    (3, 15, 0),
 )
 
 _STATUS_OK = "ok"
