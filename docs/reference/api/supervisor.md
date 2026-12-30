@@ -1346,11 +1346,14 @@ deployment preflight evidence without exporting raw local data.
 aggregate is the exact weighted mean of the clipped updates: the privacy
 parameters are recorded, and no noise is added.
 
-The fields `envelope_signature` and `preflight_signature` of the transport are
-SHA-256 digests without a key. The validators refuse a changed record, an
-envelope that carries the update of another node and an identifier that does not
-follow from its envelope. They do not prove who built the record: anybody can
-compute the digests. Authenticate the sender in the transport itself.
+`envelope_signature` of the transport is the HMAC-SHA256 of an envelope with the
+key of the node whose update it carries, and `preflight_signature` that of a
+preflight with the key of whoever approves the deployment. The builders and the
+validators take the keys: a keyring of node id to key, where no two nodes share
+one, and `signing_key`. The validators refuse a changed record, an envelope that
+somebody without the key of its node built, an envelope that carries the update of
+another node, and an identifier that does not follow from its envelope. The keys
+are shared secrets: whoever can verify can also sign.
 
 ::: scpn_phase_orchestrator.supervisor.federated
 

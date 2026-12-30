@@ -7,8 +7,8 @@
 |---|---:|
 | Package version | 1.7.1 |
 | Public API exports | 29 |
-| Python package modules | 786 |
-| Core Engine modules | 370 |
+| Python package modules | 787 |
+| Core Engine modules | 371 |
 | Runtime/Serving modules | 164 |
 | Integration modules | 38 |
 | Research/Experimental modules | 205 |

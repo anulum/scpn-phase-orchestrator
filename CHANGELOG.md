@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — the signatures of the federated transport need the key of a node
+
+- `envelope_signature` and `preflight_signature` were SHA-256 digests without a key, which anybody could compute. An
+  envelope is now signed with the key of the node whose update it carries, and a preflight with the key of whoever approves
+  the deployment, both by HMAC-SHA256. The validators refuse every other signature, a node without a key and two nodes
+  with the same key. The records have `schema_version` 0.2.0, and records of 0.1.0 are refused.
+- To upgrade, give `build_signed_transport_envelopes`, `validate_federated_transport_batch` and
+  `replay_federated_transport_batch` a keyring of node id to key, and the two functions of the preflight a `signing_key`.
+  `spo federated-transport-preflight` reads `SPO_NODE_KEYRING` and `SPO_AUDIT_KEY`.
+
 ### Security — 2026-12-30 — evidence that configures a monitor can be signed, and has to be in production
 
 - A sealed evidence file carried a SHA-256 hash only, which whoever edits the file can compute anew. A process with

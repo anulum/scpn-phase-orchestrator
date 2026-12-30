@@ -295,6 +295,13 @@ spo federated-transport-preflight <node_updates.jsonl> <transport.json> [--outpu
 |--------|---------|-------------|
 | `--output PATH` | None | Write the emitted preflight bundle JSON while also printing it to stdout |
 
+**Environment:**
+
+| Variable | Description |
+|----------|-------------|
+| `SPO_NODE_KEYRING` | Signing keys of the nodes, a JSON object of node id to key; required |
+| `SPO_AUDIT_KEY` | Key that signs the preflight; required |
+
 **Output:** `scpn_federated_transport_preflight_bundle_v1` JSON containing
 `envelopes`, `replay_ledger`, `preflight_manifest`, and `bundle_hash`.
 

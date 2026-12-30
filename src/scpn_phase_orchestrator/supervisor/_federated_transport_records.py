@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from numbers import Real
 
 _DEFAULT_SCHEMA_NAME = "federated_transport_envelope"
-_DEFAULT_SCHEMA_VERSION = "0.1.0"
+_DEFAULT_SCHEMA_VERSION = "0.2.0"
 _ALLOWED_SCHEMA_NAMES = {_DEFAULT_SCHEMA_NAME}
 _ALLOWED_SCHEMA_VERSIONS = {_DEFAULT_SCHEMA_VERSION}
 

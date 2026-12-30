@@ -6,11 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Federated transport envelope and replay
 
-"""Federated transport envelope and replay validation helpers."""
+"""Federated transport envelope and replay validation helpers.
+
+Each envelope is signed with the key of the node whose update it carries, so a
+receiver with the keyring knows that the node, and nobody without its key, built
+it. The digests link the envelopes and find a changed field.
+"""
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import math
 from collections.abc import ItemsView, Mapping, Sequence
@@ -28,8 +34,10 @@ from scpn_phase_orchestrator.supervisor._federated_transport_records import (
     _is_sha256,
     _sorted_repr,
     _stable_hash,
+    _stable_json,
     _text,
 )
+from scpn_phase_orchestrator.supervisor._node_keys import node_keys, signature_of
 from scpn_phase_orchestrator.supervisor.federated_transport_preflight import (
     FederatedTransportDeploymentPreflightManifest,
     build_transport_deployment_preflight_manifest,
@@ -133,6 +141,7 @@ class FederatedTransportEnvelope:
 
 def build_signed_transport_envelopes(
     node_update_audit_records: Sequence[Mapping[str, object]],
+    keyring: Mapping[str, str],
     *,
     schema_name: str = _DEFAULT_SCHEMA_NAME,
     schema_version: str = _DEFAULT_SCHEMA_VERSION,
@@ -144,6 +153,8 @@ def build_signed_transport_envelopes(
     ----------
     node_update_audit_records : Sequence[Mapping[str, object]]
         Federated node update audit records.
+    keyring : Mapping[str, str]
+        Signing key of every node that has a record, by node id.
     schema_name : str
         Transport schema name.
     schema_version : str
@@ -154,14 +165,14 @@ def build_signed_transport_envelopes(
     Returns
     -------
     tuple[FederatedTransportEnvelope, ...]
-        The hash-linked transport envelopes. ``envelope_signature`` is a SHA-256
-        digest of the envelope without a key: it reveals a changed field, but it
-        does not prove who built the envelope.
+        The hash-linked transport envelopes. ``envelope_signature`` is the
+        HMAC-SHA256 of the envelope with the key of its node.
 
     Raises
     ------
     ValueError
-        If the node audit records are malformed.
+        If the node audit records are malformed, a node has no key, or two nodes
+        share one.
     """
     if not isinstance(node_update_audit_records, Sequence) or isinstance(
         node_update_audit_records, (str, bytes, bytearray)
@@ -178,6 +189,7 @@ def build_signed_transport_envelopes(
             f"schema_version must be one of {_sorted_repr(_ALLOWED_SCHEMA_VERSIONS)}"
         )
 
+    keys = node_keys(keyring)
     validated_records = tuple(
         _normalise_update_record(record) for record in node_update_audit_records
     )
@@ -217,6 +229,7 @@ def build_signed_transport_envelopes(
         seen_envelope_ids.add(envelope_id)
 
         envelope_signature = _build_envelope_signature(
+            key=_node_key(keys, node_id),
             schema_name=schema_name,
             schema_version=schema_version,
             batch_id=generated_batch_id,
@@ -260,13 +273,16 @@ def build_signed_transport_envelopes(
 
 def validate_federated_transport_batch(
     envelopes: Sequence[FederatedTransportEnvelope],
+    keyring: Mapping[str, str],
 ) -> tuple[FederatedTransportEnvelope, ...]:
-    """Validate deterministic hash-links and ordering for an ordered transport batch.
+    """Validate signatures, hash-links and ordering of an ordered transport batch.
 
     Parameters
     ----------
     envelopes : Sequence[FederatedTransportEnvelope]
         The ordered transport envelopes.
+    keyring : Mapping[str, str]
+        Signing key of every node that has an envelope, by node id.
 
     Returns
     -------
@@ -276,7 +292,8 @@ def validate_federated_transport_batch(
     Raises
     ------
     ValueError
-        If the hash-links or ordering are invalid.
+        If a signature, the hash-links or the ordering are invalid, or a node has
+        no key.
     """
     if not isinstance(envelopes, Sequence) or isinstance(
         envelopes, (str, bytes, bytearray)
@@ -285,6 +302,7 @@ def validate_federated_transport_batch(
     if not envelopes:
         raise ValueError("envelopes must be non-empty")
 
+    keys = node_keys(keyring)
     first = envelopes[0]
     if first.schema_name not in _ALLOWED_SCHEMA_NAMES:
         raise ValueError(
@@ -360,6 +378,7 @@ def validate_federated_transport_batch(
             )
 
         expected_signature = _build_envelope_signature(
+            key=_node_key(keys, envelope.node_id),
             schema_name=envelope.schema_name,
             schema_version=envelope.schema_version,
             batch_id=envelope.batch_id,
@@ -376,7 +395,7 @@ def validate_federated_transport_batch(
                 "envelope_signature": expected_signature,
             }
         )
-        if envelope.envelope_signature != expected_signature:
+        if not hmac.compare_digest(envelope.envelope_signature, expected_signature):
             raise ValueError(
                 f"signature mismatch for envelope '{envelope.envelope_id}'"
             )
@@ -392,6 +411,7 @@ def validate_federated_transport_batch(
 
 def replay_federated_transport_batch(
     envelopes: Sequence[FederatedTransportEnvelope],
+    keyring: Mapping[str, str],
 ) -> FederatedTransportReplayLedger:
     """Replay and materialise a deterministic digest for an ordered transport batch.
 
@@ -399,13 +419,15 @@ def replay_federated_transport_batch(
     ----------
     envelopes : Sequence[FederatedTransportEnvelope]
         The ordered transport envelopes.
+    keyring : Mapping[str, str]
+        Signing key of every node that has an envelope, by node id.
 
     Returns
     -------
     FederatedTransportReplayLedger
         The replay ledger for the transport batch.
     """
-    validated = validate_federated_transport_batch(envelopes)
+    validated = validate_federated_transport_batch(envelopes, keyring)
     first = validated[0]
     replay_hash = _stable_hash(
         {
@@ -611,8 +633,17 @@ def _require_own_identity(envelope: FederatedTransportEnvelope, node_id: str) ->
         )
 
 
+def _node_key(keys: Mapping[str, str], node_id: str) -> str:
+    """Return the key of a node, else raise."""
+    key = keys.get(node_id)
+    if key is None:
+        raise ValueError(f"the keyring has no signing key for node '{node_id}'")
+    return key
+
+
 def _build_envelope_signature(
     *,
+    key: str,
     schema_name: str,
     schema_version: str,
     batch_id: str,
@@ -625,8 +656,8 @@ def _build_envelope_signature(
     | tuple[tuple[str, object], tuple[str, object]]
     | Sequence[tuple[str, object]],
 ) -> str:
-    """Return the envelope signature."""
-    return _stable_hash(
+    """Return the signature of an envelope with the key of its node."""
+    text = _stable_json(
         {
             "schema_name": schema_name,
             "schema_version": schema_version,
@@ -642,6 +673,7 @@ def _build_envelope_signature(
             "operator_review_required": True,
         }
     )
+    return signature_of(text, key)
 
 
 def _string_tuple(raw: object, name: str) -> tuple[str, ...]:

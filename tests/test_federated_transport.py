@@ -16,6 +16,7 @@ through the public functions of the two modules that share them.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from collections.abc import Callable
 from dataclasses import replace
@@ -38,6 +39,9 @@ from scpn_phase_orchestrator.supervisor.federated_transport_preflight import (
     build_transport_deployment_preflight_manifest,
     validate_transport_deployment_preflight_manifest,
 )
+
+KEYS = {"node-a": "key-a", "node-b": "key-b"}
+APPROVER = "approver-key"
 
 # Runtime-validation aliases: called with deliberately wrong-typed arguments.
 _build_envelopes_untyped: Callable[..., object] = build_signed_transport_envelopes
@@ -63,6 +67,12 @@ def _stable_hash(payload: dict[str, object]) -> str:
             payload, sort_keys=True, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
     ).hexdigest()
+
+
+def _signature(payload: dict[str, object], key: str) -> str:
+    """Return the HMAC-SHA256 of a payload in the canonical form."""
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hmac.new(key.encode(), text.encode(), hashlib.sha256).hexdigest()
 
 
 def _records() -> tuple[dict[str, object], ...]:
@@ -112,8 +122,8 @@ def _is_sha256(value: str) -> bool:
 
 
 def test_transport_envelope_build_is_deterministic_and_review_only() -> None:
-    first = build_signed_transport_envelopes(_records())
-    second = build_signed_transport_envelopes(_records())
+    first = build_signed_transport_envelopes(_records(), KEYS)
+    second = build_signed_transport_envelopes(_records(), KEYS)
 
     assert first == second
     assert len(first) == 3
@@ -133,9 +143,9 @@ def test_transport_envelope_build_is_deterministic_and_review_only() -> None:
 
 
 def test_transport_replay_is_deterministic() -> None:
-    envelopes = build_signed_transport_envelopes(_records())
-    first_ledger = replay_federated_transport_batch(envelopes)
-    second_ledger = replay_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(_records(), KEYS)
+    first_ledger = replay_federated_transport_batch(envelopes, KEYS)
+    second_ledger = replay_federated_transport_batch(envelopes, KEYS)
 
     assert isinstance(first_ledger, FederatedTransportReplayLedger)
     assert first_ledger.envelope_count == len(envelopes)
@@ -144,8 +154,8 @@ def test_transport_replay_is_deterministic() -> None:
 
 
 def test_transport_validation_replays_and_detects_tampering() -> None:
-    envelopes = build_signed_transport_envelopes(_records())
-    valid = validate_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(_records(), KEYS)
+    valid = validate_federated_transport_batch(envelopes, KEYS)
     assert tuple(valid) == envelopes
 
     bad_parent = replace(
@@ -153,42 +163,48 @@ def test_transport_validation_replays_and_detects_tampering() -> None:
         parent_envelope_hash="1" * 64,
     )
     with pytest.raises(ValueError, match="parent hash mismatch"):
-        validate_federated_transport_batch((envelopes[0], envelopes[1], bad_parent))
+        validate_federated_transport_batch(
+            (envelopes[0], envelopes[1], bad_parent), KEYS
+        )
 
     duplicated = replace(envelopes[1], envelope_id=envelopes[0].envelope_id)
     with pytest.raises(ValueError, match="duplicate envelope id"):
-        validate_federated_transport_batch((envelopes[0], duplicated, envelopes[2]))
+        validate_federated_transport_batch(
+            (envelopes[0], duplicated, envelopes[2]), KEYS
+        )
 
     bad_sequence = replace(envelopes[2], node_sequence=envelopes[2].node_sequence + 10)
     with pytest.raises(ValueError, match="non-monotonic node_sequence"):
-        validate_federated_transport_batch((envelopes[0], envelopes[1], bad_sequence))
+        validate_federated_transport_batch(
+            (envelopes[0], envelopes[1], bad_sequence), KEYS
+        )
 
 
 def test_transport_rejects_raw_time_series_and_schema_violations() -> None:
     record = dict(_records()[0])
     record["raw_time_series"] = [1.0, 2.0]
     with pytest.raises(ValueError, match="raw time-series"):
-        build_signed_transport_envelopes((record,))
+        build_signed_transport_envelopes((record,), KEYS)
 
     bad_schema = dict(_records()[1])
     bad_schema["unexpected_key"] = "forbidden"
     with pytest.raises(ValueError, match="unsupported keys"):
-        build_signed_transport_envelopes((bad_schema,))
+        build_signed_transport_envelopes((bad_schema,), KEYS)
 
 
 def test_transport_batch_rejects_bad_schema_name_and_hashes() -> None:
     with pytest.raises(ValueError, match="schema_name"):
         build_signed_transport_envelopes(
-            _records(), schema_name="invalid_transport_schema"
+            _records(), KEYS, schema_name="invalid_transport_schema"
         )
 
     bad_hash = dict(_records()[0])
     bad_hash["update_hash"] = "not-a-hash"
     with pytest.raises(ValueError, match="update_hash"):
-        build_signed_transport_envelopes((bad_hash,))
+        build_signed_transport_envelopes((bad_hash,), KEYS)
 
-    envelopes = build_signed_transport_envelopes(_records())
-    replay = replay_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(_records(), KEYS)
+    replay = replay_federated_transport_batch(envelopes, KEYS)
     json.loads(json.dumps(replay.to_audit_record(), allow_nan=False))
 
 
@@ -215,7 +231,7 @@ def _jsonl_declaration() -> dict[str, object]:
 
 def _replay_ledger() -> FederatedTransportReplayLedger:
     return replay_federated_transport_batch(
-        build_signed_transport_envelopes(_records())
+        build_signed_transport_envelopes(_records(), KEYS), KEYS
     )
 
 
@@ -236,10 +252,12 @@ def test_transport_preflight_manifest_is_deterministic_and_review_only() -> None
     manifest_a = build_transport_deployment_preflight_manifest(
         _live_declaration(),
         replay_ledger=_replay_ledger(),
+        signing_key=APPROVER,
     )
     manifest_b = build_transport_deployment_preflight_manifest(
         _live_declaration(),
         replay_ledger=_replay_ledger(),
+        signing_key=APPROVER,
     )
 
     assert manifest_a == manifest_b
@@ -257,6 +275,7 @@ def test_transport_preflight_manifest_accepts_live_preflight_with_prerequisites(
     manifest = build_transport_deployment_preflight_manifest(
         _live_declaration(),
         replay_ledger=_replay_ledger(),
+        signing_key=APPROVER,
     )
     assert manifest.transport == "rest"
     assert manifest.replay_ledger_hash == _replay_ledger().replay_hash
@@ -264,7 +283,9 @@ def test_transport_preflight_manifest_accepts_live_preflight_with_prerequisites(
     assert manifest.transport == "rest"
     assert manifest.operator_review_required is True
     assert manifest.transport_audit_record[0][0] == "transport"
-    valid = validate_transport_deployment_preflight_manifest(manifest)
+    valid = validate_transport_deployment_preflight_manifest(
+        manifest, signing_key=APPROVER
+    )
     assert isinstance(valid, FederatedTransportDeploymentPreflightManifest)
 
 
@@ -276,35 +297,35 @@ def test_transport_preflight_manifest_blocks_live_without_prerequisites() -> Non
     missing_owner.pop("owner")
     with pytest.raises(ValueError, match="owner"):
         build_transport_deployment_preflight_manifest(
-            missing_owner, replay_ledger=replay_ledger
+            missing_owner, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
     missing_auth = dict(base)
     missing_auth.pop("auth_policy")
     with pytest.raises(ValueError, match="auth_policy"):
         build_transport_deployment_preflight_manifest(
-            missing_auth, replay_ledger=replay_ledger
+            missing_auth, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
     missing_tls = dict(base)
     missing_tls["tls"] = False
     with pytest.raises(ValueError, match="TLS"):
         build_transport_deployment_preflight_manifest(
-            missing_tls, replay_ledger=replay_ledger
+            missing_tls, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
     missing_approval = dict(base)
     missing_approval["operator_approved"] = False
     with pytest.raises(ValueError, match="operator approval"):
         build_transport_deployment_preflight_manifest(
-            missing_approval, replay_ledger=replay_ledger
+            missing_approval, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
 
 def test_transport_preflight_manifest_offline_jsonl_requires_replay_and_path() -> None:
     replay_ledger = _replay_ledger()
     manifest = build_transport_deployment_preflight_manifest(
-        _jsonl_declaration(), replay_ledger=replay_ledger
+        _jsonl_declaration(), replay_ledger=replay_ledger, signing_key=APPROVER
     )
     assert manifest.transport == "jsonl"
     assert manifest.transport_endpoint == "review-replays/preflight.jsonl"
@@ -317,14 +338,14 @@ def test_transport_preflight_manifest_offline_jsonl_requires_replay_and_path() -
     offline_without_path.pop("local_path_evidence")
     with pytest.raises(ValueError, match="local_path_evidence"):
         build_transport_deployment_preflight_manifest(
-            offline_without_path, replay_ledger=replay_ledger
+            offline_without_path, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
     offline_without_replay = dict(_jsonl_declaration())
     offline_without_replay["replay_supported"] = False
     with pytest.raises(ValueError, match="replay support"):
         build_transport_deployment_preflight_manifest(
-            offline_without_replay, replay_ledger=replay_ledger
+            offline_without_replay, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
 
@@ -338,28 +359,33 @@ def test_transport_preflight_manifest_rejects_invalid_schema_transport_and_input
             _live_declaration(),
             schema_name="invalid_schema",
             replay_ledger=replay_ledger,
+            signing_key=APPROVER,
         )
 
     unsupported = dict(_live_declaration())
     unsupported["transport"] = "udp"
     with pytest.raises(ValueError, match="transport must be one of"):
         build_transport_deployment_preflight_manifest(
-            unsupported, replay_ledger=replay_ledger
+            unsupported, replay_ledger=replay_ledger, signing_key=APPROVER
         )
 
     non_mapping_declaration: object = "udp"
     with pytest.raises(ValueError, match="must be a mapping"):
-        _build_preflight_untyped(non_mapping_declaration, replay_ledger=replay_ledger)
+        _build_preflight_untyped(
+            non_mapping_declaration, replay_ledger=replay_ledger, signing_key=APPROVER
+        )
 
 
 def test_transport_preflight_manifest_stable_hash_is_sensitive_to_input() -> None:
     first = build_transport_deployment_preflight_manifest(
         _live_declaration(),
         replay_ledger=_replay_ledger(),
+        signing_key=APPROVER,
     )
     changed = build_transport_deployment_preflight_manifest(
         {**_live_declaration(), "endpoint": "https://transport.local/replay-v2"},
         replay_ledger=_replay_ledger(),
+        signing_key=APPROVER,
     )
 
     assert first.preflight_hash != changed.preflight_hash
@@ -406,12 +432,12 @@ def _one_record(**overrides: object) -> dict[str, object]:
 )
 def test_build_envelopes_rejects_bad_container(container: object, match: str) -> None:
     with pytest.raises(ValueError, match=match):
-        _build_envelopes_untyped(container)
+        _build_envelopes_untyped(container, KEYS)
 
 
 def test_build_envelopes_rejects_bad_schema_version() -> None:
     with pytest.raises(ValueError, match="schema_version must be one of"):
-        build_signed_transport_envelopes(_records(), schema_version="9.9")
+        build_signed_transport_envelopes(_records(), KEYS, schema_version="9.9")
 
 
 @pytest.mark.parametrize(
@@ -438,7 +464,7 @@ def test_build_envelopes_rejects_corrupt_update_record(
     overrides: dict[str, object], match: str
 ) -> None:
     with pytest.raises(ValueError, match=match):
-        build_signed_transport_envelopes((_one_record(**overrides),))
+        build_signed_transport_envelopes((_one_record(**overrides),), KEYS)
 
 
 @pytest.mark.parametrize(
@@ -455,16 +481,18 @@ def test_build_envelopes_rejects_bad_policy_delta(
     policy_delta: object, match: str
 ) -> None:
     with pytest.raises(ValueError, match=match):
-        build_signed_transport_envelopes((_one_record(policy_delta=policy_delta),))
+        build_signed_transport_envelopes(
+            (_one_record(policy_delta=policy_delta),), KEYS
+        )
 
 
 def test_build_envelopes_rejects_non_mapping_record_and_non_text_key() -> None:
     non_mapping_records: object = ("not-a-mapping",)
     non_text_key_records: object = ({1: "x"},)
     with pytest.raises(ValueError, match="must be a mapping"):
-        _build_envelopes_untyped(non_mapping_records)
+        _build_envelopes_untyped(non_mapping_records, KEYS)
     with pytest.raises(ValueError, match="keys must be text"):
-        _build_envelopes_untyped(non_text_key_records)
+        _build_envelopes_untyped(non_text_key_records, KEYS)
 
 
 # ---------------------------------------------------------------------
@@ -473,7 +501,7 @@ def test_build_envelopes_rejects_non_mapping_record_and_non_text_key() -> None:
 
 
 def _envelopes() -> tuple[FederatedTransportEnvelope, ...]:
-    return build_signed_transport_envelopes(_records())
+    return build_signed_transport_envelopes(_records(), KEYS)
 
 
 @pytest.mark.parametrize(
@@ -485,16 +513,18 @@ def _envelopes() -> tuple[FederatedTransportEnvelope, ...]:
 )
 def test_validate_batch_rejects_bad_container(envelopes: object, match: str) -> None:
     with pytest.raises(ValueError, match=match):
-        _validate_batch_untyped(envelopes)
+        _validate_batch_untyped(envelopes, KEYS)
 
 
 def test_validate_batch_rejects_bad_first_schema() -> None:
     envelopes = _envelopes()
     with pytest.raises(ValueError, match="schema_name must be one of"):
-        validate_federated_transport_batch((replace(envelopes[0], schema_name="bad"),))
+        validate_federated_transport_batch(
+            (replace(envelopes[0], schema_name="bad"),), KEYS
+        )
     with pytest.raises(ValueError, match="schema_version must be one of"):
         validate_federated_transport_batch(
-            (replace(envelopes[0], schema_version="9.9"),)
+            (replace(envelopes[0], schema_version="9.9"),), KEYS
         )
 
 
@@ -502,7 +532,7 @@ def test_validate_batch_rejects_non_envelope_member() -> None:
     envelopes = _envelopes()
     mixed_batch: object = (envelopes[0], "not-an-envelope")
     with pytest.raises(ValueError, match="must be FederatedTransportEnvelope"):
-        _validate_batch_untyped(mixed_batch)
+        _validate_batch_untyped(mixed_batch, KEYS)
 
 
 @pytest.mark.parametrize(
@@ -534,7 +564,7 @@ def test_validate_batch_rejects_corrupt_envelope(
     envelopes = list(_envelopes())
     envelopes[index] = _replace_envelope(envelopes[index], **overrides)
     with pytest.raises(ValueError, match=match):
-        validate_federated_transport_batch(tuple(envelopes))
+        validate_federated_transport_batch(tuple(envelopes), KEYS)
 
 
 def _as_canonical(value: object) -> object:
@@ -549,11 +579,11 @@ def _as_canonical(value: object) -> object:
 
 
 def _forged(
-    envelope: FederatedTransportEnvelope, **overrides: object
+    envelope: FederatedTransportEnvelope, key: str, **overrides: object
 ) -> FederatedTransportEnvelope:
-    """Return a changed envelope whose digests anybody can compute."""
+    """Return a changed envelope as somebody with ``key`` would sign it."""
     changed = _replace_envelope(envelope, **overrides)
-    signature = _stable_hash(
+    signature = _signature(
         {
             "schema_name": changed.schema_name,
             "schema_version": changed.schema_version,
@@ -567,7 +597,8 @@ def _forged(
             "transport_execution_permitted": False,
             "raw_data_export_permitted": False,
             "operator_review_required": True,
-        }
+        },
+        key,
     )
     return _replace_envelope(
         changed,
@@ -581,7 +612,7 @@ def _forged(
 @pytest.mark.parametrize(
     ("overrides", "match"),
     [
-        ({"node_id": "node-forged"}, "'node-forged' carries the update of node"),
+        ({"node_id": "node-b"}, "'node-b' carries the update of node"),
         ({"envelope_id": "chosen"}, "envelope_id 'chosen' does not follow"),
         ({"envelope_id": ""}, "envelope_id '' does not follow"),
     ],
@@ -590,10 +621,49 @@ def test_validate_batch_rejects_a_forged_identity(
     overrides: dict[str, object], match: str
 ) -> None:
     first = _envelopes()[0]
-    assert _forged(first) == first
+    assert _forged(first, KEYS["node-a"]) == first
+    signer = KEYS[str(overrides.get("node_id", "node-a"))]
 
     with pytest.raises(ValueError, match=match):
-        validate_federated_transport_batch((_forged(first, **overrides),))
+        validate_federated_transport_batch((_forged(first, signer, **overrides),), KEYS)
+
+
+@pytest.mark.parametrize("key", ["", "key-b", "guessed"])
+def test_nobody_without_the_key_of_a_node_can_build_its_envelope(key: str) -> None:
+    """The digests can be computed by anybody, the signature by the node alone."""
+    first = _envelopes()[0]
+    forged = _forged(first, key, node_sequence=1)
+    assert forged.envelope_id == first.envelope_id
+
+    with pytest.raises(ValueError, match="signature mismatch"):
+        validate_federated_transport_batch((forged,), KEYS)
+
+
+def test_a_node_without_a_key_of_its_own_is_refused() -> None:
+    """A missing or blank key signs nothing, and a shared one signs for two."""
+    for keyring in ({"node-a": "key-a"}, {**KEYS, "node-b": " "}):
+        with pytest.raises(ValueError, match="no signing key for node 'node-b'"):
+            build_signed_transport_envelopes(_records(), keyring)
+        with pytest.raises(ValueError, match="no signing key for node 'node-b'"):
+            replay_federated_transport_batch(_envelopes(), keyring)
+    with pytest.raises(ValueError, match="node-a and node-b have the same") as error:
+        build_signed_transport_envelopes(_records(), dict.fromkeys(KEYS, "key-a"))
+    assert "key-a" not in str(error.value)
+
+
+def test_a_preflight_is_valid_for_the_key_of_its_approver_only() -> None:
+    """Another key gives another signature, and no key gives none."""
+    manifest = _valid_manifest()
+    assert (
+        validate_transport_deployment_preflight_manifest(manifest, signing_key=APPROVER)
+        == manifest
+    )
+    with pytest.raises(ValueError, match="preflight_signature mismatch"):
+        validate_transport_deployment_preflight_manifest(manifest, signing_key="other")
+    with pytest.raises(ValueError, match="signing_key must be non-empty"):
+        build_transport_deployment_preflight_manifest(
+            _live_declaration(), replay_ledger=_replay_ledger(), signing_key=""
+        )
 
 
 # ---------------------------------------------------------------------
@@ -607,6 +677,7 @@ def test_build_preflight_rejects_bad_schema_version() -> None:
             _live_declaration(),
             schema_version="9.9",
             replay_ledger=_replay_ledger(),
+            signing_key=APPROVER,
         )
 
 
@@ -618,7 +689,9 @@ def test_build_preflight_rejects_bad_schema_version() -> None:
 )
 def test_build_preflight_rejects_non_ledger(ledger: object, match: str) -> None:
     with pytest.raises(ValueError, match=match):
-        _build_preflight_untyped(_live_declaration(), replay_ledger=ledger)
+        _build_preflight_untyped(
+            _live_declaration(), replay_ledger=ledger, signing_key=APPROVER
+        )
 
 
 @pytest.mark.parametrize(
@@ -637,13 +710,14 @@ def test_build_preflight_rejects_corrupt_ledger(
         build_transport_deployment_preflight_manifest(
             _live_declaration(),
             replay_ledger=_replace_ledger(_replay_ledger(), **overrides),
+            signing_key=APPROVER,
         )
 
 
 def test_build_preflight_accepts_matching_tls_and_secure_channel() -> None:
     declaration = {**_live_declaration(), "tls": True, "secure_channel": True}
     manifest = build_transport_deployment_preflight_manifest(
-        declaration, replay_ledger=_replay_ledger()
+        declaration, replay_ledger=_replay_ledger(), signing_key=APPROVER
     )
     secure_channel = dict(manifest.transport_audit_record)["secure_channel"]
     assert secure_channel is True
@@ -655,6 +729,7 @@ def test_build_preflight_rejects_batch_id_mismatch() -> None:
             _live_declaration(),
             batch_id="a" * 64,
             replay_ledger=_replay_ledger(),
+            signing_key=APPROVER,
         )
 
 
@@ -673,7 +748,9 @@ def test_build_preflight_rejects_bad_live_declaration(
     declaration: dict[object, object] = dict(_live_declaration().items())
     declaration.update(overrides)
     with pytest.raises(ValueError, match=match):
-        _build_preflight_untyped(declaration, replay_ledger=_replay_ledger())
+        _build_preflight_untyped(
+            declaration, replay_ledger=_replay_ledger(), signing_key=APPROVER
+        )
 
 
 @pytest.mark.parametrize(
@@ -690,7 +767,7 @@ def test_build_preflight_rejects_bad_jsonl_declaration(
     declaration = {**_jsonl_declaration(), **overrides}
     with pytest.raises(ValueError, match=match):
         build_transport_deployment_preflight_manifest(
-            declaration, replay_ledger=_replay_ledger()
+            declaration, replay_ledger=_replay_ledger(), signing_key=APPROVER
         )
 
 
@@ -701,14 +778,14 @@ def test_build_preflight_rejects_bad_jsonl_declaration(
 
 def _valid_manifest() -> FederatedTransportDeploymentPreflightManifest:
     return build_transport_deployment_preflight_manifest(
-        _live_declaration(), replay_ledger=_replay_ledger()
+        _live_declaration(), replay_ledger=_replay_ledger(), signing_key=APPROVER
     )
 
 
 def test_validate_preflight_rejects_non_manifest() -> None:
     non_manifest: object = "not-a-manifest"
     with pytest.raises(ValueError, match="must be a FederatedTransport"):
-        _validate_preflight_untyped(non_manifest)
+        _validate_preflight_untyped(non_manifest, signing_key=APPROVER)
 
 
 @pytest.mark.parametrize(
@@ -741,5 +818,5 @@ def test_validate_preflight_rejects_corrupt_manifest(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         validate_transport_deployment_preflight_manifest(
-            _replace_manifest(_valid_manifest(), **overrides)
+            _replace_manifest(_valid_manifest(), **overrides), signing_key=APPROVER
         )

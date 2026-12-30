@@ -24,6 +24,8 @@ from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from numbers import Integral
 
+from scpn_phase_orchestrator.supervisor._node_keys import node_keys, signature_of
+
 __all__ = ["build_bft_meta_orchestrator_manifest", "sign_policy_proposal"]
 
 
@@ -63,11 +65,7 @@ def sign_policy_proposal(
         payload_hash,
         previous_audit_hash,
     )
-    signature = hmac.new(
-        clean_key.encode("utf-8"),
-        signature_payload.encode("utf-8"),
-        sha256,
-    ).hexdigest()
+    signature = signature_of(signature_payload, clean_key)
     return {
         "node_id": clean_node,
         "payload": _json_round_trip(payload),
@@ -127,7 +125,7 @@ def build_bft_meta_orchestrator_manifest(
         raise ValueError("proposals must be a non-empty sequence")
     if isinstance(keyring, Sequence) or not keyring:
         raise ValueError("keyring must be a non-empty mapping")
-    node_count = _count_nodes(keyring)
+    node_count = len(node_keys(keyring))
     quorum = _resolve_quorum(quorum, node_count, max_faulty)
 
     records = [_verify_proposal(proposal, keyring) for proposal in proposals]
@@ -193,18 +191,6 @@ def _require_count(value: object, name: str) -> int:
     if value < 1:
         raise ValueError(f"{name} must be >= 1")
     return int(value)
-
-
-def _count_nodes(keyring: Mapping[str, str]) -> int:
-    """Return the number of nodes with a key; refuse one key for two nodes."""
-    owners: dict[str, str] = {}
-    for node_id, key in keyring.items():
-        if not isinstance(key, str) or not key.strip():
-            continue
-        other = owners.setdefault(key.strip(), node_id)
-        if other != node_id:
-            raise ValueError(f"nodes {other} and {node_id} have the same signing key")
-    return len(owners)
 
 
 def _resolve_quorum(quorum: int | None, node_count: int, max_faulty: int) -> int:
@@ -287,11 +273,10 @@ def _verify_proposal(
             "reason": f"{node_id} payload hash mismatch",
         }
     # sign_policy_proposal() signs with the key without surrounding whitespace.
-    expected_signature = hmac.new(
-        signing_key.strip().encode("utf-8"),
-        _signature_payload(node_id, payload_hash, previous_audit_hash).encode("utf-8"),
-        sha256,
-    ).hexdigest()
+    expected_signature = signature_of(
+        _signature_payload(node_id, payload_hash, previous_audit_hash),
+        signing_key.strip(),
+    )
     if not hmac.compare_digest(expected_signature, signature):
         return {
             "node_id": node_id,

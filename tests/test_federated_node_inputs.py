@@ -136,7 +136,7 @@ def _transport(**fields: Any) -> object:
     record["update_hash"] = _sealed(
         {key: value for key, value in record.items() if key != "update_hash"}
     )
-    return build_signed_transport_envelopes([record])
+    return build_signed_transport_envelopes([record], {"a": "key-a"})
 
 
 @pytest.mark.parametrize(

@@ -77,6 +77,13 @@
         "breaks": [
           "scpn_phase_orchestrator.monitor.grid_modal_stream.GridModalStreamMonitor.from_evidence, from_stream_evidence and scpn_phase_orchestrator.runtime.modal_sentinel refuse unsigned evidence when the process has an audit key, and in production, before they checked the hash only"
         ]
+      },
+      {
+        "reason": "The command signs with real keys. Set SPO_NODE_KEYRING and SPO_AUDIT_KEY.",
+        "breaks": [
+          "spo federated-transport-preflight needs SPO_NODE_KEYRING and SPO_AUDIT_KEY",
+          "scpn_phase_orchestrator.supervisor.federated_transport: records of schema version 0.1.0 are refused, the current one is 0.2.0"
+        ]
       }
     ],
     "python": [
@@ -96,6 +103,21 @@
         "reason": "The files named in the evidence were never read. Give the folder that holds them; the paths in the evidence are relative to it.",
         "breaks": [
           "scpn_phase_orchestrator.studio.ui_helpers.hardware.build_verified_hardware_target_package(evidence_root): Parameter was added as required"
+        ]
+      },
+      {
+        "reason": "The signature of an envelope was a digest that anybody could compute. Give the signing keys of the nodes by node id.",
+        "breaks": [
+          "scpn_phase_orchestrator.supervisor.federated_transport.build_signed_transport_envelopes(keyring): Parameter was added as required",
+          "scpn_phase_orchestrator.supervisor.federated_transport.replay_federated_transport_batch(keyring): Parameter was added as required",
+          "scpn_phase_orchestrator.supervisor.federated_transport.validate_federated_transport_batch(keyring): Parameter was added as required"
+        ]
+      },
+      {
+        "reason": "The signature of a preflight was a digest that anybody could compute. Give the key of whoever approves the deployment.",
+        "breaks": [
+          "scpn_phase_orchestrator.supervisor.federated_transport_preflight.build_transport_deployment_preflight_manifest(signing_key): Parameter was added as required",
+          "scpn_phase_orchestrator.supervisor.federated_transport_preflight.validate_transport_deployment_preflight_manifest(signing_key): Parameter was added as required"
         ]
       }
     ]

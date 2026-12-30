@@ -19,6 +19,7 @@ transport execution.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -56,6 +57,9 @@ def federated_transport_preflight(
 ) -> None:
     """Emit deterministic review evidence for a federated transport batch.
 
+    SPO_NODE_KEYRING holds the signing keys of the nodes as a JSON object of node
+    id to key, and SPO_AUDIT_KEY the key that signs the preflight.
+
     Parameters
     ----------
     node_updates_jsonl : Path
@@ -68,7 +72,8 @@ def federated_transport_preflight(
     Raises
     ------
     ClickException
-        If inputs are malformed or the transport preflight fails closed.
+        If inputs are malformed, a key is missing, or the transport preflight
+        fails closed.
     """
     updates = _load_node_update_jsonl(node_updates_jsonl)
     declaration = _load_json_file(
@@ -76,11 +81,13 @@ def federated_transport_preflight(
         artifact="federated transport declaration",
     )
     try:
-        envelopes = build_signed_transport_envelopes(updates)
-        replay_ledger = replay_federated_transport_batch(envelopes)
+        keyring = _node_keyring()
+        envelopes = build_signed_transport_envelopes(updates, keyring)
+        replay_ledger = replay_federated_transport_batch(envelopes, keyring)
         preflight_manifest = build_transport_deployment_preflight_manifest(
             declaration,
             replay_ledger=replay_ledger,
+            signing_key=_required("SPO_AUDIT_KEY"),
         )
     except ValueError as exc:
         raise click.ClickException(
@@ -101,6 +108,27 @@ def federated_transport_preflight(
                 f"cannot write federated transport preflight bundle {output!s}: {exc}"
             ) from exc
     click.echo(rendered)
+
+
+def _required(name: str) -> str:
+    """Return the value of an environment variable, else raise."""
+    value = os.environ.get(name, "")
+    if not value:
+        raise ValueError(f"{name} is required")
+    return value
+
+
+def _node_keyring() -> dict[str, str]:
+    """Return the signing keys of the nodes from the environment, else raise."""
+    try:
+        keyring = decode_json(_required("SPO_NODE_KEYRING"))
+    except json.JSONDecodeError as exc:
+        raise ValueError("SPO_NODE_KEYRING must be JSON") from exc
+    if not isinstance(keyring, dict) or not all(
+        isinstance(key, str) for key in keyring.values()
+    ):
+        raise ValueError("SPO_NODE_KEYRING must map node ids to keys")
+    return keyring
 
 
 def _load_node_update_jsonl(path: Path) -> tuple[Mapping[str, object], ...]:

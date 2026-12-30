@@ -27,6 +27,16 @@ from scpn_phase_orchestrator.runtime.cli._app import main
 assert _federated_transport_cli is not None
 
 
+KEYS = {"node-a": "key-of-node-a", "node-b": "key-of-node-b"}
+
+
+@pytest.fixture(autouse=True)
+def _keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give the command the keys of the nodes and of the approver."""
+    monkeypatch.setenv("SPO_NODE_KEYRING", json.dumps(KEYS))
+    monkeypatch.setenv("SPO_AUDIT_KEY", "approver-key")
+
+
 def _record_hash(record: Mapping[str, object]) -> str:
     """Return a canonical SHA-256 hash for fixture records."""
     canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
@@ -270,3 +280,41 @@ def test_federated_transport_preflight_reports_output_write_failure(
 
     assert result.exit_code == 1
     assert "cannot write federated transport preflight bundle" in result.output
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("SPO_NODE_KEYRING", None, "SPO_NODE_KEYRING is required"),
+        ("SPO_NODE_KEYRING", "", "SPO_NODE_KEYRING is required"),
+        ("SPO_NODE_KEYRING", "{", "SPO_NODE_KEYRING must be JSON"),
+        ("SPO_NODE_KEYRING", '["key"]', "must map node ids to keys"),
+        ("SPO_NODE_KEYRING", '{"node-a": 1}', "must map node ids to keys"),
+        ("SPO_NODE_KEYRING", "{}", "no signing key for node"),
+        ("SPO_AUDIT_KEY", None, "SPO_AUDIT_KEY is required"),
+    ],
+)
+def test_the_preflight_needs_the_keys_of_the_nodes_and_of_the_approver(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    value: str | None,
+    message: str,
+) -> None:
+    """Without a key there is no signature, and the answer shows none of them."""
+    if value is None:
+        monkeypatch.delenv(name)
+    else:
+        monkeypatch.setenv(name, value)
+    updates_path = _write_jsonl(tmp_path / "updates.jsonl", _updates())
+    declaration_path = _write_json(tmp_path / "transport.json", _declaration())
+
+    result = CliRunner().invoke(
+        main,
+        ["federated-transport-preflight", str(updates_path), str(declaration_path)],
+    )
+
+    assert result.exit_code == 1
+    assert message in result.output
+    assert "key-of-" not in result.output
+    assert "approver-key" not in result.output

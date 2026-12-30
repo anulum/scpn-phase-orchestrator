@@ -8,11 +8,13 @@
 
 """Review-only preflight of the declaration that a federated transport is deployed with.
 
-Building a manifest opens no connection and permits none.
+Building a manifest opens no connection and permits none. The manifest is signed
+with the key of whoever approves the deployment.
 """
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TypedDict
@@ -27,8 +29,10 @@ from scpn_phase_orchestrator.supervisor._federated_transport_records import (
     _is_sha256,
     _sorted_repr,
     _stable_hash,
+    _stable_json,
     _text,
 )
+from scpn_phase_orchestrator.supervisor._node_keys import signature_of
 
 __all__ = [
     "FederatedTransportDeploymentPreflightManifest",
@@ -117,6 +121,7 @@ def build_transport_deployment_preflight_manifest(
     transport_declaration: Mapping[str, object],
     *,
     replay_ledger: FederatedTransportReplayLedger,
+    signing_key: str,
     schema_name: str = _DEFAULT_SCHEMA_NAME,
     schema_version: str = _DEFAULT_SCHEMA_VERSION,
     batch_id: str | None = None,
@@ -129,6 +134,9 @@ def build_transport_deployment_preflight_manifest(
         The transport declaration to preflight.
     replay_ledger : FederatedTransportReplayLedger
         The replay ledger for the transport batch.
+    signing_key : str
+        Key of whoever approves the deployment. ``preflight_signature`` is the
+        HMAC-SHA256 of the manifest with it.
     schema_name : str
         Transport schema name.
     schema_version : str
@@ -144,7 +152,7 @@ def build_transport_deployment_preflight_manifest(
     Raises
     ------
     ValueError
-        If the transport declaration or ledger is invalid.
+        If the transport declaration, the ledger or the key is invalid.
     """
     if schema_name not in _ALLOWED_SCHEMA_NAMES:
         raise ValueError(
@@ -193,6 +201,7 @@ def build_transport_deployment_preflight_manifest(
         }
     )
     preflight_signature = _build_transport_preflight_signature(
+        key=_text(signing_key, "signing_key"),
         schema_name=schema_name,
         schema_version=schema_version,
         batch_id=resolved_batch_id,
@@ -240,18 +249,24 @@ def build_transport_deployment_preflight_manifest(
         preflight_signature=preflight_signature,
         preflight_hash=preflight_hash,
     )
-    return validate_transport_deployment_preflight_manifest(manifest)
+    return validate_transport_deployment_preflight_manifest(
+        manifest, signing_key=signing_key
+    )
 
 
 def validate_transport_deployment_preflight_manifest(
     manifest: FederatedTransportDeploymentPreflightManifest,
+    *,
+    signing_key: str,
 ) -> FederatedTransportDeploymentPreflightManifest:
-    """Validate deterministic transport preflight manifest content and hashes.
+    """Validate the content, the hashes and the signature of a preflight manifest.
 
     Parameters
     ----------
     manifest : FederatedTransportDeploymentPreflightManifest
         The manifest to validate.
+    signing_key : str
+        Key of whoever approved the deployment.
 
     Returns
     -------
@@ -261,7 +276,7 @@ def validate_transport_deployment_preflight_manifest(
     Raises
     ------
     ValueError
-        If the manifest content or hashes are invalid.
+        If the manifest content, the hashes, the signature or the key are invalid.
     """
     if not isinstance(manifest, FederatedTransportDeploymentPreflightManifest):
         raise ValueError(
@@ -303,6 +318,7 @@ def validate_transport_deployment_preflight_manifest(
         raise ValueError("transport_endpoint mismatch")
     _normalise_transport_declaration(declaration_from_record)
     expected_signature = _build_transport_preflight_signature(
+        key=_text(signing_key, "signing_key"),
         schema_name=manifest.schema_name,
         schema_version=manifest.schema_version,
         batch_id=manifest.batch_id,
@@ -315,7 +331,7 @@ def validate_transport_deployment_preflight_manifest(
         operator_review_required=manifest.operator_review_required,
         non_actuating=manifest.non_actuating,
     )
-    if manifest.preflight_signature != expected_signature:
+    if not hmac.compare_digest(manifest.preflight_signature, expected_signature):
         raise ValueError("preflight_signature mismatch")
 
     expected_transport_audit_hash = _stable_hash(
@@ -437,6 +453,7 @@ def _normalise_transport_declaration(
 
 def _build_transport_preflight_signature(
     *,
+    key: str,
     schema_name: str,
     schema_version: str,
     batch_id: str,
@@ -449,8 +466,8 @@ def _build_transport_preflight_signature(
     operator_review_required: bool,
     non_actuating: bool,
 ) -> str:
-    """Return the transport preflight signature."""
-    return _stable_hash(
+    """Return the signature of the preflight with the key of the approver."""
+    text = _stable_json(
         {
             "schema_name": schema_name,
             "schema_version": schema_version,
@@ -465,3 +482,4 @@ def _build_transport_preflight_signature(
             "non_actuating": non_actuating,
         }
     )
+    return signature_of(text, key)

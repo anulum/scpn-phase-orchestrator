@@ -60,6 +60,9 @@ UPDATES = (
 )
 
 
+KEYS = {"site-a": "key-a", "site-b": "key-b", "site-c": "key-c"}
+
+
 def _node_records(
     required: tuple[str, ...] = ("K", "alpha"),
 ) -> list[dict[str, object]]:
@@ -89,13 +92,13 @@ def test_edited_node_update_is_refused(field: str, value: object) -> None:
     records[1][field] = value
 
     with pytest.raises(ValueError, match="update_hash of node 'site-b' does not match"):
-        build_signed_transport_envelopes(records)
+        build_signed_transport_envelopes(records, KEYS)
 
 
 def test_aggregator_records_are_transported() -> None:
     """Unedited aggregator records, in either key order, build envelopes."""
     for required in (("K", "alpha"), ("alpha", "K")):
-        envelopes = build_signed_transport_envelopes(_node_records(required))
+        envelopes = build_signed_transport_envelopes(_node_records(required), KEYS)
 
         assert [envelope.node_id for envelope in envelopes] == [
             "site-a",
@@ -113,7 +116,7 @@ def test_equal_updates_get_different_identifiers_and_a_digest_as_parent() -> Non
     records = [deepcopy(record) for record in _node_records() for _ in range(40)]
     records += _node_records()
 
-    envelopes = build_signed_transport_envelopes(records)
+    envelopes = build_signed_transport_envelopes(records, KEYS)
 
     assert len({envelope.envelope_id for envelope in envelopes}) == len(records) == 123
     last: dict[str, str] = {}
@@ -123,7 +126,7 @@ def test_equal_updates_get_different_identifiers_and_a_digest_as_parent() -> Non
         assert len(parent) == 64
         assert set(parent) <= set("0123456789abcdef")
         last[envelope.node_id] = envelope.envelope_hash
-    assert validate_federated_transport_batch(envelopes) == envelopes
+    assert validate_federated_transport_batch(envelopes, KEYS) == envelopes
 
 
 @pytest.mark.parametrize("payload", ["1e999", "-1e999", "NaN"])
@@ -135,12 +138,14 @@ def test_nonfinite_json_batch_identifier_refusal_preserves_sealed_updates(
     original = deepcopy(records)
     batch_id = json.loads(payload)
     with pytest.raises(ValueError, match="numbers in transport records must be finite"):
-        build_signed_transport_envelopes(records, batch_id=batch_id)
+        build_signed_transport_envelopes(records, KEYS, batch_id=batch_id)
     assert records == original
 
-    envelopes = build_signed_transport_envelopes(records, batch_id="recovered-batch")
-    assert validate_federated_transport_batch(envelopes) == envelopes
-    ledger = replay_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(
+        records, KEYS, batch_id="recovered-batch"
+    )
+    assert validate_federated_transport_batch(envelopes, KEYS) == envelopes
+    ledger = replay_federated_transport_batch(envelopes, KEYS)
     assert ledger.batch_id == "recovered-batch"
     assert ledger.envelope_count == 3
     assert ledger.node_last_sequences == (("site-a", 1), ("site-b", 1), ("site-c", 1))
@@ -159,11 +164,15 @@ def test_decimal_json_batch_identifier_refusal_preserves_sealed_updates() -> Non
     with pytest.raises(
         ValueError, match="transport payload contains unsupported JSON type"
     ):
-        build_signed_transport_envelopes(records, batch_id=request["batch_id"])
+        build_signed_transport_envelopes(records, KEYS, batch_id=request["batch_id"])
     assert records == original
 
-    envelopes = build_signed_transport_envelopes(records, batch_id="decimal-recovery")
-    assert validate_federated_transport_batch(envelopes) == envelopes
-    assert replay_federated_transport_batch(envelopes).batch_id == "decimal-recovery"
+    envelopes = build_signed_transport_envelopes(
+        records, KEYS, batch_id="decimal-recovery"
+    )
+    assert validate_federated_transport_batch(envelopes, KEYS) == envelopes
+    assert (
+        replay_federated_transport_batch(envelopes, KEYS).batch_id == "decimal-recovery"
+    )
     assert all(envelope.operator_review_required is True for envelope in envelopes)
     assert records == original

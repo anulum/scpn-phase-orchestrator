@@ -4497,8 +4497,10 @@ def benchmark_federated_production_boundary_gate() -> dict[str, float | int | st
     )
 
     t0 = time.perf_counter()
-    envelopes = build_signed_transport_envelopes(transport_records)
-    transport_ledger = replay_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(
+        transport_records, _FEDERATED_NODE_KEYS
+    )
+    transport_ledger = replay_federated_transport_batch(envelopes, _FEDERATED_NODE_KEYS)
     secure_manifest = build_federated_secure_aggregation_manifest(
         secure_commitments,
         required_policy_keys=policy_keys,
@@ -4508,7 +4510,9 @@ def benchmark_federated_production_boundary_gate() -> dict[str, float | int | st
         delta=1e-6,
     )
     dp_manifest = build_dp_noise_service_manifest(dp_request)
-    repeated_envelopes = build_signed_transport_envelopes(transport_records)
+    repeated_envelopes = build_signed_transport_envelopes(
+        transport_records, _FEDERATED_NODE_KEYS
+    )
     repeated_secure_manifest = build_federated_secure_aggregation_manifest(
         secure_commitments,
         required_policy_keys=policy_keys,
@@ -4664,8 +4668,10 @@ def benchmark_federated_deployment_preflight_gate() -> dict[str, float | int | s
     )
 
     t0 = time.perf_counter()
-    envelopes = build_signed_transport_envelopes(transport_records)
-    transport_ledger = replay_federated_transport_batch(envelopes)
+    envelopes = build_signed_transport_envelopes(
+        transport_records, _FEDERATED_NODE_KEYS
+    )
+    transport_ledger = replay_federated_transport_batch(envelopes, _FEDERATED_NODE_KEYS)
     transport_preflight = build_transport_deployment_preflight_manifest(
         {
             "transport": "rest",
@@ -4677,6 +4683,7 @@ def benchmark_federated_deployment_preflight_gate() -> dict[str, float | int | s
             "operator_approved": True,
         },
         replay_ledger=transport_ledger,
+        signing_key=_FEDERATED_APPROVER_KEY,
     )
     secure_manifest = build_federated_secure_aggregation_manifest(
         secure_commitments,
@@ -4711,6 +4718,7 @@ def benchmark_federated_deployment_preflight_gate() -> dict[str, float | int | s
     repeated_transport_preflight = build_transport_deployment_preflight_manifest(
         dict(transport_preflight.transport_audit_record),
         replay_ledger=transport_ledger,
+        signing_key=_FEDERATED_APPROVER_KEY,
     )
     repeated_secure_preflight = build_federated_secure_aggregation_preflight_manifest(
         secure_manifest,
@@ -7402,6 +7410,11 @@ def _topos_semantic_binding_records() -> list[dict[str, object]]:
 def _stable_record_hash(records: object) -> str:
     canonical = json.dumps(records, sort_keys=True, separators=(",", ":"))
     return sha256(canonical.encode("utf-8")).hexdigest()
+
+
+#: Keys of this benchmark. They protect nothing.
+_FEDERATED_NODE_KEYS = {f"site-{name}": f"benchmark-{name}" for name in "abc"}
+_FEDERATED_APPROVER_KEY = "benchmark-approver"
 
 
 def _federated_transport_fixture_records() -> tuple[dict[str, object], ...]:
