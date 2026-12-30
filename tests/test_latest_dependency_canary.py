@@ -145,9 +145,13 @@ def test_the_record_names_each_change_and_the_committed_lock_returns(
         newline="\n",
     )
     steps = _steps()
+    # A file, as on the hosted runner: bash on Windows takes one backslash of two
+    # out of a script that is given as an argument.
+    script = tmp_path / "step.sh"
     for name in (STEPS[2], STEPS[4]):
+        script.write_text(steps[name]["run"], encoding="utf-8", newline="\n")
         subprocess.run(
-            [bash, "-e", "-c", steps[name]["run"]],
+            [bash, "-e", script.name],
             cwd=tmp_path,
             env=environment,
             check=True,
