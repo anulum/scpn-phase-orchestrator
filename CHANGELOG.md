@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-30 — FastAPI 0.170.7
+
+- It describes the callbacks of included routers in the OpenAPI document. The servers here have none, so nothing changes.
+
 ### Added — 2026-12-30 — Python 3.14
 
 - The package installs on Python 3.14, and the hosted test matrix has a lane for it with its own lock,
