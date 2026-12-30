@@ -11,6 +11,10 @@
 The replay ledger and the text, flag and hash checks of
 ``scpn_phase_orchestrator.supervisor._federated_transport_records`` are reached
 through the public functions of the two modules that share them.
+
+The rules about the keys of nodes stand in
+``scpn_phase_orchestrator.supervisor._node_keys`` and are reached through the builders
+and the validators.
 """
 
 from __future__ import annotations

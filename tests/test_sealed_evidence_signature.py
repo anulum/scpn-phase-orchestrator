@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
+from scpn_phase_orchestrator import _audit_keys, _deployment
 from scpn_phase_orchestrator._audit_keys import key_id_for_secret
 from scpn_phase_orchestrator.monitor._sealed_record import (
     canonical_record_hash,
@@ -28,6 +29,8 @@ from scpn_phase_orchestrator.monitor._sealed_record import (
     sign_sealed_record,
 )
 from scpn_phase_orchestrator.monitor.grid_modal_stream import GridModalStreamMonitor
+from scpn_phase_orchestrator.runtime import audit_signing, network_security
+from scpn_phase_orchestrator.runtime.cli import evidence as evidence_commands
 from scpn_phase_orchestrator.runtime.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,6 +151,14 @@ def test_a_new_signature_replaces_the_old_one() -> None:
         sign_sealed_record(first, "")
     with pytest.raises(ValueError, match="no content_hash"):
         sign_sealed_record({"threshold": 1.0}, KEY)
+
+
+def test_what_moved_into_the_core_keeps_its_public_name() -> None:
+    """The services and the readers of evidence share one key ring and one switch."""
+    assert network_security.is_production_mode is _deployment.is_production_mode
+    for name in audit_signing.__all__:
+        assert getattr(audit_signing, name) is getattr(_audit_keys, name)
+    assert main.commands["evidence"] is evidence_commands.evidence
 
 
 def _spo(*arguments: str) -> Result:
