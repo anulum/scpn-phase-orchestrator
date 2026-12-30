@@ -313,6 +313,12 @@ def test_the_lint_job_and_the_commit_hook_run_it() -> None:
     (hook,) = [hook for hook in hooks if hook["id"] == "complexity-ratchet"]
     assert (hook["entry"], hook["pass_filenames"]) == (command, False)
     release = ratchet.load(ROOT / ratchet.LEDGER).ruff
-    for lock in ("dev-lock", "dev-lock-py311", "dev-lock-py313", "precommit-tools"):
+    for lock in (
+        "dev-lock",
+        "dev-lock-py311",
+        "dev-lock-py313",
+        "dev-lock-py314",
+        "precommit-tools",
+    ):
         content = (ROOT / "requirements" / f"{lock}.txt").read_text(encoding="utf-8")
         assert f"\nruff=={release} \\\n" in content, lock

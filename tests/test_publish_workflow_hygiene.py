@@ -377,6 +377,7 @@ def test_dev_locks_hash_pin_interrogate_docstring_gate() -> None:
         "requirements/dev-lock.txt",
         "requirements/dev-lock-py311.txt",
         "requirements/dev-lock-py313.txt",
+        "requirements/dev-lock-py314.txt",
     ):
         text = (ROOT / lockfile).read_text(encoding="utf-8")
 

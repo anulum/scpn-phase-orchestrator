@@ -18,7 +18,7 @@ Every optional dependency adds operational risk if added before evidence gates p
 pip install scpn-phase-orchestrator
 ```
 
-Requires Python 3.11–3.13. Core dependencies: `numpy`, `scipy`, `pyyaml`,
+Requires Python 3.11–3.14. Core dependencies: `numpy`, `scipy`, `pyyaml`,
 `click`, `jsonschema`, `protobuf`, and `urllib3`.
 
 After installing, confirm the environment is ready:
@@ -119,9 +119,12 @@ The Python engine auto-detects the Rust FFI at import time. If `spo-kernel` is n
 
 | Platform | Python | Rust FFI | Hosted evidence |
 |----------|--------|----------|-----------------|
-| Linux | 3.11–3.13 | Yes | Python matrix plus Rust/FFI lanes |
-| macOS | 3.11–3.13 | Yes | Rust/FFI hosted runner |
-| Windows | 3.11–3.13 | Yes | Rust/FFI hosted runner |
+| Linux | 3.11–3.14 | Yes | Python matrix on 3.11–3.14, Rust/FFI lanes on 3.11 and 3.12 |
+| macOS | 3.11–3.14 | Yes | Rust/FFI hosted runner on 3.11 and 3.12 |
+| Windows | 3.11–3.14 | Yes | Rust/FFI hosted runner on 3.11 and 3.12 |
+
+The extra `eeg` needs a C compiler on Python 3.14: pyEDFlib 0.1.42 has no ready package
+for it.
 
 ## Verify Installation
 

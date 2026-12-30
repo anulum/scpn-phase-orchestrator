@@ -156,6 +156,31 @@ class TestLockTable:
         assert len(wanted) > 20
         assert {name: name in locked for name in wanted} == wanted
 
+    @pytest.mark.parametrize("source", ["pyproject.toml", "requirements-dev.txt"])
+    def test_an_exact_pin_and_every_lock_name_one_version(self, source: str) -> None:
+        """A lock moved alone installs another version than the pin declares."""
+        text = (ROOT / source).read_text(encoding="utf-8")
+        if source == "pyproject.toml":
+            project = tomllib.loads(text)["project"]
+            extras = project["optional-dependencies"].values()
+            declared = [*project["dependencies"], *(r for e in extras for r in e)]
+        else:
+            lines = (line.partition("#")[0].strip() for line in text.splitlines())
+            declared = [line for line in lines if "==" in line]
+        pins = {
+            canonicalize_name(entry.name): str(entry.specifier).removeprefix("==")
+            for entry in map(Requirement, declared)
+            if str(entry.specifier).startswith("==")
+        }
+        assert "types-jsonschema" in pins
+
+        for lock in sorted(REQUIREMENTS.glob("*lock*.txt")):
+            for line in lock.read_text(encoding="utf-8").splitlines():
+                name, exact, rest = line.partition("==")
+                key = canonicalize_name(name)
+                if exact and key in pins:
+                    assert rest.split()[0] == pins[key], f"{lock.name}: {name}"
+
     def test_pip_tools_version_is_documented(self) -> None:
         guide = (ROOT / "docs" / "guide" / "dependency_locks.md").read_text(
             encoding="utf-8"
@@ -365,6 +390,7 @@ class TestCli:
         assert len(lines) == len(mod.LOCKS)
         assert "requirements/dev-lock-py311.txt\tuv\tpython 3.11.5" in lines
         assert "requirements/dev-lock-py313.txt\tpip-compile\tpython 3.13" in lines
+        assert "requirements/dev-lock-py314.txt\tpip-compile\tpython 3.14" in lines
 
     def test_dry_run_prints_commands_without_touching_files(self) -> None:
         before = (REQUIREMENTS / "pqc-lock.txt").read_bytes()

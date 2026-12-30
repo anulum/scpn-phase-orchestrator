@@ -287,7 +287,7 @@ test count.
 | Rust parity tests | Python versus Rust output equivalence |
 | Physics validation | Mathematical and reference-case acceptance |
 
-CI runs the main suite on every push across supported Python 3.11–3.13.
+CI runs the main suite on every push across supported Python 3.11–3.14.
 Rust and FFI lanes cover the platform matrix declared in
 the versioned distributed inventory at `tools/ci_workflow_policy.json`.
 

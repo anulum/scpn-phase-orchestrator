@@ -47,6 +47,7 @@ All lockfiles are hash-pinned and committed under `requirements/`:
 - `dev-lock.txt` — primary Linux/macOS development + CI profile (Python 3.12).
 - `dev-lock-py311.txt` — CI matrix profile for Python 3.11, resolved by uv.
 - `dev-lock-py313.txt` — CI matrix profile for Python 3.13.
+- `dev-lock-py314.txt` — CI matrix profile for Python 3.14.
 - `dev-lock-windows-ffi-py311.txt` — Windows FFI CI profile (Python 3.11).
 - `dev-lock-windows-ffi-py312.txt` — Windows FFI CI profile (Python 3.12).
 - `julia-lock.txt` / `mojo-lock.txt` / `studio-sdk.txt` — optional backend

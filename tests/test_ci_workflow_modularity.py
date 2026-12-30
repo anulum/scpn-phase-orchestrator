@@ -225,7 +225,7 @@ def test_python_test_shards_select_every_module_once_per_version() -> None:
         "tests/test_geometry_walk.py",
     ]
     assert "needs: [test-timing]" in shard_job
-    assert 'python-version: ["3.11", "3.12", "3.13"]' in shard_job
+    assert 'python-version: ["3.11", "3.12", "3.13", "3.14"]' in shard_job
     assert "shard: [1, 2, 3, 4, 5, 6]" in shard_job
     assert 'select --shard "${{ matrix.shard }}/6"' in shard_job
     assert 'python -m pytest "${modules[@]}"' in shard_job

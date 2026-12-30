@@ -25,7 +25,7 @@ regression evidence rather than a deployment guarantee.
 
 ## What Python versions are supported?
 
-Python 3.11–3.13. The package metadata and CI matrix enforce that range.
+Python 3.11–3.14. The package metadata and CI matrix enforce that range.
 
 ## How do I add a new domain?
 

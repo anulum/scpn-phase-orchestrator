@@ -29,6 +29,8 @@ jobs:
             lockfile: requirements/dev-lock.txt
           - python-version: "3.13"
             lockfile: requirements/dev-lock-py313.txt
+          - python-version: "3.14"
+            lockfile: requirements/dev-lock-py314.txt
     env:
       HYPOTHESIS_PROFILE: ci
     steps:
@@ -147,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
         shard: [1, 2, 3, 4, 5, 6]
         include:
           - python-version: "3.11"
@@ -156,6 +158,8 @@ jobs:
             lockfile: requirements/dev-lock.txt
           - python-version: "3.13"
             lockfile: requirements/dev-lock-py313.txt
+          - python-version: "3.14"
+            lockfile: requirements/dev-lock-py314.txt
     env:
       HYPOTHESIS_PROFILE: ci
     steps:
@@ -248,7 +252,7 @@ jobs:
           path: .ci-test-inputs
       - name: Verify complete selections and record the next timing snapshot
         run: |
-          for version in 3.11 3.12 3.13; do
+          for version in 3.11 3.12 3.13 3.14; do
             python -m tools.pytest_shards --ignore tests/test_kuramoto_layer.py \
           --ignore tests/test_stuart_landau_nn.py --ignore tests/test_bold.py \
           --ignore tests/test_reservoir.py --ignore tests/test_ude_kuramoto.py \

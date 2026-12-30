@@ -51,7 +51,7 @@ a detector against a null. See the [Quickstart](docs/getting-started/quickstart.
 
 **Version:** 1.7.1
 **Status:** the PyPI badge and the immutable exact-tag release receipt state what is published, the version of a source tree does not; public API under semantic versioning; public inventory is generated below.
-**Supported Python:** Python 3.11–3.13.
+**Supported Python:** Python 3.11–3.14.
 
 [![CI](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/codeql.yml/badge.svg)](https://github.com/anulum/scpn-phase-orchestrator/actions/workflows/codeql.yml)

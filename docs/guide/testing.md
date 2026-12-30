@@ -262,7 +262,7 @@ Dedicated validation for auxiliary engines:
 
 ## CI Integration
 
-CI runs the main suite on Python 3.11–3.13 and collects main-line coverage on
+CI runs the main suite on Python 3.11–3.14 and collects main-line coverage on
 Python 3.12. Separate FFI jobs exercise supported interpreter/OS combinations.
 The Python fallback uses pure-NumPy integrators; the Rust path uses `spo-kernel`
 via PyO3. Tests handle both paths — see

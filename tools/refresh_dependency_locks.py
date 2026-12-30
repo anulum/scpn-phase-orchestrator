@@ -238,6 +238,7 @@ LOCKS: tuple[LockSpec, ...] = (
         extras=(*_WINDOWS_EXTRAS, "--extra", "queuewaves"),
     ),
     _dev_lock("requirements/dev-lock-py313.txt", "3.13"),
+    _dev_lock("requirements/dev-lock-py314.txt", "3.14"),
     _windows_lock("requirements/dev-lock-windows-ffi-py311.txt", "3.11.5"),
     _windows_lock("requirements/dev-lock-windows-ffi-py312.txt", "3.12"),
     LockSpec(
