@@ -16,7 +16,7 @@ managed because downstream code imports these names directly.
 
 from __future__ import annotations
 
-__version__ = "1.7.1"
+__version__ = "2.0.0"
 
 import os as _os
 import sys as _sys

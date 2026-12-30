@@ -5,50 +5,6 @@
         {
           "branches": [
             [
-              68,
-              20,
-              68,
-              26,
-              26,
-              21,
-              0,
-              0,
-              4
-            ],
-            [
-              265,
-              24,
-              265,
-              30,
-              3392,
-              1895,
-              0,
-              0,
-              4
-            ],
-            [
-              287,
-              35,
-              287,
-              41,
-              3,
-              6,
-              0,
-              0,
-              4
-            ],
-            [
-              312,
-              20,
-              312,
-              26,
-              2,
-              2,
-              0,
-              0,
-              4
-            ],
-            [
               195,
               16,
               195,
@@ -253,6 +209,50 @@
               45,
               1,
               11,
+              0,
+              0,
+              4
+            ],
+            [
+              265,
+              24,
+              265,
+              30,
+              3392,
+              1895,
+              0,
+              0,
+              4
+            ],
+            [
+              287,
+              35,
+              287,
+              41,
+              3,
+              6,
+              0,
+              0,
+              4
+            ],
+            [
+              312,
+              20,
+              312,
+              26,
+              2,
+              2,
+              0,
+              0,
+              4
+            ],
+            [
+              68,
+              20,
+              68,
+              26,
+              26,
+              21,
               0,
               0,
               4
@@ -7738,12 +7738,12 @@
   "version": "3.1.0",
   "measurement": {
     "source_sha256": "a5610d72cb3592ecc403619027b6a4307ceeaf9d9cbe96c94efb73d7f10c9d96",
-    "lock_sha256": "d1a38fa0ad4d1cf356edc04930139d36121cd23ba636d47248b1765db25eb537",
+    "lock_sha256": "ed7fb189caf49f6990bcf9468d23217523b3add206dab26f8f6b27175103fd09",
     "compiler": "rustc 1.100.0-nightly (0fc141305 2026-09-11)",
     "command": "cargo +nightly-2026-09-12 llvm-cov test --locked --branch -p spo-engine --lib --json --output-path native.json sindy",
     "tests_passed": 11,
     "previous_raw_profiles_cleared_after_retention": true,
-    "raw_export_sha256": "ff86acb6b5f626ae2482d4e9a7e8665e46fd3cf6929ad311a9876030cad4ca7c",
+    "raw_export_sha256": "2b79e30aefe6d37ff7753edac42db885b5d63e597165f170d42cf8e90534b81b",
     "scope": "All exact source-file vectors; only filename normalised; six same defensive gaps shifted by added remapping code"
   }
 }

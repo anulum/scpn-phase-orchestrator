@@ -40,7 +40,7 @@
   <text x="90" y="266" class="role">out of synchrony, and seals the evidence for replay.</text>
   <text x="90" y="290" class="role">Python library and CLI with a Rust kernel (spo-kernel) and</text>
   <text x="90" y="314" class="role">optional Go, Julia and Mojo backends.</text>
-  <text x="90" y="356" class="status">Released on PyPI: 1.7.1 · public repository</text>
+  <text x="90" y="356" class="status">Released on PyPI: 2.0.0 · public repository</text>
 
   <!-- CONTROL -->
   <rect x="920" y="160" width="620" height="230" rx="18" class="box"/>
@@ -49,7 +49,7 @@
   <text x="950" y="266" class="role">control loops: stochastic Petri-net controllers with</text>
   <text x="950" y="290" class="role">runtime contracts and equilibrium, transport, disruption</text>
   <text x="950" y="314" class="role">and hardware-in-the-loop evidence gates.</text>
-  <text x="950" y="356" class="status">Released on PyPI: 0.25.0 (alpha) · public repository</text>
+  <text x="950" y="356" class="status">Released on PyPI: 0.26.0 (alpha) · public repository</text>
 
   <!-- PLATFORM -->
   <rect x="60" y="640" width="620" height="230" rx="18" class="sdk"/>
@@ -69,7 +69,7 @@
 
   <!-- Control -> SPO (required) -->
   <path d="M920,250 L690,250" class="req" marker-end="url(#solid)"/>
-  <text x="712" y="236" class="edge">requires SPO (1.4.x)</text>
+  <text x="712" y="236" class="edge">requires SPO (1.7.x)</text>
   <!-- SPO -> Platform (optional studio extra) -->
   <path d="M300,400 L300,630" class="opt" marker-end="url(#dashed)"/>
   <text x="315" y="520" class="edge">optional extra "studio"</text>

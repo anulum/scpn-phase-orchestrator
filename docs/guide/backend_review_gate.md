@@ -120,6 +120,22 @@ At minimum it should include:
 - dependency/toolchain burden, and
 - an explicit exception record when a backend remains experimental.
 
+## Review for release 2.0.0
+
+Reviewed on 2026-12-30. Go, Julia and Mojo stay `demote`: experimental, and no candidate for removal.
+
+| Input | Go | Julia | Mojo |
+| --- | --- | --- | --- |
+| Kernels with a backend | 40 | 40 | 40 |
+| Hosted job on `main`, 7 runs from 2026-12-22 to 2026-12-30 | 7 passed | 7 passed | 7 passed |
+| Mean time of the hosted job | 3.9 min | 10.3 min | 5.3 min |
+| Platform of the hosted job | Linux x86-64 | Linux x86-64 | Linux x86-64 |
+| Production workload that needs it | none | none | none |
+
+No kernel was added or removed since 1.7.0. Two changes concern failures: a native run that fails is reported as the
+[Backend Fallback Chain](backend_fallbacks.md) describes it, and a fractional ordinal code from Mojo is refused. No new
+comparison was measured, so the findings on parity, benefit and the order of the fallback below still stand.
+
 ## Review for release 1.7.0
 
 Reviewed on 2026-12-22. Go, Julia and Mojo are each classified as `demote`: they stay experimental, as

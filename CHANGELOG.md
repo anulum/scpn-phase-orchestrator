@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+### Upgrade notes
+
+Run `spo validate` on every binding first. It names each boundary, bound and rule that a run treats differently now.
+
+Servers and keys:
+
+- `spo serve` with `SPO_API_KEY` asks for the key at every address except `/api/health`. Send it as `X-API-Key`, or sign in
+  on the page. `/docs`, `/redoc` and `/openapi.json` are not served then. At most 32 streams are open; `SPO_MAX_STREAMS`
+  sets another number.
+- QueueWaves without `security.mode` runs in production and needs `QUEUEWAVES_API_KEY`. Name `security.mode: development`
+  for a server that only the same computer reaches.
+- `VisualizerStreamer` refuses the pages of other hosts. Name them in `origins`.
+- `LocalHTTPScaffoldProvider` with a key needs an https address, except for the same computer.
+- The gRPC server counts callers without a key by host. Raise the limit where several clients share one address.
+
+Signatures:
+
+- In production, evidence that configures a grid monitor has to be signed. Review the file and sign a copy with
+  `spo evidence sign`.
+- The federated transport takes the keys of the nodes (`keyring`) and of the approver (`signing_key`).
+  `spo federated-transport-preflight` reads them from `SPO_NODE_KEYRING` and `SPO_AUDIT_KEY`. Records of schema 0.1.0 are
+  refused.
+- `build_bft_meta_orchestrator_manifest` needs `max_faulty` and at least `3 * max_faulty + 1` nodes. In its manifest, schema
+  version 2, `node_count` is the number of nodes; `proposal_count` is the former value.
+- `build_verified_hardware_target_package` needs `evidence_root`, the folder with the files that the evidence names.
+
+Bindings and results:
+
+- A hard boundary on a variable that no run measures is refused. Name a measured variable, or add `source: caller` and pass
+  the value to `BoundaryObserver`.
+- The bounds in `value_alignment` act in every run. A bound from zero upwards refuses every decrease; use `max_abs_value`.
+- `pac_max` is `None` until a phase has gone round once. Look again at a threshold that was set for the former values, which
+  read about 1 without any coupling.
+- In the live server, `R` of a boundary and of the regime is the mean of the layer coherences, as in `spo run`.
+- An imprint acts on the channels that `imprint_model.modulates` names. Leave the key out to keep the former numbers.
+- QueueWaves measures the scraped signals themselves. Check its thresholds and the routing of its alerts.
+- `merge_window` refuses a tolerance that contradicts the resolved profile.
+
+Packages:
+
+- The extra `plasma` is gone, and `scpn-all` installs `scpn-control` no longer. SCPN Control 0.26.0 requires the 1.7 line and
+  cannot be installed beside this release.
+- The extra `rust` asks for `spo-kernel` 0.5.13. In Rust, `ImprintModel::update` returns a `Result`, and so do the
+  constructor and three methods of `WasmEngine`.
+
 ### Removed — 2026-12-30 — the extra `plasma`
 
 - It installed `scpn-control`, which requires this package. Neither of the two could move to a release that the other did not
@@ -7346,7 +7393,8 @@ proxy to the full arXiv:2603.15031 Transformer architecture:
 - Module linkage guard (`tools/check_test_module_linkage.py`) requiring test files for all source modules
 - Rust kernel (`spo-kernel/`) with PyO3 bindings for UPDEEngine, RegimeManager, CoherenceMonitor
 
-[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/anulum/scpn-phase-orchestrator/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.7.1...v2.0.0
 [1.7.1]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/anulum/scpn-phase-orchestrator/compare/v1.5.0...v1.6.0

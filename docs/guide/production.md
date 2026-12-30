@@ -350,7 +350,7 @@ Tagged releases are built, scanned, and pushed to GitHub Container Registry:
 docker pull ghcr.io/anulum/scpn-phase-orchestrator:latest
 
 # Pull a specific version
-docker pull ghcr.io/anulum/scpn-phase-orchestrator:1.7.1
+docker pull ghcr.io/anulum/scpn-phase-orchestrator:2.0.0
 ```
 
 ## Kubernetes
@@ -359,7 +359,7 @@ docker pull ghcr.io/anulum/scpn-phase-orchestrator:1.7.1
 chart repository; install it from a checkout of the release tag:
 
 ```bash
-git clone --branch v1.7.1 --depth 1 https://github.com/anulum/scpn-phase-orchestrator.git
+git clone --branch v2.0.0 --depth 1 https://github.com/anulum/scpn-phase-orchestrator.git
 helm install coherence scpn-phase-orchestrator/deploy/helm
 ```
 

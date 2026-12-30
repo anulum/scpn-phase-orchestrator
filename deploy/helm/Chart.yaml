@@ -10,8 +10,8 @@ apiVersion: v2
 name: scpn-phase-orchestrator
 description: Domain-agnostic coherence control compiler built on SCPN's Kuramoto/UPDE framework
 type: application
-version: 1.7.1
-appVersion: "1.7.1"
+version: 2.0.0
+appVersion: "2.0.0"
 home: https://github.com/anulum/scpn-phase-orchestrator
 maintainers:
   - name: Miroslav Sotek

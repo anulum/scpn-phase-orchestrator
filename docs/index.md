@@ -122,7 +122,7 @@ review record.
 
 ## Current Release Boundary
 
-Version `1.7.1` is the version of this source tree. PyPI and the immutable exact-tag
+Version `2.0.0` is the version of this source tree. PyPI and the immutable exact-tag
 release receipt state what is published; a source-tree version alone is not
 publication evidence. Version `1.0.0` established the
 stable API baseline: the public names exported from

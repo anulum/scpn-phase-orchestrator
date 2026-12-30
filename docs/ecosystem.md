@@ -65,7 +65,7 @@ requires the whole group.
 
 | Project | Function | Current status |
 | --- | --- | --- |
-| [SCPN Phase Orchestrator](https://github.com/anulum/scpn-phase-orchestrator) (SPO) | Python library and CLI that maps waveforms, event streams and state changes to phase, measures synchrony and drift, and seals the results as replayable evidence with false-alarm-controlled claim boundaries. Rust kernel (`spo-kernel`) with optional Go, Julia and Mojo backends. | **Released** on [PyPI](https://pypi.org/project/scpn-phase-orchestrator/) as 1.7.1; the native kernel `spo-kernel` 0.5.12 ships binary wheels for Linux, macOS and Windows. Public repository. Each capability carries its own evidence status; see the README's [evidence status](https://github.com/anulum/scpn-phase-orchestrator#evidence-status-what-is-externally-validated-and-what-is-not). |
+| [SCPN Phase Orchestrator](https://github.com/anulum/scpn-phase-orchestrator) (SPO) | Python library and CLI that maps waveforms, event streams and state changes to phase, measures synchrony and drift, and seals the results as replayable evidence with false-alarm-controlled claim boundaries. Rust kernel (`spo-kernel`) with optional Go, Julia and Mojo backends. | **Released** on [PyPI](https://pypi.org/project/scpn-phase-orchestrator/) as 2.0.0; the native kernel `spo-kernel` 0.5.13 ships binary wheels for Linux, macOS and Windows. Public repository. Each capability carries its own evidence status; see the README's [evidence status](https://github.com/anulum/scpn-phase-orchestrator#evidence-status-what-is-externally-validated-and-what-is-not). |
 | [SCPN Control](https://github.com/anulum/scpn-control) | Research-grade control and validation for fusion plasma control loops: stochastic Petri-net controllers with runtime contracts, connected to equilibrium, transport, disruption, digital-twin and hardware-in-the-loop evidence gates. | **Released** on [PyPI](https://pypi.org/project/scpn-control/) as 0.25.0, alpha. Public repository. Not a facility-qualified control system; facility, measured-shot, real-time and external-code claims stay blocked by its admission gates. |
 | SCPN Studio Platform | Domain-neutral SDK for standalone scientific studios: evidence bundles, capability manifests, claim boundaries, verification paths and the federation gate. | **Released, source not public:** [PyPI](https://pypi.org/project/scpn-studio-platform/) 0.11.4. |
 | SCPN Studio Hub | Federating Hub for the studios: catalogue, cross-studio evidence audit, honesty-preserving rendering and execution gating, with a web shell that hosts studio panels. | **In development** (0.1.0, alpha). Not publicly released. |
@@ -94,9 +94,9 @@ only designed.
 | Claim boundary: nine states from reference-validated to voided by an upstream retraction; a downstream display never upgrades a bounded, roadmap, refuted or voided claim | SCPN Studio Platform, 0.11.4 | Every consumer of the evidence bundle | **Released** |
 | Capability manifest: content-addressed, language-agnostic and deterministic, with selectable eras | SCPN Studio Platform, 0.11.4 | Studio verticals; Studio Hub aggregation | **Released** |
 | Verification paths and the federation gate | SCPN Studio Platform, 0.11.4; frozen contract units checked by a verifier | Studio Hub; studio verticals | **Released** in the SDK; the federated Hub is **in development** |
-| Sealed replayable records and the false-alarm-controlled evaluation (`spo audit-detector`) | SPO 1.7.1 | SPO users; SCPN Control through its required SPO dependency (1.4.x) | **Released** |
-| Review-only decoders for sealed device and regime reviews | SPO 1.7.1 | SCPN Control's semantic admission gates | **Released**; review only, no actuation |
-| Control loops with runtime contracts and fail-closed admission gates; recorded benchmark runs | SCPN Control 0.25.0 | SCPN Control users; the Studio Hub hosts its studio panel | **Released**, alpha |
+| Sealed replayable records and the false-alarm-controlled evaluation (`spo audit-detector`) | SPO 2.0.0 | SPO users; SCPN Control through its required SPO dependency (1.7.x) | **Released** |
+| Review-only decoders for sealed device and regime reviews | SPO 2.0.0 | SCPN Control's semantic admission gates | **Released**; review only, no actuation |
+| Control loops with runtime contracts and fail-closed admission gates; recorded benchmark runs | SCPN Control 0.26.0 | SCPN Control users; the Studio Hub hosts its studio panel | **Released**, alpha |
 | A common benchmark and report format across domains | Scientific Discovery and Experimentation, with this group's contracts as horizontal interfaces | Discovery loop and its domain clients | **Designed**, not built |
 
 ### Consumers outside the group
@@ -138,7 +138,7 @@ hosting**. None of them is runtime validation.
 | Reactor Systems | SPO optional extra `fusion` (`scpn-fusion`); SCPN Control optional extra `fusion` (`scpn-fusion`); the `studio` extras of SCPN Fusion Core and SCPN MIF Core | Sealed device and regime reviews decoded by SPO and admitted by SCPN Control; the equilibrium used by SCPN Control's flight-simulator campaigns | — |
 | Agentic Coordination, Assurance and Continuity Systems | Director-AI's `honesty` and Remanentia's `seal` extras on the Studio Platform | — | — |
 | Scientific Discovery and Experimentation | — | Experiment requests, run manifests and verification reports to this group; this group's verdict back | — |
-| Inside this group | SCPN Control requires SPO (`>=1.4.3,<1.5`); the Studio Hub requires the Studio Platform (`>=0.11.3,<0.12`); SPO extra `studio`; SCPN Control extra `studio` | — | The Studio Hub's web shell builds and hosts the SCPN Control studio panel |
+| Inside this group | SCPN Control requires SPO (`>=1.7.1,<1.8`); the Studio Hub requires the Studio Platform (`>=0.11.3,<0.12`); SPO extra `studio`; SCPN Control extra `studio` | — | The Studio Hub's web shell builds and hosts the SCPN Control studio panel |
 
 ## The evidence path
 

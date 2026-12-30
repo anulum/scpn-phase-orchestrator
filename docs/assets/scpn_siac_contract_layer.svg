@@ -55,7 +55,7 @@
   <text x="542" y="566" class="role">SCPN Phase Orchestrator</text>
   <text x="542" y="589" class="role">Phase-analysis interfaces</text>
   <text x="542" y="612" class="role">Sealed replayable records</text>
-  <text x="542" y="672" class="status">PyPI 1.7.1</text>
+  <text x="542" y="672" class="status">PyPI 2.0.0</text>
   <rect x="818" y="500" width="262" height="190" rx="16" class="box"/>
   <text x="840" y="536" class="name">SCPN Control</text>
   <text x="840" y="566" class="role">Control loops and</text>
