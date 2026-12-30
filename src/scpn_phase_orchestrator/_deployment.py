@@ -31,6 +31,11 @@ def is_production_mode(prefix: str) -> bool:
     -------
     bool
         ``True`` when the environment profile is production.
+
+    Raises
+    ------
+    ValueError
+        If the prefix is empty or no text.
     """
     if not isinstance(prefix, str) or not prefix.strip():
         raise ValueError("prefix must be a non-empty string")
