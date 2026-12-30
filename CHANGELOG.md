@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nbconvert 7.18 does not use it any more, so it and `webencodings` leave the locks.
 - pymdown-extensions 14.1 repairs four advisories (two high): a crafted page made parsing very slow or endless. It builds
   the documentation.
-- PyTables 3.12.0 is outside the range of GHSA-3r7g-mq96-7hhc, so the audits ignore one advisory less. It can be told not
-  to read pickled attributes and still reads them by default. SPO opens no HDF5 file with it.
+- PyTables 3.12.0 can be told not to read pickled attributes and still reads them by default. The reviewed entry of
+  GHSA-3r7g-mq96-7hhc ends at 3.11.1, so the audits ignore one advisory less; the notice of the project itself names 3.12
+  too. SPO opens no HDF5 file with it.
 
 ### Fixed — 2026-12-28 — the order parameter of the noisy Kuramoto model near its critical noise
 
