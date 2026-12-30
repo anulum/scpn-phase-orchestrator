@@ -274,7 +274,7 @@
     "PhaseState"
   ],
   "cross_repo": [
-    {"sibling": "scpn-control", "extra": "plasma", "domainpack": "plasma_control", "coupling": "wire-format"},
+    {"sibling": "scpn-control", "extra": null, "domainpack": "plasma_control", "coupling": "wire-format"},
     {"sibling": "scpn-quantum-control", "extra": "quantum", "domainpack": "quantum_simulation", "coupling": "lazy-import"},
     {"sibling": "scpn-fusion-core", "extra": "fusion", "domainpack": "fusion_equilibrium", "coupling": "wire-format"},
     {"sibling": "sc-neurocore", "extra": null, "domainpack": "neuroscience_eeg", "coupling": "http/validator"},

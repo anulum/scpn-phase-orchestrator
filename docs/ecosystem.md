@@ -138,7 +138,7 @@ hosting**. None of them is runtime validation.
 | Reactor Systems | SPO optional extra `fusion` (`scpn-fusion`); SCPN Control optional extra `fusion` (`scpn-fusion`); the `studio` extras of SCPN Fusion Core and SCPN MIF Core | Sealed device and regime reviews decoded by SPO and admitted by SCPN Control; the equilibrium used by SCPN Control's flight-simulator campaigns | — |
 | Agentic Coordination, Assurance and Continuity Systems | Director-AI's `honesty` and Remanentia's `seal` extras on the Studio Platform | — | — |
 | Scientific Discovery and Experimentation | — | Experiment requests, run manifests and verification reports to this group; this group's verdict back | — |
-| Inside this group | SCPN Control requires SPO (`>=1.4.3,<1.5`); the Studio Hub requires the Studio Platform (`>=0.11.3,<0.12`); SPO extras `plasma` and `studio`; SCPN Control extra `studio` | — | The Studio Hub's web shell builds and hosts the SCPN Control studio panel |
+| Inside this group | SCPN Control requires SPO (`>=1.4.3,<1.5`); the Studio Hub requires the Studio Platform (`>=0.11.3,<0.12`); SPO extra `studio`; SCPN Control extra `studio` | — | The Studio Hub's web shell builds and hosts the SCPN Control studio panel |
 
 ## The evidence path
 

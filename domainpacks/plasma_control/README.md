@@ -100,4 +100,5 @@ exports dependency-free field snapshot rows for audit or later UI rendering.
 
 ## Optional Dependency
 
-Install `scpn-control` for direct KnmSpec import and Lyapunov verdict parsing.
+The bridge needs no further package. `scpn-control`, which requires this one,
+supplies the `KnmSpec` objects and the Lyapunov verdicts that the bridge reads.

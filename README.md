@@ -372,7 +372,7 @@ inside a dashboard or notebook; it turns them into inspectable artefacts.
 | Research/Experimental modules | 205 |
 | Domainpack files | 36 |
 | Rust kernel files | 135 |
-| Optional extras | 27 |
+| Optional extras | 26 |
 | Python test files | 1243 |
 | Public documentation pages | 248 |
 | GitHub Actions workflows | 28 |

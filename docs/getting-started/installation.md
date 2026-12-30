@@ -6,7 +6,7 @@ This page is split by operational lane, not by preference:
 
 - **Base lane:** Python-only path for first-pass evaluation and smoke validation.
 - **FFI lane:** add `rust` when deterministic performance checks are needed.
-- **Domain lane:** add scoped extras (`queuewaves`, `quantum`, `fusion`, `plasma`)
+- **Domain lane:** add scoped extras (`queuewaves`, `quantum`, `fusion`)
   once base and smoke checks are stable.
 
 The lane model is intended to avoid unnecessary dependency drift in early stages.
@@ -70,7 +70,6 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 |-------|----------|---------|
 | `rust` | `spo-kernel` | Optional Rust FFI acceleration, compiled for Linux, macOS and Windows |
 | `quantum` | `scpn-quantum-control` | Quantum simulation adapter |
-| `plasma` | `scpn-control` | Plasma/tokamak control adapter |
 | `fusion` | `scpn-fusion` | Fusion equilibrium adapter |
 | `queuewaves` | `fastapi`, `uvicorn`, `httpx`, `websockets` | QueueWaves cascade detector server |
 | `nengo` | *(none -- pure-numpy LIF engine)* | Nengo-style SNN integration |
@@ -83,7 +82,7 @@ minimal domainpack, runs `spo run`, and reports the generated audit log.
 | `plot` | `matplotlib` | Coherence plots and reporting |
 | `redis` | `redis` | Shared state store (`adapters.redis_store`) |
 | `notebook` | `jupyter`, `nbconvert`, `matplotlib` | Notebook demos |
-| `scpn-all` | the `rust`, `quantum`, `plasma` and `fusion` extras (`spo-kernel`, `scpn-quantum-control`, `scpn-control`, `scpn-fusion`) | All SCPN ecosystem packages |
+| `scpn-all` | the `rust`, `quantum` and `fusion` extras (`spo-kernel`, `scpn-quantum-control`, `scpn-fusion`) | The SCPN packages that this one can use |
 
 Some optional adapters use a package that no extra installs. Without it the rest of SPO works, and the adapter says
 what is missing:
@@ -206,7 +205,7 @@ Use this flow whenever you are preparing a new environment:
 
 1. **Install only required extras:**
    - Start with the base package and add integrations (`queuewaves`, `quantum`,
-     `fusion`, `plasma`) only after the base command path works.
+     `fusion`) only after the base command path works.
 2. **Run validation gates:**
    - Confirm `python -c "from scpn_phase_orchestrator import UPDEEngine; ..."`
    - Confirm `spo validate` and `spo report` can execute on a known domainpack.

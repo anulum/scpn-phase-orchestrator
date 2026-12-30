@@ -70,9 +70,6 @@
   <!-- Control -> SPO (required) -->
   <path d="M920,250 L690,250" class="req" marker-end="url(#solid)"/>
   <text x="712" y="236" class="edge">requires SPO (1.4.x)</text>
-  <!-- SPO -> Control (optional plasma extra) -->
-  <path d="M690,310 L910,310" class="opt" marker-end="url(#dashed)"/>
-  <text x="712" y="340" class="edge">optional extra "plasma"</text>
   <!-- SPO -> Platform (optional studio extra) -->
   <path d="M300,400 L300,630" class="opt" marker-end="url(#dashed)"/>
   <text x="315" y="520" class="edge">optional extra "studio"</text>

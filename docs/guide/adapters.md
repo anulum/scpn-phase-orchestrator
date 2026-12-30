@@ -675,13 +675,15 @@ instantiate adapters with sanitised defaults.
 Install extras to pull in adapter-specific packages:
 
 ```bash
-pip install scpn-phase-orchestrator[plasma]    # scpn-control
 pip install scpn-phase-orchestrator[quantum]   # scpn-quantum-control
 pip install scpn-phase-orchestrator[otel]      # opentelemetry-api + opentelemetry-sdk
 pip install scpn-phase-orchestrator[brainflow] # brainflow, Python 3.12 or later
 pip install scpn-phase-orchestrator[lsl]       # pylsl
 pip install scpn-phase-orchestrator[redis]     # redis
 ```
+
+The plasma control bridge needs no extra. SCPN Control requires this package, so
+install `scpn-control` itself to have both.
 
 The `[fusion]` extra installs `scpn-fusion`, the public PyPI distribution of the
 separate SCPN Fusion Core product. The adapter itself exchanges the wire format

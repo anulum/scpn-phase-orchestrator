@@ -1747,9 +1747,7 @@ class TestQuantumControlProviderFloor:
         ]
         assert declared == [requirement]
         # scpn-all composes the quantum extra, so it carries the same floor.
-        assert extras["scpn-all"] == [
-            "scpn-phase-orchestrator[rust,quantum,plasma,fusion]"
-        ]
+        assert extras["scpn-all"] == ["scpn-phase-orchestrator[rust,quantum,fusion]"]
         lock = (root / "uv.lock").read_text(encoding="utf-8")
         entry = (
             '{ name = "scpn-quantum-control", '
@@ -1759,7 +1757,7 @@ class TestQuantumControlProviderFloor:
         assert (
             lock.count(
                 '{ name = "scpn-phase-orchestrator", '
-                'extras = ["rust", "quantum", "plasma", "fusion"], '
+                'extras = ["rust", "quantum", "fusion"], '
                 "marker = \"extra == 'scpn-all'\" }"
             )
             == 1

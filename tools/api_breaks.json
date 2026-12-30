@@ -102,6 +102,12 @@
         "breaks": [
           "scpn_phase_orchestrator.runtime.simulation.simulate refuses every action outside the value_alignment bounds of the binding, before it applied it"
         ]
+      },
+      {
+        "reason": "SCPN Control requires this package, so the extra closed a circle: neither could move to a release that the other did not admit yet. Install scpn-control itself.",
+        "breaks": [
+          "the extra plasma is gone, and scpn-all installs scpn-control no longer"
+        ]
       }
     ],
     "python": [

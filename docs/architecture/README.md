@@ -124,7 +124,7 @@ for the full contract list):
 
 | Sibling repo | Optional extra | Domainpack | Bridge | Coupling |
 |--------------|----------------|------------|--------|----------|
-| `scpn-control` (plasma) | `plasma` | `plasma_control` | `plasma_control_bridge` | wire format only (no import) |
+| `scpn-control` (plasma) | — | `plasma_control` | `plasma_control_bridge` | wire format only (no import) |
 | `scpn-quantum-control` | `quantum` | `quantum_simulation` | `quantum_control_bridge` | lazy import on demand only |
 | `scpn-fusion-core` | `fusion` | `fusion_equilibrium` | `fusion_core_bridge` | wire format only (no import) |
 | `sc-neurocore` | — | `neuroscience_eeg`, `brain_connectome` | `synapse_*`, `neurocore_bridge` | HTTP / validator only |

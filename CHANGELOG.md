@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed — 2026-12-30 — the extra `plasma`
+
+- It installed `scpn-control`, which requires this package. Neither of the two could move to a release that the other did not
+  admit yet. The extra `scpn-all` leaves `scpn-control` out as well. Install `scpn-control` to have both.
+- The plasma control bridge and the pack `plasma_control` stay; they never needed that package.
+
 ### Changed — 2026-12-30 — FastAPI 0.170.7
 
 - It describes the callbacks of included routers in the OpenAPI document. The servers here have none, so nothing changes.

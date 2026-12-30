@@ -8,7 +8,9 @@
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypeVar
 
 import numpy as np
@@ -379,8 +381,6 @@ class TestPlasmaOmega:
 
 class TestPlasmaDomainpack:
     def test_binding_spec_loads(self) -> None:
-        from pathlib import Path
-
         from scpn_phase_orchestrator.binding.loader import load_binding_spec
 
         _root = Path(__file__).parent.parent
@@ -392,8 +392,6 @@ class TestPlasmaDomainpack:
         assert n_osc == 16
 
     def test_binding_spec_validates(self) -> None:
-        from pathlib import Path
-
         from scpn_phase_orchestrator.binding import validate_binding_spec
         from scpn_phase_orchestrator.binding.loader import load_binding_spec
 
@@ -439,3 +437,15 @@ class TestPlasmaControlPipelineWiring:
             )
         r, _ = compute_order_parameter(phases)
         assert 0.0 <= r <= 1.0
+
+
+def test_no_extra_installs_the_package_that_requires_this_one() -> None:
+    """SCPN Control requires this package; an extra with it would close a circle."""
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = project["project"]["optional-dependencies"]
+    locked = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))["package"]
+
+    assert "plasma" not in extras
+    assert [r for extra in extras.values() for r in extra if "scpn-control" in r] == []
+    assert "scpn-control" not in {package["name"] for package in locked}

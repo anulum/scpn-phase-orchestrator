@@ -57,7 +57,6 @@ guarantees or a build order.
 | From | To | Kind | What it means |
 | --- | --- | --- | --- |
 | SCPN Control | SCPN Phase Orchestrator | Required dependency (`>=1.4.3,<1.5`) | Every SCPN Control install includes SPO. |
-| SCPN Phase Orchestrator | SCPN Control | Optional extra `plasma` | Installs SCPN Control next to SPO for plasma work; plain SPO does not need it. |
 | SCPN Phase Orchestrator | SCPN Studio Platform | Optional extra `studio` | Installs the studio SDK for SPO's studio integration (Python 3.12 or newer). |
 | SCPN Control | SCPN Studio Platform | Optional extra `studio` | Installs the studio SDK for the Control studio vertical. |
 | SCPN Studio Hub | SCPN Studio Platform | Required dependency (`>=0.11.3,<0.12`) | The Hub core is built on the SDK contract. |
