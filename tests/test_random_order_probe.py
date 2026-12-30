@@ -57,7 +57,7 @@ def test_the_plugin_is_off_in_every_run_but_the_probe() -> None:
 
 
 def test_every_dev_lock_pins_the_same_plugin_release() -> None:
-    assert len(DEV_LOCKS) == 5
+    assert len(DEV_LOCKS) == 6
     pins = {
         lock.name: re.findall(
             r"^pytest-randomly==(\S+) \\$", lock.read_text(encoding="utf-8"), re.M
