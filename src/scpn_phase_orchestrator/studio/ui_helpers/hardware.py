@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from hashlib import file_digest
+from pathlib import Path
 
 from ._shared import (
     _connector_by_transport,
@@ -77,8 +79,14 @@ def build_verified_hardware_target_package(
     result: StudioReplayResult,
     *,
     evidence: Mapping[str, object],
+    evidence_root: str | Path,
 ) -> dict[str, object]:
     """Return a verified hardware package only when evidence is complete.
+
+    The generated artefact and the parity report are read and hashed: each must
+    be a file below ``evidence_root`` with the digest that the evidence states.
+    The parity status, the toolchain and the sign-off are what the operator
+    declares.
 
     The package is ``review_ready`` only when the evidence is complete, the
     local replay completed, and no export warning blocks deployment. A binding
@@ -90,7 +98,11 @@ def build_verified_hardware_target_package(
     result : StudioReplayResult
         The Studio replay result.
     evidence : Mapping[str, object]
-        Verification evidence mapping.
+        Verification evidence mapping. Its paths are relative to
+        ``evidence_root``.
+    evidence_root : str | Path
+        Folder of the evidence. A path that leads out of it is refused, also
+        through a symbolic link.
 
     Returns
     -------
@@ -108,7 +120,9 @@ def build_verified_hardware_target_package(
         raise ValueError("hardware evidence must be a mapping")
 
     base_package = build_hardware_target_package(result)
-    normalised, invalid_evidence = _normalise_hardware_evidence(evidence)
+    normalised, invalid_evidence = _normalise_hardware_evidence(
+        evidence, Path(evidence_root)
+    )
     verified = not invalid_evidence
     # The same export warnings that block Docker and WASM packaging block the
     # hardware handoff: hardware evidence does not stand in for a valid binding.
@@ -171,6 +185,7 @@ def build_verified_hardware_target_package(
 
 def _normalise_hardware_evidence(
     evidence: Mapping[str, object],
+    root: Path,
 ) -> tuple[dict[str, object], list[str]]:
     """Validate hardware-loop evidence, returning the record and invalid fields."""
     invalid: list[str] = []
@@ -196,6 +211,8 @@ def _normalise_hardware_evidence(
         else:
             invalid.append(f"{field} must be a SHA-256 digest")
 
+    invalid += _compare_evidence_files(normalised, root)
+
     parity_status = evidence.get("simulator_parity_status")
     if isinstance(parity_status, str) and parity_status.strip().lower() == "passed":
         normalised["simulator_parity_status"] = "passed"
@@ -207,3 +224,35 @@ def _normalise_hardware_evidence(
     else:
         invalid.append("operator_signoff must be true")
     return normalised, invalid
+
+
+def _compare_evidence_files(evidence: Mapping[str, object], root: Path) -> list[str]:
+    """Return what is wrong with the two files that the evidence names."""
+    invalid: list[str] = []
+    for path_field, digest_field in (
+        ("generated_artifact_path", "generated_artifact_sha256"),
+        ("simulator_parity_report", "simulator_parity_sha256"),
+    ):
+        if path_field not in evidence:
+            continue
+        actual = _hash_evidence_file(root, str(evidence[path_field]))
+        if actual is None:
+            invalid.append(
+                f"{path_field} names no readable file in the evidence folder"
+            )
+        elif digest_field in evidence and actual != evidence[digest_field]:
+            # Without the actual digest: the answer must not describe the file.
+            invalid.append(f"{path_field} does not match {digest_field}")
+    return invalid
+
+
+def _hash_evidence_file(root: Path, name: str) -> str | None:
+    """Return the SHA-256 digest of a file below ``root``, or ``None``."""
+    try:
+        path = (root / name).resolve(strict=True)
+        if not path.is_relative_to(root.resolve()) or not path.is_file():
+            return None
+        with path.open("rb") as stream:
+            return file_digest(stream, "sha256").hexdigest()
+    except (OSError, ValueError):  # ValueError: a NUL character in the name
+        return None

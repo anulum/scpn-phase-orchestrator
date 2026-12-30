@@ -77,6 +77,12 @@
         "breaks": [
           "scpn_phase_orchestrator.supervisor.byzantine.build_bft_meta_orchestrator_manifest(max_faulty): Parameter was added as required"
         ]
+      },
+      {
+        "reason": "The files named in the evidence were never read. Give the folder that holds them; the paths in the evidence are relative to it.",
+        "breaks": [
+          "scpn_phase_orchestrator.studio.ui_helpers.hardware.build_verified_hardware_target_package(evidence_root): Parameter was added as required"
+        ]
       }
     ]
   }

@@ -75,6 +75,7 @@ from scpn_phase_orchestrator.supervisor.policy_rules import (
 from scpn_phase_orchestrator.supervisor.topos_policy import (
     validate_policy_composition_category,
 )
+from tests.studio_hardware_evidence import write_hardware_evidence
 
 MINIMAL_SPEC = Path("domainpacks/minimal_domain/binding_spec.yaml")
 DIGITAL_TWIN_SPEC = Path("domainpacks/digital_twin_nchannel/binding_spec.yaml")
@@ -1735,7 +1736,9 @@ def test_live_connector_run_record_blocks_live_or_non_dry_run_execution() -> Non
     assert non_dry_run["actuation_permitted"] is False
 
 
-def test_hardware_packages_require_and_accept_complete_evidence() -> None:
+def test_hardware_packages_require_and_accept_complete_evidence(
+    tmp_path: Path,
+) -> None:
     result = _minimal_result()
     package = _m(ui.build_hardware_target_package(result))
     incomplete = _m(
@@ -1747,21 +1750,14 @@ def test_hardware_packages_require_and_accept_complete_evidence() -> None:
                 "simulator_parity_status": "failed",
                 "operator_signoff": False,
             },
+            evidence_root=tmp_path,
         )
     )
     complete = _m(
         ui.build_verified_hardware_target_package(
             result,
-            evidence={
-                "generated_artifact_path": "build/hardware/minimal_domain/fpga_top.v",
-                "generated_artifact_sha256": "a" * 64,
-                "simulator_parity_report": "reports/minimal_domain_parity.json",
-                "simulator_parity_sha256": "b" * 64,
-                "simulator_parity_status": "passed",
-                "target_toolchain": "yosys-nextpnr",
-                "target_toolchain_version": "yosys 0.40 / nextpnr 0.7",
-                "operator_signoff": True,
-            },
+            evidence=write_hardware_evidence(tmp_path),
+            evidence_root=tmp_path,
         )
     )
 
@@ -1992,9 +1988,19 @@ def test_hardware_package_builders_reject_invalid_inputs() -> None:
     with pytest.raises(ValueError, match="StudioReplayResult"):
         _call(ui.build_hardware_target_package, object())
     with pytest.raises(ValueError, match="StudioReplayResult"):
-        _call(ui.build_verified_hardware_target_package, object(), evidence={})
+        _call(
+            ui.build_verified_hardware_target_package,
+            object(),
+            evidence={},
+            evidence_root=".",
+        )
     with pytest.raises(ValueError, match="hardware evidence must be a mapping"):
-        _call(ui.build_verified_hardware_target_package, result, evidence=object())
+        _call(
+            ui.build_verified_hardware_target_package,
+            result,
+            evidence=object(),
+            evidence_root=".",
+        )
 
 
 def test_runtime_snapshot_and_replay_input_guards_are_operator_safe() -> None:

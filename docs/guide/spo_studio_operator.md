@@ -120,9 +120,12 @@ version, and operator sign-off are attached. It keeps `hardware_write_permitted`
 false and points operators back to the connector plan before any handoff.
 
 When an operator pastes hardware evidence JSON into the **Exports** tab, Studio
-validates `generated_artifact_sha256`, `simulator_parity_sha256`,
-`simulator_parity_status`, target toolchain metadata, and explicit sign-off. A
-complete evidence bundle emits `verified_hardware_target_package.json` with
+reads the files `generated_artifact_path` and `simulator_parity_report`, hashes
+them, and compares them with `generated_artifact_sha256` and
+`simulator_parity_sha256`. The paths are relative to the folder in which Studio
+was started; a file outside it is refused. `simulator_parity_status`, the
+toolchain metadata and the sign-off are declarations of the operator, which
+Studio requires but cannot check. A complete evidence bundle emits `verified_hardware_target_package.json` with
 `overall_status: review_ready`; incomplete or failed evidence stays blocked and
 still keeps hardware writes disabled.
 

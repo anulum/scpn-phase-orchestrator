@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — Studio reads the files before it calls hardware evidence verified
+
+- `build_verified_hardware_target_package` compared nothing: any path beside any well-formed digest gave `verified` and
+  `review_ready`, also for files that do not exist. It takes `evidence_root` now, hashes the generated artefact and the
+  parity report below that folder, and blocks the package if a file is missing, lies elsewhere or has another digest.
+- In Studio the folder is the one in which it was started. The parity status, the toolchain and the sign-off stay
+  declarations of the operator; the operator guide says so.
+
 ### Security — 2026-12-30 — a consensus manifest cannot accept one of two equal halves
 
 - `build_bft_meta_orchestrator_manifest` took any quorum. With four nodes and a quorum of two, votes of two against two

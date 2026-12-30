@@ -659,6 +659,10 @@ with tabs[9]:
         "Verified hardware evidence JSON",
         value="",
         height=120,
+        help=(
+            "Studio reads and hashes the two files. Their paths are relative to the "
+            "folder in which Studio was started."
+        ),
     )
     if evidence_text.strip():
         try:
@@ -666,6 +670,7 @@ with tabs[9]:
             verified_hardware_package = build_verified_hardware_target_package(
                 result,
                 evidence=evidence_payload,
+                evidence_root=Path.cwd(),
             )
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             _render_error_report(

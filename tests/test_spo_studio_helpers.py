@@ -51,6 +51,7 @@ from scpn_phase_orchestrator.studio.ui_helpers import (
     disabled_export_reasons,
     run_binding_spec_replay,
 )
+from tests.studio_hardware_evidence import write_hardware_evidence
 
 _R = TypeVar("_R")
 
@@ -828,24 +829,19 @@ def test_hardware_target_package_requires_evidence_before_readiness() -> None:
     assert len(_text(package["contract_hash"])) == 64
 
 
-def test_verified_hardware_target_package_accepts_complete_evidence() -> None:
+def test_verified_hardware_target_package_accepts_complete_evidence(
+    tmp_path: Path,
+) -> None:
     result = run_binding_spec_replay(
         _minimal_spec_path(),
         steps=3,
         knobs=StudioKnobState(K=1.0),
     )
-    evidence = {
-        "generated_artifact_path": "build/hardware/minimal_domain/fpga_top.v",
-        "generated_artifact_sha256": "a" * 64,
-        "simulator_parity_report": "reports/minimal_domain_parity.json",
-        "simulator_parity_sha256": "b" * 64,
-        "simulator_parity_status": "passed",
-        "target_toolchain": "yosys-nextpnr",
-        "target_toolchain_version": "yosys 0.40 / nextpnr 0.7",
-        "operator_signoff": True,
-    }
+    evidence = write_hardware_evidence(tmp_path)
 
-    package = build_verified_hardware_target_package(result, evidence=evidence)
+    package = build_verified_hardware_target_package(
+        result, evidence=evidence, evidence_root=tmp_path
+    )
 
     assert package["package_kind"] == "studio_verified_hardware_target_package"
     assert package["project_name"] == "minimal_domain"
@@ -865,7 +861,9 @@ def test_verified_hardware_target_package_accepts_complete_evidence() -> None:
     ]
 
 
-def test_verified_hardware_target_package_blocks_incomplete_evidence() -> None:
+def test_verified_hardware_target_package_blocks_incomplete_evidence(
+    tmp_path: Path,
+) -> None:
     result = run_binding_spec_replay(
         _minimal_spec_path(),
         steps=3,
@@ -880,6 +878,7 @@ def test_verified_hardware_target_package_blocks_incomplete_evidence() -> None:
             "simulator_parity_status": "failed",
             "operator_signoff": False,
         },
+        evidence_root=tmp_path,
     )
 
     assert package["overall_status"] == "evidence_required"
