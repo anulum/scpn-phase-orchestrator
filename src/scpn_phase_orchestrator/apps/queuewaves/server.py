@@ -123,7 +123,9 @@ def create_app(cfg: QueueWavesConfig) -> object:
     api_key = os.environ.get(cfg.security.api_key_env)
     if mode == "production" and not api_key:
         raise RuntimeError(
-            f"{cfg.security.api_key_env} is required when QueueWaves runs in production"
+            f"{cfg.security.api_key_env} is required when QueueWaves runs in "
+            "production, the mode of a configuration that names none; set the key, or "
+            "security.mode: development for a server that only this computer reaches"
         )
     rate_limit = cfg.security.rate_limit_per_minute if mode == "production" else 0
     if rate_limit < 0:

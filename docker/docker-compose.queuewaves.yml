@@ -6,15 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — QueueWaves Docker Compose
 
+# A stack to try QueueWaves on this computer. It asks for no key, so its ports are
+# published on the loopback address only.
+
 services:
   queuewaves:
     build:
       context: ..
       dockerfile: docker/Dockerfile.queuewaves
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
-      - ../examples/queuewaves.yaml:/app/config.yaml:ro
+      - ./queuewaves.local.yaml:/app/config.yaml:ro
     environment:
       - PYTHONUNBUFFERED=1
     depends_on:
@@ -23,13 +26,13 @@ services:
   prometheus:
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
   grafana:
     image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD before starting this stack}

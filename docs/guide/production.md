@@ -108,8 +108,12 @@ configuration (bind mounts, environment, network policy).
 Run behind uvicorn with a reverse proxy:
 
 ```bash
+export QUEUEWAVES_API_KEY="$(openssl rand -hex 32)"
 spo queuewaves serve --config /etc/queuewaves/config.yaml --host 127.0.0.1 --port 8080
 ```
+
+Without the key the server does not start, unless the file names
+`security.mode: development`.
 
 For other server settings, write a module with
 `app = create_app(load_config(Path("config.yaml")))` and start it with
@@ -375,7 +379,7 @@ The pure-Python fallback wheel is published separately to PyPI.
   variable substitution or a secrets manager.
 - **Audit log integrity**: the SHA-256 hash chain detects tampering. Store
   logs on append-only storage for compliance workloads.
-- **WebSocket**: with `security.mode: production` the QueueWaves stream asks for
+- **WebSocket**: in production mode, the default, the QueueWaves stream asks for
   the `X-API-Key` header. A browser cannot send it with a WebSocket, so let the
   reverse proxy add it after its own login. Development mode asks for nothing.
 

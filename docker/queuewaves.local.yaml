@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SCPN Phase Orchestrator — QueueWaves configuration of the local compose stack
+#
+# The example of examples/queuewaves.yaml without a key. docker-compose.queuewaves.yml
+# publishes the ports of this stack on the loopback address only.
+#
+# Monitors 6 microservices across 3 hierarchy layers.
+# Errors that rise and fall together in the micro layer are a retry storm; the meso and
+# macro layers follow the common load, which is no failure.
+
+prometheus_url: "http://prometheus:9090"
+scrape_interval_s: 15
+buffer_length: 64
+
+services:
+  # micro layer: the share of failed requests per service, zero without a failure.
+  # Request rates would follow the common load and look like a storm. Use at least
+  # three services: the agreement of two is hard to tell from chance.
+  - name: payment-svc
+    promql: '(sum(rate(http_requests_total{service="payment",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="payment"}[1m])), 1)'
+    layer: micro
+    channel: P
+  - name: inventory-svc
+    promql: '(sum(rate(http_requests_total{service="inventory",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="inventory"}[1m])), 1)'
+    layer: micro
+    channel: P
+  - name: notification-svc
+    promql: '(sum(rate(http_requests_total{service="notification",code=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_requests_total{service="notification"}[1m])), 1)'
+    layer: micro
+    channel: P
+
+  # meso layer — aggregated queue depths
+  - name: order-queue
+    promql: 'sum(rabbitmq_queue_messages{queue="orders"})'
+    layer: meso
+    channel: P
+
+  # macro layer — system-wide throughput
+  - name: gateway-rps
+    promql: 'sum(rate(http_requests_total{service="gateway"}[5m]))'
+    layer: macro
+    channel: P
+  - name: total-throughput
+    promql: 'sum(rate(http_requests_total[5m]))'
+    layer: macro
+    channel: P
+
+thresholds:
+  r_bad_warn: 0.50
+  r_bad_critical: 0.70
+  plv_cascade: 0.85
+  imprint_chronic: 1.5
+  chance_sigma: 2.4
+  cooldown_seconds: 300
+
+coupling:
+  strength: 0.50
+  decay: 0.25
+
+alert_sinks:
+  - url: "https://example.com/webhook/your-slack-or-generic-endpoint"
+    format: slack
+
+server:
+  host: "127.0.0.1"
+  port: 8080
+
+security:
+  mode: development

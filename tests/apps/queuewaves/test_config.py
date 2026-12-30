@@ -241,7 +241,7 @@ def test_load_config_defaults(tmp_path: Path) -> None:
     assert cfg.scrape_interval_s == 15.0
     assert cfg.buffer_length == 64
     assert cfg.thresholds.r_bad_warn == 0.50
-    assert cfg.security.mode == "development"
+    assert cfg.security.mode == "production"
     assert cfg.security.rate_limit_per_minute == 120
 
 

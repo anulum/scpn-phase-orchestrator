@@ -150,7 +150,7 @@ them in `missing`.
 | `thresholds.cooldown_seconds` | 300.0 | Time without a repeated alert per sink |
 | `coupling.strength`, `coupling.decay` | 0.50, 0.25 | Only for the compiled `BindingSpec`; the watch does not use them |
 | `server.host`, `server.port` | 127.0.0.1, 8080 | Address of the server without `--host` and `--port` |
-| `security.mode` | development | `production` requires API key auth and rate limiting |
+| `security.mode` | production | `production` requires API key auth and limits the rate; `development` opens every address to whoever reaches the port |
 | `security.api_key_env` | QUEUEWAVES_API_KEY | Environment variable containing the API key |
 | `security.rate_limit_per_minute` | 120 | Per-key request limit in production mode |
 
@@ -177,7 +177,7 @@ the window, sends alerts and pushes the state over the WebSocket. The first
 result comes after 16 scrapes. The address comes from `--host` and `--port`, else
 from the `server` section of the file, else it is `127.0.0.1:8080`.
 
-When `security.mode: production` is set, REST and WebSocket clients must send
+Unless the file names `security.mode: development`, REST and WebSocket clients must send
 `X-API-Key: <value of QUEUEWAVES_API_KEY>`.
 
 ### One-shot check

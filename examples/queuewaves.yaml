@@ -64,5 +64,9 @@ alert_sinks:
     format: slack
 
 server:
-  host: "127.0.0.1"  # 0.0.0.0 opens it to the network: set security.mode to production
+  host: "127.0.0.1"
   port: 8080
+
+# No security section: the server then runs in production, asks for the key in
+# QUEUEWAVES_API_KEY and limits the rate. "mode: development" opens every address
+# to whoever reaches the port, so name it only for a server on this computer.

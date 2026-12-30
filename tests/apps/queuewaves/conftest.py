@@ -13,6 +13,7 @@ import pytest
 from scpn_phase_orchestrator.apps.queuewaves.config import (
     CouplingConfig,
     QueueWavesConfig,
+    SecurityConfig,
     ServerConfig,
     ServiceDef,
     ThresholdConfig,
@@ -30,6 +31,7 @@ def minimal_services() -> list[ServiceDef]:
 
 @pytest.fixture()
 def minimal_config(minimal_services: list[ServiceDef]) -> QueueWavesConfig:
+    """Return a small configuration whose server asks for no key."""
     return QueueWavesConfig(
         prometheus_url="http://localhost:9090",
         services=minimal_services,
@@ -39,4 +41,5 @@ def minimal_config(minimal_services: list[ServiceDef]) -> QueueWavesConfig:
         coupling=CouplingConfig(),
         alert_sinks=[],
         server=ServerConfig(port=0),
+        security=SecurityConfig(mode="development"),
     )

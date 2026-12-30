@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — QueueWaves asks for a key unless told otherwise
+
+- A QueueWaves configuration that names no `security.mode` runs in `production` now: the server needs the key in
+  `QUEUEWAVES_API_KEY` and limits the rate. It ran in `development` before, which asks for nothing. The container image
+  serves such a configuration on every network interface, so whoever reached its port could read the state and send checks.
+- To upgrade, set `QUEUEWAVES_API_KEY`, or name `security.mode: development` for a server that only this computer reaches.
+- The compose stack `docker/docker-compose.queuewaves.yml` is for trying it out: it names `development` and publishes its
+  three ports on the loopback address only.
+
 ### Security — 2026-12-30 — the key of a language-model gateway is not sent in clear
 
 - `LocalHTTPScaffoldProvider` sent the key from `SPO_LLM_API_KEY` over plain `http` to any host. It refuses that now, as the

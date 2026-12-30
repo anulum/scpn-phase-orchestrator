@@ -102,9 +102,12 @@ These are known and not removed by this repository.
   check the origin of a connection, so a web page that is open in a browser on
   the same machine can read the stream.
 - **The container images listen on all interfaces.** `Dockerfile` and
-  `docker/Dockerfile.queuewaves` start the service with `--host 0.0.0.0` and do
-  not set production mode. Both run as an unprivileged user. Publish the port on the host's loopback address, or configure production
-  mode, a key and access control in front of the container.
+  `docker/Dockerfile.queuewaves` start the service with `--host 0.0.0.0`, both as
+  an unprivileged user. `Dockerfile` does not set production mode: publish its port
+  on the host's loopback address, or configure production mode, a key and access
+  control in front of the container. The QueueWaves image runs in production and
+  does not start without `QUEUEWAVES_API_KEY`, unless its configuration names
+  `security.mode: development`.
 - **Some stored files are read without a digest.** A
   version 1 supervisor checkpoint carries no digest; `nn/supervisor/checkpoint.py`
   refuses it unless the caller passes `accept_unverified_v1=True`, and then

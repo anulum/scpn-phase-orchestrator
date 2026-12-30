@@ -15,10 +15,12 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scpn_phase_orchestrator.apps.queuewaves.config import (
     QueueWavesConfig,
     SecurityConfig,
+    load_config,
 )
 
 pytest.importorskip("fastapi")
@@ -38,6 +40,8 @@ from scpn_phase_orchestrator.apps.queuewaves.pipeline import (
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
 from tests.event_loop_in_use import loads_uvloop
 from tests.prometheus_range_server import prometheus_range_server
+
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _asgi(app: object) -> FastAPI:
@@ -307,6 +311,36 @@ def test_a_key_with_other_than_ascii_characters_is_a_key_like_any_other(
         pass
 
 
+def test_the_example_starts_only_with_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file that names no mode opens nothing: the container serves this one."""
+    cfg = load_config(ROOT / "examples" / "queuewaves.yaml")
+    monkeypatch.delenv("QUEUEWAVES_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="mode of a configuration that names none"):
+        create_app(cfg)
+    monkeypatch.setenv("QUEUEWAVES_API_KEY", "a-key")
+    client = TestClient(_asgi(create_app(cfg)))
+    assert client.get("/api/v1/health").status_code == 401
+    keyed = client.get("/api/v1/health", headers={"X-API-Key": "a-key"})
+    assert keyed.status_code == 200
+
+
+def test_the_local_stack_is_the_example_without_a_key_on_the_loopback_address() -> None:
+    """Only the mode differs, and compose publishes no port to the network."""
+    example = load_config(ROOT / "examples" / "queuewaves.yaml")
+    local = load_config(ROOT / "docker" / "queuewaves.local.yaml")
+    assert replace(local, security=example.security) == example
+    assert (example.security.mode, local.security.mode) == ("production", "development")
+    compose = yaml.safe_load(
+        (ROOT / "docker" / "docker-compose.queuewaves.yml").read_text(encoding="utf-8")
+    )
+    services = compose["services"].values()
+    ports = [port for service in services for port in service["ports"]]
+    assert len(ports) == 3
+    assert all(port.startswith("127.0.0.1:") for port in ports)
+    mounted = compose["services"]["queuewaves"]["volumes"]
+    assert mounted == ["./queuewaves.local.yaml:/app/config.yaml:ro"]
+
+
 def test_production_requires_api_key_env(
     minimal_config: QueueWavesConfig,
     monkeypatch: pytest.MonkeyPatch,
@@ -501,6 +535,7 @@ def test_the_command_listens_on_the_configured_or_the_given_address(
                 "prometheus_url": "http://127.0.0.1:1",
                 "services": [{"name": "svc-a", "promql": "up", "layer": "micro"}],
                 "server": configured,
+                "security": {"mode": "development"},
             }
         ),
         encoding="utf-8",

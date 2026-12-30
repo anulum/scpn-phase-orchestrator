@@ -253,9 +253,14 @@ class ServerConfig:
 
 @dataclass(frozen=True)
 class SecurityConfig:
-    """QueueWaves production network security policy."""
+    """QueueWaves network security policy.
 
-    mode: str = "development"
+    A configuration that names no mode runs in ``production``: the server asks
+    for a key and limits the rate. ``development`` opens every address to
+    whoever reaches the port, so it has to be named.
+    """
+
+    mode: str = "production"
     api_key_env: str = "QUEUEWAVES_API_KEY"
     rate_limit_per_minute: int = 120
 
@@ -351,7 +356,7 @@ def load_config(path: Path) -> QueueWavesConfig:
     )
     sec_raw = raw.get("security", {})
     security_cfg = SecurityConfig(
-        mode=sec_raw.get("mode", "development"),
+        mode=sec_raw.get("mode", "production"),
         api_key_env=sec_raw.get("api_key_env", "QUEUEWAVES_API_KEY"),
         rate_limit_per_minute=sec_raw.get("rate_limit_per_minute", 120),
     )

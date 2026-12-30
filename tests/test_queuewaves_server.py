@@ -27,6 +27,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from scpn_phase_orchestrator.apps.queuewaves.config import (
     QueueWavesConfig,
+    SecurityConfig,
     ServiceDef,
 )
 from scpn_phase_orchestrator.apps.queuewaves.server import create_app
@@ -39,7 +40,11 @@ def client() -> TestClient:
     """Return a client of the application; its pipeline loop is not started."""
     service = ServiceDef(name="api", promql="up", layer="micro")
     app = create_app(
-        QueueWavesConfig(prometheus_url="http://127.0.0.1:9", services=[service])
+        QueueWavesConfig(
+            prometheus_url="http://127.0.0.1:9",
+            services=[service],
+            security=SecurityConfig(mode="development"),
+        )
     )
     assert isinstance(app, FastAPI)
     return TestClient(app)

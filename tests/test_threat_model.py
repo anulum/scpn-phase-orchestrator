@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from scpn_phase_orchestrator._http import http_opener
-from scpn_phase_orchestrator.apps.queuewaves.config import ServerConfig
+from scpn_phase_orchestrator.apps.queuewaves.config import ServerConfig, load_config
 from scpn_phase_orchestrator.plugins.registry.policy import (
     PluginRuntimeExecutionPolicy,
     PluginRuntimeLoadPolicy,
@@ -332,6 +332,11 @@ def test_the_container_images_listen_on_all_interfaces_as_disclosed() -> None:
         image = (ROOT / name).read_text(encoding="utf-8")
         assert '"--host", "0.0.0.0"' in image, name
         assert "SPO_ENV" not in image, name
+    # The QueueWaves image serves a file that names no mode, so it needs a key.
+    image = (ROOT / "docker/Dockerfile.queuewaves").read_text(encoding="utf-8")
+    assert "COPY examples/queuewaves.yaml /app/config.yaml" in image
+    example = load_config(ROOT / "examples" / "queuewaves.yaml")
+    assert example.security.mode == "production"
 
 
 def test_both_container_images_run_as_an_unprivileged_user() -> None:

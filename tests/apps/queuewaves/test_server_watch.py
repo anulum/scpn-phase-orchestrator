@@ -24,6 +24,7 @@ import pytest
 from scpn_phase_orchestrator.apps.queuewaves.config import (
     AlertSink,
     QueueWavesConfig,
+    SecurityConfig,
     ServiceDef,
     ThresholdConfig,
 )
@@ -66,6 +67,7 @@ def _app(
             buffer_length=16,
             thresholds=thresholds,
             alert_sinks=[AlertSink(url=sink) for sink in sinks],
+            security=SecurityConfig(mode="development"),
         )
     )
     assert isinstance(app, FastAPI)
