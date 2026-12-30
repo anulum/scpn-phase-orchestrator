@@ -60,9 +60,12 @@ Packages:
   admit yet. The extra `scpn-all` leaves `scpn-control` out as well. Install `scpn-control` to have both.
 - The plasma control bridge and the pack `plasma_control` stay; they never needed that package.
 
-### Changed — 2026-12-30 — FastAPI 0.170.7
+### Changed — 2026-12-30 — FastAPI 0.170.8 and serde_json 1.0.158
 
-- It describes the callbacks of included routers in the OpenAPI document. The servers here have none, so nothing changes.
+- FastAPI describes the callbacks of included routers in the OpenAPI document and builds that document with more than 128
+  models of parameters. The servers here have neither, so nothing changes.
+- In the Rust kernel, serde_json writes the keys of maps alike in every way of its interface and restores its limit of depth
+  after an error.
 
 ### Added — 2026-12-30 — Python 3.14
 
