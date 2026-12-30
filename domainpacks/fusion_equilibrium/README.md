@@ -36,6 +36,9 @@ relate to plasma transport coefficients.  ITER Physics Basis (2007).
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time fusion
 equilibrium checks. It bounds inter-layer equilibrium coupling and auxiliary
 NBI/ECCD entrainment drive, then falls back to a drive hold when a candidate

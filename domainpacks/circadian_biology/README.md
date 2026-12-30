@@ -36,6 +36,9 @@ oscillators; Strogatz (2003) "Sync" Ch. 5 formalises SCN synchronisation.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 circadian-control checks. It bounds zeitgeber drive, meal-phase targeting,
 inter-clock coupling, and behavioral lag proposals, then falls back to a

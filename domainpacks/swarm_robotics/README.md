@@ -35,6 +35,9 @@ kernels, directly analogous to distance-decayed Kuramoto coupling.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time swarm
 actuation checks. It bounds alignment coupling, formation drive, obstacle
 avoidance, and target-heading changes, then falls back to a zero-formation-drive

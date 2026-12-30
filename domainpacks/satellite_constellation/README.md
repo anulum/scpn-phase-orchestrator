@@ -33,6 +33,9 @@ steering across the constellation.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 constellation-control checks. It bounds global PLL-coupling and beam-steering
 steps, then falls back to a zero-drive safe hold if a candidate action violates

@@ -26,6 +26,7 @@ from scpn_phase_orchestrator.imprint.state import ImprintState
 from scpn_phase_orchestrator.imprint.update import ImprintModel
 from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
 from scpn_phase_orchestrator.oscillators.init_phases import extract_initial_phases
+from scpn_phase_orchestrator.supervisor.action_bounds import ActionBounds
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
 from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicyEngine,
@@ -145,6 +146,7 @@ def main() -> None:
     boundary_observer = BoundaryObserver(spec.boundaries)
     regime_manager = RegimeManager()
     supervisor = SupervisorPolicy(regime_manager)
+    action_bounds = ActionBounds(spec)
 
     policy_path = SPEC_PATH.parent / "policy.yaml"
     rules = load_policy_rules(policy_path)
@@ -264,6 +266,7 @@ def main() -> None:
                 )
             )
             policy_engine.advance_clock(spec.sample_period_s)
+        actions = action_bounds.admit(actions, step)
 
         for act in actions:
             coupling, zeta, psi_target = _apply_laser_array_action(

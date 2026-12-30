@@ -157,8 +157,7 @@ value_alignment:
     - name: limit-edge-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.50
+      max_abs_value: 0.50
       weight: 2.0
     - name: limit-gateway-lag-correction-step
       knob: alpha

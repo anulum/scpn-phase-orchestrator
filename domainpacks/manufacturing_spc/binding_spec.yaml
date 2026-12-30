@@ -98,20 +98,17 @@ value_alignment:
     - name: limit-station-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.9
+      max_abs_value: 0.9
       weight: 2.0
     - name: limit-sensor-lag-step
       knob: alpha
       scope: layer_0
-      min_value: 0.0
-      max_value: 0.4
+      max_abs_value: 0.4
       weight: 2.0
     - name: limit-damping-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.6
+      max_abs_value: 0.6
       weight: 1.5
   fallback_actions:
     - knob: zeta

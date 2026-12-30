@@ -37,6 +37,9 @@ exactly as a high-frequency Kuramoto oscillator entrains slower ones
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 supervisor actuation checks. It limits global pacing drive, drug-coupling
 strength, and target phase steps, then forces a safe-hold fallback

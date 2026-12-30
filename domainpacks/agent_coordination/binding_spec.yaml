@@ -171,14 +171,12 @@ value_alignment:
     - name: limit-task-redistribution-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.75
+      max_abs_value: 0.75
       weight: 2.0
     - name: limit-deadline-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.45
+      max_abs_value: 0.45
       weight: 2.0
   fallback_actions:
     - knob: zeta

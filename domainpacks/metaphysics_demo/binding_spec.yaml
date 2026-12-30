@@ -98,8 +98,7 @@ value_alignment:
     - name: limit-damping-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.3
+      max_abs_value: 0.3
       weight: 2.0
     - name: limit-target-phase-step
       knob: Psi

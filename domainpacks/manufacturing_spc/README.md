@@ -35,6 +35,9 @@ drift from a common root cause.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 process-control checks. It bounds inter-station coupling, sensor lag, and
 damping-drive steps, then falls back to a zero-damping safe hold when a

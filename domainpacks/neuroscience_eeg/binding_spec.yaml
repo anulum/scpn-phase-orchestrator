@@ -135,20 +135,17 @@ value_alignment:
     - name: limit-eeg-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.9
+      max_abs_value: 0.9
       weight: 2.0
     - name: limit-delta-lag-step
       knob: alpha
       scope: layer_0
-      min_value: 0.0
-      max_value: 0.45
+      max_abs_value: 0.45
       weight: 2.5
     - name: limit-entrainment-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.55
+      max_abs_value: 0.55
       weight: 3.0
     - name: limit-target-phase-step
       knob: Psi

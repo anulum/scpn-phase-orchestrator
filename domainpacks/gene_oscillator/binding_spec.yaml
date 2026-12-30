@@ -97,14 +97,12 @@ value_alignment:
     - name: limit-quorum-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.0
+      max_abs_value: 1.0
       weight: 1.5
     - name: limit-inducer-dose-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.7
+      max_abs_value: 0.7
       weight: 2.0
   fallback_actions:
     - knob: zeta

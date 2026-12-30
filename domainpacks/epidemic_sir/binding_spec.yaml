@@ -110,20 +110,17 @@ value_alignment:
     - name: limit-npi-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.70
+      max_abs_value: 0.70
       weight: 3.0
     - name: limit-vaccination-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.10
+      max_abs_value: 1.10
       weight: 2.0
     - name: limit-mobility-restriction-step
       knob: alpha
       scope: layer_2
-      min_value: 0.0
-      max_value: 0.80
+      max_abs_value: 0.80
       weight: 2.5
     - name: limit-lockdown-phase-target-step
       knob: Psi

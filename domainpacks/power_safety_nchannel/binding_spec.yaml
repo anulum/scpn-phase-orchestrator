@@ -157,14 +157,12 @@ value_alignment:
     - name: limit-grid-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.0
+      max_abs_value: 1.0
       weight: 2.0
     - name: limit-substation-lag-step
       knob: alpha
       scope: layer_1
-      min_value: 0.0
-      max_value: 0.4
+      max_abs_value: 0.4
       weight: 2.0
   fallback_actions:
     - knob: alpha

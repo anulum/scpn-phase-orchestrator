@@ -36,6 +36,9 @@ converge via coupled-oscillator dynamics.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time traffic
 signal actuation checks. It bounds cycle-coupling, green-wave offset drive,
 intersection split changes, and metering target changes, then falls back to an

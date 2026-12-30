@@ -30,6 +30,7 @@ from scpn_phase_orchestrator.coupling.knm import CouplingBuilder, CouplingState
 from scpn_phase_orchestrator.imprint.state import ImprintState
 from scpn_phase_orchestrator.imprint.update import ImprintModel
 from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
+from scpn_phase_orchestrator.supervisor.action_bounds import ActionBounds
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
 from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicyEngine,
@@ -74,6 +75,7 @@ def _run_sim(use_imprint: bool) -> SimResult:
     boundary_observer = BoundaryObserver(spec.boundaries)
     regime_manager = RegimeManager()
     supervisor = SupervisorPolicy(regime_manager)
+    action_bounds = ActionBounds(spec)
 
     policy_path = SPEC_PATH.parent / "policy.yaml"
     policy_engine = None
@@ -180,6 +182,7 @@ def _run_sim(use_imprint: bool) -> SimResult:
                 )
             )
             policy_engine.advance_clock(spec.sample_period_s)
+        actions = action_bounds.admit(actions, _)
 
         for act in actions:
             if act.knob == "zeta":

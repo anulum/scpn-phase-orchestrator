@@ -67,5 +67,5 @@ rules:
     action:
       knob: K
       scope: global
-      value: 1.5
+      value: 1.2
       ttl_s: 5.0

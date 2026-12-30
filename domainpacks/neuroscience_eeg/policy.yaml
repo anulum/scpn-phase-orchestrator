@@ -17,7 +17,7 @@ rules:
     action:
       knob: alpha
       scope: layer_0
-      value: 0.5
+      value: 0.45
       ttl_s: 5.0
 
   - name: boost_alpha
@@ -55,7 +55,7 @@ rules:
     action:
       knob: zeta
       scope: global
-      value: 0.8
+      value: 0.55
       ttl_s: 10.0
 
   - name: subcritical_recovery
@@ -67,5 +67,5 @@ rules:
     action:
       knob: K
       scope: global
-      value: 1.5
+      value: 0.9
       ttl_s: 5.0

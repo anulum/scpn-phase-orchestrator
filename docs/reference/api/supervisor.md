@@ -540,7 +540,17 @@ records include `pareto_violations` with the observed delta, required delta,
 allowed regression, and counterfactual reason.
 
 Binding specs may carry the same policy as a reviewable `value_alignment`
-template:
+template. Its bounds also act in every run: `spo run`, `simulate()` and the runners of
+the packs refuse each action outside them, whichever rule proposed it, and leave the
+others. The audit log records the refusal, and the result counts it
+(`action_bound_refusals`) and holds the lowest score. The score, the fallback actions
+and the Pareto objectives decide nothing in a run: a careful step scores near zero.
+Bound the size of a step with `max_abs_value`; a `min_value` of zero would refuse
+every decrease. `spo validate` names a policy rule that the bounds always refuse.
+
+::: scpn_phase_orchestrator.supervisor.action_bounds
+
+The template:
 
 ```yaml
 value_alignment:

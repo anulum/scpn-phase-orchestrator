@@ -49,6 +49,7 @@ from scpn_phase_orchestrator.oscillators.base import PhaseState
 from scpn_phase_orchestrator.oscillators.informational import InformationalExtractor
 from scpn_phase_orchestrator.oscillators.physical import PhysicalExtractor
 from scpn_phase_orchestrator.oscillators.symbolic import SymbolicExtractor
+from scpn_phase_orchestrator.supervisor.action_bounds import ActionBounds
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
 from scpn_phase_orchestrator.supervisor.policy_rules import (
     PolicyEngine,
@@ -354,6 +355,7 @@ def main() -> None:
     boundary_observer = BoundaryObserver(spec.boundaries)
     regime_manager = RegimeManager(hysteresis=0.05, cooldown_steps=5)
     supervisor = SupervisorPolicy(regime_manager)
+    action_bounds = ActionBounds(spec)
 
     policy_path = SPEC_PATH.parent / "policy.yaml"
     rules = load_policy_rules(policy_path)
@@ -459,6 +461,7 @@ def main() -> None:
                 )
             )
             policy_engine.advance_clock(spec.sample_period_s)
+        actions = action_bounds.admit(actions, step)
 
         for act in actions:
             if act.knob == "zeta":

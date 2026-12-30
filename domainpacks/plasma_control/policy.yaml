@@ -42,7 +42,7 @@ rules:
     action:
       knob: zeta
       scope: global
-      value: 0.8
+      value: 0.7
       ttl_s: 10.0
 
   - name: subcritical_recovery
@@ -54,5 +54,5 @@ rules:
     action:
       knob: K
       scope: global
-      value: 1.5
+      value: 1.1
       ttl_s: 5.0

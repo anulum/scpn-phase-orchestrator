@@ -101,14 +101,12 @@ value_alignment:
     - name: limit-harmonic-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.0
+      max_abs_value: 1.0
       weight: 1.5
     - name: limit-tempo-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.8
+      max_abs_value: 0.8
       weight: 2.0
     - name: limit-tuning-offset-step
       knob: Psi

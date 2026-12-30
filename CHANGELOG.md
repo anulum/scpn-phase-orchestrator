@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — 2026-12-30 — the bounds on actions in a binding act in every run
+
+- All 36 packs have bounds in `value_alignment`, and the pages called them a hard envelope, but no run applied them. `spo
+  run`, `simulate()` and the runners of the packs now refuse every action outside them. The audit log records each refusal;
+  the result has `action_bound_refusals` and `lowest_alignment_score`. The score decides nothing.
+- 90 bounds in the 36 packs and three quickstarts went from zero upwards and would have refused every decrease, also the
+  one with which `cardiac_rhythm` answers a long QT interval. They bound the size of a step in both directions now.
+- Seven actions of rules in `cardiac_rhythm`, `neuroscience_eeg`, `plasma_control` and `power_grid`, and four in the
+  quickstarts `eeg` and `power`, asked for more than their own bounds. They ask for the largest admitted step now.
+  `chemical_reactor` admits the step of its emergency rule.
+- `spo validate` names a policy rule that the bounds always refuse.
+
 ### Fixed — 2026-12-30 — the phase-amplitude coupling of a run is measured over whole turns
 
 - `pac_max` was taken from the last 20 steps. In that time a phase of most packs covers one or two of the 18 parts of its

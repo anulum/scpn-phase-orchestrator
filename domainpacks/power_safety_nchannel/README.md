@@ -21,6 +21,9 @@ weather from one caused by insufficient reserve.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 N-channel grid-safety checks. It bounds global grid-coupling and layer-specific
 substation-lag steps, then falls back to a zero-lag safe hold if a candidate

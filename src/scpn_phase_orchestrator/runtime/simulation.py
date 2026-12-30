@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from numbers import Real
 from typing import TYPE_CHECKING, Any, Literal
@@ -77,6 +77,7 @@ from scpn_phase_orchestrator.monitor.twin_confidence import TwinConfidenceScore
 from scpn_phase_orchestrator.monitor.twin_conformal_gate import (
     confidence_nonconformity,
 )
+from scpn_phase_orchestrator.supervisor.action_bounds import ActionBounds
 from scpn_phase_orchestrator.supervisor.events import EventBus, RegimeEvent
 from scpn_phase_orchestrator.supervisor.petri_adapter import PetriNetAdapter
 from scpn_phase_orchestrator.supervisor.petri_net import petri_net_from_protocol
@@ -107,6 +108,7 @@ if TYPE_CHECKING:
         AuditLogger,
         AuditStreamIntegrityResult,
     )
+    from scpn_phase_orchestrator.supervisor.alignment import ValueAlignmentDecision
 
 logger = logging.getLogger(__name__)
 
@@ -162,6 +164,10 @@ class SimulationResult:
             default ``strict_audit_integrity`` this is always ``ok`` (a failed
             check fails the run closed); it can carry a failed summary only when
             :func:`simulate` was called with ``strict_audit_integrity=False``.
+        action_bound_refusals: Number of actions that the ``value_alignment``
+            bounds of the binding refused.
+        lowest_alignment_score: Lowest alignment score of the proposed actions,
+            recorded only; ``None`` without bounds or without an action.
     """
 
     spec_name: str
@@ -184,6 +190,8 @@ class SimulationResult:
     conformal_admission_rejections: int = 0
     last_conformal_admission: ConformalDecision | None = None
     audit_event_stream_integrity: AuditStreamIntegrityResult | None = None
+    action_bound_refusals: int = 0
+    lowest_alignment_score: float | None = None
 
     def to_record(self) -> dict[str, object]:
         """Return a deterministic JSON-serialisable summary (history omitted).
@@ -208,6 +216,8 @@ class SimulationResult:
             "action_total": self.action_total,
             "conformal_admission_total": self.conformal_admission_total,
             "conformal_admission_rejections": self.conformal_admission_rejections,
+            "action_bound_refusals": self.action_bound_refusals,
+            "lowest_alignment_score": self.lowest_alignment_score,
             "last_conformal_admission": (
                 self.last_conformal_admission.to_audit_record()
                 if self.last_conformal_admission is not None
@@ -331,6 +341,18 @@ def _spec_drive(spec: BindingSpec) -> tuple[float, float, PsiDriver | None]:
             sequence=spec.drivers.symbolic["sequence"],
         )
     return float(zeta), float(psi_target), psi_driver
+
+
+def _log_decisions(
+    audit_logger: AuditLogger,
+    kind: str,
+    decided: Sequence[tuple[int, ConformalDecision | ValueAlignmentDecision]],
+) -> None:
+    """Write the decisions of a gate with the steps they belong to."""
+    for step_idx, decision in decided:
+        audit_logger.log_event(
+            kind, {"step": step_idx, "decision": decision.to_audit_record()}
+        )
 
 
 def _driver_psi(driver: PsiDriver, step_idx: int, sample_period_s: float) -> float:
@@ -697,6 +719,7 @@ def simulate(
     boundary_observer = BoundaryObserver(spec.boundaries)
     boundary_observer.set_event_bus(event_bus)
     step_observer = _StepObserver(spec, boundary_observer)
+    action_bounds = ActionBounds(spec)
     regime_manager = RegimeManager(event_bus=event_bus)
 
     petri_adapter: PetriNetAdapter | None = None
@@ -891,9 +914,10 @@ def simulate(
                     )
                 )
                 policy_engine.advance_clock(control_interval * spec.sample_period_s)
-            actions = [
-                projector.project(a, prev_values.get(a.knob, 0.0)) for a in actions
-            ]
+            actions = action_bounds.admit(
+                [projector.project(a, prev_values.get(a.knob, 0.0)) for a in actions],
+                step_idx,
+            )
             if conformal_gate is not None and twin_confidence_source is not None:
                 confidence_context = SimulationTwinConfidenceContext(
                     spec_name=spec.name,
@@ -998,11 +1022,11 @@ def simulate(
         )
 
     if audit_logger is not None:
-        for step_idx, decision in conformal_decisions:
-            audit_logger.log_event(
-                "conformal_admission",
-                {"step": step_idx, "decision": decision.to_audit_record()},
-            )
+        for kind, decided in (
+            ("conformal_admission", conformal_decisions),
+            ("value_alignment_refusal", action_bounds.refusals),
+        ):
+            _log_decisions(audit_logger, kind, decided)
         for step_idx, evt in run_events:
             audit_logger.log_event(evt.kind, {"step": step_idx, "detail": evt.detail})
         audit_event_stream_integrity = audit_logger.verify_event_stream_integrity()
@@ -1046,6 +1070,8 @@ def simulate(
         boundary_violation_total=boundary_violation_total,
         action_total=action_total,
         conformal_admission_total=len(conformal_decisions),
+        action_bound_refusals=action_bounds.refused,
+        lowest_alignment_score=action_bounds.lowest_score,
         conformal_admission_rejections=sum(
             1 for _, decision in conformal_decisions if not decision.admitted
         ),

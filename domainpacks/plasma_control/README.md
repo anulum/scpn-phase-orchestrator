@@ -41,6 +41,9 @@ turbulence and zonal flows (Diamond et al., Plasma Phys Control Fusion
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time plasma
 control checks. It bounds inter-layer transport coupling, turbulence phase-lag
 changes, and global damping-drive changes, then falls back to a damping hold

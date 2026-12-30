@@ -111,20 +111,17 @@ value_alignment:
     - name: limit-loop-bandwidth-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.8
+      max_abs_value: 0.8
       weight: 2.0
     - name: limit-frequency-trim-step
       knob: alpha
       scope: layer_0
-      min_value: 0.0
-      max_value: 0.35
+      max_abs_value: 0.35
       weight: 1.5
     - name: limit-reference-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.5
+      max_abs_value: 0.5
       weight: 2.0
     - name: limit-phase-target-step
       knob: Psi

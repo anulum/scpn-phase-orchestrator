@@ -1,18 +1,18 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "counts": {
-    "core_engine_modules": 373,
+    "core_engine_modules": 374,
     "domainpacks": 36,
     "github_workflows": 28,
     "integration_modules": 38,
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 789,
+    "python_package_modules": 790,
     "research_experimental_modules": 205,
     "runtime_serving_modules": 164,
     "rust_kernel_files": 135,
-    "test_files": 1242
+    "test_files": 1243
   },
   "documentation": {
     "public_pages": [
@@ -630,6 +630,7 @@
       "src/scpn_phase_orchestrator/supervisor/_causal_baselines.py",
       "src/scpn_phase_orchestrator/supervisor/_federated_transport_records.py",
       "src/scpn_phase_orchestrator/supervisor/_node_keys.py",
+      "src/scpn_phase_orchestrator/supervisor/action_bounds.py",
       "src/scpn_phase_orchestrator/supervisor/alignment.py",
       "src/scpn_phase_orchestrator/supervisor/byzantine.py",
       "src/scpn_phase_orchestrator/supervisor/causal.py",
@@ -1839,6 +1840,7 @@
     "src/scpn_phase_orchestrator/supervisor/_causal_baselines.py",
     "src/scpn_phase_orchestrator/supervisor/_federated_transport_records.py",
     "src/scpn_phase_orchestrator/supervisor/_node_keys.py",
+    "src/scpn_phase_orchestrator/supervisor/action_bounds.py",
     "src/scpn_phase_orchestrator/supervisor/alignment.py",
     "src/scpn_phase_orchestrator/supervisor/byzantine.py",
     "src/scpn_phase_orchestrator/supervisor/causal.py",
@@ -2065,6 +2067,7 @@
       "tests/studio_hardware_evidence.py",
       "tests/telemetry_backend.py",
       "tests/test_accelerator_boundary_reexports.py",
+      "tests/test_action_bounds.py",
       "tests/test_action_projection.py",
       "tests/test_action_projector.py",
       "tests/test_action_projector_validation.py",

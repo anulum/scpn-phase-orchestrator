@@ -28,6 +28,9 @@ gait coordination under supervisor constraints.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 locomotion-control checks. It bounds gait coupling, stride-frequency drive,
 and phase-bias steps, then falls back to a zero-stride safe hold when a

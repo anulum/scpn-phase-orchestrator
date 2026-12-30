@@ -122,14 +122,12 @@ value_alignment:
     - name: limit-connectome-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.85
+      max_abs_value: 0.85
       weight: 2.0
     - name: limit-neuromodulation-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.50
+      max_abs_value: 0.50
       weight: 3.0
     - name: limit-stimulation-phase-step
       knob: Psi
@@ -140,8 +138,7 @@ value_alignment:
     - name: limit-frontoparietal-target-lag
       knob: alpha
       scope: layer_3
-      min_value: 0.0
-      max_value: 0.40
+      max_abs_value: 0.40
       weight: 2.5
   fallback_actions:
     - knob: zeta

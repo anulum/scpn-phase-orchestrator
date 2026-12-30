@@ -96,6 +96,12 @@
         "breaks": [
           "pac_max of simulate and of the live server is measured over a whole turn of each phase, before over the last 20 steps"
         ]
+      },
+      {
+        "reason": "The bounds were called hard and no run applied them. Check the bounds of your bindings with `spo validate`: one from zero upwards refuses every decrease, so use `max_abs_value` for the size of a step.",
+        "breaks": [
+          "scpn_phase_orchestrator.runtime.simulation.simulate refuses every action outside the value_alignment bounds of the binding, before it applied it"
+        ]
       }
     ],
     "python": [

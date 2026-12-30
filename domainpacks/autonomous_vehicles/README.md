@@ -33,6 +33,9 @@ braking and acceleration signals through the platoon.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 platoon-control checks. It bounds global V2V coupling and throttle-drive steps,
 then falls back to a zero-throttle safe hold if a candidate action violates

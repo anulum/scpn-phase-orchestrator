@@ -102,14 +102,12 @@ value_alignment:
     - name: limit-wake-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.0
+      max_abs_value: 1.0
       weight: 1.5
     - name: limit-blowing-rate-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.6
+      max_abs_value: 0.6
       weight: 2.0
     - name: limit-splitter-angle-step
       knob: Psi

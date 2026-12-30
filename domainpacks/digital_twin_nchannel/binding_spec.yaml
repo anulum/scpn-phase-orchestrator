@@ -157,8 +157,7 @@ value_alignment:
     - name: limit-twin-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.45
+      max_abs_value: 0.45
       weight: 2.0
     - name: limit-line-lag-correction-step
       knob: alpha

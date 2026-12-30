@@ -110,14 +110,12 @@ value_alignment:
     - name: limit-sleep-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 0.75
+      max_abs_value: 0.75
       weight: 2.0
     - name: limit-circadian-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.45
+      max_abs_value: 0.45
       weight: 3.0
     - name: limit-phase-advance-step
       knob: Psi

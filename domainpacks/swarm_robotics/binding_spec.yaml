@@ -190,20 +190,17 @@ value_alignment:
     - name: limit-alignment-coupling-step
       knob: K
       scope: global
-      min_value: 0.0
-      max_value: 1.2
+      max_abs_value: 1.2
       weight: 2.0
     - name: limit-formation-drive-step
       knob: zeta
       scope: global
-      min_value: 0.0
-      max_value: 0.9
+      max_abs_value: 0.9
       weight: 1.5
     - name: limit-obstacle-avoidance-step
       knob: alpha
       scope: layer_0
-      min_value: 0.0
-      max_value: 1.2
+      max_abs_value: 1.2
       weight: 2.5
     - name: limit-target-heading-step
       knob: Psi

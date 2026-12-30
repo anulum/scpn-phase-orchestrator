@@ -40,6 +40,9 @@ Fogler (2020) "Elements of Chemical Reaction Engineering" Ch. 12.
 
 ## Value-Alignment Guard
 
+Every run refuses an action outside the bounds of `value_alignment`. The score and
+the fallback below belong to a review of candidate actions.
+
 The binding spec includes a `value_alignment` template for review-time
 process-control checks. It bounds coolant-flow, feed-rate, agitator, and
 jacket-setpoint steps, then falls back to a zero-feed safe hold when a

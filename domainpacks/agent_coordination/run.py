@@ -24,6 +24,7 @@ from scpn_phase_orchestrator.imprint.state import ImprintState
 from scpn_phase_orchestrator.imprint.update import ImprintModel
 from scpn_phase_orchestrator.monitor.boundaries import BoundaryObserver
 from scpn_phase_orchestrator.oscillators.init_phases import extract_initial_phases
+from scpn_phase_orchestrator.supervisor.action_bounds import ActionBounds
 from scpn_phase_orchestrator.supervisor.policy import SupervisorPolicy
 from scpn_phase_orchestrator.supervisor.regimes import RegimeManager
 from scpn_phase_orchestrator.upde.engine import UPDEEngine
@@ -63,6 +64,7 @@ def main() -> None:
     boundary_observer = BoundaryObserver(spec.boundaries)
     regime_manager = RegimeManager()
     supervisor = SupervisorPolicy(regime_manager)
+    action_bounds = ActionBounds(spec)
 
     if spec.imprint_model is None:
         raise RuntimeError("binding spec defines no imprint_model")
@@ -135,7 +137,9 @@ def main() -> None:
         for i, ls in enumerate(layer_states):
             obs_values[f"R_{i}"] = ls.R
         boundary_state = boundary_observer.observe(obs_values)
-        actions = supervisor.decide(upde_state, boundary_state)
+        actions = action_bounds.admit(
+            supervisor.decide(upde_state, boundary_state), step
+        )
 
         for act in actions:
             if act.knob == "zeta":

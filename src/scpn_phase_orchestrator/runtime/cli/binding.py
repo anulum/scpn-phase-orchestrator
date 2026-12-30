@@ -38,12 +38,16 @@ from scpn_phase_orchestrator.binding import (
 from scpn_phase_orchestrator.binding.boundary_sources import unchecked_boundaries
 from scpn_phase_orchestrator.runtime.cli._app import FloatArray, main
 from scpn_phase_orchestrator.studio.workflow import StudioProjectState
-from scpn_phase_orchestrator.supervisor.policy_rules import load_policy_rules
+from scpn_phase_orchestrator.supervisor.action_bounds import refused_rules
+from scpn_phase_orchestrator.supervisor.policy_rules import (
+    PolicyRule,
+    load_policy_rules,
+)
 
 
-def _echo_unchecked_boundaries(spec: BindingSpec) -> None:
-    """Name the boundaries that a run of the binding does not check."""
-    for notice in unchecked_boundaries(spec):
+def _echo_notices(spec: BindingSpec, rules: list[PolicyRule]) -> None:
+    """Name the boundaries that no run checks and the rules that never act."""
+    for notice in (*unchecked_boundaries(spec), *refused_rules(spec, rules)):
         click.echo(f"NOTE: {notice}")
 
 
@@ -84,9 +88,10 @@ def validate(binding_spec: str, security_checks: bool, hard_scan: bool) -> None:
     # `spo run` loads the policy.yaml next to the spec; validate it the same
     # way so a spec that validates is one `spo run` accepts.
     policy_path = Path(binding_spec).parent / "policy.yaml"
+    rules: list[PolicyRule] = []
     if policy_path.exists():
         try:
-            load_policy_rules(policy_path)
+            rules = load_policy_rules(policy_path)
         except ValueError as exc:
             errors.append(f"policy.yaml: {exc}")
     run_security = security_checks or hard_scan
@@ -104,7 +109,7 @@ def validate(binding_spec: str, security_checks: bool, hard_scan: bool) -> None:
             click.echo(f"ERROR: {e}", err=True)
         raise SystemExit(1)
     click.echo("Valid")
-    _echo_unchecked_boundaries(spec)
+    _echo_notices(spec, rules)
     if run_security:
         click.echo("Security checks passed")
     if hard_scan:
