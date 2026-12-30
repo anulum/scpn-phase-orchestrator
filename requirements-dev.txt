@@ -29,7 +29,7 @@ bandit==1.9.4
 mistune>=3.3.4
 mkdocs-material>=9.8.3,<10.0
 mkdocstrings[python]>=0.24,<2.0
-pymdown-extensions>=14.0,<15.0
+pymdown-extensions>=14.1,<15.0
 pygments>=2.20,<3.0
 pre-commit>=3.5,<5.0
 twine>=6.2,<8.0

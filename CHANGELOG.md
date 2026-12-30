@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — repaired releases, and one package fewer
+
+- AnyIO 4.17.0 repairs GHSA-g36m-r6gw-cj73 (high): a single path given to `run_process` or `open_process` went through
+  the shell. SPO calls neither. The extras `full`, `notebook`, `queuewaves` and `server` need this release or later.
+- The extra `notebook` no longer asks for `bleach`, which has GHSA-g75f-g53v-794x (medium) and no repaired release.
+  nbconvert 7.18 does not use it any more, so it and `webencodings` leave the locks.
+- pymdown-extensions 14.1 repairs four advisories (two high): a crafted page made parsing very slow or endless. It builds
+  the documentation.
+- PyTables 3.12.0 is outside the range of GHSA-3r7g-mq96-7hhc, so the audits ignore one advisory less. It can be told not
+  to read pickled attributes and still reads them by default. SPO opens no HDF5 file with it.
+
 ### Fixed — 2026-12-28 — the order parameter of the noisy Kuramoto model near its critical noise
 
 - `upde.stochastic.self_consistency_R(K, D)` replaces the private `_self_consistency_R`, which the guide imported. The old

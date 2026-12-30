@@ -47,7 +47,7 @@ rust = ["spo-kernel>=0.5.13"]
 server = [
     "fastapi>=0.163.2,<1.0", # security floor
     "starlette>=1.11.2,<2.0", # security floor under FastAPI
-    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
+    "anyio>=4.17.0,<5.0", # security floor
     "uvicorn[standard]>=0.27,<1.0",
     "python-dotenv>=1.2.5,<2.0", # security floor under uvicorn
 ]
@@ -60,7 +60,7 @@ scpn-all = ["scpn-phase-orchestrator[rust,quantum,plasma,fusion]"]
 queuewaves = [
     "fastapi>=0.163.2,<1.0", # security floor
     "starlette>=1.11.2,<2.0", # security floor under FastAPI
-    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
+    "anyio>=4.17.0,<5.0", # security floor
     "uvicorn[standard]>=0.27,<1.0",
     "python-dotenv>=1.2.5,<2.0", # security floor under uvicorn
     "httpx>=0.27,<1.0",
@@ -114,9 +114,8 @@ notebook = [
     "matplotlib>=3.7,<4.0",
     # The transitive Jupyter stack (dev/notebook scope only).
     "jupyter-server>=2.21.3", # security floor
-    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
+    "anyio>=4.17.0,<5.0", # security floor
     "tornado>=6.6.2", # security floor
-    "bleach>=6.4.0", # security floor
 ]
 full = [
     "neurolib>=0.6,<1.0",
@@ -128,7 +127,7 @@ full = [
     "grpcio-tools>=1.86.1,<2.0", # generator floor
     "pymodbus>=3.8.6,<4.0",
     "asyncua>=1.0,<4.0",
-    "anyio>=4.14.2,<5.0", # TLS hostname validation security floor
+    "anyio>=4.17.0,<5.0", # security floor
     "paho-mqtt>=2.0,<3.0",
     "jax>=0.4,<1.0",
     "diffrax>=0.5,<1.0",
@@ -166,7 +165,7 @@ dev = [
     "mistune>=3.3.4", # security floor (dev/docs only)
     "mkdocs-material>=9.8.3,<10.0", # security floor
     "mkdocstrings[python]>=0.24,<2.0",
-    "pymdown-extensions>=14.0,<15.0", # security floor
+    "pymdown-extensions>=14.1,<15.0", # security floor
     "pygments>=2.20,<3.0",
     "pre-commit>=3.5,<5.0",
     "twine>=6.2,<8.0",
@@ -495,7 +494,6 @@ DEP001 = [
 DEP002 = [
     # Security floors, and the generator floor of the committed gRPC stubs.
     "anyio",
-    "bleach",
     "gitpython",
     "grpcio-tools",
     "jupyter-server",

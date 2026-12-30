@@ -35,7 +35,6 @@ INSTALLATION = "docs/getting-started/installation.md"
 # DEP002: declared, and no import that deptry sees.
 FLOORS = {
     "anyio",
-    "bleach",
     "gitpython",
     "grpcio-tools",
     "jupyter-server",
