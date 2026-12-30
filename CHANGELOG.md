@@ -93,6 +93,10 @@ Packages:
 - `pac_max` was taken from the last 20 steps. In that time a phase of most packs covers one or two of the 18 parts of its
   circle, and the index read about 1 without any coupling. The rule `pac_gating_alert` of six packs and of the quickstart
   raised `zeta` for no reason. `power_grid` reads 0.0007 now, and `neuroscience_eeg` 0.
+- `benchmarks/results/orchestration_uplift.json` is measured again. Four of its eight packs have a rule on `pac_max` that
+  fired 23 times in each run on the former values and does not fire now. The separation that control adds is 0 instead of
+  0.031 for `rotating_machinery`, -0.034 instead of -0.172 for `power_grid`, 0 instead of 0.160 for `cardiac_rhythm` and
+  0.006 instead of 0.046 for `neuroscience_eeg`.
 - Each oscillator is measured over a whole turn with a sample in every part, however many steps that takes. Before that,
   and after a phase has stopped, `pac_max` is `None`: no rule about it fires, a boundary on it is not checked, the audit
   log holds `null`, and `/api/metrics` shows no gauge.

@@ -5,11 +5,11 @@
     {
       "amplitude_mode": true,
       "closed_loop": {
-        "action_total": 48,
-        "r_bad": 0.277500034,
-        "r_good": 0.823280384,
+        "action_total": 25,
+        "r_bad": 0.301169653,
+        "r_good": 0.815972898,
         "regime": "nominal",
-        "separation": 0.54578035
+        "separation": 0.514803245
       },
       "open_loop": {
         "r_bad": 0.301169653,
@@ -19,7 +19,7 @@
       },
       "pack": "rotating_machinery",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.030977105,
+      "uplift": 0.0,
       "vertical": "industrial"
     },
     {
@@ -65,11 +65,11 @@
     {
       "amplitude_mode": true,
       "closed_loop": {
-        "action_total": 73,
-        "r_bad": 0.100036579,
-        "r_good": 0.110571384,
+        "action_total": 50,
+        "r_bad": 0.152937127,
+        "r_good": 0.302316132,
         "regime": "nominal",
-        "separation": 0.010534804
+        "separation": 0.149379005
       },
       "open_loop": {
         "r_bad": 0.189827641,
@@ -79,7 +79,7 @@
       },
       "pack": "power_grid",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": -0.172383728,
+      "uplift": -0.033539527,
       "vertical": "infrastructure"
     },
     {
@@ -105,11 +105,11 @@
     {
       "amplitude_mode": true,
       "closed_loop": {
-        "action_total": 73,
-        "r_bad": 0.980447682,
-        "r_good": 0.623934159,
+        "action_total": 50,
+        "r_bad": 0.971173769,
+        "r_good": 0.454450351,
         "regime": "nominal",
-        "separation": -0.356513523
+        "separation": -0.516723418
       },
       "open_loop": {
         "r_bad": 0.971173769,
@@ -119,17 +119,17 @@
       },
       "pack": "cardiac_rhythm",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.160209895,
+      "uplift": 0.0,
       "vertical": "biosignal"
     },
     {
       "amplitude_mode": true,
       "closed_loop": {
-        "action_total": 49,
-        "r_bad": 0.892593079,
-        "r_good": 0.171740751,
+        "action_total": 25,
+        "r_bad": 0.894761726,
+        "r_good": 0.133841693,
         "regime": "nominal",
-        "separation": -0.720852327
+        "separation": -0.760920033
       },
       "open_loop": {
         "r_bad": 0.895930047,
@@ -139,7 +139,7 @@
       },
       "pack": "neuroscience_eeg",
       "scenario_profile": "domainpack_demo_perturbations",
-      "uplift": 0.045971806,
+      "uplift": 0.0059041,
       "vertical": "biosignal"
     },
     {
