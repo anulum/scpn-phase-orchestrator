@@ -126,7 +126,7 @@ def test_the_record_names_each_change_and_the_committed_lock_returns(
     lock = tmp_path / LOCK
     lock.parent.mkdir()
     committed = "attrs==26.1.0 \\\n    --hash=sha256:aa\n    # via pytest\n"
-    lock.write_text(committed, encoding="utf-8")
+    lock.write_text(committed, encoding="utf-8", newline="\n")
     summary = tmp_path / "summary"
     environment = {
         **{name: value for name, value in os.environ.items() if name[:4] != "GIT_"},
@@ -142,6 +142,7 @@ def test_the_record_names_each_change_and_the_committed_lock_returns(
         "attrs==26.2.0 \\\n    --hash=sha256:bb\n    # via pytest\n"
         'tomli==2.4.0 ; python_version < "3.13" \\\n    --hash=sha256:cc\n',
         encoding="utf-8",
+        newline="\n",
     )
     steps = _steps()
     for name in (STEPS[2], STEPS[4]):

@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -231,6 +232,12 @@ def _archive(path: Path) -> bytes:
     return path.read_bytes()
 
 
+needs_unzip = pytest.mark.skipif(
+    shutil.which("unzip") is None, reason="the program unzip is not installed"
+)
+
+
+@needs_unzip
 def test_an_archive_is_unpacked_once(
     desk: Desk, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -250,6 +257,7 @@ def test_an_archive_is_unpacked_once(
     assert "unpacking" not in capsys.readouterr().out
 
 
+@needs_unzip
 def test_a_file_that_is_no_archive_fails_the_run(
     desk: Desk, capsys: pytest.CaptureFixture[str]
 ) -> None:

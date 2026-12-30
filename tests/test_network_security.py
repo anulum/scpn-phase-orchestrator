@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -43,7 +44,15 @@ def test_presplit_network_security_module_is_removed() -> None:
         (b"plain", b"plain-key", False),
         ("kľúč".encode(), "kľúč".encode(), True),
         (b"\xe9", "kľúč".encode(), False),
-        (b"\xe9", b"\xe9", True),
+        pytest.param(
+            b"\xe9",
+            b"\xe9",
+            True,
+            marks=pytest.mark.skipif(
+                sys.platform == "win32",
+                reason="the environment of Windows holds text and no other bytes",
+            ),
+        ),
         (b"", b"plain-key", False),
     ],
 )
