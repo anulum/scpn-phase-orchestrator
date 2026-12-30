@@ -20,7 +20,6 @@ import ast
 import re
 import tomllib
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -75,16 +74,11 @@ LOADED_BY_NAME = {"neurolib": "neurolib.utils.loadData"}
 # DEP001: imported, and not declared.
 OPERATOR_RUNTIMES = {"lava", "sc_neurocore"}
 
-# DEP002: an entry that ends on its date.
-UNTIL = date(2027, 1, 31)
-UNUSED_FOR_NOW = {"scpn-control"}
-
 MODULES = {
     "gitpython": "git",
     "grpcio-tools": "grpc_tools",
     "jupyter-server": "jupyter_server",
     "opentelemetry-sdk": "opentelemetry.sdk",
-    "scpn-control": "scpn_control",
     "scpn-fusion": "scpn_fusion",
 }
 
@@ -212,14 +206,14 @@ def test_the_settings_only_name_exceptions() -> None:
 def test_every_exception_has_exactly_one_reason() -> None:
     """The two lists hold the kinds above, each name once."""
     ignored = _pyproject()["tool"]["deptry"]["per_rule_ignores"]
-    unused = [FLOORS, APPLICATIONS, LANES, PROVIDERS, LOADED_BY_NAME, UNUSED_FOR_NOW]
+    unused = [FLOORS, APPLICATIONS, LANES, PROVIDERS, LOADED_BY_NAME]
     assert sorted(ignored["DEP002"]) == sorted(name for kind in unused for name in kind)
     assert sorted(ignored["DEP001"]) == sorted(OPERATOR_RUNTIMES)
 
 
 @pytest.mark.parametrize(
     "package",
-    sorted(FLOORS | set(APPLICATIONS) | set(LANES) | set(PROVIDERS) | UNUSED_FOR_NOW),
+    sorted(FLOORS | set(APPLICATIONS) | set(LANES) | set(PROVIDERS)),
 )
 def test_an_unused_package_is_declared_and_not_imported(package: str) -> None:
     """A package that ``src`` starts to import, or drops, leaves the list."""
@@ -275,13 +269,6 @@ def test_an_undeclared_import_is_optional_and_documented(module: str) -> None:
     page = (ROOT / INSTALLATION).read_text(encoding="utf-8")
     section = page.partition("a package that no extra installs")[2]
     assert f"\n| `{module}` | " in section.partition("\nInstall multiple extras:")[0]
-
-
-def test_a_dated_exception_ends_on_its_date() -> None:
-    """After the date this fails until the entry is resolved, not extended silently."""
-    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert text.count(f"# Until {UNTIL.isoformat()}: ") == 1
-    assert datetime.now(UTC).date() <= UNTIL
 
 
 def test_the_lint_job_runs_the_locked_tool_last() -> None:
