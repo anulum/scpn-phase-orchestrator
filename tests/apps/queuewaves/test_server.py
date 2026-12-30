@@ -241,6 +241,14 @@ def test_production_rejects_present_but_wrong_api_key(
 
     assert wrong.status_code == 401
     assert correct.status_code == 200
+    # HEAD reaches the same route, so it needs the same key.
+    assert client.head("/api/v1/health").status_code == 401
+    probed = client.head("/api/v1/health", headers={"X-API-Key": "correct-key"})
+    assert (probed.status_code, probed.content) == (200, b"")
+    assert (
+        client.head("/api/v1/check", headers={"X-API-Key": "correct-key"}).status_code
+        == 405
+    )
 
 
 def test_websocket_rejects_present_but_wrong_api_key(

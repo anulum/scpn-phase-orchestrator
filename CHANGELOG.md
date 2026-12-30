@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 2026-12-30 — the locks take the releases of this week
+
+- FastAPI 0.170.5. Every address that answers `GET` now answers `HEAD` too, under the same key and rate limit and without
+  a body; before, `HEAD` got 405. Tests hold that `HEAD` does not advance the simulation.
+- httpx2 and httpcore2 2.18.4 for the tests, wfdb 7.1.0 for the reader lane, json5, turbohtml, webcolors, two stub packages,
+  maturin 1.17.3, zizmor 1.34.0, python-debian and tomlrt for development. NumPy stays at 2.5.5: numba 0.68.1 refuses 2.6.
+- Rust: bitflags 2.13.3, thiserror 2.0.27. The fuzzing job builds on the image `base-builder-python` of 30 December, and
+  hadolint 2.19.0 finds nothing in the three Dockerfiles. `studio-web`: magic-string 1.5.4 for the build.
+
 ### Security — 2026-12-30 — repaired releases, and one package fewer
 
 - AnyIO 4.17.0 repairs GHSA-g36m-r6gw-cj73 (high): a single path given to `run_process` or `open_process` went through

@@ -411,9 +411,9 @@ pymarkdownlnt==0.9.43 \
     --hash=sha256:6d3e0ca5019b607623787762bcaf131c2dd97a155f7d05753a520016bd2eca33 \
     --hash=sha256:95c5895dd4f41cfc585e0d675c2bdfc2ab22df6da28c0d2b9371f162f1488414
     # via -r requirements/precommit-tools.in
-python-debian==1.1.1 \
-    --hash=sha256:f98ae013e8e5310e49041cc3860a7105df73af73d4ff1d8afb474770d328a6ad \
-    --hash=sha256:fe4fc3dc798dbf1f0ef5865e2b1b4f7cc0352b6a511b25ab7594906c64a73629
+python-debian==1.2.0 \
+    --hash=sha256:5cacfc671585af51d210fa639eb70c566dcfd9b6a54e10b1b0d7f9a9f7334705 \
+    --hash=sha256:a7809520700b49a30952aa32d67171f50f9485d3dd56162e32a0fe1c7ecb2260
     # via reuse
 python-discovery==1.9.16 \
     --hash=sha256:9223903b3c5170eeeef83a545acdcb3ded286c1e6907a114b1d6d7d60b48156a \
@@ -606,9 +606,9 @@ tomlkit==0.15.3 \
     --hash=sha256:a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1 \
     --hash=sha256:b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81
     # via reuse
-tomlrt==2.4.0 \
-    --hash=sha256:189de65c36759dfb5e0b46271edfb93a5dc1477637ad4604096904afe7305b87 \
-    --hash=sha256:da10c7c094a6a78aaaa2c9fd8d75879074b1850edb1b559f825dcdf70ea4de5c
+tomlrt==2.4.1 \
+    --hash=sha256:8eede09a856d423923583a074a371979b8a8625a5401781a01b693eee86ff686 \
+    --hash=sha256:c4e54bf55ad9c0b487e6d648be517b72b9aabfb23a436f37c23d61e1ed6eb572
     # via toml-sort
 toolz==1.2.0 \
     --hash=sha256:890f820b1cb8152785aaf9386d8707770110809035800985ca65cb24ce1120ef \

@@ -142,6 +142,18 @@ class TestFastAPIEndpoints:
         assert r.status_code == 200
         assert "SPO Dashboard" in r.text
 
+    def test_a_head_request_answers_like_get_without_a_body(
+        self, client: TestClient
+    ) -> None:
+        """A probe may ask with HEAD; it reads and never advances the simulation."""
+        shown = client.get("/api/state")
+        probed = client.head("/api/state")
+        assert (probed.status_code, probed.content) == (200, b"")
+        assert probed.headers["content-length"] == shown.headers["content-length"]
+        assert client.head("/api/step").status_code == 405
+        assert client.head("/api/reset").status_code == 405
+        assert client.get("/api/state").json() == shown.json()
+
     def test_application_version_matches_package(self, client: TestClient) -> None:
         from fastapi import FastAPI
 
