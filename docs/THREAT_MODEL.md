@@ -98,9 +98,9 @@ These are known and not removed by this repository.
 - **The visualisation stream has no authentication.**
   `visualization/streamer.py` broadcasts phase states to every client that
   connects. It accepts no commands and binds to loopback by default; it has no
-  key, no production mode and no limit on the number of clients. It does not
-  check the origin of a connection, so a web page that is open in a browser on
-  the same machine can read the stream.
+  key, no production mode and no limit on the number of clients. A browser on
+  the same machine can read it only from a page that this machine serves or that
+  the caller names in `origins`; every other page is refused.
 - **The container images listen on all interfaces.** `Dockerfile` and
   `docker/Dockerfile.queuewaves` start the service with `--host 0.0.0.0`, both as
   an unprivileged user. `Dockerfile` does not set production mode: publish its port

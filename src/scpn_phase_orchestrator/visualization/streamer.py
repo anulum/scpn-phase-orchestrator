@@ -13,6 +13,12 @@ host/port validation for WebXR or Three.js consumers. Broadcast payloads are
 converted into JSON-safe Python values before being sent to connected clients.
 The streamer is an outbound visualization adapter only; it does not ingest
 commands, mutate simulation state, or provide a control-plane API.
+
+A browser lets every page that is open in it connect to a server on the same
+computer and only names the page in the ``Origin`` header. The streamer
+therefore accepts pages that this computer serves and those that the caller
+names, and refuses the handshake of every other page. A client that is no
+browser sends no origin and is accepted.
 """
 
 from __future__ import annotations
@@ -21,7 +27,9 @@ import asyncio
 import json
 import logging
 import math
+import re
 import threading
+from collections.abc import Sequence
 from concurrent.futures import Future
 from typing import Any, NamedTuple
 
@@ -38,6 +46,11 @@ except ImportError:
 
 __all__ = ["VisualizerStreamer"]
 logger = logging.getLogger(__name__)
+
+_OWN_PAGES = re.compile(
+    r"https?://(?:localhost|127(?:\.[0-9]{1,3}){3}|\[::1\])(?::[0-9]{1,5})?"
+)
+_ORIGIN = re.compile(r"null|[a-z][a-z0-9+.-]*://[^\s/?#@]+")
 
 
 def _validate_host(host: str) -> str:
@@ -58,6 +71,18 @@ def _validate_port(port: int) -> int:
     return port
 
 
+def _validate_origins(origins: Sequence[str]) -> tuple[str, ...]:
+    """Return the further origins as a validated tuple, else raise."""
+    if isinstance(origins, str):
+        raise ValueError("origins must be a sequence of origins, not one string")
+    for origin in origins:
+        if not isinstance(origin, str) or not _ORIGIN.fullmatch(origin):
+            raise ValueError(
+                "origins must hold scheme://host[:port] without a path, or null"
+            )
+    return tuple(origins)
+
+
 class _Server(NamedTuple):
     """The parts of a running server that other threads use."""
 
@@ -72,11 +97,29 @@ class VisualizerStreamer:
     Broadcasts phase states, metric tensors (h_munu), and topological
     metrics via WebSockets at high frequency (60Hz target).
     Enables holographic 3D visualization of the synchronization manifold.
+
+    Parameters
+    ----------
+    host : str
+        Address to listen on.
+    port : int
+        TCP port to listen on.
+    origins : Sequence[str]
+        Pages that may read the stream beside those that this computer serves,
+        each as ``scheme://host[:port]``. ``null`` admits a page opened from a
+        file, and with it every page that hides its origin.
     """
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 8765):
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8765,
+        *,
+        origins: Sequence[str] = (),
+    ):
         self.host = _validate_host(host)
         self.port = _validate_port(port)
+        self.origins = _validate_origins(origins)
         self._clients: set[Any] = set()
         self._server: _Server | None = None
         self._lock = threading.Lock()
@@ -136,7 +179,13 @@ class VisualizerStreamer:
     ) -> None:
         """Accept clients until ``stop`` sets the event."""
         stopping = asyncio.Event()
-        async with websockets.serve(self._handler, self.host, self.port):
+        named = [re.compile(re.escape(origin)) for origin in self.origins]
+        async with websockets.serve(
+            self._handler,
+            self.host,
+            self.port,
+            origins=[None, _OWN_PAGES, *named],
+        ):
             started.set_result((asyncio.get_running_loop(), stopping))
             await stopping.wait()
 

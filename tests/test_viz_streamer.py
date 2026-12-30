@@ -19,13 +19,14 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 import numpy as np
 import pytest
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import ClientConnection, connect
+from websockets.typing import Origin
 
 from scpn_phase_orchestrator.visualization import VisualizerStreamer, streamer
 
@@ -107,6 +108,69 @@ def test_constructor_rejects_invalid_port(port: int) -> None:
     """A port is an integer from 1 to 65535."""
     with pytest.raises(ValueError, match="port"):
         VisualizerStreamer(port=port)
+
+
+@pytest.mark.parametrize(
+    "origins",
+    [
+        "https://viewer.example.org",
+        ("https://viewer.example.org/path",),
+        ("viewer.example.org",),
+        ("https://user@viewer.example.org",),
+        ("",),
+        (None,),
+    ],
+)
+def test_constructor_rejects_what_is_no_origin(origins: Sequence[str]) -> None:
+    """An origin is a scheme and a host, with a port if it is not the usual one."""
+    with pytest.raises(ValueError, match="origins must"):
+        VisualizerStreamer(HOST, 8765, origins=origins)
+
+
+def _status_for(server: VisualizerStreamer, origin: str) -> int:
+    """Return the status of the handshake of a page with this origin."""
+    url = f"ws://{HOST}:{server.port}"
+    try:
+        with connect(url, origin=Origin(origin), open_timeout=DEADLINE_S):
+            return 101
+    except InvalidStatus as refused:
+        return refused.response.status_code
+
+
+@pytest.mark.parametrize(
+    ("origin", "status"),
+    [
+        ("http://localhost", 101),
+        ("http://localhost:3000", 101),
+        ("https://127.0.0.1:8443", 101),
+        ("http://[::1]:8080", 101),
+        ("https://attacker.example", 403),
+        ("http://localhost.attacker.example", 403),
+        ("http://127.0.0.1.attacker.example", 403),
+        ("http://10.0.0.5", 403),
+        ("null", 403),
+    ],
+)
+def test_only_pages_of_this_computer_may_read_the_stream(
+    server: VisualizerStreamer, origin: str, status: int
+) -> None:
+    """A browser names the page that connects, whatever address it uses."""
+    assert _status_for(server, origin) == status
+
+
+def test_the_caller_can_admit_further_pages() -> None:
+    """A named page is admitted with exactly its scheme, host and port."""
+    server = VisualizerStreamer(
+        HOST, _free_port(), origins=["https://viewer.example.org", "null"]
+    )
+    server.start()
+    try:
+        assert _status_for(server, "https://viewer.example.org") == 101
+        assert _status_for(server, "null") == 101
+        assert _status_for(server, "http://viewer.example.org") == 403
+        assert _status_for(server, "https://viewer.example.org:444") == 403
+    finally:
+        server.stop()
 
 
 def test_start_returns_when_clients_can_connect(server: VisualizerStreamer) -> None:

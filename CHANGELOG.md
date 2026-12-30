@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — foreign web pages cannot read the visualisation stream
+
+- `VisualizerStreamer` answered every page that was open in a browser on the same computer. It accepts pages that this
+  computer serves now and refuses every other one with status 403. The new argument `origins` names further pages. Programs
+  that are no browser connect as before.
+
 ### Security — 2026-12-30 — QueueWaves asks for a key unless told otherwise
 
 - A QueueWaves configuration that names no `security.mode` runs in `production` now: the server needs the key in

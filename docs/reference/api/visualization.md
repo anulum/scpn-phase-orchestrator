@@ -339,15 +339,16 @@ assert wheel["oscillators"][1]["name"] == "B"
 
 ## VisualizerStreamer
 
-`VisualizerStreamer(host="127.0.0.1", port=8765)` owns an optional WebSocket
-server for outbound visualization broadcasts.
+`VisualizerStreamer(host="127.0.0.1", port=8765, *, origins=())` owns an optional
+WebSocket server for outbound visualization broadcasts.
 
 Constructor contracts:
 
 - `host` must be a non-empty string,
 - `host` must not contain control characters,
 - `port` must be an integer in `[1, 65535]`,
-- boolean aliases are rejected for `port`.
+- boolean aliases are rejected for `port`,
+- `origins` holds texts of the form `scheme://host[:port]`, or `null`.
 
 Runtime contracts:
 
@@ -396,8 +397,13 @@ Tuples become lists because JSON has array values but no tuple type.
 The streamer is outbound-only from the perspective of SPO state.
 Connected clients wait for broadcasts and are not used as a command channel.
 The server does not read what a client sends.
-Any web page that is open in a browser on the same machine can connect to the
-stream, because the server does not check the origin of a connection.
+A browser lets every page that is open in it connect to a server on the same
+machine and only names the page. The server accepts pages that this machine
+serves (`localhost`, `127.0.0.0/8`, `::1`, any port) and answers every other
+page with status 403. Name further pages in `origins`, for example
+`origins=["https://viewer.example.org"]`. `null` admits a page opened from a
+file, and with it every page that hides its origin. A client that is no browser
+sends no origin and is accepted.
 
 Deployment security still belongs outside this module.
 If a deployment exposes the stream beyond localhost, the operator must provide
