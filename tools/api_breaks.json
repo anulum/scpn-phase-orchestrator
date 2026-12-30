@@ -45,6 +45,38 @@
         "breaks": [
           "scpn_phase_orchestrator.runtime.server_grpc: a caller without a key is counted by host, before by host and port"
         ]
+      },
+      {
+        "reason": "A web page that is open in a browser on the same computer could read the stream. Name a viewer that is served from another host, or opened from a file, in `origins`.",
+        "breaks": [
+          "scpn_phase_orchestrator.visualization.VisualizerStreamer answers foreign web pages with status 403, before it accepted every page"
+        ]
+      },
+      {
+        "reason": "The key of a gateway could be read on the network. Give the provider an https address, or run the gateway on the same computer.",
+        "breaks": [
+          "scpn_phase_orchestrator.scaffold.llm.LocalHTTPScaffoldProvider with a key refuses a plain http address of another computer, before it sent the key"
+        ]
+      },
+      {
+        "reason": "`node_count` held the number of proposals. Read `proposal_count` for that number.",
+        "breaks": [
+          "scpn_phase_orchestrator.supervisor.byzantine: the manifest has schema_version 2, and node_count is the number of nodes in the keyring"
+        ]
+      }
+    ],
+    "python": [
+      {
+        "reason": "A server without a named mode was open to whoever reached its port. Set QUEUEWAVES_API_KEY, or name `security.mode: development`.",
+        "breaks": [
+          "scpn_phase_orchestrator.apps.queuewaves.config.SecurityConfig.__init__(mode): Parameter default was changed: `'development'` -> `'production'`"
+        ]
+      },
+      {
+        "reason": "Any quorum was taken, also one that two opposite proposals could both reach. Say how many nodes may lie, and leave the quorum out. Three nodes are too few to tolerate one that lies.",
+        "breaks": [
+          "scpn_phase_orchestrator.supervisor.byzantine.build_bft_meta_orchestrator_manifest(max_faulty): Parameter was added as required"
+        ]
       }
     ]
   }

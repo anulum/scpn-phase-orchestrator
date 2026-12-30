@@ -6,7 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Byzantine meta-orchestrator
 
-"""Offline Byzantine-tolerant policy proposal consensus manifests."""
+"""Offline Byzantine-tolerant policy proposal consensus manifests.
+
+The manifest tolerates ``f`` nodes that fail or lie. That needs at least
+``3 f + 1`` nodes, and a quorum so large that any two quorums share more than
+``f`` nodes: an honest node is then in both, and it signs one proposal only, so
+two different proposals can never both be accepted, not even by two reviewers
+who received different votes.
+"""
 
 from __future__ import annotations
 
@@ -75,23 +82,32 @@ def build_bft_meta_orchestrator_manifest(
     proposals: Sequence[Mapping[str, object]],
     keyring: Mapping[str, str],
     *,
-    quorum: int,
+    max_faulty: int,
+    quorum: int | None = None,
 ) -> dict[str, object]:
-    """Build a review-only three-node BFT consensus manifest.
+    """Build a review-only Byzantine-tolerant consensus manifest.
 
-    Nodes agree when they signed the same payload on the same previous audit
+    The nodes are those that have a key in the keyring, whether they voted or
+    not. Nodes agree when they signed the same payload on the same previous audit
     record. A proposal that fails its check says nothing about the node it
     names, so it does not take the place of that node's own proposal. A node
-    that signed two different proposals has no vote, whatever their order.
+    that signed two different proposals has no vote, whatever their order; if
+    more than ``max_faulty`` nodes did that, nothing is accepted.
 
     Parameters
     ----------
     proposals : Sequence[Mapping[str, object]]
         Signed policy proposals from the participating nodes.
     keyring : Mapping[str, str]
-        Mapping of node id to its verification key.
-    quorum : int
-        Number of agreeing nodes required for consensus.
+        Mapping of node id to its verification key. Each node has a key of its
+        own, and there are at least ``3 * max_faulty + 1`` of them.
+    max_faulty : int
+        Number of nodes that may fail or lie, at least one.
+    quorum : int | None
+        Number of agreeing nodes required for consensus. ``None`` takes the
+        smallest number for which any two quorums share an honest node, which
+        is ``2 * max_faulty + 1`` for ``3 * max_faulty + 1`` nodes. A smaller
+        one is refused.
 
     Returns
     -------
@@ -101,28 +117,31 @@ def build_bft_meta_orchestrator_manifest(
     Raises
     ------
     ValueError
-        If the proposals fail signature or quorum checks.
+        If a proposal is malformed, the keyring is too small for
+        ``max_faulty`` or shares a key, or the quorum is out of range.
     """
-    if isinstance(quorum, bool) or not isinstance(quorum, Integral):
-        raise ValueError(f"quorum must be an integer, got {quorum!r}")
-    if quorum < 1:
-        raise ValueError("quorum must be >= 1")
-    quorum = int(quorum)
+    max_faulty = _require_count(max_faulty, "max_faulty")
+    if quorum is not None:
+        quorum = _require_count(quorum, "quorum")
     if isinstance(proposals, Mapping) or not proposals:
         raise ValueError("proposals must be a non-empty sequence")
     if isinstance(keyring, Sequence) or not keyring:
         raise ValueError("keyring must be a non-empty mapping")
+    node_count = _count_nodes(keyring)
+    quorum = _resolve_quorum(quorum, node_count, max_faulty)
 
     records = [_verify_proposal(proposal, keyring) for proposal in proposals]
-    _withhold_repeated_votes(records)
+    conflicting = _withhold_repeated_votes(records)
     verified = [record for record in records if record["valid"] is True]
     rejected = [record for record in records if record["valid"] is not True]
     blocked_reasons = [str(record["reason"]) for record in rejected]
 
     accepted_group = _accepted_quorum_group(verified, quorum)
-    if accepted_group is None:
-        accepted_group = []
+    if not accepted_group:
         blocked_reasons.append("valid quorum not reached")
+    if len(conflicting) > max_faulty:
+        accepted_group = []
+        blocked_reasons.append("more nodes signed conflicting proposals than tolerated")
     accepted_node_ids = sorted(str(record["node_id"]) for record in accepted_group)
     accepted_node_set = set(accepted_node_ids)
     non_winning = (
@@ -143,10 +162,12 @@ def build_bft_meta_orchestrator_manifest(
     audit_chain_hash = _audit_chain_hash(accepted_group)
     manifest: dict[str, object] = {
         "manifest_kind": "bft_meta_orchestrator_manifest",
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "accepted" if accepted_group else "blocked",
+        "max_faulty": max_faulty,
         "quorum": quorum,
-        "node_count": len(proposals),
+        "node_count": node_count,
+        "proposal_count": len(proposals),
         "accepted_node_ids": accepted_node_ids,
         "rejected_node_ids": rejected_node_ids,
         "consensus_hash": consensus_hash,
@@ -165,21 +186,69 @@ def build_bft_meta_orchestrator_manifest(
     return manifest
 
 
-def _withhold_repeated_votes(records: list[dict[str, object]]) -> None:
+def _require_count(value: object, name: str) -> int:
+    """Return the value as a positive integer, else raise."""
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
+    if value < 1:
+        raise ValueError(f"{name} must be >= 1")
+    return int(value)
+
+
+def _count_nodes(keyring: Mapping[str, str]) -> int:
+    """Return the number of nodes with a key; refuse one key for two nodes."""
+    owners: dict[str, str] = {}
+    for node_id, key in keyring.items():
+        if not isinstance(key, str) or not key.strip():
+            continue
+        other = owners.setdefault(key.strip(), node_id)
+        if other != node_id:
+            raise ValueError(f"nodes {other} and {node_id} have the same signing key")
+    return len(owners)
+
+
+def _resolve_quorum(quorum: int | None, node_count: int, max_faulty: int) -> int:
+    """Return the quorum to use, else raise if it cannot exclude a conflict."""
+    needed_nodes = 3 * max_faulty + 1
+    if node_count < needed_nodes:
+        raise ValueError(
+            f"max_faulty={max_faulty} needs {needed_nodes} nodes with a signing key, "
+            f"got {node_count}"
+        )
+    # Two quorums q of n nodes share at least 2 q - n of them.
+    smallest = (node_count + max_faulty) // 2 + 1
+    if quorum is None:
+        return smallest
+    if not smallest <= quorum <= node_count:
+        raise ValueError(
+            f"quorum must be from {smallest} to {node_count} for {node_count} nodes "
+            f"and max_faulty={max_faulty}, got {quorum}"
+        )
+    return quorum
+
+
+def _withhold_repeated_votes(records: list[dict[str, object]]) -> list[str]:
     """Leave each node one vote, and none if it signed different proposals.
 
-    A record that did not verify says nothing about the node it names.
+    Return the nodes that signed different ones. A record that did not verify
+    says nothing about the node it names.
     """
     signed: dict[str, list[dict[str, object]]] = {}
     for record in records:
         if record["valid"] is True:
             signed.setdefault(str(record["node_id"]), []).append(record)
+    conflicting = [
+        node_id
+        for node_id, votes in signed.items()
+        if len({_position(vote) for vote in votes}) > 1
+    ]
     for node_id, votes in signed.items():
-        conflicting = len({_position(vote) for vote in votes}) > 1
-        for vote in votes if conflicting else votes[1:]:
+        lies = node_id in conflicting
+        for vote in votes if lies else votes[1:]:
             vote["valid"] = False
-            reason = "conflicting proposals" if conflicting else "duplicate proposal"
+            reason = "conflicting proposals" if lies else "duplicate proposal"
             vote["reason"] = f"{node_id} {reason}"
+    return conflicting
 
 
 def _verify_proposal(
@@ -248,19 +317,19 @@ def _position(record: Mapping[str, object]) -> tuple[str, str]:
 def _accepted_quorum_group(
     verified: Sequence[Mapping[str, object]],
     quorum: int,
-) -> list[Mapping[str, object]] | None:
-    """Return the accepted quorum group for the proposals, if any."""
+) -> list[Mapping[str, object]]:
+    """Return the votes of the group that reached the quorum, or none.
+
+    One group at most can: each node has one vote and a quorum is more than
+    half of the nodes.
+    """
     by_position: dict[tuple[str, str], list[Mapping[str, object]]] = {}
     for record in verified:
         by_position.setdefault(_position(record), []).append(record)
-    groups = sorted(
-        by_position.values(),
-        key=lambda group: (-len(group), _position(group[0])),
-    )
-    for group in groups:
-        if len(group) >= quorum:
-            return sorted(group, key=lambda record: str(record["node_id"]))
-    return None
+    largest = max(by_position.values(), key=len, default=[])
+    if len(largest) < quorum:
+        return []
+    return sorted(largest, key=lambda record: str(record["node_id"]))
 
 
 def _audit_chain_hash(records: Sequence[Mapping[str, object]]) -> str:

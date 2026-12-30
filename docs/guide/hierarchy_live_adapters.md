@@ -100,10 +100,16 @@ proposal = sign_policy_proposal(
 )
 manifest = build_bft_meta_orchestrator_manifest(
     [proposal, proposal_b, proposal_c],
-    keyring,
-    quorum=2,
+    keyring,  # node-a to node-d, each with a key of its own
+    max_faulty=1,
 )
 ```
+
+To tolerate `f` nodes that fail or lie, the keyring needs at least `3 f + 1`
+nodes; fewer are refused. The quorum is the smallest number for which any two
+quorums share an honest node: 3 of 4 nodes, 5 of 7. A larger one can be given, a
+smaller one is refused. Two opposite proposals can therefore never both be
+accepted, and two equal halves give `blocked`.
 
 The manifest verifies proposal signatures, payload hashes, parent audit hashes,
 and quorum agreement. It reports the winning policy hash and the audit hash it
@@ -113,7 +119,8 @@ audit-chain digest.
 Votes agree only on the same policy after the same parent audit hash. A record
 whose signature does not verify says nothing about the node it names, so it
 cannot take that node's vote. A node that signs the same proposal twice has one
-vote; a node that signs different proposals has none.
+vote; a node that signs different proposals has none. If more than `max_faulty`
+nodes did that, the manifest is `blocked` whatever the others voted.
 
 `actuation_permitted` and `network_opened` remain false; accepted proposals still
 have to pass the normal supervisor review gate before use.

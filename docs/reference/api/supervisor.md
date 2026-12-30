@@ -295,6 +295,11 @@ A quorum needs the same payload after the same audit hash. An unverified record
 does not use up the vote of the node it names, and a node that signed different
 proposals has no vote.
 
+`max_faulty` says how many nodes may fail or lie. The keyring must then hold at
+least `3 * max_faulty + 1` nodes, each with a key of its own, and `quorum` cannot
+be smaller than the number for which any two quorums share an honest node; that
+number is the default.
+
 The helper verifies HMAC-SHA256 proposal signatures against a supplied keyring,
 but it does not open network transport or permit direct actuation. Accepted
 manifests still have to pass the normal supervisor review gate before use.

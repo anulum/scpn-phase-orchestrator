@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — a consensus manifest cannot accept one of two equal halves
+
+- `build_bft_meta_orchestrator_manifest` took any quorum. With four nodes and a quorum of two, votes of two against two
+  gave `accepted` for the side with the smaller hash. It takes `max_faulty` now, refuses a keyring of fewer than
+  `3 * max_faulty + 1` nodes, and derives the quorum: any two quorums share an honest node, so two opposite proposals can
+  never both be accepted. A smaller `quorum` is refused.
+- The manifest is `blocked` if more than `max_faulty` nodes signed two different proposals, and two nodes with the same key
+  are refused.
+- The manifest has `schema_version` 2: `max_faulty` is new, `node_count` counts the nodes of the keyring, and
+  `proposal_count` the proposals, which `node_count` held before.
+- To upgrade, replace `quorum=...` by `max_faulty=...`; three nodes are too few to tolerate one that lies.
+
 ### Security — 2026-12-30 — foreign web pages cannot read the visualisation stream
 
 - `VisualizerStreamer` answered every page that was open in a browser on the same computer. It accepts pages that this
