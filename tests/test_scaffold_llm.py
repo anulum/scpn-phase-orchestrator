@@ -453,6 +453,33 @@ class TestLocalHTTPProvider:
             provider.complete("prompt")
 
 
+class TestKeyInClear:
+    """The key of a gateway is readable by nobody on the way."""
+
+    def test_the_key_never_goes_over_plain_http_to_another_computer(self) -> None:
+        provider = LocalHTTPScaffoldProvider(
+            "http://192.0.2.7/v1/chat", "scpn-model", api_key="tok-secret"
+        )
+        with pytest.raises(ValueError, match="not loopback; use https") as caught:
+            provider.complete("prompt")
+        assert "tok-secret" not in str(caught.value)
+
+    def test_the_key_goes_past_a_proxy_of_the_environment(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for name in ("NO_PROXY", "no_proxy"):
+            monkeypatch.delenv(name, raising=False)
+        with _gateway() as proxy, _gateway() as gateway:
+            monkeypatch.setenv("http_proxy", f"http://127.0.0.1:{proxy.port}")
+            endpoint = f"http://127.0.0.1:{gateway.port}/v1/chat"
+            keyed = LocalHTTPScaffoldProvider(endpoint, "scpn-model", api_key="tok")
+            assert keyed.complete("prompt") == "answered"
+            assert (len(gateway.seen), len(proxy.seen)) == (1, 0)
+            plain = LocalHTTPScaffoldProvider(endpoint, "scpn-model")
+            assert plain.complete("prompt") == "answered"
+            assert (len(gateway.seen), len(proxy.seen)) == (1, 1)
+
+
 class TestConfiguredProvider:
     def test_builds_local_http_from_environment(
         self, monkeypatch: pytest.MonkeyPatch

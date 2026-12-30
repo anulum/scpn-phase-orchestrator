@@ -389,6 +389,23 @@ def test_plain_http_to_a_remote_host_without_a_token_is_unchanged() -> None:
     RemanentiaBridge("http://remanentia.example.org")
 
 
+def test_a_token_over_plain_http_goes_past_a_proxy_of_the_environment(
+    serve: Callable[..., _Endpoint], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A proxy would read the token; without one the bridge uses it as before."""
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+    endpoint, proxy = serve(), serve(required_token=None)
+    monkeypatch.setenv("http_proxy", proxy.url)
+    assert RemanentiaBridge(
+        endpoint.url, timeout=60.0, api_token=GOOD_BEARER
+    ).health_check()
+    assert (len(endpoint.seen_paths), proxy.seen_paths) == (1, [])
+    RemanentiaBridge(endpoint.url, timeout=60.0).health_check()
+    assert (len(endpoint.seen_paths), len(proxy.seen_paths)) == (1, 1)
+    assert proxy.seen_paths == [f"{endpoint.url}/health"]
+
+
 # --- fail closed on 401 and 403 ----------------------------------------------
 
 

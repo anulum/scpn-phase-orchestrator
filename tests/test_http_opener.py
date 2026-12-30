@@ -19,7 +19,11 @@ from contextlib import contextmanager
 
 import pytest
 
-from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._http import (
+    http_opener,
+    is_loopback_host,
+    refuse_secret_in_clear,
+)
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -75,6 +79,53 @@ def test_non_http_schemes_are_unknown_url_types(url: str) -> None:
     """The opener has no file, data or FTP handler."""
     with pytest.raises(urllib.error.URLError, match="unknown url type"):
         http_opener().open(url, timeout=1)
+
+
+@pytest.mark.parametrize(
+    ("host", "own"),
+    [
+        ("localhost", True),
+        ("LocalHost", True),
+        ("127.0.0.1", True),
+        ("127.5.6.7", True),
+        ("::1", True),
+        ("0.0.0.0", False),
+        ("10.0.0.5", False),
+        ("localhost.example.org", False),
+        ("127.0.0.1.nip.io", False),
+        ("", False),
+    ],
+)
+def test_only_the_loopback_interface_is_this_computer(host: str, own: bool) -> None:
+    """A name that only looks like an own address is another computer."""
+    assert is_loopback_host(host) is own
+
+
+@pytest.mark.parametrize(
+    "url", ["https://10.0.0.5/v1", "http://127.0.0.1:8001", "http://[::1]/v1"]
+)
+def test_a_secret_may_go_encrypted_or_stay_on_this_computer(url: str) -> None:
+    """Neither way lets another computer read it."""
+    refuse_secret_in_clear(url, what="the key")
+
+
+@pytest.mark.parametrize("url", ["http://10.0.0.5/v1", "http://gateway/v1", "http://"])
+def test_a_secret_never_goes_over_plain_http_to_another_computer(url: str) -> None:
+    """The message names the secret by its kind and leaves the address out."""
+    with pytest.raises(ValueError, match="refusing to send the key over plain http"):
+        refuse_secret_in_clear(url, what="the key")
+
+
+def test_an_opener_without_proxies_goes_straight_to_its_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A proxy named in the environment sees nothing of the request."""
+    with _server(monkeypatch) as base:
+        monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+        with pytest.raises(urllib.error.URLError):
+            http_opener().open(f"{base}/ok", timeout=60)
+        with http_opener(use_proxies=False).open(f"{base}/ok", timeout=60) as answer:
+            assert answer.read() == b"served"
 
 
 def test_https_only_opener_refuses_plain_http(monkeypatch: pytest.MonkeyPatch) -> None:

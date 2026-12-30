@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._http import http_opener, refuse_secret_in_clear
 from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import load_binding_spec, validate_binding_spec
 from scpn_phase_orchestrator.binding.types import (
@@ -204,7 +204,9 @@ class LocalHTTPScaffoldProvider:
     """HTTP provider for local or private chat-completions-compatible gateways.
 
     The key goes to ``endpoint`` only: a redirect is an error, whatever host it
-    names, and the representation of a provider leaves the key out.
+    names, and the representation of a provider leaves the key out. Over plain
+    ``http`` it goes to this computer only, and then past every proxy that the
+    environment names.
     """
 
     endpoint: str
@@ -240,7 +242,8 @@ class LocalHTTPScaffoldProvider:
         Raises
         ------
         ValueError
-            If the inputs are invalid or inconsistent.
+            If the endpoint or the model is missing, the scheme is another one, or
+            the key would go over plain ``http`` to another computer.
         RuntimeError
             If the endpoint is unreachable, refuses or redirects the request, or
             its answer is cut off.
@@ -269,6 +272,7 @@ class LocalHTTPScaffoldProvider:
         data = json.dumps(payload).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
+            refuse_secret_in_clear(self.endpoint, what="the key of the gateway")
             headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             self.endpoint,
@@ -277,7 +281,10 @@ class LocalHTTPScaffoldProvider:
             method="POST",
         )
         try:
-            opener = http_opener(follow_redirects=False)
+            opener = http_opener(
+                follow_redirects=False,
+                use_proxies=not self.api_key or parsed.scheme == "https",
+            )
             with opener.open(request, timeout=self.timeout_s) as response:
                 raw = response.read().decode("utf-8")
         except (http.client.HTTPException, OSError) as exc:

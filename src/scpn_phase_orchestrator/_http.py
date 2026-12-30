@@ -14,17 +14,74 @@ The adapters and the scaffold provider build their requests with
 redirects, HTTP error processing) except the file, FTP and data handlers, so a
 ``file:``, ``ftp:`` or ``data:`` URL fails as an unknown URL type however an
 endpoint was validated before it.
+
+A caller that sends a key passes its address to :func:`refuse_secret_in_clear`
+first. Plain HTTP is then left for this computer only, and the caller asks for
+an opener without the proxies of the environment, because a proxy would read
+the key as well.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import urllib.request
+from urllib.parse import urlparse
 
-__all__ = ["http_opener"]
+__all__ = ["http_opener", "is_loopback_host", "refuse_secret_in_clear"]
+
+
+def is_loopback_host(host: str) -> bool:
+    """Return whether ``host`` names this machine's loopback interface.
+
+    Parameters
+    ----------
+    host : str
+        Host name or address taken from a URL; empty when the URL has none.
+
+    Returns
+    -------
+    bool
+        ``True`` for ``localhost`` in any letter case and for any loopback
+        address (``127.0.0.0/8``, ``::1``); ``False`` for every other value,
+        including one that is not an address.
+    """
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def refuse_secret_in_clear(url: str, *, what: str) -> None:
+    """Refuse to send a secret over plain HTTP to a host that is not loopback.
+
+    Parameters
+    ----------
+    url : str
+        Address that the secret would go to.
+    what : str
+        What the message calls the secret, never its value.
+
+    Raises
+    ------
+    ValueError
+        If ``url`` uses ``http://`` and its host is not ``localhost``, an
+        address in ``127.0.0.0/8`` or ``::1``.
+    """
+    parsed = urlparse(url)
+    if parsed.scheme == "http" and not is_loopback_host(parsed.hostname or ""):
+        raise ValueError(
+            f"refusing to send {what} over plain http to a host "
+            "that is not loopback; use https"
+        )
 
 
 def http_opener(
-    *, https_only: bool = False, follow_redirects: bool = True
+    *,
+    https_only: bool = False,
+    follow_redirects: bool = True,
+    use_proxies: bool = True,
 ) -> urllib.request.OpenerDirector:
     """Return an opener restricted to HTTP and HTTPS.
 
@@ -35,14 +92,17 @@ def http_opener(
     follow_redirects : bool
         Install the redirect handler. Without it a 3xx answer is an
         :class:`urllib.error.HTTPError` like any other non-success status.
+    use_proxies : bool
+        Go through the proxies that the environment names. Without it every
+        request goes straight to its host.
 
     Returns
     -------
     urllib.request.OpenerDirector
-        A fresh opener; each call reads the proxy environment anew.
+        A fresh opener; each call that uses proxies reads the environment anew.
     """
     handlers: list[urllib.request.BaseHandler] = [
-        urllib.request.ProxyHandler(),
+        urllib.request.ProxyHandler(None if use_proxies else {}),
         urllib.request.UnknownHandler(),
         urllib.request.HTTPSHandler(),
         urllib.request.HTTPDefaultErrorHandler(),

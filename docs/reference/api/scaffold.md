@@ -478,6 +478,10 @@ An optional key is sent as `Authorization: Bearer <key>`, to the endpoint only.
 
 A redirect is a runtime failure, so the key never reaches another host.
 
+Over plain `http` the key goes to this computer only; another host needs `https`.
+
+A request with the key over plain `http` goes past the proxies of the environment.
+
 The representation of a provider does not contain the key.
 
 The provider extracts completion text from common response shapes.

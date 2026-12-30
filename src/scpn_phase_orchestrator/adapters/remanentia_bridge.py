@@ -33,7 +33,6 @@ for every other host.
 from __future__ import annotations
 
 import http.client
-import ipaddress
 import json
 import logging
 import os
@@ -50,7 +49,7 @@ from urllib.parse import urlparse
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._http import http_opener, refuse_secret_in_clear
 from scpn_phase_orchestrator._json_input import decode_json
 
 __all__ = [
@@ -73,51 +72,6 @@ class RemanentiaAuthenticationError(RuntimeError):
     on it: a missing or wrong token surfaces to the caller instead of hiding
     behind stale data. The message names only the status code.
     """
-
-
-def _is_loopback_host(host: str) -> bool:
-    """Return whether ``host`` names this machine's loopback interface.
-
-    Parameters
-    ----------
-    host : str
-        Host name or address taken from a URL; empty when the URL has none.
-
-    Returns
-    -------
-    bool
-        ``True`` for ``localhost`` in any letter case and for any loopback
-        address (``127.0.0.0/8``, ``::1``); ``False`` for every other value,
-        including one that is not an address.
-    """
-    if host.lower() == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-def _refuse_cleartext_token_to_remote_host(url: str) -> None:
-    """Refuse a bearer token over plain HTTP to a host that is not loopback.
-
-    Parameters
-    ----------
-    url : str
-        The validated Remanentia service URL.
-
-    Raises
-    ------
-    ValueError
-        If ``url`` uses ``http://`` and its host is not ``localhost``, an
-        address in ``127.0.0.0/8`` or ``::1``.
-    """
-    parsed = urlparse(url)
-    if parsed.scheme == "http" and not _is_loopback_host(parsed.hostname or ""):
-        raise ValueError(
-            "refusing to send the Remanentia API token over plain http to a host "
-            "that is not loopback; use https"
-        )
 
 
 def _validated_api_token(token: object, *, source: str) -> str:
@@ -419,7 +373,7 @@ class RemanentiaBridge:
         self._timeout = _validated_timeout(timeout)
         credential = _resolve_api_token(api_token, api_token_file, os.environ)
         if credential is not None:
-            _refuse_cleartext_token_to_remote_host(self._url)
+            refuse_secret_in_clear(self._url, what="the Remanentia API token")
         self._authorization = f"Bearer {credential}" if credential is not None else None
         self._last_R = 0.0
         self._last_regime = "unknown"
@@ -451,7 +405,11 @@ class RemanentiaBridge:
             raise ValueError(
                 "Refusing request: only http:// and https:// URLs are allowed"
             )
-        with http_opener().open(req, timeout=self._timeout) as resp:
+        # Over plain http a proxy of the environment would read the token.
+        direct = self._authorization is not None and url.startswith("http://")
+        with http_opener(use_proxies=not direct).open(
+            req, timeout=self._timeout
+        ) as resp:
             return _validated_response_payload(
                 decode_json(resp.read()),
                 name="response",

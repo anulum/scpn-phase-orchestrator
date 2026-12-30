@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — the key of a language-model gateway is not sent in clear
+
+- `LocalHTTPScaffoldProvider` sent the key from `SPO_LLM_API_KEY` over plain `http` to any host. It refuses that now, as the
+  Remanentia bridge does for its token: over `http` a key goes to this computer only. A gateway elsewhere in the network
+  needs `https`.
+- A request that carries such a key over `http` goes past the proxies of the environment. Before, `http_proxy` led it, and
+  the key, through the proxy, in both adapters.
+
 ### Changed — 2026-12-30 — the locks take the releases of this week
 
 - FastAPI 0.170.6. Every address that answers `GET` now answers `HEAD` too, under the same key and rate limit and without
