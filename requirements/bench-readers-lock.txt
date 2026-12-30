@@ -617,7 +617,7 @@ urllib3==2.8.1 \
     # via
     #   -c requirements/dev-lock.txt
     #   requests
-wfdb==7.1.0 \
-    --hash=sha256:2c5b84d840e3e062703c249df42dfe58ad41f73a8779a1571d8e8b07a17a44df \
-    --hash=sha256:d33346cf1b0f175da505537f18f8d6ca341960a41f5aaaa591c50c964e7d819b
+wfdb==7.2.0 \
+    --hash=sha256:2800372867dc608a0b7c87792a5bd99febfbcec132536396721e7057945163d7 \
+    --hash=sha256:2a20aea9cef6b01cda080ee81b269760899f8bb723151bf54012d235d1173a42
     # via -r requirements/bench-readers.in
