@@ -56,7 +56,7 @@ fallbacks.
 
 | Endpoint | Behaviour |
 | --- | --- |
-| `GET /` | Simulation dashboard. |
+| `GET /` | Simulation dashboard, or the page to sign in (status 401). |
 | `GET /api/state` | Current step, layer/global coherence, regime and amplitude summary. |
 | `POST /api/step` | Advance one timestep and return the resulting snapshot. |
 | `POST /api/reset` | Restore the initial simulation state. |
@@ -64,16 +64,22 @@ fallbacks.
 | `GET /api/health` | Check simulation snapshot/coherence/regime without advancing it. |
 | `GET /api/metrics` | Current Prometheus metrics. |
 | `GET /api/studio-feed` | Current STUDIO feed envelope. |
-| `WS /ws/stream` | Read-only snapshot stream. |
+| `POST /api/session`, `DELETE /api/session` | Sign a browser in with the key, sign it out. They exist only with a key. |
+| `WS /ws/stream` | Read-only snapshot stream, at most `SPO_MAX_STREAMS` at once (default 32). |
 
 Configuration includes `backend` (`"rust"` or `"numpy"`), `kernel_required`,
 and `kernel`. Required-native admission fills `kernel` with the verified
 distribution `version` and native library `sha256`; optional admission leaves
 that verification report `null`.
 
-With `SPO_ENV=production`, `SPO_API_KEY` is mandatory. Mutable endpoints require
-the matching `X-API-Key` header; production rate limits apply. Use one worker
-for the shared in-process simulation. See
+With `SPO_ENV=production`, `SPO_API_KEY` is mandatory. With a key every endpoint
+except `GET /api/health` answers 401 without it. Programs send it as the
+`X-API-Key` header. A browser signs in on `/` and gets a cookie with a random
+token for twelve hours; it can change the simulation or open the stream only from
+a page of the server itself. The generated interface description (`/docs`,
+`/redoc`, `/openapi.json`) is served only without a key. The production rate limit
+applies to the two endpoints that change the simulation. Use one worker for the
+shared in-process simulation. See
 [Production Deployment](../../guide/production.md).
 
 ## Public Python API

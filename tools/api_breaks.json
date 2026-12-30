@@ -63,6 +63,14 @@
         "breaks": [
           "scpn_phase_orchestrator.supervisor.byzantine: the manifest has schema_version 2, and node_count is the number of nodes in the keyring"
         ]
+      },
+      {
+        "reason": "Everybody who reached the port could read the state, the configuration and the stream. Send the key as X-API-Key with every request, or sign in on the page. Let probes ask /api/health.",
+        "breaks": [
+          "scpn_phase_orchestrator.runtime.server with SPO_API_KEY: every address except /api/health answers 401 without the key, before only the two POST requests asked for it",
+          "scpn_phase_orchestrator.runtime.server with SPO_API_KEY: /docs, /redoc and /openapi.json are not served",
+          "scpn_phase_orchestrator.runtime.server opens at most SPO_MAX_STREAMS streams at once, 32 by default"
+        ]
       }
     ],
     "python": [

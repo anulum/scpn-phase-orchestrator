@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — 2026-12-30 — the simulation server asks for the key at every address except its health
+
+- With `SPO_API_KEY` set, which production requires, only `POST /api/step` and `POST /api/reset` asked for the key.
+  Everybody who reached the port could read the state, the configuration, the metrics and `/ws/stream`. Now every address
+  except `GET /api/health` needs it, and the generated interface description is served only without a key.
+- A browser signs in once on `/` and gets a cookie with a random token for twelve hours, never the key. A page of another
+  origin can neither change the simulation nor open the stream with it. The dashboard opens its stream over `wss` behind
+  HTTPS and shows the names of a binding as text.
+- `SPO_MAX_STREAMS` bounds the open streams, 32 by default.
+- The Helm chart probes `/api/health`; it asked `/api/state`, which needs the key now. To upgrade, send `X-API-Key` with
+  every request; the production guide shows it for Prometheus.
+
 ### Security — 2026-12-30 — Studio reads the files before it calls hardware evidence verified
 
 - `build_verified_hardware_target_package` compared nothing: any path beside any well-formed digest gave `verified` and

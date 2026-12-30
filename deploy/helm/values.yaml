@@ -18,8 +18,8 @@ service:
   type: ClusterIP
   port: 8000
 
-# An existing Secret whose entry POST /api/step and POST /api/reset then require
-# as X-API-Key. Without a name both are open to whoever reaches the Service.
+# An existing Secret whose entry every address except /api/health then requires
+# as X-API-Key. Without a name all are open to whoever reaches the Service.
 apiKeySecret:
   name: ""
   key: api-key
@@ -33,7 +33,7 @@ resources:
     memory: 512Mi
 
 probes:
-  path: /api/state
+  path: /api/health
   initialDelaySeconds: 5
   periodSeconds: 15
   timeoutSeconds: 3

@@ -260,7 +260,7 @@
   "interfaces": [
     {"kind": "library", "entry": "Orchestrator, OrchestratorState, evaluate_binding_spec (api.py)"},
     {"kind": "cli", "entry": "spo (runtime/cli/); ~20 verbs incl run/validate/replay/formal-export/federated-transport-preflight/federated-secure-aggregation-preflight/federated-dp-noise-service-preflight/evolutionary-policy-dsl-search/evolutionary-petri-mutation/evolutionary-topology-mutation/assurance-case/certification-evidence/twin-confidence/queuewaves"},
-      {"kind": "rest", "entry": "runtime/server.py; 9 routes including /api/studio-feed; optional X-API-Key + rate limit"},
+      {"kind": "rest", "entry": "runtime/server.py; routes including /api/studio-feed; X-API-Key or browser session on every route except the health probe, rate limit on changes"},
     {"kind": "grpc", "entry": "runtime/server_grpc.py; GetState/Step/Reset/GetConfig + StreamPhases"},
       {"kind": "studio", "entry": "studio/ ExportManifest (dataclass) + read-only studio.control-feed.v1 live feed"}
   ],

@@ -351,7 +351,7 @@ def test_both_container_images_run_as_an_unprivileged_user() -> None:
 
 def test_production_authentication_covers_what_the_document_says() -> None:
     """T-6 and the residual risks state which routes carry the key check."""
-    for module in ("runtime/server.py", "apps/queuewaves/server.py"):
+    for module in ("runtime/http_access.py", "apps/queuewaves/server.py"):
         assert "http_api_key_matches(" in _source(module), module
     for module in ("runtime/network_security.py", "runtime/server_grpc.py"):
         assert "hmac.compare_digest(" in _source(module), module
@@ -359,12 +359,14 @@ def test_production_authentication_covers_what_the_document_says() -> None:
 
     server = _source("runtime/server.py")
     routes = re.findall(r"@app\.(get|post|websocket)\((.+)\)\n", server)
-    guarded = {
-        (verb, args.split('"')[1]) for verb, args in routes if "_require_auth" in args
+    limited = {
+        (verb, args.split('"')[1])
+        for verb, args in routes
+        if "_require_allowance" in args
     }
-    assert guarded == {("post", "/api/step"), ("post", "/api/reset")}
-    assert {verb for verb, _ in routes} == {"get", "post", "websocket"}
-    assert all(verb != "post" or "_require_auth" in args for verb, args in routes)
+    assert limited == {("post", "/api/step"), ("post", "/api/reset")}
+    assert "async with access.stream(websocket) as opened:" in server
+    assert "self._streams >= self._max_streams" in _source("runtime/http_access.py")
 
     queuewaves = _source("apps/queuewaves/server.py")
     api_routes = re.findall(

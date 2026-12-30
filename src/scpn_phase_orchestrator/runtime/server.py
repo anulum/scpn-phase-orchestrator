@@ -17,17 +17,22 @@ Usage:
 
     # Production profile requires API key authentication and rate limiting:
     SPO_ENV=production SPO_API_KEY=<strong-api-key> uvicorn app:app
-    # Mutable endpoints (step, reset) require X-API-Key header.
+    # With SPO_API_KEY set, every endpoint except /api/health needs the key as
+    # the X-API-Key header, or the session of a browser that signed in with it.
     # Development mode remains local by default; do not deploy it externally.
 
 Endpoints:
-    GET  /             HTML dashboard
+    GET  /             HTML dashboard, or the page to sign in
     GET  /api/state    Current UPDE state (JSON)
     GET  /api/studio-feed  Live STUDIO feed envelope (JSON)
-    POST /api/step     Advance one step (auth required if SPO_API_KEY set)
-    POST /api/reset    Reset simulation (auth required if SPO_API_KEY set)
+    POST /api/step     Advance one step
+    POST /api/reset    Reset simulation
     GET  /api/config   Binding spec summary
-    WS   /ws/stream    Real-time WebSocket stream (read-only observer)
+    GET  /api/metrics  Prometheus metrics
+    GET  /api/health   Health of the simulation, never behind the key
+    POST /api/session  Sign a browser in; DELETE signs it out (with a key only)
+    WS   /ws/stream    Real-time WebSocket stream (read-only observer),
+                       at most SPO_MAX_STREAMS at once (32)
 """
 
 from __future__ import annotations
@@ -408,16 +413,22 @@ function render(s) {
     let w = Math.round(l.R * 300);
     h += '<div class="layer-bar">';
     h += '<span style="width:80px;display:inline-block">';
-    h += l.name + '</span>';
+    h += text(l.name) + '</span>';
     h += '<span class="bar" style="width:' + w + 'px">';
     h += '</span> ' + l.R + '</div>';
   });
   document.getElementById('layers').innerHTML = h;
 }
 
+function text(value) {
+  const shown = document.createElement('span');
+  shown.textContent = value;
+  return shown.innerHTML;
+}
+
 function stat(label, value) {
   return '<div class="stat">'
-    + '<div class="value">' + value + '</div>'
+    + '<div class="value">' + text(value) + '</div>'
     + '<div class="label">' + label + '</div></div>';
 }
 
@@ -435,7 +446,8 @@ async function reset() {
 
 function toggleStream() {
   if (streaming && ws) { ws.close(); streaming = false; return; }
-  ws = new WebSocket(`ws://${location.host}/ws/stream`);
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${scheme}://${location.host}/ws/stream`);
   ws.onmessage = e => render(JSON.parse(e.data));
   streaming = true;
 }
@@ -476,16 +488,20 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
         from collections.abc import AsyncIterator
         from contextlib import asynccontextmanager
 
-        from fastapi import Depends, FastAPI, Header, HTTPException
+        from fastapi import Depends, FastAPI, HTTPException
         from fastapi.responses import HTMLResponse
     except ImportError as exc:
         msg = "fastapi not installed. pip install fastapi uvicorn"
         raise ImportError(msg) from exc
 
+    from scpn_phase_orchestrator.runtime.http_access import (
+        SIGN_IN_HTML,
+        HttpAccess,
+        add_access,
+    )
     from scpn_phase_orchestrator.runtime.network_security import (
         FixedWindowRateLimiter,
         env_int,
-        http_api_key_matches,
         is_production_mode,
     )
 
@@ -520,7 +536,18 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
             with sim._lock:
                 sim.event_bus.clear()
 
-    app = FastAPI(title="SPO Dashboard", version=__version__, lifespan=_lifespan)
+    _api_key = os.environ.get("SPO_API_KEY")
+    _production = is_production_mode("SPO")
+    if _production and not _api_key:
+        raise RuntimeError("SPO_API_KEY is required when SPO_ENV=production")
+    access = HttpAccess(_api_key, max_streams=env_int("SPO_MAX_STREAMS", 32))
+    # The pages that describe the interface know no key, so they go with it.
+    app = FastAPI(
+        title="SPO Dashboard",
+        version=__version__,
+        lifespan=_lifespan,
+        openapi_url=None if access.keyed else "/openapi.json",
+    )
 
     @app.middleware("http")
     async def _log_http_request(
@@ -553,45 +580,35 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
                 },
             )
 
-    _api_key = os.environ.get("SPO_API_KEY")
-    _production = is_production_mode("SPO")
-    if _production and not _api_key:
-        raise RuntimeError("SPO_API_KEY is required when SPO_ENV=production")
     _rate_limit = env_int("SPO_RATE_LIMIT_PER_MINUTE", 120 if _production else 0)
     _limiter = FixedWindowRateLimiter(_rate_limit) if _rate_limit > 0 else None
+    _require_access = add_access(app, access)
 
-    async def _require_auth(
-        request: FastAPIRequest,
-        x_api_key: str | None = Header(None),
-    ) -> None:
-        """Authorise an HTTP request, raising on failure."""
-        if _api_key is None:
-            identity = request.client.host if request.client is not None else "local"
-        elif not http_api_key_matches(x_api_key, _api_key):
-            raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
-        else:
-            identity = _api_key
+    async def _require_allowance(identity: str = Depends(_require_access)) -> None:
+        """Refuse a change of the simulation beyond the rate limit."""
         if _limiter is not None and not _limiter.allow(identity):
             raise HTTPException(status_code=429, detail="Rate limit exceeded")
 
-    @app.get("/", response_class=HTMLResponse)
-    async def dashboard() -> str:
-        """Handle GET / — serve the HTML dashboard."""
-        return DASHBOARD_HTML
+    @app.get("/", response_class=HTMLResponse, response_model=None)
+    async def dashboard(request: FastAPIRequest) -> HTMLResponse:
+        """Handle GET / — serve the HTML dashboard, or the page to sign in."""
+        if access.identity(request) is None:
+            return HTMLResponse(SIGN_IN_HTML, status_code=401)
+        return HTMLResponse(DASHBOARD_HTML)
 
-    @app.get("/api/state")
+    @app.get("/api/state", dependencies=[Depends(_require_access)])
     async def get_state() -> dict[str, Any]:
         """Handle GET /api/state — return current simulation snapshot."""
         with sim._lock:
             return sim.snapshot()
 
-    @app.get("/api/studio-feed")
+    @app.get("/api/studio-feed", dependencies=[Depends(_require_access)])
     async def get_studio_feed() -> dict[str, object]:
         """Handle GET /api/studio-feed — return live STUDIO feed envelope."""
         with sim._lock:
             return sim.studio_feed()
 
-    @app.post("/api/step", dependencies=[Depends(_require_auth)])
+    @app.post("/api/step", dependencies=[Depends(_require_allowance)])
     async def post_step() -> dict[str, Any]:
         """Handle POST /api/step — advance simulation one tick."""
         with sim._lock:
@@ -604,7 +621,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
         )
         return snap
 
-    @app.post("/api/reset", dependencies=[Depends(_require_auth)])
+    @app.post("/api/reset", dependencies=[Depends(_require_allowance)])
     async def post_reset() -> dict[str, Any]:
         """Handle POST /api/reset — reset simulation to initial state."""
         with sim._lock:
@@ -616,7 +633,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
         )
         return snap
 
-    @app.get("/api/config")
+    @app.get("/api/config", dependencies=[Depends(_require_access)])
     async def get_config() -> dict[str, Any]:
         """Handle GET /api/config — return engine configuration."""
         return {
@@ -642,7 +659,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
             ),
         }
 
-    @app.get("/api/metrics")
+    @app.get("/api/metrics", dependencies=[Depends(_require_access)])
     async def get_metrics() -> Response:
         """Handle GET /api/metrics — export Prometheus-format metrics."""
         from fastapi.responses import PlainTextResponse
@@ -694,13 +711,13 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
     @app.websocket("/ws/stream")
     async def ws_stream(websocket: WebSocket) -> None:
         """Read-only observer: streams snapshots without advancing simulation."""
-        await websocket.accept()
         try:
-            while True:
-                with sim._lock:
-                    state = sim.snapshot()
-                await websocket.send_text(json.dumps(state))
-                await asyncio.sleep(spec.sample_period_s)
+            async with access.stream(websocket) as opened:
+                while opened:
+                    with sim._lock:
+                        state = sim.snapshot()
+                    await websocket.send_text(json.dumps(state))
+                    await asyncio.sleep(spec.sample_period_s)
         except WebSocketDisconnect:
             pass
 

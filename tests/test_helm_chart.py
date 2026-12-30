@@ -70,6 +70,7 @@ def test_the_probes_ask_a_route_that_needs_no_key(
     with testclient.TestClient(create_app(spec)) as client:
         assert client.get(_values()["probes"]["path"]).status_code == 200
         assert client.post("/api/step").status_code == 401
+        assert client.get("/api/state").status_code == 401
 
 
 def test_the_hosted_image_starts_under_the_restrictions_of_the_chart() -> None:

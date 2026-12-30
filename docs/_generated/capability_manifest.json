@@ -8,11 +8,11 @@
     "optional_extras": 27,
     "public_api_exports": 29,
     "public_documentation_pages": 248,
-    "python_package_modules": 782,
+    "python_package_modules": 783,
     "research_experimental_modules": 205,
-    "runtime_serving_modules": 162,
+    "runtime_serving_modules": 163,
     "rust_kernel_files": 135,
-    "test_files": 1238
+    "test_files": 1239
   },
   "documentation": {
     "public_pages": [
@@ -1138,6 +1138,7 @@
       "src/scpn_phase_orchestrator/runtime/grpc_gen/_spo_pb2_grpc_fallback.py",
       "src/scpn_phase_orchestrator/runtime/grpc_gen/spo_pb2.py",
       "src/scpn_phase_orchestrator/runtime/grpc_gen/spo_pb2_grpc.py",
+      "src/scpn_phase_orchestrator/runtime/http_access.py",
       "src/scpn_phase_orchestrator/runtime/ibr_ride_through.py",
       "src/scpn_phase_orchestrator/runtime/kernel.py",
       "src/scpn_phase_orchestrator/runtime/modal_sentinel.py",
@@ -1775,6 +1776,7 @@
     "src/scpn_phase_orchestrator/runtime/grpc_gen/_spo_pb2_grpc_fallback.py",
     "src/scpn_phase_orchestrator/runtime/grpc_gen/spo_pb2.py",
     "src/scpn_phase_orchestrator/runtime/grpc_gen/spo_pb2_grpc.py",
+    "src/scpn_phase_orchestrator/runtime/http_access.py",
     "src/scpn_phase_orchestrator/runtime/ibr_ride_through.py",
     "src/scpn_phase_orchestrator/runtime/kernel.py",
     "src/scpn_phase_orchestrator/runtime/modal_sentinel.py",
@@ -2981,6 +2983,7 @@
       "tests/test_semantic_retrieval.py",
       "tests/test_semantic_review_audit_schema.py",
       "tests/test_server.py",
+      "tests/test_server_access.py",
       "tests/test_server_boundary_parity.py",
       "tests/test_server_grpc.py",
       "tests/test_server_logging.py",

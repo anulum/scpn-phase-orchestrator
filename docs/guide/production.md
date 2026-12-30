@@ -264,6 +264,33 @@ independently.
 Write audit logs to a persistent volume. Do not write to ephemeral container
 storage.
 
+## Access to the simulation server
+
+With `SPO_API_KEY` set, which production mode requires, only `/api/health`
+answers without the key.
+
+- Programs send the key as the `X-API-Key` header, also with the WebSocket.
+- A browser opens `/`, signs in once and stays signed in for twelve hours. Its
+  cookie is marked `Secure` when the request came over HTTPS; behind a proxy that
+  ends TLS, let the proxy send `X-Forwarded-Proto` and `Host $host`, and name the
+  address of the proxy in `FORWARDED_ALLOW_IPS` if it is another computer.
+- Prometheus sends the key of `/api/metrics` with `http_headers`:
+
+```yaml
+scrape_configs:
+  - job_name: spo-server
+    metrics_path: /api/metrics
+    http_headers:
+      X-API-Key:
+        files: [/etc/prometheus/spo-api-key]
+    static_configs:
+      - targets: ["spo-server:8000"]
+```
+
+`SPO_MAX_STREAMS` (32) bounds the open streams; a further one is refused.
+`SPO_RATE_LIMIT_PER_MINUTE` (120 in production) bounds the requests that change
+the simulation.
+
 ## Health Checks
 
 ### Core API (`/api/health`)
@@ -350,16 +377,17 @@ The container listens on port 8000; `service.port` changes only the Service. It
 runs as UID 1000 without capabilities and with a read-only root file system, and
 CI starts the image under the same restrictions and the same memory limit.
 
-Anyone who reaches the Service can call `/api/step` and `/api/reset` unless
+Anyone who reaches the Service can read and change the simulation unless
 `apiKeySecret.name` names a Secret. With it the container runs in production
-mode and both calls need the value of its entry `api-key` as `X-API-Key`:
+mode, and every address except `/api/health` needs the value of its entry
+`api-key` as `X-API-Key`, or a browser that signed in with it on `/`:
 
 ```bash
 kubectl create secret generic spo-api-key --from-file=api-key=./api-key.txt
 helm install coherence scpn-phase-orchestrator/deploy/helm --set apiKeySecret.name=spo-api-key
 ```
 
-The probes read `/api/state`, which needs no key.
+The probes read `/api/health`, which needs no key.
 
 The publish pipeline (`.github/workflows/publish.yml`) performs:
 

@@ -40,21 +40,23 @@ summary out.
 
 ## 3. REST (FastAPI)
 
-`runtime/server.py`. Nine routes; dataclass models (not Pydantic); no OpenAPI
-schema is generated. Optional `X-API-Key` auth (when `SPO_API_KEY` is set) and
-optional per-minute rate limiting.
+`runtime/server.py`. Dataclass models (not Pydantic). When `SPO_API_KEY` is set,
+every route except the health probe needs it, as `X-API-Key` or through the session
+of a browser that signed in (`runtime/http_access.py`), and no OpenAPI description
+is served. Optional per-minute rate limiting of the two routes that change state.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/` | HTML dashboard |
+| GET | `/` | HTML dashboard, or the page to sign in |
 | GET | `/api/state` | Current simulation snapshot |
 | GET | `/api/studio-feed` | Read-only `studio.control-feed.v1` live feed |
 | GET | `/api/config` | Domain / oscillator configuration |
 | GET | `/api/metrics` | Order parameter and regime metrics |
-| GET | `/api/health` | Health probe |
-| POST | `/api/step` | Advance the simulation (auth) |
-| POST | `/api/reset` | Reset state (auth) |
-| WS | `/ws/stream` | Streaming phase telemetry |
+| GET | `/api/health` | Health probe, never behind the key |
+| POST | `/api/step` | Advance the simulation |
+| POST | `/api/reset` | Reset state |
+| POST, DELETE | `/api/session` | Sign a browser in and out (with a key only) |
+| WS | `/ws/stream` | Streaming phase telemetry, a bounded number at once |
 
 ## 4. gRPC
 

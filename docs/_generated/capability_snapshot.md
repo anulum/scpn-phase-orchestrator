@@ -7,15 +7,15 @@
 |---|---:|
 | Package version | 1.7.1 |
 | Public API exports | 29 |
-| Python package modules | 782 |
+| Python package modules | 783 |
 | Core Engine modules | 370 |
-| Runtime/Serving modules | 162 |
+| Runtime/Serving modules | 163 |
 | Integration modules | 38 |
 | Research/Experimental modules | 205 |
 | Domainpack files | 36 |
 | Rust kernel files | 135 |
 | Optional extras | 27 |
-| Python test files | 1238 |
+| Python test files | 1239 |
 | Public documentation pages | 248 |
 | GitHub Actions workflows | 28 |
 

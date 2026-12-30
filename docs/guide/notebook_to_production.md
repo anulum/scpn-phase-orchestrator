@@ -93,6 +93,9 @@ Endpoints:
 - `GET /api/metrics` — Prometheus exposition
 - `WS /ws/stream` — real-time WebSocket observer
 
+With `SPO_API_KEY` set, all but `/api/health` need the key; see
+[Production Deployment](production.md#access-to-the-simulation-server).
+
 ## Stage 4: Monitor (Observability)
 
 Connect to your existing monitoring stack.

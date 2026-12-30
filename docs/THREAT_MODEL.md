@@ -69,7 +69,7 @@ environment; third-party services an adapter connects to.
 | T-3 | Non-finite or malformed numeric input corrupts the dynamics | Inputs are checked for shape and finiteness before use; the kernel rejects non-finite values | `_validation.py`, `spo-kernel/crates/spo-engine/src/upde.rs` |
 | T-4 | A stored record is altered, or a record of another shape is read as valid | Readers recompute digests, refuse unknown schema versions and refuse non-string layer labels by name before any digest check | `artifacts/qpu_data.py` |
 | T-5 | A crafted receipt exhausts memory or the parser | Byte and nesting limits are checked before any object is built; an evaluation over its budget reports a reading state without doing matrix work | `adapters/quantum_import_receipt.py`, `adapters/quantum_program_receipt.py` |
-| T-6 | An unauthenticated peer drives a production service | In production mode a service refuses to start without an API key and keys are compared in constant time. Authentication and rate limiting cover every QueueWaves API route and its stream, every gRPC call, and the two state-changing routes of `runtime/server.py` (`POST /api/step`, `POST /api/reset`). The read-only routes of `runtime/server.py` are not covered; see the residual risks | `runtime/network_security.py`, `runtime/server.py`, `apps/queuewaves/server.py`, `runtime/server_grpc.py` |
+| T-6 | An unauthenticated peer drives a production service | In production mode a service refuses to start without an API key and keys are compared in constant time. Authentication and rate limiting cover every QueueWaves API route and its stream and every gRPC call. Every address of `runtime/server.py` except `GET /api/health` needs the key or the session of a browser that signed in with it; the rate limit covers its two state-changing routes (`POST /api/step`, `POST /api/reset`), and the number of its streams is bounded | `runtime/network_security.py`, `runtime/http_access.py`, `runtime/server.py`, `apps/queuewaves/server.py`, `runtime/server_grpc.py` |
 | T-7 | A service is reachable from the network by accident | The HTTP servers, the visualisation stream and the mesh node bind to the loopback address unless the operator chooses another. The container images choose another; see the residual risks | `runtime/cli/serve.py`, `apps/queuewaves/server.py`, `apps/queuewaves/config.py`, `visualization/streamer.py`, `adapters/gaian_mesh_bridge.py` |
 | T-8 | An outbound request is redirected to a local file or another scheme | Openers carry no file, FTP or data handler | `_http.py` |
 | T-9 | A Modbus endpoint is impersonated | Server certificate verification and host-name checking are always on; the client authenticates with a certificate | `adapters/modbus_tls.py` |
@@ -89,12 +89,16 @@ These are known and not removed by this repository.
   WebSocket and gRPC services accept requests without a key when none is
   configured. They bind to loopback by default; binding them to another address
   without production mode exposes them.
-- **Read-only routes of the simulation server stay open in production mode.**
-  In `runtime/server.py` only `POST /api/step` and `POST /api/reset` require
-  the key and are rate limited. The `GET` routes (state, Studio feed,
-  configuration, metrics, health and the page) and the `/ws/stream` WebSocket
-  answer any peer that can reach the port, also in production mode. They change
-  no state, but they disclose state, configuration and the kernel build.
+- **The health of the simulation server stays open in production mode.**
+  `GET /api/health` in `runtime/server.py` says to any peer that can reach the
+  port whether the engine, the coherence and the regime are in order, so that a
+  probe needs no key. It gives no values.
+- **A browser session of the simulation server is a bearer token.** Whoever
+  copies the cookie from a browser uses the server until the session ends after
+  twelve hours, at the sign-out or with the process. Scripts cannot read the
+  cookie, and another page can neither change the simulation nor open the stream
+  with it. Without TLS in front of the server the key and the cookie cross the
+  network in clear.
 - **The visualisation stream has no authentication.**
   `visualization/streamer.py` broadcasts phase states to every client that
   connects. It accepts no commands and binds to loopback by default; it has no
