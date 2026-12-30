@@ -624,6 +624,17 @@ class TestPayloadValidation:
                 {
                     "name": "b",
                     "variable": "v",
+                    "lower": 0.0,
+                    "upper": 1.0,
+                    "severity": "soft",
+                    "source": "bogus",
+                },
+                "source must be one of",
+            ),
+            (
+                {
+                    "name": "b",
+                    "variable": "v",
                     "lower": 1.0,
                     "upper": 0.0,
                     "severity": "hard",
