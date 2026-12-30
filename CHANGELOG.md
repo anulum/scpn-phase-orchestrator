@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the shell. SPO calls neither. The extras `full`, `notebook`, `queuewaves` and `server` need this release or later.
 - The extra `notebook` no longer asks for `bleach`, which has GHSA-g75f-g53v-794x (medium) and no repaired release.
   nbconvert 7.18 does not use it any more, so it and `webencodings` leave the locks.
+- adm-zip 0.6.3 holds the repair of fourteen advisories (five high) about crafted archives. A development tool of
+  `studio-web` uses it; the built pages do not contain it.
 - pymdown-extensions 14.1 repairs four advisories (two high): a crafted page made parsing very slow or endless. It builds
   the documentation.
 - PyTables 3.12.0 can be told not to read pickled attributes and still reads them by default. The reviewed entry of

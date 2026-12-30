@@ -7,7 +7,7 @@
 # SCPN Phase Orchestrator — studio-web pnpm security overrides
 
 overrides:
-  adm-zip: 0.6.1
+  adm-zip: 0.6.3
   postcss: 8.5.35
   # jsdom declares undici ^8.10.2 and @module-federation/dts-plugin declares
   # 7.29.0. One global exact pin gave jsdom a major it does not declare and

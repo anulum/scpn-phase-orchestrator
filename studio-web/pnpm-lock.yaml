@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  adm-zip: 0.6.1
+  adm-zip: 0.6.3
   postcss: 8.5.35
   undici: '>=7.30.5'
   jsdom>undici: '>=8.14.1 <9.0.0'
@@ -640,8 +640,8 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
-  adm-zip@0.6.1:
-    resolution: {integrity: sha512-Xwrja8nx9e5o2N1my4DsKCeKpdrnACyr1wtbPxBDgGzKzKyE9kRtBFA8mWldI+RVlD7CBZNWY/wQ2+ydwOR6kQ==}
+  adm-zip@0.6.3:
+    resolution: {integrity: sha512-f3vcU7RXMwe4j+wyQuFDukdS7intYeaFXfvMf5SfnxjwCmCt3QafEGvrsQvOcyK9SWPyJGXlib4NzxMPKNa1Bg==}
     engines: {node: '>=14.0'}
 
   ansi-regex@5.0.1:
@@ -1132,7 +1132,7 @@ snapshots:
       '@module-federation/managers': 2.9.7
       '@module-federation/sdk': 2.9.7
       '@module-federation/third-party-dts-extractor': 2.9.7
-      adm-zip: 0.6.1
+      adm-zip: 0.6.3
       isomorphic-ws: 5.0.0(ws@8.23.4)
       typescript: 7.1.2
       undici: 7.30.5
@@ -1369,7 +1369,7 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
-  adm-zip@0.6.1: {}
+  adm-zip@0.6.3: {}
 
   ansi-regex@5.0.1: {}
 
