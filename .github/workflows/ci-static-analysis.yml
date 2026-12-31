@@ -17,6 +17,7 @@ permissions:
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -102,6 +103,7 @@ jobs:
     # legacy Co-Authored-By trailer and a Conventional Commits subject, so a
     # commit made with --no-verify cannot bypass the policy silently.
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -164,6 +166,7 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -188,6 +191,7 @@ jobs:
           fuzzers/policy_yaml_fuzzer.py fuzzers/test_policy_yaml_runtime.py
   module-linkage:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress

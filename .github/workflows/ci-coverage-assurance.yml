@@ -23,6 +23,7 @@ jobs:
     # only after the profile guard has admitted them against the reviewed list.
     needs: [branch-profile-guard]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write

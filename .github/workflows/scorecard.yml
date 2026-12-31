@@ -23,6 +23,7 @@ concurrency:
 jobs:
   scorecard:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       security-events: write
       id-token: write

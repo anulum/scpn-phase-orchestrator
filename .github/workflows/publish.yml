@@ -92,6 +92,7 @@ jobs:
             target: x86_64
             python_interpreter: python
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -121,6 +122,7 @@ jobs:
     name: Build pure-Python sdist
     needs: preflight
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -148,6 +150,7 @@ jobs:
     name: Build pure-Python wheel (fallback)
     needs: preflight
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -180,6 +183,7 @@ jobs:
     name: Publish scpn-phase-orchestrator to PyPI
     needs: [build-sdist, build-fallback-wheel]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment:
       name: pypi
       url: https://pypi.org/p/scpn-phase-orchestrator
@@ -202,6 +206,7 @@ jobs:
     name: Build, scan, and push container image
     needs: publish-pypi
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: write
@@ -299,6 +304,7 @@ jobs:
     name: Build spo-kernel sdist
     needs: preflight
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -325,6 +331,7 @@ jobs:
     name: Publish spo-kernel to PyPI
     needs: [preflight, build-wheels, build-kernel-sdist]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment:
       name: pypi-spo-kernel
       url: https://pypi.org/p/spo-kernel

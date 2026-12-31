@@ -115,6 +115,18 @@ def test_lint_job_runs_both_workflow_linters_from_pinned_sources() -> None:
     )
 
 
+def test_every_job_has_a_time_limit() -> None:
+    """Without one GitHub ends a hanging job after six hours; none is tight."""
+    limits = {
+        f"{path.name}:{name}": job.get("timeout-minutes")
+        for path in WORKFLOWS
+        for name, job in _document(path)["jobs"].items()
+        if "uses" not in job
+    }
+    assert len(limits) >= 70
+    assert [name for name, limit in limits.items() if not isinstance(limit, int)] == []
+
+
 def test_every_pushing_step_authenticates_itself() -> None:
     """With no checkout credentials, a step that pushes must bring its own token."""
     pushing = []

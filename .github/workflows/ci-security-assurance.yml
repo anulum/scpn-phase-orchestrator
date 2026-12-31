@@ -17,6 +17,7 @@ permissions:
 jobs:
   security:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -62,6 +63,7 @@ jobs:
         run: pip-audit --require-hashes -r requirements/runtime-lock-py311.txt
   private-paths:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         name: Harden the runner and record its egress
@@ -166,6 +168,7 @@ jobs:
           done
   cargo-audit:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -199,6 +202,7 @@ jobs:
         run: cargo audit --file ../tests/native_output_fixture/Cargo.lock
   cargo-deny:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -231,6 +235,7 @@ jobs:
         run: cargo deny check advisories bans sources
   rust-miri:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: read
     defaults:
@@ -258,6 +263,7 @@ jobs:
           cargo miri test -p spo-supervisor --lib
   rust-careful:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     permissions:
       contents: read
     defaults:
@@ -299,6 +305,7 @@ jobs:
         run: cargo careful test --workspace --exclude spo-ffi --lib --tests
   rust-msrv:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: spo-kernel
@@ -340,6 +347,7 @@ jobs:
         run: cargo check -p spo-ffi --features pyo3/abi3-py311
   rust-semver:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: spo-kernel
