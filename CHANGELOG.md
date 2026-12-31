@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The exception for GHSA-rr9w-vmjp-9cg9 in Pillow runs until 2027-02-05 instead of 2027-01-05, because no repaired release exists
+  (13.0.0 is the newest, read on 31 December). This repository imports neither Pillow nor `ImageMath`.
+
 ### Added
 
 - The loader of bindings names each key of the file that nothing reads in the log, with the nearest known key; the commands of
