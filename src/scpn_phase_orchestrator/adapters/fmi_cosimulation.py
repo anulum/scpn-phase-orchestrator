@@ -337,6 +337,7 @@ def _instantiation_token(model_name: str, variables: tuple[FMIVariable, ...]) ->
         },
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     return (

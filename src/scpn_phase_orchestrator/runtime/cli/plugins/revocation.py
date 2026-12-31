@@ -94,7 +94,9 @@ def plugins_revoke_execution_request(
     except (PermissionError, TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(revocation.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(revocation.audit_record, indent=2, sort_keys=True, allow_nan=False)
+    )
 
 
 @plugins_group.command("revocation-list")
@@ -140,4 +142,8 @@ def plugins_revocation_list(
     except (TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(revocation_list.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(
+            revocation_list.audit_record, indent=2, sort_keys=True, allow_nan=False
+        )
+    )

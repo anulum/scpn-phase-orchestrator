@@ -109,7 +109,9 @@ def koopman_mpc(
 
     if output is not None:
         payload = result.to_audit_record()
-        Path(output).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        Path(output).write_text(
+            json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8"
+        )
         click.echo(f"\nPRC evidence written to {output}")
 
 
@@ -222,7 +224,9 @@ def pmu_ringdown(
 
     if output is not None:
         payload = evidence.to_audit_record()
-        Path(output).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        Path(output).write_text(
+            json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8"
+        )
         click.echo(f"\nPMU PRC evidence written to {output}")
 
 
@@ -387,5 +391,7 @@ def ibr_ride_through(
 
     if output is not None:
         payload = evidence.to_audit_record()
-        Path(output).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        Path(output).write_text(
+            json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8"
+        )
         click.echo(f"\nIBR ride-through evidence written to {output}")

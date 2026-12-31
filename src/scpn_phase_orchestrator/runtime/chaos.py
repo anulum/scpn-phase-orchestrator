@@ -529,7 +529,9 @@ def _with_metrics_hash(metrics: ResilienceMetrics) -> ResilienceMetrics:
     """Return the metrics augmented with their canonical hash."""
     record = metrics.to_audit_record()
     record.pop("metrics_hash", None)
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     digest = hashlib.sha256(serialised.encode("utf-8")).hexdigest()
     return ResilienceMetrics(
         recovered=metrics.recovered,
@@ -630,7 +632,9 @@ def _with_result_hash(result: ChaosExperimentResult) -> ChaosExperimentResult:
     """Return the result augmented with its canonical hash."""
     record = result.to_audit_record()
     record.pop("result_hash", None)
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     digest = hashlib.sha256(serialised.encode("utf-8")).hexdigest()
     return ChaosExperimentResult(
         spec_name=result.spec_name,

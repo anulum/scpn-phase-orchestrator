@@ -158,7 +158,7 @@ def torus_points_json(
             }
         )
 
-    return json.dumps({"points": points}, indent=2)
+    return json.dumps({"points": points}, indent=2, allow_nan=False)
 
 
 def phase_wheel_json(phases: FloatArray, layer_names: list[str] | None = None) -> str:
@@ -197,4 +197,4 @@ def phase_wheel_json(phases: FloatArray, layer_names: list[str] | None = None) -
             }
         )
 
-    return json.dumps({"oscillators": entries}, indent=2)
+    return json.dumps({"oscillators": entries}, indent=2, allow_nan=False)

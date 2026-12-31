@@ -99,7 +99,7 @@ def federated_transport_preflight(
         replay_ledger=replay_ledger.to_audit_record(),
         preflight_manifest=preflight_manifest.to_audit_record(),
     )
-    rendered = json.dumps(bundle, indent=2, sort_keys=True)
+    rendered = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False)
     if output is not None:
         try:
             output.write_text(rendered + "\n", encoding="utf-8")

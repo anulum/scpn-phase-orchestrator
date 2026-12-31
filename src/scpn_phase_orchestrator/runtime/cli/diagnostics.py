@@ -50,7 +50,11 @@ def doctor(json_out: bool) -> None:
     """
     report = run_environment_diagnostics()
     if json_out:
-        click.echo(json.dumps(report.to_audit_record(), indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(
+                report.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
     else:
         for line in render_report(report):
             click.echo(line)

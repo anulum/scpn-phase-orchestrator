@@ -463,5 +463,7 @@ def _compute_hash(record: dict[str, object]) -> str:
     """Return the canonical SHA-256 hash of the computation."""
     payload = dict(record)
     payload.pop("proposal_hash", None)
-    serialised = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(serialised.encode("utf-8")).hexdigest()

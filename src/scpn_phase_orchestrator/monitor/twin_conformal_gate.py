@@ -429,7 +429,9 @@ def _with_decision_hash(decision: ConformalDecision) -> ConformalDecision:
     """Return the decision record augmented with its SHA-256 hash."""
     record = decision.to_audit_record()
     record.pop("decision_hash", None)
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     digest = hashlib.sha256(serialised.encode("utf-8")).hexdigest()
     return ConformalDecision(
         admitted=decision.admitted,

@@ -172,7 +172,7 @@ def plugins_lifecycle_remediation_scheduler_control_plan(
         "created_by": created_by,
     }
     payload["control_plan_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-scheduler-runbook")
@@ -351,7 +351,7 @@ def plugins_lifecycle_remediation_scheduler_runbook(
         "created_by": created_by,
     }
     payload["runbook_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-scheduler-automation-profile")
@@ -533,7 +533,7 @@ def plugins_lifecycle_remediation_scheduler_automation_profile(
         "created_by": created_by,
     }
     profile_payload["automation_profile_hash"] = _record_hash(profile_payload)
-    click.echo(json.dumps(profile_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(profile_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-scheduler-acknowledgement-capture")
@@ -718,7 +718,7 @@ def plugins_lifecycle_remediation_scheduler_acknowledgement_capture(
         "note": note,
     }
     payload["capture_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-scheduler-retry-profile")
@@ -896,7 +896,7 @@ def plugins_lifecycle_remediation_scheduler_retry_profile(
         "created_by": created_by,
     }
     payload["retry_profile_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-scheduler-retry-orchestration")
@@ -1078,4 +1078,4 @@ def plugins_lifecycle_remediation_scheduler_retry_orchestration(
         "created_by": created_by,
     }
     payload["retry_orchestration_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))

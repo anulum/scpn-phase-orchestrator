@@ -44,7 +44,7 @@ CERTIFICATION_EVIDENCE_PACKAGE_DISCLAIMER = (
 
 def _dump_json(record: Mapping[str, object]) -> str:
     """Return deterministic pretty JSON for a package file."""
-    return json.dumps(record, indent=2, sort_keys=True) + "\n"
+    return json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def _sha256_text(payload: str) -> str:

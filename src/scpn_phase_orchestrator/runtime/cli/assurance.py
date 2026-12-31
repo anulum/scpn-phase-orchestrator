@@ -354,7 +354,9 @@ def assurance_case(
         verify_determinism=verify_determinism,
     )
     bundle = build_assurance_case_bundle(system_name, evidence)
-    serialised = json.dumps(bundle.to_audit_record(), indent=2, sort_keys=True)
+    serialised = json.dumps(
+        bundle.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+    )
     if output is not None:
         Path(output).write_text(serialised + "\n", encoding="utf-8")
         click.echo(f"Wrote assurance-case bundle to {output} ({bundle.bundle_hash})")
@@ -505,7 +507,8 @@ def certification_evidence(
     if produce_envelope and audit_log is not None:
         record = _signed_envelope_record(package_hash, audit_log, signing_seed_file)
         (destination / "signed_envelope.json").write_text(
-            json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+            json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n",
+            encoding="utf-8",
         )
     click.echo(
         f"Wrote certification evidence package to {destination} ({package_hash})"

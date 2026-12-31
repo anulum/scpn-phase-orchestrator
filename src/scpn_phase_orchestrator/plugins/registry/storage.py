@@ -522,7 +522,7 @@ def write_plugin_execution_request_storage_bundle(
     if output_path.exists() and output_path.is_dir():
         raise IsADirectoryError(str(output_path))
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(bundle, indent=2, sort_keys=True) + "\n"
+    payload = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False) + "\n"
     temporary_path = output_path.with_name(
         f".{output_path.name}.{bundle['bundle_hash']}.tmp"
     )

@@ -477,7 +477,7 @@ class RemanentiaBridge:
 
     def _post(self, path: str, data: dict[str, Any]) -> dict[str, Any]:
         """POST request to Remanentia API."""
-        body = json.dumps(data).encode()
+        body = json.dumps(data, allow_nan=False).encode()
         req = urllib.request.Request(
             f"{self._url}{path}",
             data=body,

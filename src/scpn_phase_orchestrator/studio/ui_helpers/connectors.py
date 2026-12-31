@@ -404,6 +404,7 @@ def _stable_json_payload(value: object, field_name: str) -> str:
         _normalise_json_mapping(value, field_name),
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
 
 

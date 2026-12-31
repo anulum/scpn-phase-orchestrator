@@ -1352,7 +1352,13 @@ def _source_json(value: object) -> str:
     """Return canonical newline-terminated JSON for a JCS-safe source value."""
     _assert_jcs_safe(value)
     return (
-        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+            allow_nan=False,
+        )
         + "\n"
     )
 

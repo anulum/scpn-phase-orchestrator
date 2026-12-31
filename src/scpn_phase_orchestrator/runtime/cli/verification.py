@@ -237,7 +237,7 @@ def _package_text(
                 package, executable_paths=overrides
             )
         ]
-    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    return json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def _emit(text: str, output: str | None, label: str) -> None:
@@ -536,7 +536,7 @@ def _write_json_file(path: Path, payload: object) -> None:
     """Write a JSON-safe payload to a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
         encoding="utf-8",
     )
 
@@ -870,7 +870,10 @@ def supervisor_baseline_experiment(
 
     metrics_jsonl.parent.mkdir(parents=True, exist_ok=True)
     metrics_jsonl.write_text(
-        "\n".join(json.dumps(record, sort_keys=True) for record in comparison_records)
+        "\n".join(
+            json.dumps(record, sort_keys=True, allow_nan=False)
+            for record in comparison_records
+        )
         + "\n",
         encoding="utf-8",
     )
@@ -879,7 +882,9 @@ def supervisor_baseline_experiment(
     if manifest_json is not None:
         _write_json_file(manifest_json, manifest_record)
     if json_out:
-        click.echo(json.dumps(manifest_record, indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(manifest_record, indent=2, sort_keys=True, allow_nan=False)
+        )
     else:
         click.echo(f"Wrote supervisor config: {config_json}")
         click.echo(f"Wrote supervisor metrics: {metrics_jsonl}")
@@ -959,7 +964,11 @@ def policy_dry_run(
             "or a field has a value of the wrong kind"
         ) from None
     if json_out:
-        click.echo(json.dumps(_policy_report_dict(report), indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(
+                _policy_report_dict(report), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
         return
 
     _echo_policy_report(report)

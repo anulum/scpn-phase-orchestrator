@@ -248,6 +248,7 @@ class PhaseSyncMessage:
             self.to_record(),
             sort_keys=True,
             separators=(",", ":"),
+            allow_nan=False,
         ).encode("utf-8")
 
     @classmethod
@@ -675,7 +676,9 @@ def _message_digest(
         "wall_time_s": wall_time_s,
         "phases": list(phases),
     }
-    payload = json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    payload = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
 

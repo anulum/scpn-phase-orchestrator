@@ -179,7 +179,9 @@ def build_bft_meta_orchestrator_manifest(
             "apply accepted policy only through the normal supervisor review gate",
         ],
     }
-    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     manifest["manifest_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return manifest
 
@@ -330,7 +332,9 @@ def _audit_chain_hash(records: Sequence[Mapping[str, object]]) -> str:
         for record in records
     ]
     return sha256(
-        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
     ).hexdigest()
 
 
@@ -338,7 +342,10 @@ def _hash_payload(payload: Mapping[str, object]) -> str:
     """Return the canonical SHA-256 hash of a payload."""
     return sha256(
         json.dumps(
-            _json_round_trip(payload), sort_keys=True, separators=(",", ":")
+            _json_round_trip(payload),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
         ).encode("utf-8")
     ).hexdigest()
 
@@ -355,6 +362,7 @@ def _signature_payload(
         },
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
 
 

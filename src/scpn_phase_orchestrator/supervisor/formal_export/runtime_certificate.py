@@ -523,6 +523,7 @@ def build_runtime_control_certificate(
             certificate_seed,
             sort_keys=True,
             separators=(",", ":"),
+            allow_nan=False,
         ).encode("utf-8")
     ).hexdigest()
     return FormalRuntimeCertificate(

@@ -596,5 +596,7 @@ def _build_stable_hash(payload: Mapping[str, Any]) -> str:
     clean_payload = dict(payload)
     clean_payload.pop("candidate_hash", None)
     clean_payload.pop("report_hash", None)
-    blob = json.dumps(clean_payload, sort_keys=True, separators=(",", ":"))
+    blob = json.dumps(
+        clean_payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()

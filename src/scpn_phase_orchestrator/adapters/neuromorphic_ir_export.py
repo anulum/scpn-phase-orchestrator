@@ -139,7 +139,9 @@ class NeuromorphicIRGraph:
         str
             A deterministic JSON string with sorted keys and no whitespace.
         """
-        return json.dumps(self.to_record(), sort_keys=True, separators=(",", ":"))
+        return json.dumps(
+            self.to_record(), sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
 
     @property
     def sha256(self) -> str:

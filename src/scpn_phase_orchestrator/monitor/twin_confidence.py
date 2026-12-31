@@ -999,7 +999,9 @@ def _with_hash(score: TwinConfidenceScore) -> TwinConfidenceScore:
     """Return the record augmented with its canonical-JSON SHA-256 hash."""
     record = score.to_audit_record()
     record.pop("score_hash", None)
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     digest = hashlib.sha256(serialised.encode("utf-8")).hexdigest()
     return TwinConfidenceScore(
         confidence=score.confidence,
@@ -1129,7 +1131,9 @@ def _with_summary_hash(summary: TwinConfidenceSummary) -> TwinConfidenceSummary:
     """Return the summary augmented with its canonical SHA-256 hash."""
     record = summary.to_audit_record()
     record.pop("summary_hash", None)
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     digest = hashlib.sha256(serialised.encode("utf-8")).hexdigest()
     return TwinConfidenceSummary(
         tick_count=summary.tick_count,

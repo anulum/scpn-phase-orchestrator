@@ -125,7 +125,11 @@ def plugins_lifecycle_status(
     except (PermissionError, TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(lifecycle_record.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(
+            lifecycle_record.audit_record, indent=2, sort_keys=True, allow_nan=False
+        )
+    )
 
 
 @plugins_group.command("lifecycle-summary")
@@ -170,7 +174,9 @@ def plugins_lifecycle_summary(
     except (TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(summary.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(summary.audit_record, indent=2, sort_keys=True, allow_nan=False)
+    )
 
 
 @plugins_group.command("lifecycle-policy-report")
@@ -229,7 +235,9 @@ def plugins_lifecycle_policy_report(
     except (TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(report.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(report.audit_record, indent=2, sort_keys=True, allow_nan=False)
+    )
 
 
 @plugins_group.command("lifecycle-renewal-queue")
@@ -321,7 +329,7 @@ def plugins_lifecycle_renewal_queue(
         "created_by": created_by,
     }
     queue_payload["queue_hash"] = _record_hash(queue_payload)
-    click.echo(json.dumps(queue_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(queue_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-multistore-dashboard")
@@ -448,7 +456,7 @@ def plugins_lifecycle_multistore_dashboard(
         "created_by": created_by,
     }
     dashboard_payload["dashboard_hash"] = _record_hash(dashboard_payload)
-    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-multistore-drilldown")
@@ -573,4 +581,4 @@ def plugins_lifecycle_multistore_drilldown(
         "created_by": created_by,
     }
     drilldown_payload["drilldown_hash"] = _record_hash(drilldown_payload)
-    click.echo(json.dumps(drilldown_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(drilldown_payload, indent=2, sort_keys=True, allow_nan=False))

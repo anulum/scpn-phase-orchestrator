@@ -908,7 +908,9 @@ def _validated_temporal_hyperedges(
 
 def _stable_json_hash(payload: object) -> str:
     """Return the canonical-JSON SHA-256 hash of the value."""
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 

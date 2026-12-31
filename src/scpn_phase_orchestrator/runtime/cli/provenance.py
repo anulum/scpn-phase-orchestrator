@@ -279,7 +279,7 @@ def provenance_attest(
         "public_key_hex": public_bytes.hex(),
         "statement_subject": sorted(subject.name for subject in statement.subjects),
     }
-    click.echo(json.dumps(output, indent=2, sort_keys=True))
+    click.echo(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))
 
 
 @main.command(name="provenance-verify")
@@ -338,7 +338,12 @@ def provenance_verify(
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
     click.echo(
-        json.dumps({"verified": True, "statement": statement}, indent=2, sort_keys=True)
+        json.dumps(
+            {"verified": True, "statement": statement},
+            indent=2,
+            sort_keys=True,
+            allow_nan=False,
+        )
     )
 
 

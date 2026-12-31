@@ -336,5 +336,7 @@ def _manifest_sha256(manifest: dict[str, object]) -> str:
     payload = {
         key: value for key, value in manifest.items() if key != "manifest_sha256"
     }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return sha256(canonical.encode("utf-8")).hexdigest()

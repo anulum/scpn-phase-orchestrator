@@ -284,6 +284,7 @@ def _signing_message(algorithm: str, record_count: int, tip_hash: str) -> bytes:
         {"algorithm": algorithm, "record_count": record_count, "tip_hash": tip_hash},
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
     return _DOMAIN + b"\n" + body.encode("utf-8")
 

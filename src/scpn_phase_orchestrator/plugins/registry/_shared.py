@@ -52,5 +52,7 @@ def _validate_sha256(value: str, label: str) -> None:
 
 def _record_hash(record: dict[str, object]) -> str:
     """Return the canonical hash of a record."""
-    encoded = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     return hashlib.sha256(encoded).hexdigest()

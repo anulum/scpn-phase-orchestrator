@@ -639,10 +639,14 @@ def _format_float(value: float) -> str:
 
 def _stable_hash(payload: Mapping[str, object]) -> str:
     """Return a stable SHA-256 hash of the inputs."""
-    normalized = _coerce_json_safe(payload)
+    normalised = _coerce_json_safe(payload)
     return hashlib.sha256(
         json.dumps(
-            normalized, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            normalised,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False,
         ).encode("utf-8")
     ).hexdigest()
 

@@ -207,6 +207,7 @@ def supervisor_candidate(scenario: str, output: str | None) -> None:
 
     if output is not None:
         Path(output).write_text(
-            json.dumps(bundle.to_audit_record(), indent=2), encoding="utf-8"
+            json.dumps(bundle.to_audit_record(), indent=2, allow_nan=False),
+            encoding="utf-8",
         )
         click.echo(f"\nbundle written to {output}")

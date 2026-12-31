@@ -212,7 +212,12 @@ class DigitalTwinBindingContract:
         str
             The contract serialised as a JSON string with deterministically sorted keys.
         """
-        return json.dumps(self.to_audit_record(), sort_keys=True, separators=(",", ":"))
+        return json.dumps(
+            self.to_audit_record(),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
 
 
 def build_digital_twin_binding_contract(
@@ -384,5 +389,7 @@ def _capability_from_name(name: str) -> DigitalTwinSyncCapability:
 
 def _record_hash(record: dict[str, object]) -> str:
     """Return the canonical hash of a record."""
-    encoded = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     return hashlib.sha256(encoded).hexdigest()

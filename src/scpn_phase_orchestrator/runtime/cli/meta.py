@@ -134,7 +134,12 @@ def meta_transfer_manifest(
     ) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    text = json.dumps(manifest.to_audit_record(), indent=2, sort_keys=True) + "\n"
+    text = (
+        json.dumps(
+            manifest.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+        )
+        + "\n"
+    )
     if output is None:
         click.echo(text, nl=False)
         return

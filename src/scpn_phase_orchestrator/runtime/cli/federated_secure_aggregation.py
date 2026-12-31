@@ -89,7 +89,7 @@ def federated_secure_aggregation_preflight(
         manifest=manifest.to_audit_record(),
         preflight=preflight.to_audit_record(),
     )
-    rendered = json.dumps(bundle, indent=2, sort_keys=True)
+    rendered = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False)
     if output is not None:
         try:
             output.write_text(rendered + "\n", encoding="utf-8")

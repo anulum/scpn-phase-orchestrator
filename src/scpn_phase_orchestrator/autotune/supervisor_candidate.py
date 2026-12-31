@@ -269,7 +269,9 @@ def _bundle_body(
 
 def _seal(body: Mapping[str, object]) -> str:
     """Return the canonical-JSON SHA-256 digest of a bundle body."""
-    serialised = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        body, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(serialised.encode("utf-8")).hexdigest()
 
 

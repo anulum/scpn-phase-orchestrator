@@ -598,7 +598,7 @@ def _scenario_payload(scenario: StrangeLoopDriftScenario) -> dict[str, object]:
 
 def _stable_hash(payload: object) -> str:
     """Return a stable SHA-256 hash of the inputs."""
-    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return sha256(blob.encode("utf-8")).hexdigest()
 
 

@@ -155,7 +155,9 @@ def _build_report_hash(record: dict[str, object]) -> str:
     """Build a deterministic SHA-256 hash of the audit record payload."""
     payload = dict(record)
     payload.pop("report_hash", None)
-    digestable = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    digestable = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(digestable.encode("utf-8")).hexdigest()
 
 

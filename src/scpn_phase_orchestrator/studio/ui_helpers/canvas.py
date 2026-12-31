@@ -150,6 +150,7 @@ def build_canvas_edit_artifact(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     return ExportManifest.review_artifact(
         target_kind="canvas_edit_review",
@@ -205,6 +206,7 @@ def build_canvas_layout_manifest(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     return ExportManifest.review_artifact(
         target_kind="canvas_layout_manifest",
@@ -270,6 +272,7 @@ def build_canvas_topology_patch(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     return ExportManifest.review_artifact(
         target_kind="canvas_topology_patch",
@@ -524,6 +527,7 @@ def build_oscillator_edit_artifact(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     return ExportManifest.review_artifact(
         target_kind="oscillator_edit_review",

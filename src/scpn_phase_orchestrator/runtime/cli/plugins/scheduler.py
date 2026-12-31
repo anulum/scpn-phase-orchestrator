@@ -173,7 +173,7 @@ def plugins_lifecycle_remediation_scheduler_queue(
         "created_by": created_by,
     }
     queue_payload["scheduler_hash"] = _record_hash(queue_payload)
-    click.echo(json.dumps(queue_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(queue_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @_plugin_command("lifecycle-remediation-scheduler-telemetry")
@@ -326,7 +326,7 @@ def plugins_lifecycle_remediation_scheduler_telemetry(
         "created_by": created_by,
     }
     telemetry_payload["telemetry_hash"] = _record_hash(telemetry_payload)
-    click.echo(json.dumps(telemetry_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(telemetry_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @_plugin_command("lifecycle-remediation-scheduler-adapter-handoff")
@@ -450,7 +450,7 @@ def plugins_lifecycle_remediation_scheduler_adapter_handoff(
         "created_by": created_by,
     }
     payload["adapter_handoff_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @_plugin_command("lifecycle-remediation-scheduler-acknowledgement")
@@ -568,7 +568,7 @@ def plugins_lifecycle_remediation_scheduler_acknowledgement(
         "note": note,
     }
     payload["acknowledgement_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @_plugin_command("lifecycle-remediation-scheduler-acknowledgement-replay")
@@ -709,7 +709,7 @@ def plugins_lifecycle_remediation_scheduler_acknowledgement_replay(
         "created_by": created_by,
     }
     replay_payload["replay_hash"] = _record_hash(replay_payload)
-    click.echo(json.dumps(replay_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(replay_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @_plugin_command("lifecycle-remediation-scheduler-execution-dashboard")
@@ -877,4 +877,4 @@ def plugins_lifecycle_remediation_scheduler_execution_dashboard(
         "created_by": created_by,
     }
     dashboard_payload["dashboard_hash"] = _record_hash(dashboard_payload)
-    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True, allow_nan=False))

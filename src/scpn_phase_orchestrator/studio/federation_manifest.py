@@ -222,7 +222,9 @@ def _verb_fingerprint(verb: Verb) -> str:
     second attribute list here: a tier, side effect, fidelity, timing, proof,
     input, output, or backend change necessarily changes the manifest digest.
     """
-    return json.dumps(verb.to_dict(), sort_keys=True, separators=(",", ":"))
+    return json.dumps(
+        verb.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
 
 
 def _manifest_content_digest(

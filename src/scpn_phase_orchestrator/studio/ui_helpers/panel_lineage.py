@@ -449,7 +449,7 @@ def _intergenerational_history_hash_check(
     """Assert the history's recorded hash matches its expected SHA-256 digest."""
     body = dict(history)
     body.pop("history_sha256", None)
-    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
     expected = sha256(canonical.encode("utf-8")).hexdigest()
     if expected != history_sha256:
         raise ValueError(f"{name} history_sha256 does not match content")

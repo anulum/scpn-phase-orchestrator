@@ -322,7 +322,7 @@ def _emit(bundle: dict[str, object], output: Path | None) -> None:
     ClickException
         If the output file cannot be written.
     """
-    rendered = json.dumps(bundle, indent=2, sort_keys=True)
+    rendered = json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False)
     if output is not None:
         try:
             output.write_text(rendered + "\n", encoding="utf-8")

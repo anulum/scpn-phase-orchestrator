@@ -251,6 +251,7 @@ def render_studio_control_feed_json(
             build_studio_control_feed(snapshot, studio_version=studio_version),
             indent=2,
             sort_keys=True,
+            allow_nan=False,
         )
         + "\n"
     )
@@ -265,6 +266,7 @@ def _content_digest(
         {"claims": list(claims), "verbs": list(verbs)},
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 

@@ -716,7 +716,7 @@ def create_app(spec_path: str | Path, *, require_kernel: bool = False) -> FastAP
                 while opened:
                     with sim._lock:
                         state = sim.snapshot()
-                    await websocket.send_text(json.dumps(state))
+                    await websocket.send_text(json.dumps(state, allow_nan=False))
                     await asyncio.sleep(spec.sample_period_s)
         except WebSocketDisconnect:
             pass

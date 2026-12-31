@@ -142,4 +142,8 @@ def plugins_storage_adapter_manifest(
     except (PermissionError, TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(adapter_manifest.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(
+            adapter_manifest.audit_record, indent=2, sort_keys=True, allow_nan=False
+        )
+    )

@@ -175,7 +175,7 @@ def network_graph_json(
                         }
                     )
 
-    return json.dumps({"nodes": nodes, "links": links}, indent=2)
+    return json.dumps({"nodes": nodes, "links": links}, indent=2, allow_nan=False)
 
 
 def coupling_heatmap_json(
@@ -225,4 +225,5 @@ def coupling_heatmap_json(
             "max": round(float(np.max(knm)), 4),
         },
         indent=2,
+        allow_nan=False,
     )

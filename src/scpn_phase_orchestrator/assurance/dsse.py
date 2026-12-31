@@ -314,7 +314,10 @@ def sign_provenance_statement(
     """
     algorithm = _require_algorithm(algorithm)
     body = json.dumps(
-        statement.to_statement(), sort_keys=True, separators=(",", ":")
+        statement.to_statement(),
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
     ).encode("utf-8")
     signature = sign_bytes(
         _pae(DSSE_PAYLOAD_TYPE, body), private_key, algorithm=algorithm

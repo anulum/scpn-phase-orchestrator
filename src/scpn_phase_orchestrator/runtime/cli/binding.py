@@ -146,7 +146,7 @@ def inspect_binding(binding_spec: str, json_out: bool) -> None:
 
     summary = resolved_binding_config(spec)
     if json_out:
-        click.echo(json.dumps(summary, indent=2, sort_keys=True))
+        click.echo(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
         return
 
     for line in format_resolved_binding_config(summary):
@@ -278,7 +278,11 @@ def auto_bind(
         raise SystemExit(1) from exc
 
     if json_out:
-        click.echo(json.dumps(proposal.to_audit_record(), indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(
+                proposal.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
         return
     if emit_equations:
         _echo_discovered_dynamics(proposal)
@@ -413,7 +417,7 @@ def auto_coupling_estimation_command(
 
     record = result.to_audit_record()
     if json_out:
-        click.echo(json.dumps(record, indent=2, sort_keys=True))
+        click.echo(json.dumps(record, indent=2, sort_keys=True, allow_nan=False))
         return
 
     click.echo(

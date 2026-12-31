@@ -891,5 +891,5 @@ def _to_float(value: object, field: str) -> float:
 
 def _stable_hash(value: object) -> str:
     """Return a stable SHA-256 hash of the inputs."""
-    payload = json.dumps(value, sort_keys=True, separators=(",", ":"))
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()

@@ -414,5 +414,5 @@ def _rounded(array: FloatArray) -> list[float]:
 
 def _canonical_hash(record: dict[str, object]) -> str:
     """Return the canonical-JSON SHA-256 hash of the payload."""
-    payload = json.dumps(record, separators=(",", ":"), sort_keys=True)
+    payload = json.dumps(record, separators=(",", ":"), sort_keys=True, allow_nan=False)
     return hashlib.sha256(payload.encode()).hexdigest()

@@ -118,7 +118,9 @@ def _load_json_file(path: Path, *, artifact: str = "plan") -> dict[str, object]:
 
 def _record_hash(record: Mapping[str, object]) -> str:
     """Return the canonical hash of a record."""
-    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 

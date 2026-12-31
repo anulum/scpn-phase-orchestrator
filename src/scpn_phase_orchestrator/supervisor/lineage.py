@@ -550,7 +550,9 @@ def _finite_non_negative(value: object, field: str) -> float:
 
 def _stable_hash(payload: Any) -> str:
     """Return a stable SHA-256 hash of the inputs."""
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -842,6 +844,7 @@ def _signature(payload: Mapping[str, object], *, signer: str, key: str) -> str:
         {"payload": payload, "signer_id": signer},
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
     return hmac.new(key.encode("utf-8"), body.encode("utf-8"), sha256).hexdigest()
 

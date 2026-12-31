@@ -443,7 +443,7 @@ class GaianMeshNode:
                     "R": self._local_R,
                     "psi": self._local_psi,
                 }
-            msg = json.dumps(state).encode("utf-8")
+            msg = json.dumps(state, allow_nan=False).encode("utf-8")
             for addr in self.peer_addresses:
                 with contextlib.suppress(OSError):
                     self._sock.sendto(msg, addr)

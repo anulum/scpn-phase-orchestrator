@@ -58,7 +58,9 @@ def _require_matching_hash(record: Mapping[str, object]) -> None:
     claimed = _require_non_empty_str(record, "score_hash")
     content = {key: value for key, value in record.items() if key != "score_hash"}
     try:
-        serialised = json.dumps(content, sort_keys=True, separators=(",", ":"))
+        serialised = json.dumps(
+            content, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
     except (TypeError, ValueError) as exc:
         raise ValueError("twin-confidence score must be JSON-serialisable") from exc
     if hashlib.sha256(serialised.encode("utf-8")).hexdigest() != claimed:

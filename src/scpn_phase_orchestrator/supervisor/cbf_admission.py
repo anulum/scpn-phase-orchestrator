@@ -508,5 +508,7 @@ def _sha256_text(text: str) -> str:
 
 def _sha256_json(payload: Mapping[str, object]) -> str:
     """Return SHA-256 over canonical compact JSON."""
-    serialised = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(serialised.encode("utf-8")).hexdigest()

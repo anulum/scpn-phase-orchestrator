@@ -220,7 +220,7 @@ def audit_detector_command(
     else:
         payload = audit.to_record()
 
-    rendered = json.dumps(payload, indent=2, sort_keys=True)
+    rendered = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False)
     if output is not None:
         output.write_text(rendered + "\n", encoding="utf-8")
     click.echo(rendered)

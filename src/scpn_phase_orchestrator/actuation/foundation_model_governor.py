@@ -325,7 +325,9 @@ class FoundationModelGovernor:
 
 def _canonical_hash(record: dict[str, object]) -> str:
     """Return the SHA-256 of ``record`` under canonical (sorted, compact) JSON."""
-    serialised = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(serialised.encode("utf-8")).hexdigest()
 
 

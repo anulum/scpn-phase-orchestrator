@@ -95,7 +95,8 @@ class GeneratedBindingArtifacts:
             encoding="utf-8",
         )
         (path / "audit.json").write_text(
-            json.dumps(self.audit_record, indent=2, sort_keys=True) + "\n",
+            json.dumps(self.audit_record, indent=2, sort_keys=True, allow_nan=False)
+            + "\n",
             encoding="utf-8",
         )
         readme = (

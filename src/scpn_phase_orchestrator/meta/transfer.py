@@ -365,7 +365,7 @@ class CrossDomainMetaTransfer:
                 for record in self.records
             ],
         }
-        return json.dumps(package, indent=2, sort_keys=True) + "\n"
+        return json.dumps(package, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
     def to_package_manifest(
         self,

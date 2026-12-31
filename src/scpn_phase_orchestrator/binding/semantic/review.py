@@ -125,7 +125,7 @@ def _review_notebook_for(
         "nbformat": 4,
         "nbformat_minor": 5,
     }
-    return json.dumps(notebook, indent=2, sort_keys=True) + "\n"
+    return json.dumps(notebook, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
 def _review_notebook_execution_evidence(

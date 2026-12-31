@@ -815,5 +815,7 @@ def _array_payload(array: FloatArray) -> list[object]:
 
 def _sha256_json(payload: dict[str, object]) -> str:
     """Return SHA-256 over canonical compact JSON."""
-    serialised = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(serialised.encode("utf-8")).hexdigest()

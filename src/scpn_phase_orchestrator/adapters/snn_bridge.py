@@ -489,7 +489,9 @@ class SNNControllerBridge:
             "neuromorphic_ir": nir_graph.to_record(),
             "nir_sha256": nir_graph.sha256,
         }
-        canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(
+            manifest, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
         manifest["schedule_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
         return manifest
 
@@ -589,7 +591,9 @@ class SNNControllerBridge:
                 ),
             ],
         }
-        canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(
+            record, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
         record["readiness_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
         return record
 

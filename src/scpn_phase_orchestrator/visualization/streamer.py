@@ -212,7 +212,7 @@ class VisualizerStreamer:
         if not self._clients:
             return
         try:
-            message = json.dumps(self._json_safe(data))
+            message = json.dumps(self._json_safe(data), allow_nan=False)
         except (TypeError, ValueError) as exc:
             logger.warning("visualizer.broadcast_refused: %s", exc)
             return

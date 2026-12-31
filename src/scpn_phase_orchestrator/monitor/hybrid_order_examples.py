@@ -365,7 +365,7 @@ def _compute_scenario_hash(scenario: HybridOrderScenario) -> str:
         "execution_disabled": scenario.execution_disabled,
         "claim_boundary": scenario.claim_boundary,
     }
-    body = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 

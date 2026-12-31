@@ -214,7 +214,11 @@ def twin_confidence(
     if prometheus:
         click.echo(twin_confidence_prometheus_text(summary), nl=False)
     elif json_out:
-        click.echo(json.dumps(summary.to_audit_record(), indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(
+                summary.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
     else:
         for line in _twin_confidence_summary_lines(summary):
             click.echo(line)
@@ -327,7 +331,11 @@ def chaos(
 
     metrics = result.metrics
     if json_out:
-        click.echo(json.dumps(result.to_audit_record(), indent=2, sort_keys=True))
+        click.echo(
+            json.dumps(
+                result.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+            )
+        )
     else:
         click.echo(f"spec:              {result.spec_name}")
         click.echo(f"faults:            {len(schedule.faults)}")

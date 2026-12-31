@@ -282,7 +282,7 @@ def report(log_path: str, json_out: bool) -> None:
     )
 
     if json_out:
-        click.echo(_json.dumps(summary, indent=2))
+        click.echo(_json.dumps(summary, indent=2, allow_nan=False))
         return
 
     n_steps = _int_value(summary["steps"])

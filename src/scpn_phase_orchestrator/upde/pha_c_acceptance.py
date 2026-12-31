@@ -236,7 +236,9 @@ def _validate_backend_request(value: object) -> str:
 
 def _sha256_json(payload: object) -> str:
     """Return the canonical-JSON SHA-256 hash of a payload."""
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode()
     return hashlib.sha256(encoded).hexdigest()
 
 

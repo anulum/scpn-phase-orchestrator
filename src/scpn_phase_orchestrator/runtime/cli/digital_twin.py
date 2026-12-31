@@ -256,7 +256,7 @@ def digital_twin_observability_bundle(
         "created_by": created_by,
     }
     bundle_payload["bundle_hash"] = _record_hash(bundle_payload)
-    click.echo(json.dumps(bundle_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(bundle_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @main.command("digital-twin-grafana-dashboard-pack")
@@ -394,7 +394,7 @@ def digital_twin_grafana_dashboard_pack(
         "created_by": created_by,
     }
     payload["dashboard_pack_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @main.command("digital-twin-live-deployment-playbook")
@@ -557,4 +557,4 @@ def digital_twin_live_deployment_playbook(
         "created_by": created_by,
     }
     payload["playbook_hash"] = _record_hash(payload)
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))

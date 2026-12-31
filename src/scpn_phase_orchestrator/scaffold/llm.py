@@ -270,7 +270,7 @@ class LocalHTTPScaffoldProvider:
             ],
             "temperature": 0.0,
         }
-        data = json.dumps(payload).encode("utf-8")
+        data = json.dumps(payload, allow_nan=False).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             refuse_secret_in_clear(self.endpoint, what="the key of the gateway")
@@ -753,7 +753,7 @@ def _yaml_value(value: object) -> str:
 
 def _yaml_scalar(value: str) -> str:
     """Return a value rendered as a JSON-quoted, YAML-safe scalar."""
-    return json.dumps(value)
+    return json.dumps(value, allow_nan=False)
 
 
 def _validation_errors(yaml_text: str) -> tuple[str, ...]:

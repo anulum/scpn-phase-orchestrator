@@ -76,7 +76,9 @@ def build_export_manifests(
         "enabled": not deploy_warnings,
         "disabled_reasons": list(deploy_warnings),
     }
-    audit_json = json.dumps(audit_export_payload, sort_keys=True, indent=2)
+    audit_json = json.dumps(
+        audit_export_payload, sort_keys=True, indent=2, allow_nan=False
+    )
     docker_payload = json.dumps(
         {
             "project_name": project_name,
@@ -87,6 +89,7 @@ def build_export_manifests(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     wasm_payload = json.dumps(
         {
@@ -97,6 +100,7 @@ def build_export_manifests(
         },
         sort_keys=True,
         indent=2,
+        allow_nan=False,
     )
     return (
         ExportManifest.review_artifact(
@@ -610,13 +614,18 @@ def _studio_service_processes() -> list[dict[str, object]]:
     ]
 
 
+def _quoted(value: object, name: str) -> str:
+    """Return a non-empty text as a double-quoted YAML scalar, else raise."""
+    return json.dumps(_require_non_empty_text(value, name), allow_nan=False)
+
+
 def _render_service_compose_yaml(services: Sequence[Mapping[str, object]]) -> str:
     """Render the studio services as a read-only docker-compose YAML document."""
     lines = ["services:"]
     for service in services:
         name = _require_non_empty_text(service.get("name"), "service.name")
         image = _require_non_empty_text(service.get("image"), "image")
-        command = json.dumps(_require_non_empty_text(service.get("command"), "command"))
+        command = _quoted(service.get("command"), "command")
         lines.extend(
             [
                 f"  {name}:",
@@ -631,8 +640,7 @@ def _render_service_compose_yaml(services: Sequence[Mapping[str, object]]) -> st
         if isinstance(ports, Sequence) and not isinstance(ports, str | bytes) and ports:
             lines.append("    ports:")
             for port in ports:
-                port_text = json.dumps(_require_non_empty_text(port, "port"))
-                lines.append(f"      - {port_text}")
+                lines.append(f"      - {_quoted(port, 'port')}")
         profiles = service.get("profiles", ())
         if (
             isinstance(profiles, Sequence)
@@ -641,12 +649,8 @@ def _render_service_compose_yaml(services: Sequence[Mapping[str, object]]) -> st
         ):
             lines.append("    profiles:")
             for profile in profiles:
-                lines.append(
-                    f"      - {json.dumps(_require_non_empty_text(profile, 'profile'))}"
-                )
-        healthcheck = json.dumps(
-            _require_non_empty_text(service.get("healthcheck"), "healthcheck")
-        )
+                lines.append(f"      - {_quoted(profile, 'profile')}")
+        healthcheck = _quoted(service.get("healthcheck"), "healthcheck")
         lines.extend(
             [
                 "    healthcheck:",

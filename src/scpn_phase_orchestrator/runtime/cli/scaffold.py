@@ -144,7 +144,10 @@ def scaffold(
                 encoding="utf-8",
             )
         (base / "llm_scaffold_audit.json").write_text(
-            json.dumps(proposal.to_audit_record(), indent=2, sort_keys=True) + "\n",
+            json.dumps(
+                proposal.to_audit_record(), indent=2, sort_keys=True, allow_nan=False
+            )
+            + "\n",
             encoding="utf-8",
         )
         click.echo(f"Scaffolded LLM-assisted domainpack at {base}")

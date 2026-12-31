@@ -123,7 +123,9 @@ def plugins_lifecycle_remediation_orchestration(
         "created_by": created_by,
     }
     orchestration_payload["plan_hash"] = _record_hash(orchestration_payload)
-    click.echo(json.dumps(orchestration_payload, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(orchestration_payload, indent=2, sort_keys=True, allow_nan=False)
+    )
 
 
 @plugins_group.command("lifecycle-remediation-action-status")
@@ -208,7 +210,7 @@ def plugins_lifecycle_remediation_action_status(
         "note": note,
     }
     status_payload["status_hash"] = _record_hash(status_payload)
-    click.echo(json.dumps(status_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(status_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-execution-dashboard")
@@ -344,7 +346,7 @@ def plugins_lifecycle_remediation_execution_dashboard(
         "created_by": created_by,
     }
     dashboard_payload["execution_hash"] = _record_hash(dashboard_payload)
-    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(dashboard_payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("lifecycle-remediation-deployment-handoff")
@@ -445,4 +447,4 @@ def plugins_lifecycle_remediation_deployment_handoff(
         "created_by": created_by,
     }
     handoff_payload["handoff_hash"] = _record_hash(handoff_payload)
-    click.echo(json.dumps(handoff_payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(handoff_payload, indent=2, sort_keys=True, allow_nan=False))

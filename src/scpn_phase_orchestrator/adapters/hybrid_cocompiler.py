@@ -105,7 +105,9 @@ def build_hybrid_cocompiler_manifest(
             "run quantum and neuromorphic simulators under the shared audit envelope",
         ],
     }
-    canonical = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     manifest["hybrid_manifest_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return manifest
 
@@ -236,7 +238,9 @@ def audit_hybrid_target_readiness(
             ),
         ],
     }
-    canonical = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        record, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     record["readiness_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return record
 
@@ -330,7 +334,9 @@ def build_hybrid_operator_handoff_package(
             "execute only outside SPO from an approved operator workflow",
         ],
     }
-    canonical = json.dumps(package, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        package, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     package["package_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return package
 

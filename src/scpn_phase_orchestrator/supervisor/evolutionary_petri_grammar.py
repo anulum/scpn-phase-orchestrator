@@ -87,7 +87,9 @@ def _build_stable_hash(payload: Mapping[str, Any] | object) -> str:
     else:
         clean = payload
     return hashlib.sha256(
-        json.dumps(clean, separators=(",", ":"), sort_keys=True).encode("utf-8")
+        json.dumps(
+            clean, separators=(",", ":"), sort_keys=True, allow_nan=False
+        ).encode("utf-8")
     ).hexdigest()
 
 

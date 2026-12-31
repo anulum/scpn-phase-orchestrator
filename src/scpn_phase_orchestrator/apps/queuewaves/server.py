@@ -148,7 +148,7 @@ def create_app(cfg: QueueWavesConfig) -> object:
 
     def _broadcast(msg: dict[str, Any]) -> None:
         """Queue a message for every websocket client without waiting for any."""
-        payload = json.dumps(msg)
+        payload = json.dumps(msg, allow_nan=False)
         for waiting in streams:
             if waiting.full():
                 waiting.get_nowait()

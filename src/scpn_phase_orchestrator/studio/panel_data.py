@@ -173,5 +173,11 @@ def render_panel_data_json() -> str:
         The rendered JSON document with a trailing newline.
     """
     return (
-        json.dumps(build_evidence_coverage_panel(), indent=2, ensure_ascii=False) + "\n"
+        json.dumps(
+            build_evidence_coverage_panel(),
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        + "\n"
     )

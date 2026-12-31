@@ -295,7 +295,8 @@ class SynapseChannelBridge:
                     "sender": "SPO-Bridge",
                     "target": "all",
                     "payload": "SPO coherence bridge connected",
-                }
+                },
+                allow_nan=False,
             )
         )
         self._ws = ws

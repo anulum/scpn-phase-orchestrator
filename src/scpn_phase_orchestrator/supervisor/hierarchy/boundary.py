@@ -250,7 +250,12 @@ class HierarchySyncEnvelope:
         str
             Serialise the envelope with deterministic key ordering.
         """
-        return json.dumps(self.to_audit_record(), sort_keys=True, separators=(",", ":"))
+        return json.dumps(
+            self.to_audit_record(),
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
 
 
 def _child_escalations(
@@ -484,6 +489,7 @@ def _duplicate_sequence_conflict_sources(
                 record.to_audit_record(),
                 sort_keys=True,
                 separators=(",", ":"),
+                allow_nan=False,
             )
             for record in records
         }

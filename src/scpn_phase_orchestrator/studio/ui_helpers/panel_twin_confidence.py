@@ -260,7 +260,9 @@ def _require_matching_hash(
     """Validate a monitor audit hash against canonical JSON without the hash."""
     expected = cast("str", record[hash_field])
     payload = {key: value for key, value in record.items() if key != hash_field}
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     actual = sha256(canonical.encode("utf-8")).hexdigest()
     if actual != expected:
         raise ValueError(f"{label} does not match record payload")

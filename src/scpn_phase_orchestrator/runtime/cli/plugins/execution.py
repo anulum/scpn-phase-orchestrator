@@ -103,7 +103,7 @@ def plugins_catalog(
     else:
         builder = build_plugin_marketplace_catalog
     catalog = builder(manifests, include_incompatible=include_incompatible)
-    click.echo(json.dumps(catalog, indent=2, sort_keys=True))
+    click.echo(json.dumps(catalog, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("plan-execution")
@@ -183,7 +183,7 @@ def plugins_plan_execution(
         "compatible": compatibility.compatible,
         "compatibility_reasons": list(compatibility.reasons),
     }
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("approve-execution-plan")
@@ -252,7 +252,9 @@ def plugins_approve_execution_plan(
     except (LookupError, PermissionError, TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(approval.audit_record, indent=2, sort_keys=True))
+    click.echo(
+        json.dumps(approval.audit_record, indent=2, sort_keys=True, allow_nan=False)
+    )
 
 
 @plugins_group.command("request-execution")
@@ -308,7 +310,7 @@ def plugins_request_execution(plan_json: Path, approval_json: Path) -> None:
         payload = request.audit_record
     else:
         payload = cast(dict[str, object], getattr(request, "audit_record", request))
-    click.echo(json.dumps(payload, indent=2, sort_keys=True))
+    click.echo(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
 
 
 @plugins_group.command("persist-execution-request")
@@ -430,4 +432,4 @@ def plugins_persist_execution_request(
     except (OSError, PermissionError, TypeError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(json.dumps(bundle, indent=2, sort_keys=True))
+    click.echo(json.dumps(bundle, indent=2, sort_keys=True, allow_nan=False))

@@ -507,7 +507,9 @@ def calibrate_value_alignment_replay_evidence(
         "calibration_actuation_permitted": False,
         "decision_records": records,
     }
-    canonical = json.dumps(artifact, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        artifact, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     artifact["calibration_sha256"] = sha256(canonical.encode("utf-8")).hexdigest()
     return artifact
 

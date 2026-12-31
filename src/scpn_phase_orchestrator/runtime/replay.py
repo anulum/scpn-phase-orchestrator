@@ -573,7 +573,9 @@ def _verify_hmac_signature(
         return False
 
     payload = _payload_without_audit_metadata(entry)
-    payload_json = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+    payload_json = json.dumps(
+        payload, separators=(",", ":"), sort_keys=True, allow_nan=False
+    )
     expected_payload_hash = hashlib.sha256(payload_json.encode()).hexdigest()
     if not hmac.compare_digest(payload_hash, expected_payload_hash):
         return False
@@ -594,7 +596,9 @@ def _verify_hmac_signature(
     }
     expected_signature = hmac.new(
         audit_key.encode(),
-        json.dumps(signing_material, separators=(",", ":"), sort_keys=True).encode(),
+        json.dumps(
+            signing_material, separators=(",", ":"), sort_keys=True, allow_nan=False
+        ).encode(),
         hashlib.sha256,
     ).hexdigest()
     return hmac.compare_digest(signature_value, expected_signature)

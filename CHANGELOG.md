@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- No module writes `NaN` or `Infinity` as JSON. Python writes both unless it is told not to, and other parsers refuse the whole
+  document. The digests, records, messages and command outputs that let them through raise `ValueError` now. No digest of a
+  record with finite numbers changes.
 - The web client and the test of the browser bundle run on Node 26.15.1 in place of 22.24.0. Node 26 is the long-term line since
   October.
 

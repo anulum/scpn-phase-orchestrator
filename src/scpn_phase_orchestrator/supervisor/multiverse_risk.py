@@ -273,7 +273,9 @@ def _build_report_hash(record: dict[str, object]) -> str:
     """Build a deterministic hash for the audit record payload."""
     payload = dict(record)
     payload.pop("report_hash", None)
-    payload_blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    payload_blob = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
     return hashlib.sha256(payload_blob.encode("utf-8")).hexdigest()
 
 

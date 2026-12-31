@@ -456,5 +456,5 @@ def _stable_hash(payload: object) -> str:
     if isinstance(clean, dict):
         clean.pop("report_hash", None)
         clean.pop("update_hash", None)
-    blob = json.dumps(clean, sort_keys=True, separators=(",", ":"))
+    blob = json.dumps(clean, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
