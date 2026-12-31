@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import http.client
 import http.server
 import threading
 import urllib.error
@@ -20,17 +21,33 @@ from contextlib import contextmanager
 import pytest
 
 from scpn_phase_orchestrator._http import (
+    MAX_ANSWER_BYTES,
+    AnswerTooLargeError,
     http_opener,
     is_loopback_host,
+    read_answer,
     refuse_secret_in_clear,
 )
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
-    """Serves ``/ok`` with a body and ``/moved`` as a redirect to ``/ok``."""
+    """Serves ``/ok``, a redirect to it, bodies of a named size and a short one."""
 
     def do_GET(self) -> None:
-        """Answer the two known paths, 404 otherwise."""
+        """Answer the known paths, 404 otherwise."""
+        if self.path.startswith("/bytes/"):
+            size = int(self.path.removeprefix("/bytes/"))
+            self.send_response(200)
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            self.wfile.write(bytes(size))
+            return
+        if self.path == "/short":
+            self.send_response(200)
+            self.send_header("Content-Length", "9")
+            self.end_headers()
+            self.wfile.write(b"served")
+            return
         if self.path == "/moved":
             self.send_response(302)
             self.send_header("Location", "/ok")
@@ -50,6 +67,20 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 @contextmanager
+def _served() -> Iterator[str]:
+    """Serve the handler on a loopback port and yield its base URL."""
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@contextmanager
 def _server(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     """Serve the handler on a loopback port without proxies; yield its base URL."""
     for name in (
@@ -61,15 +92,8 @@ def _server(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
         "ALL_PROXY",
     ):
         monkeypatch.delenv(name, raising=False)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
+    with _served() as base:
+        yield base
 
 
 @pytest.mark.parametrize(
@@ -155,3 +179,34 @@ def test_opener_without_redirects_reports_the_redirect_status(
     with _server(monkeypatch) as base, pytest.raises(urllib.error.HTTPError) as caught:
         http_opener(follow_redirects=False).open(f"{base}/moved", timeout=5)
     assert caught.value.code == 302
+
+
+def test_an_answer_is_read_up_to_the_limit_and_not_beyond() -> None:
+    """A reader may take less than the common limit."""
+    straight = http_opener(use_proxies=False)
+    with _served() as base:
+
+        def size(count: int, **limit: int) -> int:
+            """Return how many bytes of an answer of that size are read."""
+            with straight.open(f"{base}/bytes/{count}", timeout=600) as answer:
+                return len(read_answer(answer, **limit))
+
+        assert size(MAX_ANSWER_BYTES) == MAX_ANSWER_BYTES
+        assert size(10, limit=10) == 10
+        with pytest.raises(
+            AnswerTooLargeError, match=f"more than {MAX_ANSWER_BYTES} bytes"
+        ):
+            size(MAX_ANSWER_BYTES + 1)
+        with pytest.raises(AnswerTooLargeError, match="more than 10 bytes"):
+            size(11, limit=10)
+
+
+def test_the_first_part_of_an_answer_is_not_the_answer() -> None:
+    """A read with a limit returns it without an error."""
+    with (
+        _served() as base,
+        http_opener(use_proxies=False).open(f"{base}/short", timeout=600) as answer,
+        pytest.raises(http.client.IncompleteRead) as short,
+    ):
+        read_answer(answer)
+    assert (short.value.partial, short.value.expected) == (b"served", 3)

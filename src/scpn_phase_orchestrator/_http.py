@@ -19,15 +19,68 @@ A caller that sends a key passes its address to :func:`refuse_secret_in_clear`
 first. Plain HTTP is then left for this computer only, and the caller asks for
 an opener without the proxies of the environment, because a proxy would read
 the key as well.
+
+:func:`read_answer` reads the body of an answer up to a limit. The server is one
+that the operator names, but a wrong address or a broken server must not take
+the memory of the process.
 """
 
 from __future__ import annotations
 
 import ipaddress
 import urllib.request
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from urllib.parse import urlparse
 
-__all__ = ["http_opener", "is_loopback_host", "refuse_secret_in_clear"]
+__all__ = [
+    "MAX_ANSWER_BYTES",
+    "AnswerTooLargeError",
+    "http_opener",
+    "is_loopback_host",
+    "read_answer",
+    "refuse_secret_in_clear",
+]
+
+MAX_ANSWER_BYTES = 16 * 1024 * 1024
+"""The most bytes that the body of one answer may have, unless the reader says less."""
+
+
+class AnswerTooLargeError(HTTPException):
+    """The body of an answer has more bytes than its reader takes."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(f"the answer has more than {limit} bytes")
+
+
+def read_answer(response: HTTPResponse, *, limit: int = MAX_ANSWER_BYTES) -> bytes:
+    """Return the whole body of an answer that is not larger than the limit.
+
+    Parameters
+    ----------
+    response : http.client.HTTPResponse
+        The open answer, whose body has not been read.
+    limit : int
+        The most bytes that the body may have.
+
+    Returns
+    -------
+    bytes
+        The body.
+
+    Raises
+    ------
+    AnswerTooLargeError
+        If the body has more bytes; the rest of it is not read.
+    http.client.IncompleteRead
+        If the connection ends before the announced length. A read with a limit
+        returns the first part without an error, so the length is compared here.
+    """
+    body = response.read(limit + 1)
+    if len(body) > limit:
+        raise AnswerTooLargeError(limit)
+    if response.length:
+        raise IncompleteRead(body, response.length)
+    return body
 
 
 def is_loopback_host(host: str) -> bool:

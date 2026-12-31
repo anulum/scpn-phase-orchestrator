@@ -49,7 +49,11 @@ from urllib.parse import urlparse
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._http import http_opener, refuse_secret_in_clear
+from scpn_phase_orchestrator._http import (
+    http_opener,
+    read_answer,
+    refuse_secret_in_clear,
+)
 from scpn_phase_orchestrator._json_input import decode_json
 
 __all__ = [
@@ -411,7 +415,7 @@ class RemanentiaBridge:
             req, timeout=self._timeout
         ) as resp:
             return _validated_response_payload(
-                decode_json(resp.read()),
+                decode_json(read_answer(resp)),
                 name="response",
             )
 

@@ -22,13 +22,16 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from http.client import HTTPException
 from math import isfinite
 from typing import Any, TypeAlias
 
 import numpy as np
 from numpy.typing import NDArray
 
+from scpn_phase_orchestrator._http import MAX_ANSWER_BYTES, AnswerTooLargeError
+from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.apps.queuewaves.config import MIN_SAMPLES
 
 __all__ = ["MetricBuffer", "PrometheusCollector"]
@@ -45,7 +48,12 @@ except ImportError:  # pragma: no cover
 else:
     _HTTPError = _HTTPXError
 
-_SCRAPE_ERRORS: tuple[type[BaseException], ...] = (OSError, RuntimeError, _HTTPError)
+_SCRAPE_ERRORS: tuple[type[BaseException], ...] = (
+    OSError,
+    RuntimeError,
+    HTTPException,
+    _HTTPError,
+)
 _ANSWER_ERRORS = (KeyError, TypeError, ValueError, OverflowError)
 
 
@@ -172,6 +180,19 @@ class PrometheusCollector:
             self._client = httpx.AsyncClient(timeout=10.0)
         return self._client
 
+    async def _ask(self, client: Any, path: str, params: Mapping[str, object]) -> Any:
+        """Return the JSON of an accepted query, read up to the common limit."""
+        body = bytearray()
+        async with client.stream(
+            "GET", f"{self._base_url}/api/v1/{path}", params=params
+        ) as answer:
+            answer.raise_for_status()
+            async for part in answer.aiter_bytes():
+                body += part
+                if len(body) > MAX_ANSWER_BYTES:
+                    raise AnswerTooLargeError(MAX_ANSWER_BYTES)
+        return decode_json(bytes(body))
+
     async def close(self) -> None:
         """Close the underlying HTTP client."""
         if self._client is not None:
@@ -194,12 +215,7 @@ class PrometheusCollector:
         for name, promql in self._queries.items():
             samples: list[tuple[float, float]] = []
             try:
-                resp = await client.get(
-                    f"{self._base_url}/api/v1/query",
-                    params={"query": promql},
-                )
-                resp.raise_for_status()
-                data = resp.json()["data"]
+                data = (await self._ask(client, "query", {"query": promql}))["data"]
                 result = data["result"]
                 if data.get("resultType") == "scalar":
                     samples = _finite_samples(name, [result])
@@ -261,17 +277,12 @@ class PrometheusCollector:
         start = end - (samples - 1) * step_s
         for name, promql in self._queries.items():
             try:
-                resp = await client.get(
-                    f"{self._base_url}/api/v1/query_range",
-                    params={
-                        "query": promql,
-                        "start": start,
-                        "end": end,
-                        "step": step_s,
-                    },
+                answer = await self._ask(
+                    client,
+                    "query_range",
+                    {"query": promql, "start": start, "end": end, "step": step_s},
                 )
-                resp.raise_for_status()
-                series = _only_series(resp.json()["data"]["result"])
+                series = _only_series(answer["data"]["result"])
                 values = _finite_samples(
                     name, [] if series is None else series["values"]
                 )

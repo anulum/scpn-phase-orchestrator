@@ -29,7 +29,7 @@ from urllib.request import Request
 import numpy as np
 from numpy.typing import NDArray
 
-from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._http import http_opener, read_answer
 from scpn_phase_orchestrator._json_input import decode_json
 
 FloatArray: TypeAlias = NDArray[np.float64]
@@ -162,7 +162,7 @@ class PrometheusAdapter:
         req = Request(url, headers={"Accept": "application/json"})
         try:
             with http_opener().open(req, timeout=self._timeout) as resp:
-                body = _load_response_body(resp.read())
+                body = _load_response_body(read_answer(resp))
         except HTTPError as exc:
             exc.close()
             if exc.code in _REFUSED_QUERY:

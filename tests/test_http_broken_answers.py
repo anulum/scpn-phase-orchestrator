@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Tests for cut-off HTTP answers
 
-"""Every HTTP client of the package reports an answer that breaks off."""
+"""Every HTTP client reports an answer that breaks off or has no end."""
 
 from __future__ import annotations
 
@@ -21,8 +21,10 @@ import pytest
 from click.testing import CliRunner
 from cryptography import x509
 
+from scpn_phase_orchestrator._http import MAX_ANSWER_BYTES
 from scpn_phase_orchestrator.adapters.prometheus import PrometheusAdapter
 from scpn_phase_orchestrator.adapters.remanentia_bridge import RemanentiaBridge
+from scpn_phase_orchestrator.apps.queuewaves.collector import PrometheusCollector
 from scpn_phase_orchestrator.runtime.cli import main
 from scpn_phase_orchestrator.scaffold.llm import LocalHTTPScaffoldProvider
 from tests.local_pki import issue
@@ -34,6 +36,7 @@ BROKEN = {
     "short-chunk": b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n40\r\n{",
     "no-status-line": b"garbage\r\n\r\n",
     "nothing": b"",
+    "too-large": b"HTTP/1.1 200 OK\r\n\r\n" + b" " * MAX_ANSWER_BYTES + b"{}",
 }
 broken_answer = pytest.mark.parametrize("answer", BROKEN.values(), ids=BROKEN)
 
@@ -120,6 +123,22 @@ def test_remanentia_bridge_treats_it_like_an_unreachable_server(answer: bytes) -
 
 
 @broken_answer
+async def test_collector_misses_one_sample(
+    answer: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Both queries of the collector log it, and the collector goes on."""
+    with _server(answer) as port:
+        collector = PrometheusCollector(f"http://{HOST}:{port}", {"a": "up"}, 8)
+        try:
+            assert len((await collector.scrape())["a"]) == 0
+            assert len((await collector.backfill(end=5, samples=5, step_s=1))["a"]) == 0
+        finally:
+            await collector.close()
+    assert "scrape failed for a" in caplog.text
+    assert "range query failed for a" in caplog.text
+
+
+@broken_answer
 def test_scaffold_provider_raises_a_runtime_error(answer: bytes) -> None:
     """A model server that breaks off is a failed request."""
     with _server(answer) as port:
@@ -128,7 +147,9 @@ def test_scaffold_provider_raises_a_runtime_error(answer: bytes) -> None:
             provider.complete("a pendulum")
 
 
-@broken_answer
+@pytest.mark.parametrize(
+    "answer", [body for name, body in BROKEN.items() if name != "too-large"]
+)
 def test_demo_command_ends_with_a_message(
     answer: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

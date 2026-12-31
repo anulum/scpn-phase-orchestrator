@@ -33,7 +33,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from scpn_phase_orchestrator._http import http_opener, refuse_secret_in_clear
+from scpn_phase_orchestrator._http import (
+    http_opener,
+    read_answer,
+    refuse_secret_in_clear,
+)
 from scpn_phase_orchestrator._json_input import decode_json
 from scpn_phase_orchestrator.binding import load_binding_spec, validate_binding_spec
 from scpn_phase_orchestrator.binding.types import (
@@ -287,7 +291,7 @@ class LocalHTTPScaffoldProvider:
                 use_proxies=not self.api_key or parsed.scheme == "https",
             )
             with opener.open(request, timeout=self.timeout_s) as response:
-                raw = response.read().decode("utf-8")
+                raw = read_answer(response).decode("utf-8")
         except (http.client.HTTPException, OSError) as exc:
             raise RuntimeError(f"LLM scaffold provider request failed: {exc}") from exc
         return _extract_completion_text(decode_json(raw))

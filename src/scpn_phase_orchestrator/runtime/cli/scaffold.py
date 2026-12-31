@@ -32,7 +32,11 @@ from urllib.parse import urlparse
 import click
 import numpy as np
 
-from scpn_phase_orchestrator._http import http_opener
+from scpn_phase_orchestrator._http import (
+    AnswerTooLargeError,
+    http_opener,
+    read_answer,
+)
 from scpn_phase_orchestrator.binding import (
     compile_symbolic_binding,
     load_binding_spec,
@@ -425,20 +429,17 @@ def _download_text(url: str, *, max_bytes: int) -> str:
     opener.addheaders = [("User-Agent", "scpn-phase-orchestrator-demo/1")]
     try:
         with opener.open(url, timeout=20) as response:
-            payload: bytes = response.read(max_bytes + 1)
-            # A read with a limit does not report that the body ended early.
-            if len(payload) <= max_bytes and response.length:
-                raise http.client.IncompleteRead(payload, response.length)
+            payload = read_answer(response, limit=max_bytes)
     except urllib.error.HTTPError as exc:
         raise click.ClickException(
             f"demo dataset download failed with HTTP {exc.code}"
         ) from None
+    except AnswerTooLargeError:
+        raise click.ClickException("demo dataset is too large") from None
     except (http.client.HTTPException, OSError):
         raise click.ClickException(
             "demo dataset download failed: no complete answer from the server"
         ) from None
-    if len(payload) > max_bytes:
-        raise click.ClickException("demo dataset is too large")
     return payload.decode("utf-8")
 
 
