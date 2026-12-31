@@ -77,8 +77,11 @@ actuators:
     limits: [0.0, 2.0]
 ```
 
-The schema is defined in `docs/specs/binding_spec.schema.json` and
-enforced by the validator at load time.
+`docs/specs/binding_spec.schema.json` states every key and type for editors and
+other tools; it refuses a key that nothing reads. The loader checks types and
+required keys itself. It passes over an unknown key and names it in the log, with
+the nearest known key, so a misspelt `rate_limit_per_step` does not go unnoticed;
+the commands of `spo` print that line on standard error.
 
 ## Resolved Runtime Summary
 
@@ -409,6 +412,10 @@ that `run_variables()` returns; for every other one the binding says
 `unchecked_boundaries()` those that a run does not check.
 
 ::: scpn_phase_orchestrator.binding.boundary_sources
+
+## Keys of a Binding File
+
+::: scpn_phase_orchestrator.binding.key_inventory
 
 ## Security
 

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The loader of bindings names each key of the file that nothing reads in the log, with the nearest known key; the commands of
+  `spo` print the line on standard error. Until now a misspelt optional key, for example of a rate limit, was passed over
+  without a word. A `policy` other than `policy.yaml` is named too, because a run reads no other file.
+  `scpn_phase_orchestrator.binding.key_inventory` lists the keys of each section.
+
+### Fixed
+
+- `docs/specs/binding_spec.schema.json` states every key that the loader reads. It missed `omegas`, `validation_tier`,
+  `channels`, `channel_groups`, `cross_channel_couplings`, `protocol_net`, `amplitude`, `value_alignment` and `imprint`, did not
+  ask for `drivers`, and refused the numeric templates of `identity_coherence`. It refuses unknown keys now, and all 36 shipped
+  packs satisfy it. The documentation no longer says that the loader applies this schema.
+
 ## [2.0.0] - 2026-12-31
 
 ### Upgrade notes

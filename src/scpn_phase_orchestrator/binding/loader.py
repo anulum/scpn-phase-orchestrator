@@ -17,11 +17,13 @@ so later runtime code receives structured values rather than raw YAML objects.
 from __future__ import annotations
 
 import json
+import logging
 from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from scpn_phase_orchestrator._json_input import decode_json
+from scpn_phase_orchestrator.binding.key_inventory import unread_keys
 from scpn_phase_orchestrator.binding.types import (
     DEFAULT_VALIDATION_TIER,
     ActuatorMapping,
@@ -50,6 +52,8 @@ if TYPE_CHECKING:
     import yaml
 
 __all__ = ["load_binding_spec"]
+
+logger = logging.getLogger(__name__)
 
 
 class BindingLoadError(BindingError):
@@ -326,26 +330,11 @@ def _load_cross_channel_couplings(
     return couplings
 
 
-def load_binding_spec(path: str | Path) -> BindingSpec:
-    """Load a BindingSpec from a YAML or JSON file.
+def _read_document(path: Path) -> dict[str, Any]:
+    """Return the mapping that a YAML or JSON binding file holds.
 
-    Parameters
-    ----------
-    path : str or pathlib.Path
-        Filesystem path to the binding-spec ``.yaml``/``.yml``/``.json`` file.
-
-    Returns
-    -------
-    BindingSpec
-        The parsed, structurally typed binding specification.
-
-    Raises
-    ------
-    BindingLoadError
-        If the file cannot be read, is not valid finite YAML/JSON, contains
-        duplicate mapping keys, or does not satisfy the binding-spec schema.
+    The log names each key of it that nothing reads.
     """
-    path = Path(path)
     # Filename only in surfaced error messages — full filesystem paths must
     # not leak into logs or API clients.
     try:
@@ -375,6 +364,36 @@ def load_binding_spec(path: str | Path) -> BindingSpec:
         raise BindingLoadError(
             f"expected mapping at top level, got {type(data).__name__}"
         )
+    for notice in unread_keys(data):
+        logger.warning("%s: %s", path.name, notice)
+    return data
+
+
+def load_binding_spec(path: str | Path) -> BindingSpec:
+    """Load a BindingSpec from a YAML or JSON file.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        Filesystem path to the binding-spec ``.yaml``/``.yml``/``.json`` file.
+
+    Returns
+    -------
+    BindingSpec
+        The parsed, structurally typed binding specification.
+
+    Raises
+    ------
+    BindingLoadError
+        If the file cannot be read, is not valid finite YAML/JSON, contains
+        duplicate mapping keys, misses a required key, or gives a key a value
+        of the wrong type.
+
+    Notes
+    -----
+    A key that nothing reads does not stop the load; the log names it.
+    """
+    data = _read_document(Path(path))
 
     layers_data = _require_list(_require(data, "layers", "root"), "layers")
     layers = []

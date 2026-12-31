@@ -19,7 +19,6 @@
     "src/scpn_phase_orchestrator/autotune/coupling_est.py::_validate_inputs": 17,
     "src/scpn_phase_orchestrator/autotune/discovery.py::_correlation_clusters": 11,
     "src/scpn_phase_orchestrator/autotune/sindy.py::PhaseSINDy.fit": 26,
-    "src/scpn_phase_orchestrator/binding/loader.py::load_binding_spec": 16,
     "src/scpn_phase_orchestrator/binding/topos_examples.py::ToposDomainObligation._validate": 14,
     "src/scpn_phase_orchestrator/binding/validator.py::_protocol_net_errors": 19,
     "src/scpn_phase_orchestrator/binding/validator.py::validate_binding_spec": 47,
