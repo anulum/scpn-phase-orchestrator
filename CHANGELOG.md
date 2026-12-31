@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - No module writes `NaN` or `Infinity` as JSON. Python writes both unless it is told not to, and other parsers refuse the whole
   document. The digests, records, messages and command outputs that let them through raise `ValueError` now. No digest of a
   record with finite numbers changes.
+- A second run for the same tag waits until the first has ended. It cut off a running upload to PyPI or to the registry before.
 - Each job of the workflows has a time limit of at least four times what it takes. 36 jobs had none, so GitHub ended a hanging
   one only after six hours.
 - The web client and the test of the browser bundle run on Node 26.15.1 in place of 22.24.0. Node 26 is the long-term line since

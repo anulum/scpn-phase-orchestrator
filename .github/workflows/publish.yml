@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A second run waits: a release must not stay half uploaded.
+  cancel-in-progress: false
 
 jobs:
   preflight:

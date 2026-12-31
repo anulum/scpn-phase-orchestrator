@@ -115,6 +115,17 @@ def test_lint_job_runs_both_workflow_linters_from_pinned_sources() -> None:
     )
 
 
+def test_no_run_for_a_tag_is_cut_off_by_another() -> None:
+    """A release must not stay half uploaded; PyPI replaces no file."""
+    for_tags = {}
+    for path in WORKFLOWS:
+        document = {str(key): value for key, value in _document(path).items()}
+        events = document["True"]  # YAML 1.1 reads the key ``on`` as true
+        if isinstance(events, dict) and "tags" in (events.get("push") or {}):
+            for_tags[path.name] = document["concurrency"]["cancel-in-progress"]
+    assert for_tags == {"publish.yml": False, "release.yml": False}
+
+
 def test_every_job_has_a_time_limit() -> None:
     """Without one GitHub ends a hanging job after six hours; none is tight."""
     limits = {
