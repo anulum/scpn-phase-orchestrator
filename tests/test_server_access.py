@@ -24,6 +24,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
 from fastapi import FastAPI
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.requests import HTTPConnection
 from starlette.websockets import WebSocketDisconnect
@@ -66,11 +67,11 @@ def browser(app: FastAPI) -> TestClient:
 
 
 def _addresses(app: FastAPI) -> list[tuple[str, str]]:
-    """Return every method and path of the interface, as the server lists them."""
+    """Return every method and path of the interface, those of included routers too."""
     listed = {
-        (method, str(getattr(route, "path", "")))
-        for route in app.routes
-        for method in getattr(route, "methods", None) or ()
+        (method, str(route.path))
+        for route in iter_route_contexts(app.routes)
+        for method in route.methods or ()
     }
     # An address that answers GET answers HEAD too, which the list leaves out.
     return sorted(
