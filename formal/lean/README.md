@@ -61,15 +61,14 @@ conversion from physical units and numerical trajectories into the fixed-point
 ./tools/check_lean_proofs.sh
 ```
 
-The script runs the CI-equivalent proof gate:
+The script is the gate that CI runs. It
 
-- reject Lean proof files containing `sorry`, `admit`, `axiom`, or `unsafe`;
-- reject proof-source linter suppression via `set_option linter.* false`;
-- treat Lean warnings as proof-gate failures on direct module checks;
-- directly check `SPOFormal/Projector.lean`;
-- directly check `SPOFormal/Regime.lean`;
-- directly check `SPOFormal/Kinematic.lean`;
-- directly check `SPOFormal/Continuous.lean`;
-- build the `SPOFormal` Lake library;
-- check the package entry point;
-- directly check `test/KinematicTest.lean`.
+- refuses Lean files that contain `sorry`, `admit`, `axiom` or `unsafe`;
+- refuses `set_option linter.* false`;
+- refuses a module that `SPOFormal.lean` does not import;
+- builds the library and checks each file, with every warning as an error;
+- refuses a proof that rests on more than `propext`, `Classical.choice` and `Quot.sound`
+  (`test/AxiomsTest.lean`), as one by `native_decide` does.
+
+`tools/check_lean_gate_refusals.sh` plants one fault at a time in a copy of the proofs and
+checks that the gate refuses each for its own reason.

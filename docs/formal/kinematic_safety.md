@@ -42,7 +42,9 @@ is:
 | `formal/lean/SPOFormal/Kinematic.lean` | Generic finite-horizon kinematic lemmas. |
 | `formal/lean/test/KinematicTest.lean` | Concrete smoke instantiation for a merge-window horizon. |
 | `formal/lean/SPOFormal.lean` | Re-exports the proof module. |
-| `tools/check_lean_proofs.sh` | Placeholder/linter-suppression gate plus direct Lean checks. |
+| `formal/lean/test/AxiomsTest.lean` | Refuses a proof that rests on more than Lean's three axioms. |
+| `tools/check_lean_proofs.sh` | The gate: placeholders, disabled linters, warnings, axioms. |
+| `tools/check_lean_gate_refusals.sh` | Plants faults in a copy and checks that the gate refuses each. |
 
 ## Core API
 
@@ -89,9 +91,9 @@ theorem merge_window_invariant_zero_gain
 ./tools/check_lean_proofs.sh
 ```
 
-That command rejects placeholders, rejects disabled proof-source linters, checks
-each proof module with warnings treated as errors, builds the Lake library, and
-checks the smoke instantiation.
+That command refuses placeholders and disabled linters, builds the library and
+checks each file with every warning as an error, and refuses a proof that rests on
+more than the axioms `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Production boundary for formal claims
 

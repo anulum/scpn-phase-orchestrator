@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `channels`, `channel_groups`, `cross_channel_couplings`, `protocol_net`, `amplitude`, `value_alignment` and `imprint`, did not
   ask for `drivers`, and refused the numeric templates of `identity_coherence`. It refuses unknown keys now, and all 36 shipped
   packs satisfy it. The documentation no longer says that the loader applies this schema.
+- The gate of the Lean proofs refuses a warning. `lean --error=warning` refused none, because that option takes the name of a
+  kind of message. The gate also refuses a proof that rests on more than Lean's three axioms, and a module that the entry point
+  does not import. CI plants five faults in a copy of the proofs and checks that each is refused. All present proofs pass.
 
 ## [2.0.0] - 2026-12-31
 

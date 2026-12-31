@@ -15,6 +15,8 @@ on:
     paths:
       - ".github/workflows/lean.yml"
       - "formal/lean/**"
+      - "tools/check_lean_gate_refusals.sh"
+      - "tools/check_lean_proofs.sh"
       - "spo-kernel/crates/spo-supervisor/src/projector.rs"
       - "spo-kernel/crates/spo-supervisor/src/regime.rs"
   pull_request:
@@ -22,6 +24,8 @@ on:
     paths:
       - ".github/workflows/lean.yml"
       - "formal/lean/**"
+      - "tools/check_lean_gate_refusals.sh"
+      - "tools/check_lean_proofs.sh"
       - "spo-kernel/crates/spo-supervisor/src/projector.rs"
       - "spo-kernel/crates/spo-supervisor/src/regime.rs"
 
@@ -63,3 +67,6 @@ jobs:
 
       - name: Check Lean proofs
         run: bash ../../tools/check_lean_proofs.sh
+
+      - name: Check that the gate refuses planted faults
+        run: bash ../../tools/check_lean_gate_refusals.sh

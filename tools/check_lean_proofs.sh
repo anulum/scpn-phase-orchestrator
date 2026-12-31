@@ -24,10 +24,16 @@ if grep -R -n -E 'set_option[[:space:]]+linter\.[A-Za-z0-9_.-]+[[:space:]]+false
   exit 1
 fi
 
-lake build SPOFormal
-lake env lean --error=warning SPOFormal/Projector.lean
-lake env lean --error=warning SPOFormal/Regime.lean
-lake env lean --error=warning SPOFormal/Kinematic.lean
-lake env lean --error=warning SPOFormal/Continuous.lean
-lake env lean --error=warning SPOFormal.lean
-lake env lean --error=warning test/KinematicTest.lean
+# The build and the check of the axioms reach a module only through the entry point.
+for module in SPOFormal/*.lean; do
+  name="$(basename "$module" .lean)"
+  if ! grep -q -x "import SPOFormal.$name" SPOFormal.lean; then
+    printf 'Lean proof gate: SPOFormal.lean does not import %s.\n' "$module" >&2
+    exit 1
+  fi
+done
+
+lake build --wfail SPOFormal
+for source in SPOFormal/*.lean SPOFormal.lean test/*.lean; do
+  lake env lean -DwarningAsError=true "$source"
+done
