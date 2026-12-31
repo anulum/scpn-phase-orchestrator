@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a word. A `policy` other than `policy.yaml` is named too, because a run reads no other file.
   `scpn_phase_orchestrator.binding.key_inventory` lists the keys of each section.
 
+### Changed
+
+- The web client and the test of the browser bundle run on Node 26.15.1 in place of 22.24.0. Node 26 is the long-term line since
+  October.
+
 ### Fixed
 
 - `docs/specs/binding_spec.schema.json` states every key that the loader reads. It missed `omegas`, `validation_tier`,

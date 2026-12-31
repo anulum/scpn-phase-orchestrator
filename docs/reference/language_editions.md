@@ -21,7 +21,7 @@ the report and formal exporters, which a test compares byte for byte; they are n
 | Julia | `*.jl` | `src/scpn_phase_orchestrator/juliapkg.json` | `"julia": "^1.10.3"` |
 | Go | `*.go` | `go/go.mod` | `go 1.25.9`; built with `toolchain go1.27.5` |
 | Mojo | `*.mojo` | `requirements/mojo-lock.txt` | `mojo==1.3.0`, `mojo-compiler==1.3.0` |
-| TypeScript | `*.ts`, `*.tsx` | `studio-web/tsconfig.json`, `studio-web/package.json` | `"target": "ES2022"`, `"module": "ESNext"`; built with Node `"node": ">=22.24.0 <23"` |
+| TypeScript | `*.ts`, `*.tsx` | `studio-web/tsconfig.json`, `studio-web/package.json` | `"target": "ES2022"`, `"module": "ESNext"`; built with Node `"node": ">=26.15.1 <27"` |
 | JavaScript modules | `*.mjs` | each file | header line `Language: ECMAScript 2022 modules` |
 | C | `*.c` | `tests/test_kernel_embedded_profile.py` | compiled with `-std=c11` |
 | Lean | `*.lean` | `formal/lean/lean-toolchain` | `leanprover/lean4:v4.37.1` |

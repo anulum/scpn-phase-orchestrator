@@ -57,7 +57,7 @@ jobs:
           wasm-pack build crates/spo-wasm --target web --out-dir ../../../docs/wasm-pkg
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22.24.0"
+          node-version: "26.15.1"
       - name: Test the bundle that was built
         env:
           SPO_WASM_PKG: docs/wasm-pkg
