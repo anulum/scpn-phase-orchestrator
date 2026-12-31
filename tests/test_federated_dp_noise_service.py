@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import replace
@@ -464,3 +465,54 @@ def test_preflight_detects_request_response_inconsistency(
     )
     assert preflight.deployment_readiness.ready is False
     assert reason in preflight.deployment_readiness.reason
+
+
+def _sealed_elsewhere(**changes: object) -> DpNoiseServiceResponseManifest:
+    """Return a changed response whose own hash fits its changed content."""
+    response: DpNoiseServiceResponseManifest = _call(
+        replace, _seed_response(), **changes, audit_record_hash=""
+    )
+    text = json.dumps(
+        response.to_audit_record(),
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=True,
+    )
+    return replace(
+        response, audit_record_hash=hashlib.sha256(text.encode("utf-8")).hexdigest()
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("noise_multiplier", float("nan")),
+        ("noise_multiplier", 1e-9),
+        ("sensitivity", 0.5),
+        ("privacy_budget_remaining", 100.0),
+        (
+            "policy_noise_audit_vector",
+            (("alpha", float("nan")), ("beta", 0.0), ("gamma", 0.0)),
+        ),
+        ("service_execution_permitted", True),
+        ("raw_data_export_permitted", True),
+        ("node_budgets", ()),
+        (
+            "service_readiness",
+            DpNoiseServiceReadiness(ready=False, reason="budget exhausted"),
+        ),
+    ],
+)
+def test_a_response_that_does_not_follow_from_its_request_is_not_ready(
+    field: str, value: object
+) -> None:
+    """Its own hash fits, so only the comparison with the request shows the change."""
+    preflight = build_dp_noise_service_deployment_preflight_manifest(
+        _seed_request(), _sealed_elsewhere(**{field: value}), **_preflight_labels()
+    )
+    assert preflight.deployment_readiness.ready is False
+    assert (
+        f"{field} mismatch between request and response manifests"
+        in preflight.deployment_readiness.reason
+    )

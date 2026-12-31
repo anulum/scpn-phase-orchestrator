@@ -126,7 +126,6 @@
     "src/scpn_phase_orchestrator/supervisor/evolutionary_topology_grammar.py::run_offline_evolutionary_topology_mutation_search": 16,
     "src/scpn_phase_orchestrator/supervisor/federated_dp_noise_service.py::DpNoiseServiceDeploymentPreflightManifest.__post_init__": 15,
     "src/scpn_phase_orchestrator/supervisor/federated_dp_noise_service.py::DpNoiseServiceRequestManifest.__post_init__": 28,
-    "src/scpn_phase_orchestrator/supervisor/federated_dp_noise_service.py::build_dp_noise_service_deployment_preflight_manifest": 11,
     "src/scpn_phase_orchestrator/supervisor/federated_transport.py::validate_federated_transport_batch": 24,
     "src/scpn_phase_orchestrator/supervisor/federated_transport_preflight.py::_normalise_transport_declaration": 17,
     "src/scpn_phase_orchestrator/supervisor/federated_transport_preflight.py::validate_transport_deployment_preflight_manifest": 19,

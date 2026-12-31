@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The preflight of the differential-privacy noise service compares every field of the response with what follows from the
+  request, and names those that differ. It compared only `epsilon`, `delta` and the hashes, so a response with other noise, or
+  with NaN in place of it, was ready when its own hash fitted. `spo federated-dp-noise-service-preflight` builds the response
+  itself and was not affected.
 - `docs/specs/binding_spec.schema.json` states every key that the loader reads. It missed `omegas`, `validation_tier`,
   `channels`, `channel_groups`, `cross_channel_couplings`, `protocol_net`, `amplitude`, `value_alignment` and `imprint`, did not
   ask for `drivers`, and refused the numeric templates of `identity_coherence`. It refuses unknown keys now, and all 36 shipped

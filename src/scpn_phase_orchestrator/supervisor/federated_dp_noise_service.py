@@ -15,7 +15,7 @@ import json
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from numbers import Integral, Real
 
 __all__ = [
@@ -448,7 +448,7 @@ def build_dp_noise_service_deployment_preflight_manifest(
         raise ValueError("response_manifest must be a DpNoiseServiceResponseManifest")
 
     request_hash = _stable_hash(request_manifest.to_audit_record())
-    response_hash_record = response_manifest.to_audit_record()
+    response_hash_record = _finite_or_named(response_manifest.to_audit_record())
     response_hash_record["audit_record_hash"] = ""
     response_hash = _stable_hash(response_hash_record)
 
@@ -476,26 +476,9 @@ def build_dp_noise_service_deployment_preflight_manifest(
     if operator_approved is False:
         missing_reasons.append("operator approval required")
 
-    if response_manifest.request_hash != request_hash:
-        missing_reasons.append("request and response hash linkage broken")
-    if response_manifest.audit_record_hash != response_hash:
-        missing_reasons.append("response hash integrity check failed")
-
-    if request_manifest.epsilon != response_manifest.epsilon:
-        missing_reasons.append(
-            "epsilon mismatch between request and response manifests"
-        )
-    if request_manifest.delta != response_manifest.delta:
-        missing_reasons.append("delta mismatch between request and response manifests")
-
-    if not math.isfinite(response_manifest.epsilon) or response_manifest.epsilon <= 0.0:
-        missing_reasons.append("response epsilon must be finite and positive")
-    if (
-        not math.isfinite(response_manifest.delta)
-        or not 0.0 < response_manifest.delta < 1.0
-    ):
-        missing_reasons.append("response delta must be finite in (0, 1)")
-
+    missing_reasons += _response_findings(
+        request_manifest, response_manifest, response_hash
+    )
     ready = len(missing_reasons) == 0
     reason = (
         "offline_deployment_preflight_ready" if ready else "; ".join(missing_reasons)
@@ -542,6 +525,35 @@ def build_dp_noise_service_deployment_preflight_manifest(
     )
 
 
+def _response_findings(
+    request: DpNoiseServiceRequestManifest,
+    response: DpNoiseServiceResponseManifest,
+    response_hash: str,
+) -> list[str]:
+    """Return what in a response does not follow from its request.
+
+    A response is a function of its request. A matching hash alone proves only
+    that whoever wrote the response also wrote the hash.
+    """
+    expected = build_dp_noise_service_manifest(request)
+    findings = []
+    if response.request_hash != expected.request_hash:
+        findings.append("request and response hash linkage broken")
+    if response.audit_record_hash != response_hash:
+        findings.append("response hash integrity check failed")
+    findings += [
+        f"{field.name} mismatch between request and response manifests"
+        for field in fields(response)
+        if field.name not in {"request_hash", "audit_record_hash"}
+        and getattr(response, field.name) != getattr(expected, field.name)
+    ]
+    if not math.isfinite(response.epsilon) or response.epsilon <= 0.0:
+        findings.append("response epsilon must be finite and positive")
+    if not math.isfinite(response.delta) or not 0.0 < response.delta < 1.0:
+        findings.append("response delta must be finite in (0, 1)")
+    return findings
+
+
 def _is_finite(value: object) -> bool:
     """Whether a value is a real number that a float can hold."""
     try:
@@ -579,6 +591,24 @@ def _validated_label(value: object, field_name: str, reasons: list[str]) -> str:
     return text
 
 
+def _finite_or_named(record: Mapping[str, object]) -> dict[str, object]:
+    """Return a record whose NaN and infinities are the text of their names.
+
+    The preflight reports what is wrong with a response instead of raising, so it
+    takes the hash of a response with such a number too.
+    """
+
+    def named(value: object) -> object:
+        """Return ``value`` with each such number replaced, at every depth."""
+        if isinstance(value, float) and not math.isfinite(value):
+            return str(value)
+        if isinstance(value, list):
+            return [named(item) for item in value]
+        return value
+
+    return {field: named(value) for field, value in record.items()}
+
+
 def _stable_hash(payload: Mapping[str, object]) -> str:
     """Return a stable SHA-256 hash of the inputs."""
     serialised = json.dumps(
@@ -586,6 +616,7 @@ def _stable_hash(payload: Mapping[str, object]) -> str:
         sort_keys=True,
         ensure_ascii=False,
         separators=(",", ":"),
+        allow_nan=False,
     ).encode("utf-8")
     return hashlib.sha256(serialised).hexdigest()
 
