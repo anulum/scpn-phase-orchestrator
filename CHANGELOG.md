@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a word. A `policy` other than `policy.yaml` is named too, because a run reads no other file.
   `scpn_phase_orchestrator.binding.key_inventory` lists the keys of each section.
 
+### Deprecated
+
+- The import name `scpn` gives a `DeprecationWarning` and ends with release 3.0. `scpn-quantum-control` installs a package of the
+  same name, so the second of the two to be installed replaced the first. Import `Orchestrator` and `OrchestratorState` from
+  `scpn_phase_orchestrator`; the examples in the documentation do so now.
+
 ### Changed
 
 - No module writes `NaN` or `Infinity` as JSON. Python writes both unless it is told not to, and other parsers refuse the whole

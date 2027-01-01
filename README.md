@@ -591,7 +591,7 @@ spo replay audit.jsonl --output report.json
 Python applications can use the high-level facade without invoking Click:
 
 ```python
-from scpn import Orchestrator
+from scpn_phase_orchestrator import Orchestrator
 
 orch = Orchestrator.from_yaml("domainpacks/minimal_domain/binding_spec.yaml")
 state = orch.run(steps=100, seed=42)

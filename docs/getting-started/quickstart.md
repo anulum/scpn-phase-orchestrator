@@ -175,7 +175,7 @@ It does not write actuator commands or start network services.
 Application code can use the high-level facade directly:
 
 ```python
-from scpn import Orchestrator
+from scpn_phase_orchestrator import Orchestrator
 
 orch = Orchestrator.from_yaml("domainpacks/minimal_domain/binding_spec.yaml")
 state = orch.run(steps=100, seed=42)

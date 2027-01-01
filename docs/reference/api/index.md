@@ -82,7 +82,7 @@ assumption" before changing imports, defaults, or policy rules.
 
 | Task | Import first | Escalate when |
 |------|--------------|---------------|
-| Run a local binding | `from scpn import Orchestrator` | you need amplitude, delay, stochastic, or hardware-adjacent adapters |
+| Run a local binding | `from scpn_phase_orchestrator import Orchestrator` | you need amplitude, delay, stochastic, or hardware-adjacent adapters |
 | Inspect final coherence | `OrchestratorState.order_parameter` | you need per-layer, PLV, PAC, Lyapunov, or transfer-entropy monitors |
 | Build a domainpack | `load_binding_spec`, `validate_binding_spec` | you need auto-binding proposals or generated scaffolds |
 | Optimise coupling | `scpn_phase_orchestrator.nn.functional` | you need Equinox layers, SAF loss, or inverse coupling |

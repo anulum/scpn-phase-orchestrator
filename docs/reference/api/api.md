@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Commercial license available -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SCPN Phase Orchestrator — Python Facade API -->
@@ -59,16 +59,6 @@ external-device dispatch, or mutation of the source binding spec.
 The module path is `scpn_phase_orchestrator.api`.
 
 The package root exports `Orchestrator` and `OrchestratorState`.
-
-The short import alias also exports those two names.
-
-The short path is the `scpn import alias`.
-
-```python
-from scpn import Orchestrator, OrchestratorState
-```
-
-The long package path is:
 
 ```python
 from scpn_phase_orchestrator import Orchestrator, OrchestratorState
@@ -208,17 +198,7 @@ The facade uses a local `numpy.random.default_rng(seed)` generator.
 
 ## Import examples
 
-Use the short alias for application-facing scripts:
-
-```python
-from scpn import Orchestrator
-
-orch = Orchestrator.from_yaml("domainpacks/minimal_domain/binding_spec.yaml")
-state = orch.run(steps=100, seed=42)
-print(state.to_record())
-```
-
-Use the long package path when code already imports other package names:
+Use the package root in applications and scripts:
 
 ```python
 from scpn_phase_orchestrator import Orchestrator
@@ -234,11 +214,9 @@ Use direct module import when documenting the facade itself:
 from scpn_phase_orchestrator.api import OrchestratorState
 ```
 
-All three paths are stable public import surfaces.
+Both paths are stable public import surfaces.
 
-The short alias intentionally exposes only `Orchestrator` and `OrchestratorState`.
-
-The long package root exposes the broader reviewed package manifest.
+The package root exposes the broader reviewed package manifest.
 
 The direct module path exposes only the facade classes.
 
@@ -914,9 +892,7 @@ Use the test suite and benchmark artefacts for verified numerical claims.
 
 `tests/test_public_api.py` verifies the facade behaviour.
 
-It verifies short-path imports through `scpn`.
-
-It verifies long-path imports through `scpn_phase_orchestrator`.
+It verifies that the former short name `scpn` gives the same classes and names its end.
 
 It verifies deterministic repeated runs for a fixed seed.
 
@@ -977,7 +953,7 @@ Adding optional fields to `OrchestratorState` requires compatibility review.
 
 Adding new root exports requires manifest and documentation updates.
 
-Changing the short alias requires application migration notes.
+Removing the former short name `scpn` with release 3.0 requires migration notes.
 
 Changing the `Orchestrator.run` research-tier restriction requires safety review.
 
@@ -988,7 +964,8 @@ Expanding facade execution to hardware or network paths would violate the curren
 
 ## Troubleshooting
 
-If import through `scpn` fails, confirm the package is installed from this repository or `PYTHONPATH` includes `src`.
+If a script still imports from `scpn`, change it to `scpn_phase_orchestrator`. The short name gives a `DeprecationWarning` and
+ends with release 3.0, because `scpn-quantum-control` installs a package of the same name.
 
 If import through `scpn_phase_orchestrator` fails, confirm runtime dependencies are installed.
 

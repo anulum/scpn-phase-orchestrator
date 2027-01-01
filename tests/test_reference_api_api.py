@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Python facade API reference documentation tests
@@ -31,7 +31,7 @@ def test_python_facade_api_reference_documents_execution_contracts() -> None:
         "policy_enabled",
         "Stuart-Landau binding specs",
         "to_record",
-        "scpn import alias",
+        "`DeprecationWarning`",
         "research-tier",
         "Kuramoto binding specs",
         "no hardware actuation",
