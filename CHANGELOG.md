@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The extra `studio` admits SCPN Studio Platform 0.12 (`>=0.11,<0.13`), and the manifest of the studio states the same range. The
+  tests run with 0.12.0.
 - No module writes `NaN` or `Infinity` as JSON. Python writes both unless it is told not to, and other parsers refuse the whole
   document. The digests, records, messages and command outputs that let them through raise `ValueError` now. No digest of a
   record with finite numbers changes.

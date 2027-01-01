@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — STUDIO federation CapabilityManifest
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
 
 __all__ = ["build_capability_manifest", "manifest_dict"]
 
-_PLATFORM_SDK = ">=0.11,<0.12"
+_PLATFORM_SDK = ">=0.11,<0.13"
 _PROTOCOL_VERSION = "1"
 _POLYGLOT = ("rust", "webgpu", "mojo", "julia", "go", "python")
 _NUMPY_ONLY = ("python",)
@@ -85,7 +85,7 @@ def _require_sdk() -> None:
         raise RuntimeError(
             "the SCPN STUDIO platform SDK is required to build the federation "
             "manifest: pip install 'scpn-phase-orchestrator[studio]' "
-            "(scpn-studio-platform>=0.11,<0.12)"
+            f"(scpn-studio-platform{_PLATFORM_SDK})"
         )
 
 

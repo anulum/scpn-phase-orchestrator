@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- SCPN Systems Integration and Control — group map -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc">
   <title id="title">SCPN Systems Integration and Control: group map</title>
@@ -57,7 +57,7 @@
   <text x="90" y="722" class="role">Domain-neutral SDK for standalone scientific studios:</text>
   <text x="90" y="746" class="role">capability manifests, evidence bundles, claim boundaries</text>
   <text x="90" y="770" class="role">and the federation gate. Every studio builds on it.</text>
-  <text x="90" y="812" class="status">Released on PyPI: 0.11.4 · source not public</text>
+  <text x="90" y="812" class="status">Released on PyPI: 0.12.0 · source not public</text>
 
   <!-- HUB -->
   <rect x="920" y="640" width="620" height="230" rx="18" class="hub"/>

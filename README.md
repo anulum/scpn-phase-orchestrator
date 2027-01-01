@@ -282,7 +282,7 @@ SPO is one of four projects in **SCPN Systems Integration and Control**:
 |---------|----------|--------|
 | SCPN Phase Orchestrator (this repository) | Phase and synchronisation analysis with sealed, replayable evidence | PyPI 2.0.0 |
 | [SCPN Control](https://github.com/anulum/scpn-control) | Fusion plasma control loops built on SPO, with physics and hardware-in-the-loop evidence gates | PyPI 0.26.0, alpha; requires SPO >=1.7.1,<1.8, so it does not install beside 2.0.0 yet |
-| SCPN Studio Platform | Shared SDK and evidence standard for scientific studios | PyPI 0.11.4; source not public |
+| SCPN Studio Platform | Shared SDK and evidence standard for scientific studios | PyPI 0.12.0; source not public |
 | SCPN Studio Hub | Federating Hub that audits and renders studio evidence | In development; not publicly released |
 
 The [group map](docs/group_map.md) shows the declared package relationships

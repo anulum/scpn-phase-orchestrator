@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Build Configuration
@@ -73,7 +73,7 @@ queuewaves = [
 studio = [
     "streamlit>=1.54,<2.0", # security floor
     "gitpython>=3.2.1", # security floor for Streamlit's transitive Git integration
-    "scpn-studio-platform>=0.11,<0.12; python_version >= '3.12'",
+    "scpn-studio-platform>=0.11,<0.13; python_version >= '3.12'",
 ]
 nn = [
     "jax>=0.4,<1.0",

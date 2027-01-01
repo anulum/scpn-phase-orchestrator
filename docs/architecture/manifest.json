@@ -4,7 +4,7 @@
     "status": "fleet-validator-admitted",
     "note": "SPO's schema-A fields are sourced from studio/federation_manifest.py, locked by tests against the optional scpn-studio-platform CapabilityManifest, and admitted by the current STUDIO Platform schema-A federation gate. The live /api/studio-feed endpoint uses the sibling studio.control-feed.v1 wire envelope.",
     "project": "scpn-phase-orchestrator",
-    "platform_sdk": ">=0.11,<0.12",
+    "platform_sdk": ">=0.11,<0.13",
     "protocol_version": "1",
     "transport_profile": "local-first",
     "evidence_types": [

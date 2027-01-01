@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — STUDIO federation manifest tests
@@ -94,7 +94,7 @@ def test_manifest_is_well_formed() -> None:
     assert manifest.studio_version == "1.2.3"
     assert manifest.transport_profile.value == "local-first"
     assert manifest.content_digest.startswith("sha256:")
-    assert manifest.platform_sdk == ">=0.11,<0.12"
+    assert manifest.platform_sdk == ">=0.11,<0.13"
     assert {v.name for v in manifest.verbs} == _EXPECTED_VERBS
     assert manifest.evidence_types == LIVE_FEED_EVIDENCE_SCHEMAS
     assert {

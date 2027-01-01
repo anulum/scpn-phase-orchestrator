@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
-<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Concepts 1996–2027 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2027 Miroslav Šotek. All rights reserved. -->
 <!-- SCPN Systems Integration and Control — contract layer and consumers -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 1600 1020" role="img" aria-labelledby="title desc">
   <title id="title">Platform contracts owned by SCPN Systems Integration and Control and their consumers</title>
@@ -49,7 +49,7 @@
   <text x="542" y="285" class="role">Capability manifest: content-addressed, per-era</text>
   <text x="542" y="308" class="role">Verification paths and the federation gate</text>
   <text x="542" y="331" class="role">Frozen contract units checked by a verifier</text>
-  <text x="542" y="432" class="status">Released on PyPI 0.11.4 · source not public</text>
+  <text x="542" y="432" class="status">Released on PyPI 0.12.0 · source not public</text>
   <rect x="520" y="500" width="262" height="190" rx="16" class="box"/>
   <text x="542" y="536" class="name">SPO</text>
   <text x="542" y="566" class="role">SCPN Phase Orchestrator</text>

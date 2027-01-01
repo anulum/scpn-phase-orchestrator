@@ -1,8 +1,8 @@
 <!--
 SPDX-License-Identifier: AGPL-3.0-or-later
 Commercial license available
-© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-© Code 2020–2026 Miroslav Šotek. All rights reserved.
+© Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+© Code 2020–2027 Miroslav Šotek. All rights reserved.
 ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 SCPN Phase Orchestrator — group and project map
@@ -42,7 +42,7 @@ not describe a split, a merger or a migration.
 | --- | --- | --- |
 | [SCPN Phase Orchestrator](https://github.com/anulum/scpn-phase-orchestrator) | Python library and CLI that maps waveforms, event streams and state changes to phase, measures synchronisation and seals the results as replayable evidence with false-alarm-controlled claim boundaries. Rust kernel (`spo-kernel`) with optional Go, Julia and Mojo backends. | Released on [PyPI](https://pypi.org/project/scpn-phase-orchestrator/) (2.0.0). Public repository. Each capability carries its own evidence status; see the README's [evidence status](https://github.com/anulum/scpn-phase-orchestrator#evidence-status-what-is-externally-validated-and-what-is-not). |
 | [SCPN Control](https://github.com/anulum/scpn-control) | Research-grade control and validation for fusion plasma control loops: stochastic Petri-net controllers with runtime contracts, connected to equilibrium, transport, disruption, digital-twin and hardware-in-the-loop evidence gates. | Released on [PyPI](https://pypi.org/project/scpn-control/) (0.26.0, alpha). Public repository. Not a facility-qualified control system. |
-| SCPN Studio Platform | Domain-neutral SDK for standalone scientific studios: capability manifests, evidence bundles, claim boundaries, verification paths and the federation gate. | Released on [PyPI](https://pypi.org/project/scpn-studio-platform/) (0.11.4). The source repository is not public. |
+| SCPN Studio Platform | Domain-neutral SDK for standalone scientific studios: capability manifests, evidence bundles, claim boundaries, verification paths and the federation gate. | Released on [PyPI](https://pypi.org/project/scpn-studio-platform/) (0.12.0). The source repository is not public. |
 | SCPN Studio Hub | Federating Hub for the studios: catalogue, cross-studio evidence audit, honesty-preserving rendering and execution gating, with a web shell that hosts studio panels. | In development (0.1.0, alpha). Not publicly released. |
 
 A place in this table does not imply a qualified runtime, hardware support or
