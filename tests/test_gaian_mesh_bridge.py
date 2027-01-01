@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — Gaian mesh bridge tests
@@ -325,14 +325,16 @@ class TestListenLoop:
     def test_receives_peer_data(self) -> None:
         import socket as sock
 
+        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
+        sender.bind(("127.0.0.1", 0))
+        sender_port: int = sender.getsockname()[1]
+
+        # After the sender is bound, or it could be given this very port.
         s = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
         s.close()
 
-        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
-        sender.bind(("127.0.0.1", 0))
-        sender_port: int = sender.getsockname()[1]
         node = GaianMeshNode(
             node_id="rx",
             host="127.0.0.1",
@@ -343,25 +345,26 @@ class TestListenLoop:
 
         msg = json.dumps({"node_id": "tx", "R": 0.75, "psi": 1.2})
         sender.sendto(msg.encode(), ("127.0.0.1", port))
+        heard = _wait_for(lambda: "tx" in node._peers)
         sender.close()
-
-        time.sleep(0.6)
         node.stop()
 
-        assert "tx" in node._peers
+        assert heard
         assert pytest.approx(0.75) == node._peers["tx"].R
 
     def test_ignores_own_id(self) -> None:
         import socket as sock
 
+        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
+        sender.bind(("127.0.0.1", 0))
+        sender_port: int = sender.getsockname()[1]
+
+        # After the sender is bound, or it could be given this very port.
         s = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
         s.close()
 
-        sender = sock.socket(sock.AF_INET, sock.SOCK_DGRAM)
-        sender.bind(("127.0.0.1", 0))
-        sender_port: int = sender.getsockname()[1]
         node = GaianMeshNode(
             node_id="self-node",
             host="127.0.0.1",
@@ -370,13 +373,14 @@ class TestListenLoop:
         )
         node.start()
 
-        msg = json.dumps({"node_id": "self-node", "R": 0.5, "psi": 0.0})
-        sender.sendto(msg.encode(), ("127.0.0.1", port))
+        for name in ("self-node", "tx"):
+            msg = json.dumps({"node_id": name, "R": 0.5, "psi": 0.0})
+            sender.sendto(msg.encode(), ("127.0.0.1", port))
+        heard = _wait_for(lambda: "tx" in node._peers)
         sender.close()
-
-        time.sleep(0.6)
         node.stop()
 
+        assert heard
         assert "self-node" not in node._peers
 
 
@@ -388,7 +392,7 @@ def _bound_udp_socket() -> tuple[socket.socket, int]:
     return sender, port
 
 
-def _wait_for(condition: Callable[[], bool], timeout_s: float = 3.0) -> bool:
+def _wait_for(condition: Callable[[], bool], timeout_s: float = 600.0) -> bool:
     """Poll ``condition`` until it holds or ``timeout_s`` passes."""
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:

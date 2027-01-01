@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# © Concepts 1996–2027 Miroslav Šotek. All rights reserved.
+# © Code 2020–2027 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SCPN Phase Orchestrator — GaianMesh tests
@@ -48,11 +48,25 @@ def _unchecked_peer_state(
     return peer
 
 
+PATIENCE_S = 600.0
+"""How long a test waits for a datagram; the limit only ends a hanging one."""
+
+
+def _unused_ports(count: int) -> list[int]:
+    """Return UDP ports that were free together a moment ago, so all of them differ."""
+    probes = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM) for _ in range(count)]
+    try:
+        for probe in probes:
+            probe.bind(("127.0.0.1", 0))
+        return [int(probe.getsockname()[1]) for probe in probes]
+    finally:
+        for probe in probes:
+            probe.close()
+
+
 def _unused_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        port: int = sock.getsockname()[1]
-        return port
+    """Return one such port; take it after every other socket of the test is bound."""
+    return _unused_ports(1)[0]
 
 
 def _phase_distance(left: float, right: float) -> float:
@@ -66,7 +80,7 @@ def _wait_for_mesh_drive(
     expected_zeta: float,
     expected_psi: float,
     tolerance: float = 1e-3,
-    timeout_s: float = 3.0,
+    timeout_s: float = PATIENCE_S,
 ) -> tuple[float, float]:
     deadline = time.monotonic() + timeout_s
     zeta = 0.0
@@ -93,8 +107,7 @@ class TestGaianMesh:
         assert psi == 0.0
 
     def test_two_node_communication(self) -> None:
-        port1 = _unused_port()
-        port2 = _unused_port()
+        port1, port2 = _unused_ports(2)
 
         node1 = GaianMeshNode(
             "node1",
@@ -138,9 +151,7 @@ class TestGaianMesh:
             node2.stop()
 
     def test_three_node_consensus(self) -> None:
-        port1 = _unused_port()
-        port2 = _unused_port()
-        port3 = _unused_port()
+        port1, port2, port3 = _unused_ports(3)
 
         node1 = GaianMeshNode(
             "node1",
@@ -288,10 +299,10 @@ class TestGaianMesh:
         self,
         invalid_payload: bytes,
     ) -> None:
-        rx_port = _unused_port()
         sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sender.bind(("127.0.0.1", 0))
         sender_port: int = sender.getsockname()[1]
+        rx_port = _unused_port()
         node = GaianMeshNode(
             "rx", port=rx_port, peer_addresses=[("127.0.0.1", sender_port)]
         )
@@ -302,9 +313,10 @@ class TestGaianMesh:
             json.dumps({"node_id": "tx", "R": 0.6, "psi": np.pi}).encode(),
             ("127.0.0.1", rx_port),
         )
+        deadline = time.monotonic() + PATIENCE_S
+        while "tx" not in node._peers and time.monotonic() < deadline:
+            time.sleep(0.01)
         sender.close()
-
-        time.sleep(0.2)
         node.stop()
 
         assert "tx" in node._peers
