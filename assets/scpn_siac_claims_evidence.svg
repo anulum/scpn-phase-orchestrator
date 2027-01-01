@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- SCPN Systems Integration and Control — claims and evidence today -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" role="img" aria-labelledby="title desc">
+  <title id="title">Claims of SCPN Systems Integration and Control and their evidence today</title>
+  <desc id="desc">Eight claims with their evidence status. Qualified: detectors recover analytic eigenvalues on normal-form systems; early-warning claims can be tested honestly. Partial: native kernels agree with the reference; a claim keeps its boundary to display. None: prediction of tipping points in real domains (at chance, not claimed); controller improvement on a real plasma (not claimed); a meaningful flight-simulator comparison (campaigns refuse); a closed discovery cycle.</desc>
+  <defs>
+    <marker id="solid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b7a99"/>
+    </marker>
+    <marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f6b3a"/>
+    </marker>
+    <style>
+      .title { font: 700 34px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .subtitle { font: 400 19px "DejaVu Sans", Arial, sans-serif; fill: #3a4b5c; }
+      .name { font: 700 22px "DejaVu Sans", Arial, sans-serif; fill: #10233a; }
+      .role { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .small { font: 400 14px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .status { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #6b4e00; }
+      .gate { font: 600 15px "DejaVu Sans", Arial, sans-serif; fill: #8a3b12; }
+      .legend { font: 400 16px "DejaVu Sans", Arial, sans-serif; fill: #24364a; }
+      .box { fill: #f4f7fb; stroke: #1f3a5f; stroke-width: 2.5; }
+      .sdk { fill: #eef6ef; stroke: #2f6b3a; stroke-width: 2.5; }
+      .hub { fill: #fbf3ea; stroke: #8a5a1f; stroke-width: 2.5; }
+      .other { fill: #f6f2fa; stroke: #5d3f80; stroke-width: 2; }
+      .none { fill: #fbeaea; stroke: #9a2f2f; stroke-width: 2; }
+      .partial { fill: #fdf5e0; stroke: #8a6a12; stroke-width: 2; }
+      .qualified { fill: #e8f4ea; stroke: #2f6b3a; stroke-width: 2; }
+      .req { stroke: #1f3a5f; stroke-width: 3; fill: none; }
+      .opt { stroke: #5b7a99; stroke-width: 2.5; fill: none; stroke-dasharray: 10 7; }
+      .data { stroke: #2f6b3a; stroke-width: 3; fill: none; }
+      .host { stroke: #8a5a1f; stroke-width: 2.5; fill: none; stroke-dasharray: 2 6; stroke-linecap: round; }
+    </style>
+  </defs>
+  <rect width="1600" height="980" fill="#ffffff"/>
+  <text x="60" y="70" class="title">What the system must be able to prove</text>
+  <text x="60" y="104" class="subtitle">Red: no evidence yet. Amber: partial. Green: qualified as each project states it.</text>
+  <rect x="60" y="150" width="1480" height="82" rx="14" class="qualified"/>
+  <text x="84" y="184" class="name">Detectors recover the analytic eigenvalue on normal-form systems</text>
+  <text x="84" y="212" class="role">Qualified: Five systems, regime-dependent estimator (SPO study)</text>
+  <rect x="60" y="250" width="1480" height="82" rx="14" class="qualified"/>
+  <text x="84" y="284" class="name">Early-warning claims can be tested honestly</text>
+  <text x="84" y="312" class="role">Qualified: Matched false-alarm point, permutation test, sealed record (SPO auditor)</text>
+  <rect x="60" y="350" width="1480" height="82" rx="14" class="none"/>
+  <text x="84" y="384" class="name">A detector predicts tipping points in real domains</text>
+  <text x="84" y="412" class="role">None: At chance on five real modalities; not claimed</text>
+  <rect x="60" y="450" width="1480" height="82" rx="14" class="partial"/>
+  <text x="84" y="484" class="name">Native kernels agree with the reference implementation</text>
+  <text x="84" y="512" class="role">Partial: Parity tests per kernel; wheels not yet checked on every platform</text>
+  <rect x="60" y="550" width="1480" height="82" rx="14" class="partial"/>
+  <text x="84" y="584" class="name">A claim keeps its boundary from producer to display</text>
+  <text x="84" y="612" class="role">Partial: Lattice and wire gate tested; Hub not released</text>
+  <rect x="60" y="650" width="1480" height="82" rx="14" class="none"/>
+  <text x="84" y="684" class="name">A controller improves a real plasma discharge</text>
+  <text x="84" y="712" class="role">None: Facility or measured-shot evidence; none, and not claimed</text>
+  <rect x="60" y="750" width="1480" height="82" rx="14" class="none"/>
+  <text x="84" y="784" class="name">Flight-simulator controller comparison is meaningful</text>
+  <text x="84" y="812" class="role">None: Campaigns refuse until a qualified equilibrium exists</text>
+  <rect x="60" y="850" width="1480" height="82" rx="14" class="none"/>
+  <text x="84" y="884" class="name">A discovery cycle closes with this group as client</text>
+  <text x="84" y="912" class="role">None: First experiment running, protocol not frozen</text>
+</svg>
